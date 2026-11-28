@@ -1,5 +1,17 @@
 # Changelog
 
+## nemetonshiny 2026.11.6.9029 (en développement)
+
+Aucun changement cassant (mission 100).
+
+### Changements
+
+- **Versions dans l’aide** : la fenêtre ouverte par le « ? » du bandeau
+  affiche, en bas, les versions installées de `nemetonshiny` et de
+  `nemeton` (lues à l’exécution ; « inconnue » si un paquet est
+  introuvable). Helper de service `R/service_versions.R`, clés i18n
+  `help_versions` et `version_unknown`.
+
 ## nemetonshiny 2026.11.6.9028 (en développement)
 
 Demande le cœur **nemeton \>= 2026.11.47** (`Imports`). Aucun changement
