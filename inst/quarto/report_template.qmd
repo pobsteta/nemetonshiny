@@ -574,6 +574,23 @@ if (!is.null(report_data$regeneration)) {
 }
 ```
 
+```{r p4-section, results='asis'}
+#| label: p4-section
+# P4, rendement net du risque (spec 072) - only with a declared vocation
+if (!is.null(report_data$p4)) {
+  p4 <- report_data$p4
+  cat("\\newpage\n")
+  cat("# ", escape_latex(p4$title), "\n\n", sep = "")
+  cat(escape_latex(p4$note), "\n\n", sep = "")
+  cat(escape_latex(p4$forest), "\n\n", sep = "")
+  cat(knitr::kable(p4$table, format = "latex", booktabs = TRUE, longtable = TRUE,
+                   row.names = FALSE, escape = TRUE), "\n")
+  cat("\n## ", escape_latex(p4$ruine_title), "\n\n", sep = "")
+  cat(knitr::kable(p4$ruine, format = "latex", booktabs = TRUE, longtable = TRUE,
+                   row.names = FALSE, escape = TRUE), "\n")
+}
+```
+
 \vfill
 
 *`r tr("generated_by")` v`r packageVersion("nemeton")` - `r Sys.Date()`*

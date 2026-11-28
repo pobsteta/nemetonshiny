@@ -656,7 +656,10 @@ mod_synthesis_ui <- function(id) {
               shiny::uiOutput(ns("ai_sources"))
             )
           )
-        )
+        ),
+        # P4 a l'echelle de la foret et risque de ruine (spec 072) : vide sans
+        # vocation declaree.
+        shiny::uiOutput(ns("p4_synthese"))
       )
     ),
     bslib::nav_panel(
@@ -716,6 +719,12 @@ mod_family_ui <- function(id, family_code) {
     # Production du massif (IFN, spec 054) - famille P seulement
     if (identical(toupper(family_code), "P")) {
       shiny::uiOutput(ns("production_ifn_panel"))
+    },
+
+    # P4, rendement net du risque (spec 072) - famille P seulement ; vide sans
+    # vocation declaree
+    if (identical(toupper(family_code), "P")) {
+      shiny::uiOutput(ns("p4_panel"))
     },
 
     # Data table + Statistics + Comments (3 columns)

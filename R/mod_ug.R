@@ -432,6 +432,32 @@ mod_ug_table_actions_bar <- function(id) {
 
     shiny::hr(),
 
+    # Vocation declaree (liste fermee) et perte saisie facultative : entrees de
+    # P4 (rendement net du risque, spec 072). Sans vocation, P4 reste absent.
+    htmltools::div(
+      class = "mb-3",
+      shiny::selectInput(
+        ns("sel_vocation"),
+        label = i18n$t("ug_vocation"),
+        choices = .ug_vocation_choix(i18n),
+        selected = ""
+      ),
+      shiny::numericInput(
+        ns("num_perte_saisie"),
+        label = i18n$t("ug_perte_saisie"),
+        value = NA, min = 0, max = 100, step = 0.1
+      ),
+      shiny::actionButton(
+        ns("btn_set_vocation"),
+        label = i18n$t("ug_vocation_apply"),
+        icon = shiny::icon("scale-balanced"),
+        class = "btn-outline-primary",
+        width = "100%"
+      )
+    ),
+
+    shiny::hr(),
+
     # UG detail panel
     htmltools::div(
       id = ns("detail_panel"),
@@ -446,6 +472,19 @@ mod_ug_table_actions_bar <- function(id) {
 #' @noRd
 .ug_gestion_choix <- function(i18n) {
   stats::setNames(UG_TYPES_GESTION, effet_gestion_libelle_type(UG_TYPES_GESTION, i18n))
+}
+
+
+#' Choix du selecteur de vocation (cle stable -> libelle i18n)
+#'
+#' La liste vient du coeur (`ug_vocations()`) ; le premier choix, vide, efface
+#' la vocation (P4 absent pour l'UGF).
+#' @noRd
+.ug_vocation_choix <- function(i18n) {
+  v <- ug_vocations()
+  c(stats::setNames("", i18n$t("ug_vocation_aucune")),
+    stats::setNames(v, vapply(v, function(k) i18n$t(paste0("p4_vocation_", k)),
+                              character(1))))
 }
 
 
@@ -560,6 +599,16 @@ mod_ug_server <- function(id, app_state) {
       )
     })
 
+    # Libelles de la vocation dans la langue courante.
+    shiny::observe({
+      shiny::updateSelectInput(
+        session, "sel_vocation",
+        label = i18n()$t("ug_vocation"),
+        choices = .ug_vocation_choix(i18n()),
+        selected = shiny::isolate(input$sel_vocation) %||% ""
+      )
+    })
+
     # Helper: translate known English cli_abort messages emitted by the
     # domain/split functions into user-language text. Falls back to the
     # raw message when no match is found.
@@ -621,6 +670,15 @@ mod_ug_server <- function(id, app_state) {
       # Reset map zoom flag for new project
       rv$map_needs_zoom <- TRUE
       rv$selected_tenement_ids <- character(0)
+
+      # Fichier cree par une app plus recente : on le dit, au lieu d'un
+      # decoupage par defaut silencieux (le fichier est mis de cote).
+      if (!is.null(project$metadata$id) &&
+          identical(.ug_motif_prendre(project$metadata$id), "schema_futur")) {
+        shiny::showNotification(
+          get_i18n(shiny::isolate(app_state$language) %||% "fr")$t("ug_schema_futur"),
+          type = "error", duration = NULL)
+      }
 
       # Try to load existing UG data
       if (has_ug_data(project)) {
@@ -2059,6 +2117,73 @@ mod_ug_server <- function(id, app_state) {
 
       shiny::showNotification(
         sprintf(i18n()$t("ug_gestion_maj_fmt"), length(sel)),
+        type = "message"
+      )
+    })
+
+    # ================================================================
+    # ACTION: Set the declared vocation and the entered loss (P4)
+    # ================================================================
+    # Le formulaire est pre-rempli depuis la selection : seule la valeur
+    # CHANGEE est ecrite (appliquer une vocation n'efface pas une perte saisie).
+    p4_init <- shiny::reactiveVal(list(vocation = "", perte = NA_real_))
+    shiny::observeEvent(input$ug_table_rows_selected, {
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      init <- list(vocation = "", perte = NA_real_)
+      if (length(sel) > 0 && !is.null(listing)) {
+        voc <- unique(listing$vocation[sel])
+        per <- unique(listing$perte_saisie[sel])
+        if (length(voc) == 1L && !is.na(voc)) init$vocation <- voc
+        if (length(per) == 1L && !is.na(per)) init$perte <- 100 * per
+      }
+      p4_init(init)
+      shiny::updateSelectInput(session, "sel_vocation", selected = init$vocation)
+      shiny::updateNumericInput(session, "num_perte_saisie", value = init$perte)
+    }, ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$btn_set_vocation, {
+      if (deny_if_readonly(app_state)) return()
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      voc <- input$sel_vocation %||% ""
+      # Pourcentage par an saisi, proportion stockee.
+      perte_pct <- suppressWarnings(as.numeric(input$num_perte_saisie))
+      perte <- perte_pct / 100
+
+      if (is.null(sel) || length(sel) == 0 || is.null(listing)) {
+        shiny::showNotification(i18n()$t("ug_select_one"), type = "warning")
+        return()
+      }
+      # Valeur hors liste ou perte hors 0-100 % : refusee, rien n'est ecrit.
+      if (nzchar(voc) && !voc %in% ug_vocations()) {
+        shiny::showNotification(i18n()$t("ug_vocation_refuse"), type = "error")
+        return()
+      }
+      if (!is.na(perte) && (perte < 0 || perte > 1)) {
+        shiny::showNotification(i18n()$t("ug_perte_saisie_refuse"), type = "error")
+        return()
+      }
+      ch <- .ug_p4_champs_modifies(p4_init(), voc, perte_pct)
+
+      projet <- rv$projet_ug
+      for (idx in sel) {
+        if (ch$vocation) {
+          projet <- ug_set_vocation(projet, listing$ug_id[idx],
+                                    if (nzchar(voc)) voc else NA_character_)
+        }
+        if (ch$perte) {
+          projet <- ug_set_perte_saisie(projet, listing$ug_id[idx], perte)
+        }
+      }
+
+      if (!is.null(projet$metadata$id) && !isTRUE(.sauver_ug(projet))) return()
+      rv$projet_ug <- projet
+      app_state$current_project$ugs <- projet$ugs
+      p4_init(list(vocation = voc, perte = perte_pct))
+
+      shiny::showNotification(
+        sprintf(i18n()$t("ug_vocation_maj_fmt"), length(sel)),
         type = "message"
       )
     })

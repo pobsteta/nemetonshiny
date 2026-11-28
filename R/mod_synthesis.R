@@ -147,6 +147,16 @@ mod_synthesis_server <- function(id, app_state) {
     })
 
     # ================================================================
+    # OUTPUT: P4 a l'echelle de la foret + risque de ruine (spec 072). Vide
+    # sans vocation declaree : rien ne change pour les projets existants.
+    # ================================================================
+    output$p4_synthese <- shiny::renderUI({
+      p4_synthese_panel(
+        p4_calculer(app_state$current_project, family_scores()),
+        get_i18n(app_state$language))
+    })
+
+    # ================================================================
     # OUTPUT: Project summary
     # ================================================================
     output$project_summary <- shiny::renderUI({
@@ -993,6 +1003,12 @@ mod_synthesis_server <- function(id, app_state) {
           return()
         }
 
+        # Colonnes P4 du coeur quand une vocation est declaree (spec 072).
+        # L'export ne depend jamais de P4 : sans P4, il est fait sans ses colonnes.
+        sf_data <- p4_colonnes_export(
+          sf_data, app_state$current_project,
+          on_echec = function() shiny::showNotification(
+            get_i18n(app_state$language)$t("p4_export_sans"), type = "warning"))
         sf::st_write(sf_data, file, driver = "GPKG", delete_dsn = TRUE, quiet = TRUE)
       }
     )

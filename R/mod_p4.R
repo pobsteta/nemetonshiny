@@ -1,0 +1,174 @@
+# Affichage de P4 (rendement net du risque, spec 072) : constructeurs HTML purs.
+#
+# Aucune logique metier : les chiffres sont ceux du coeur, transmis par
+# `p4_calculer()` (service_p4.R), mis en forme ici sans recalcul. Pas d'ambre :
+# ce contenu n'est pas genere par l'IA (CLAUDE.md, regle des couleurs).
+
+#' Format a proportion as a percentage
+#' @param x Numeric proportion (0.03 for 3 %).
+#' @param lang `"fr"` or `"en"`.
+#' @param digits Decimals.
+#' @noRd
+.p4_pct <- function(x, lang = "fr", digits = 2L) {
+  ifelse(is.na(x), "\u2014",
+         paste0(formatC(100 * x, format = "f", digits = digits,
+                        decimal.mark = if (identical(lang, "en")) "." else ","), " %"))
+}
+
+#' Format an amount in euros
+#' @noRd
+.p4_eur <- function(x, lang = "fr", suffixe = "") {
+  ifelse(is.na(x), "\u2014",
+         paste0(formatC(x, format = "f", digits = 0, big.mark = "\u202f",
+                        decimal.mark = if (identical(lang, "en")) "." else ","),
+                "\u00a0\u20ac", suffixe))
+}
+
+#' Translated label of a P4 key (vocation, decision, hazard)
+#' @noRd
+.p4_lib <- function(prefixe, cle, i18n) {
+  vapply(as.character(cle), function(k) {
+    if (is.na(k)) "\u2014" else i18n$t(paste0(prefixe, k))
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Plain HTML table
+#' @noRd
+.p4_table <- function(entetes, lignes) {
+  htmltools::tags$table(
+    class = "table table-sm table-striped align-middle mb-2",
+    htmltools::tags$thead(htmltools::tags$tr(lapply(entetes, htmltools::tags$th))),
+    htmltools::tags$tbody(lapply(lignes, function(l) {
+      htmltools::tags$tr(lapply(l, function(c) htmltools::tags$td(c)))
+    }))
+  )
+}
+
+#' Warnings and error of a P4 result, as readable notes
+#' @noRd
+.p4_notes <- function(res, i18n) {
+  notes <- list()
+  if (!is.null(res$erreur)) {
+    notes <- c(notes, list(htmltools::div(class = "alert alert-warning py-1 mb-2",
+                                          i18n$t(res$erreur))))
+  }
+  for (k in res$avertissements) {
+    notes <- c(notes, list(htmltools::div(class = "text-muted small", i18n$t(k))))
+  }
+  notes
+}
+
+#' P4 detail of the family P: one row per UGF
+#'
+#' Gross yield split into net yield and expected losses, required rate,
+#' decision, dominant hazard, precision flag, and the geometric yield next to
+#' the net yield. A UGF flagged "signal only" shows no decision.
+#'
+#' @param res Output of [p4_calculer()].
+#' @param i18n An i18n object.
+#' @return An htmltools tag, or `NULL` when P4 is absent.
+#' @noRd
+p4_panel <- function(res, i18n) {
+  if (is.null(res)) return(NULL)
+  lang <- i18n$language %||% "fr"
+  corps <- if (!is.null(res$erreur) || is.null(res$units$P4)) NULL else {
+    u <- res$units
+    dec <- p4_decision_affichable(u)
+    lignes <- lapply(seq_len(nrow(u)), function(i) {
+      list(
+        u$label[i],
+        if (isTRUE(u$p4_declaree[i])) .p4_lib("p4_vocation_", u$vocation[i], i18n) else "\u2014",
+        .p4_pct(u$p4_rendement_brut[i], lang),
+        .p4_pct(u$p4_pertes_attendues[i], lang),
+        htmltools::strong(.p4_pct(u$P4[i], lang)),
+        .p4_pct(u$p4_rendement_geometrique[i], lang),
+        .p4_pct(u$p4_taux_exige[i], lang),
+        if (!isTRUE(u$p4_declaree[i])) {
+          htmltools::span(class = "text-muted", i18n$t("p4_non_declaree"))
+        } else if (is.na(dec[i])) {
+          htmltools::span(class = "badge text-bg-warning", i18n$t("p4_signal_seulement"))
+        } else {
+          htmltools::span(class = "badge text-bg-light border",
+                          .p4_lib("p4_decision_", dec[i], i18n))
+        },
+        .p4_lib("p4_alea_", u$p4_alea_dominant[i], i18n),
+        if (is.na(u$p4_pareto_statut[i])) "\u2014" else i18n$t(paste0("p4_pareto_", u$p4_pareto_statut[i]))
+      )
+    })
+    .p4_table(
+      c(i18n$t("p4_col_ugf"), i18n$t("p4_col_vocation"), i18n$t("p4_brut"),
+        i18n$t("p4_pertes"), i18n$t("p4_net"), i18n$t("p4_geometrique"),
+        i18n$t("p4_taux_exige"), i18n$t("p4_decision"),
+        i18n$t("p4_alea_dominant"), i18n$t("p4_pareto")),
+      lignes)
+  }
+  bslib::card(
+    bslib::card_header(i18n$t("p4_titre")),
+    bslib::card_body(
+      htmltools::p(class = "text-muted small mb-2", i18n$t("p4_explication")),
+      if (isTRUE(res$signal_seulement)) {
+        htmltools::div(class = "alert alert-warning py-1 mb-2", i18n$t("p4_signal_msg"))
+      },
+      .p4_notes(res, i18n),
+      corps
+    )
+  )
+}
+
+#' P4 in the forest synthesis: summary, ruin risk by hazard
+#'
+#' @param res Output of [p4_calculer()].
+#' @param i18n An i18n object.
+#' @return An htmltools tag, or `NULL` when P4 is absent.
+#' @noRd
+p4_synthese_panel <- function(res, i18n) {
+  if (is.null(res)) return(NULL)
+  lang <- i18n$language %||% "fr"
+  s <- res$synthese
+  r <- res$ruine
+  if (!is.null(res$erreur) || is.null(s) || is.null(r)) {
+    return(bslib::card(bslib::card_header(i18n$t("p4_synth_titre")),
+                       bslib::card_body(.p4_notes(res, i18n))))
+  }
+  resume <- .p4_table(
+    c(i18n$t("p4_synth_net"), i18n$t("p4_synth_part_neg"),
+      i18n$t("p4_synth_pertes"), i18n$t("p4_synth_alea")),
+    list(list(
+      htmltools::strong(.p4_pct(s$rendement_net_foret, lang)),
+      .p4_pct(s$part_capital_ecart_negatif, lang, 1L),
+      .p4_eur(s$pertes_attendues_eur_an, lang, "/an"),
+      .p4_lib("p4_alea_", s$alea_dominant_foret, i18n)
+    )))
+  a <- r$aleas
+  lignes <- lapply(seq_len(nrow(a)), function(i) {
+    list(
+      .p4_lib("p4_alea_", a$alea[i], i18n),
+      .p4_eur(a$perte_sinistre_eur[i], lang),
+      .p4_pct(a$part_capital[i], lang, 1L),
+      formatC(a$annees_gain_net[i], format = "f", digits = 1L,
+              decimal.mark = if (identical(lang, "en")) "." else ","),
+      .p4_pct(a$probabilite_horizon[i], lang, 1L),
+      if (is.na(a$ugf_concentrante[i])) "\u2014" else a$ugf_concentrante[i],
+      if (isTRUE(a$exposition_depassee[i])) {
+        htmltools::span(class = "badge text-bg-warning", i18n$t("p4_ruine_depasse"))
+      } else i18n$t("p4_ruine_ok")
+    )
+  })
+  ruine <- .p4_table(
+    c(i18n$t("p4_col_alea"), i18n$t("p4_ruine_perte"), i18n$t("p4_ruine_part"),
+      i18n$t("p4_ruine_annees"), i18n$t("p4_ruine_proba"),
+      i18n$t("p4_ruine_concentrante"), i18n$t("p4_ruine_plafond")),
+    lignes)
+  bslib::card(
+    bslib::card_header(i18n$t("p4_synth_titre")),
+    bslib::card_body(
+      if (isTRUE(res$signal_seulement)) {
+        htmltools::div(class = "alert alert-warning py-1 mb-2", i18n$t("p4_signal_msg"))
+      },
+      .p4_notes(res, i18n),
+      resume,
+      htmltools::h6(class = "mt-2", i18n$t("p4_ruine_titre")),
+      ruine
+    )
+  )
+}
