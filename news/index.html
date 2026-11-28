@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9029</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9030</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,27 @@
       <small>Source: <a href="https://github.com/pobsteta/nemetonshiny/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2026.11.6.9030" id="nemetonshiny-20261169030-en-développement">nemetonshiny 2026.11.6.9030 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169030-en-d%C3%A9veloppement"></a></h2>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.11.48</strong> (<code>Imports</code>, P4). Aucun changement cassant côté API (mission 103).</p>
+<p><strong>Compatibilité de format (à lire)</strong> : un projet qui déclare une vocation ou une perte saisie écrit <code>ugs.json</code> en schéma 2 (<code>schema_ug</code> = 2). <strong>Une version antérieure de l’application ne lit plus un tel projet</strong> (elle met le fichier de côté et recrée un découpage par défaut). Un projet sans vocation garde le fichier d’avant, octet pour octet. Cette version, elle, refuse avec un message un fichier d’une version future et le met de côté (notification dans l’onglet UGF).</p>
+<div class="section level3">
+<h3 id="changements-2026-11-6-9030">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9030"></a></h3>
+<ul><li>
+<strong>P4, rendement net du risque (spec 072 du cœur, partie A du brief)</strong> : deux champs par UGF, <code>vocation</code> (liste fermée lue dans <code><a href="https://pobsteta.github.io/nemeton/reference/p4_parametres.html" class="external-link">nemeton::p4_parametres()</a></code> : production, mixte, protection, accueil, naturalité) et <code>perte_saisie</code> (proportion par an, facultative), saisis dans l’onglet UGF. Format <code>ugs.json</code> versionné (lecture stricte, migration 1 vers 2, aller-retour testé).</li>
+<li>
+<strong>Service <code>R/service_p4.R</code></strong> : assemble les entrées (scores <code>R*_norm</code> par <code>normalize_indicator()</code>) et appelle le cœur (<code>indicateur_p4_rendement_net()</code>, <code>p4_synthese_foret()</code>, <code>p4_ruine_foret()</code>, <code>p4_selectionner_axes()</code>, <code>p4_pareto()</code>). Sans vocation, P4 est absent et rien ne change.</li>
+<li>
+<strong>Affichage</strong> (<code>R/mod_p4.R</code>) : détail de la famille P (brut = net + pertes, taux exigé, décision, aléa dominant, Pareto, rendement géométrique), synthèse forêt et risque de ruine par aléa. « Signal seulement » (NDP &lt; 3) : aucune décision de coupe affichée.</li>
+<li>
+<strong>Export</strong> : colonnes P4 du cœur dans le GeoPackage de la synthèse, section P4 du rapport Quarto. Clés i18n FR/EN <code>p4_*</code> et <code>ug_vocation*</code>.</li>
+<li>
+<strong>P4 dans la famille Production</strong> (décision de Pascal) : dès qu’une UGF a une vocation et un P4 calculé, <code>P4</code> entre dans <code>famille_production</code> et donc dans le score global, par <code>create_family_index()</code> du cœur (colonne <code>indicateur_p4_rendement_net</code>). Sans vocation, aucun changement.</li>
+<li>Une UGF sans vocation dans un projet qui en déclare ailleurs s’affiche « vocation non déclarée » (écran, rapport) : ni décision, ni drapeau « signal seulement », ni poids dans la famille, la synthèse ou le Pareto.</li>
+<li>Sans capital, gain ni prix : message clair (« à fournir ») au lieu d’une erreur ; pas de saisie des prix dans l’interface pour l’instant (surcharge <code>metadata$p4_parametres</code>).</li>
+<li>Robustesse : P4 ne fait jamais échouer le calcul des familles ni l’export GeoPackage (export sans colonnes P4 et notification). Le bouton « Appliquer » n’écrit que les champs modifiés (formulaire pré-rempli depuis la sélection). Schéma : <code>schema_ug</code> 1 explicite accepté ; 2.5, nul, vide, <code><a href="https://rdrr.io/r/base/Paren.html" class="external-link">{}</a></code> et <code>[]</code> refusés (classes <code>nemetonshiny_schema_ug_invalide</code> et <code>nemetonshiny_schema_ug_futur</code>).</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.11.6.9029" id="nemetonshiny-20261169029-en-développement">nemetonshiny 2026.11.6.9029 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169029-en-d%C3%A9veloppement"></a></h2>
 <p>Aucun changement cassant (mission 100).</p>
