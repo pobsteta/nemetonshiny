@@ -166,7 +166,9 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
       nouveau <- tryCatch(f(plan, ...), error = function(e) e)
       if (inherits(nouveau, "error")) {
         cle <- if (inherits(nouveau, "nemetonshiny_plan_p4_libelle_invalide")) "p4p_err_libelle" else
-          if (inherits(nouveau, "nemetonshiny_plan_p4_annee_invalide")) "p4p_err_annee" else "p4p_err_sauvegarde"
+          if (inherits(nouveau, "nemetonshiny_plan_p4_annee_invalide")) "p4p_err_annee" else
+          if (inherits(nouveau, "nemetonshiny_plan_p4_option_manquante")) "p4p_err_option" else
+          "p4p_err_sauvegarde"
         shiny::showNotification(i18n$t(cle), type = "error", duration = 6)
         return(invisible(FALSE))
       }
@@ -176,6 +178,9 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
 
     shiny::observeEvent(input$accepter, {
       appliquer(p4_plan_accepter, input$accepter$id)
+    })
+    shiny::observeEvent(input$choisir, {
+      appliquer(p4_plan_choisir, input$choisir$id, input$choisir$option)
     })
     shiny::observeEvent(input$rejeter, {
       appliquer(p4_plan_rejeter, input$rejeter$id)
@@ -232,23 +237,51 @@ p4_plan_profils_choix <- function(lang) {
 
 #' One action of the plan, as a card
 #' @noRd
-.p4_plan_action_ui <- function(a, i18n, ns, sans_redaction, profils = character(0), occupe = FALSE) {
+.p4_plan_action_ui <- function(a, i18n, ns, profils = character(0), occupe = FALSE) {
   lang <- i18n$language %||% "fr"
   champ <- function(cle, valeur) sprintf(i18n$t("p4p_champ"), i18n$t(cle), valeur)
   libelle_profil <- function(k) {
     j <- match(k, profils)
     if (is.na(j) || is.null(names(profils))) k else names(profils)[j]
   }
-  bouton <- function(evt, cle, classe, id) {
+  a_choisir <- identical(a$origine, "repli") && !nzchar(a$option)
+  sans_redaction <- !identical(a$origine, "llm")
+  bouton <- function(evt, cle, classe, id, desactive = FALSE) {
     htmltools::tags$button(
       type = "button", class = paste("btn btn-sm", classe),
-      disabled = if (occupe) NA else NULL,
+      disabled = if (occupe || desactive) NA else NULL,
       onclick = sprintf("Shiny.setInputValue('%s', %s, {priority: 'event'})", ns(evt),
                         jsonlite::toJSON(list(id = id), auto_unbox = TRUE)),
       i18n$t(cle))
   }
+  option_ui <- function(o) {
+    choisie <- identical(o$option, a$option)
+    ef <- if (length(o$effets)) paste(sprintf("%s %s", names(o$effets), unlist(o$effets)), collapse = ", ") else "-"
+    htmltools::div(
+      class = paste("d-flex flex-wrap gap-2 align-items-center small border-top py-1",
+                    if (choisie) "fw-bold"),
+      htmltools::span(i18n$t(paste0("p4_opt_", o$option))),
+      htmltools::span(class = "badge text-bg-light border", i18n$t(paste0("p4t_", o$tableau))),
+      htmltools::span(class = "badge text-bg-light border",
+                      i18n$t(if (isTRUE(o$dominee)) "p4p_dominee" else "p4p_non_dominee")),
+      htmltools::span(class = "text-muted",
+                      sprintf("%s %s - %s %s - %s %s", i18n$t("p4p_net_apres"), .p4_pct(o$p4_net_apres, lang),
+                              i18n$t("p4p_gain"), .p4_pct(o$delta_p4, lang), i18n$t("p4p_effets"), ef)),
+      if (choisie) {
+        htmltools::span(class = "badge text-bg-success", i18n$t("p4p_choisie"))
+      } else {
+        htmltools::tags$button(
+          type = "button", class = "btn btn-sm btn-outline-primary",
+          disabled = if (occupe) NA else NULL,
+          onclick = sprintf("Shiny.setInputValue('%s', %s, {priority: 'event'})", ns("choisir"),
+                            jsonlite::toJSON(list(id = a$id, option = o$option), auto_unbox = TRUE)),
+          i18n$t("p4p_choisir"))
+      })
+  }
   statut_classe <- switch(a$statut, validee = "text-bg-success", abandonnee = "text-bg-secondary",
                           "text-bg-light border")
+  titre <- if (nzchar(a$libelle)) a$libelle else if (nzchar(a$option)) i18n$t(paste0("p4_opt_", a$option)) else
+    i18n$t("p4p_sans_choix")
   htmltools::div(
     class = paste("border rounded p-2 mb-2", if (identical(a$statut, "abandonnee")) "opacity-50"),
     htmltools::div(
@@ -256,18 +289,36 @@ p4_plan_profils_choix <- function(lang) {
       htmltools::strong(a$ugf_nom),
       if (!is.na(a$p4$rang)) htmltools::span(class = "badge text-bg-light border",
                                              sprintf("%s %d", i18n$t("p4p_rang"), a$p4$rang)),
-      htmltools::span(class = "badge text-bg-light border", i18n$t(paste0("p4_opt_", a$option))),
-      htmltools::span(class = "badge text-bg-light border", i18n$t(paste0("p4t_", a$tableau))),
+      if (!is.na(a$alea_concentrante)) {
+        htmltools::span(class = "badge text-bg-light border", i18n$t("p4p_concentrante"))
+      },
+      if (identical(a$origine, "coeur")) {
+        htmltools::span(class = "badge text-bg-light border", i18n$t("p4p_origine_coeur"))
+      },
+      if (nzchar(a$option)) {
+        htmltools::span(class = "badge text-bg-light border", i18n$t(paste0("p4_opt_", a$option)))
+      } else if (a_choisir) {
+        htmltools::span(class = "badge text-bg-warning", i18n$t("p4p_sans_choix"))
+      },
+      if (nzchar(a$tableau)) {
+        htmltools::span(class = "badge text-bg-light border", i18n$t(paste0("p4t_", a$tableau)))
+      },
       htmltools::span(class = paste("badge", statut_classe), i18n$t(paste0("p4s_", a$statut))),
       if (a$modifiee) htmltools::span(class = "badge text-bg-info", i18n$t("p4p_modifiee")),
       if (length(a$arbitrage_axes)) {
         htmltools::span(class = "badge text-bg-warning", i18n$t("p4p_arbitrage_axe"))
       }),
-    htmltools::div(htmltools::strong(a$libelle), " ", htmltools::span(class = "text-muted", a$annee)),
+    htmltools::div(htmltools::strong(titre), " ", htmltools::span(class = "text-muted", a$annee)),
+    if (a_choisir) {
+      htmltools::div(
+        class = "mb-1",
+        htmltools::p(class = "mb-1 small text-warning-emphasis", i18n$t("p4p_choisir_msg")),
+        lapply(a$options, option_ui))
+    },
     if (nzchar(a$justification)) {
       htmltools::p(class = "mb-1 small", htmltools::strong(champ("p4p_justification", "")),
                    a$justification)
-    } else if (sans_redaction) {
+    } else if (sans_redaction && !a_choisir) {
       htmltools::p(class = "mb-1 small text-muted", i18n$t("p4p_sans_redaction"))
     },
     if (nzchar(a$arbitrage)) {
@@ -285,13 +336,27 @@ p4_plan_profils_choix <- function(lang) {
               i18n$t("p4p_net_apres"), .p4_pct(a$p4$p4_net_apres, lang),
               if (!is.na(a$p4$manque_a_gagner_eur_an) && a$p4$manque_a_gagner_eur_an > 0) {
                 paste(i18n$t("p4p_manque"),
-                    sprintf(i18n$t("p4p_par_an"), .p4_eur(a$p4$manque_a_gagner_eur_an, lang)))
+                      sprintf(i18n$t("p4p_par_an"), .p4_eur(a$p4$manque_a_gagner_eur_an, lang)))
               } else "")),
     htmltools::div(
       class = "d-flex gap-2",
-      bouton("accepter", "p4p_accepter", "btn-outline-primary", a$id),
-      bouton("modifier", "p4p_modifier", "btn-outline-secondary", a$id),
+      bouton("accepter", "p4p_accepter", "btn-outline-primary", a$id, desactive = a_choisir),
+      bouton("modifier", "p4p_modifier", "btn-outline-secondary", a$id, desactive = a_choisir),
       bouton("rejeter", "p4p_rejeter", "btn-outline-danger", a$id)))
+}
+
+#' Actions of the plan in the blocks of the core's priority lists
+#' @noRd
+.p4_plan_blocs_ui <- function(plan, i18n, ns, profils, occupe) {
+  blocs <- lapply(.P4_PLAN_LISTES, function(l) {
+    acts <- Filter(function(a) identical(a$liste, l), plan$actions)
+    if (!length(acts)) return(NULL)
+    htmltools::div(
+      class = "mb-2",
+      htmltools::h6(class = "mt-2", i18n$t(paste0("p4p_liste_", l))),
+      lapply(acts, .p4_plan_action_ui, i18n = i18n, ns = ns, profils = profils, occupe = occupe))
+  })
+  htmltools::tagList(blocs)
 }
 
 #' The P4 action plan card (pure HTML builder)
@@ -331,14 +396,7 @@ p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_pos
                                 plan$regles$version_regles),
                    if (isTRUE(plan$regles$provisoire)) paste0(" - ", i18n$t("p4p_provisoire"))),
       notes,
-      lapply(plan$actions, .p4_plan_action_ui, i18n = i18n, ns = ns,
-             sans_redaction = !llm, profils = profils, occupe = occupe),
-      if (length(plan$sans_option)) {
-        htmltools::p(class = "small text-muted mb-0",
-                     sprintf(i18n$t("p4p_champ"), i18n$t("p4p_sans_option"),
-                             paste(vapply(plan$sans_option, function(s) s$ugf_nom, character(1)),
-                                   collapse = ", ")))
-      })
+      .p4_plan_blocs_ui(plan, i18n, ns, profils, occupe))
   }
   bslib::card(
     bslib::card_header(class = entete_classe,

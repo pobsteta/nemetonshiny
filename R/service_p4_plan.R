@@ -30,6 +30,16 @@ P4_PLAN_SCHEMA_VERSION <- 1L
 #' @noRd
 .P4_PLAN_ORIGINES <- c("llm", "repli")
 
+#' Origins of one action: the LLM, the degraded plan (the user picks the option),
+#' or a candidate action of the core for a UGF without option
+#' @noRd
+.P4_PLAN_ORIGINES_ACTION <- c("llm", "repli", "coeur")
+
+#' Priority lists of the core an action belongs to (`autre`: in none of them;
+#' `sans_option`: a candidate of the core for a UGF without option)
+#' @noRd
+.P4_PLAN_LISTES <- c("principal", "concentrante", "acquisition", "autre", "sans_option")
+
 #' Options an action can carry (the core's options, plus the acquisition)
 #' @noRd
 .P4_PLAN_OPTIONS <- c("conserver", "intervenir", "convertir", "acquisition")
@@ -132,31 +142,42 @@ p4_regles_projet <- function(project) {
 #'   `dominee`, `garde`, `arbitrage_axes`, `libelle_coeur`, `acquisition`).
 #' @noRd
 .p4_plan_choix <- function(options, candidates) {
+  ecols <- grep("^effet_", names(options), value = TRUE)
   vide <- data.frame(ug_id = character(0), option = character(0),
                      tableau = character(0), recolte = logical(0),
-                     p4_net_apres = numeric(0), dominee = logical(0),
+                     p4_net_apres = numeric(0), delta_p4 = numeric(0),
+                     dominee = logical(0), dominee_par = character(0),
                      garde = character(0), arbitrage_axes = character(0),
                      libelle_coeur = character(0), acquisition = logical(0),
                      stringsAsFactors = FALSE)
+  for (k in ecols) vide[[k]] <- character(0)
   op <- options[options$statut %in% "retenable", , drop = FALSE]
   a <- if (nrow(op)) {
-    data.frame(ug_id = as.character(op$ugf), option = as.character(op$option),
-               tableau = as.character(op$tableau), recolte = as.logical(op$recolte),
-               p4_net_apres = as.numeric(op$p4_net_apres),
-               dominee = as.logical(op$dominee), garde = as.character(op$garde),
-               arbitrage_axes = as.character(op$arbitrage_axes),
-               libelle_coeur = as.character(op$libelle),
-               acquisition = FALSE, stringsAsFactors = FALSE)
+    d <- data.frame(ug_id = as.character(op$ugf), option = as.character(op$option),
+                    tableau = as.character(op$tableau), recolte = as.logical(op$recolte),
+                    p4_net_apres = as.numeric(op$p4_net_apres),
+                    delta_p4 = as.numeric(op$delta_p4),
+                    dominee = as.logical(op$dominee),
+                    dominee_par = as.character(op$dominee_par),
+                    garde = as.character(op$garde),
+                    arbitrage_axes = as.character(op$arbitrage_axes),
+                    libelle_coeur = as.character(op$libelle),
+                    acquisition = FALSE, stringsAsFactors = FALSE)
+    for (k in ecols) d[[k]] <- as.character(op[[k]])
+    d
   } else vide
   sig <- candidates[candidates$origine %in% "signal", , drop = FALSE]
   sig <- sig[!duplicated(sig$ugf), , drop = FALSE]
   b <- if (nrow(sig)) {
-    data.frame(ug_id = as.character(sig$ugf), option = .P4_OPTION_ACQUISITION,
-               tableau = as.character(sig$tableau), recolte = as.logical(sig$recolte),
-               p4_net_apres = NA_real_, dominee = FALSE, garde = NA_character_,
-               arbitrage_axes = NA_character_,
-               libelle_coeur = as.character(sig$libelle),
-               acquisition = TRUE, stringsAsFactors = FALSE)
+    d <- data.frame(ug_id = as.character(sig$ugf), option = .P4_OPTION_ACQUISITION,
+                    tableau = as.character(sig$tableau), recolte = as.logical(sig$recolte),
+                    p4_net_apres = NA_real_, delta_p4 = NA_real_,
+                    dominee = FALSE, dominee_par = NA_character_,
+                    garde = NA_character_, arbitrage_axes = NA_character_,
+                    libelle_coeur = as.character(sig$libelle),
+                    acquisition = TRUE, stringsAsFactors = FALSE)
+    for (k in ecols) d[[k]] <- NA_character_
+    d
   } else vide
   rbind(a, b)
 }
@@ -498,108 +519,179 @@ p4_plan_valider_reponse <- function(reponse, prep) {
   as.character(x[[1L]])
 }
 
-#' Priority group of a UGF, from the core's `p4_prioriser()` (never recomputed)
+#' Priority list of each UGF, from the core's `p4_prioriser()` (never recomputed)
 #'
-#' 1 acquisitions (in the core's order), 2 main ranking (by rank), 3 UGF
-#' concentrating a hazard beyond its ceiling (core's order), 4 the others.
-#' @return A numeric sort key.
+#' One list per action, taken from the three lists of the core: `acquisition`,
+#' `principal` (main ranking), `concentrante`; a UGF in none of them is
+#' `autre`. The position is the one the core gives inside its own list. No
+#' order is composed across lists.
+#' @param ordre Order of the UGF of the project, for those in no list.
+#' @return `list(liste, position)`, one element per `ug_ids`.
 #' @noRd
-.p4_plan_cle_tri <- function(ug_ids, priorisation) {
-  acq <- match(ug_ids, priorisation$acquisitions$ugf)
-  rang <- priorisation$ugf$rang[match(ug_ids, priorisation$ugf$ugf)]
-  conc <- match(ug_ids, priorisation$concentrantes$ugf)
-  ifelse(!is.na(acq), 1e6 + acq,
-         ifelse(!is.na(rang), 2e6 + rang,
-                ifelse(!is.na(conc), 3e6 + conc, 4e6 + seq_along(ug_ids))))
+.p4_plan_liste <- function(ug_ids, priorisation, ordre = ug_ids) {
+  pos <- function(tab) {
+    if (is.null(tab) || !nrow(tab)) return(rep(NA_integer_, length(ug_ids)))
+    tab <- tab[order(tab$rang), , drop = FALSE]
+    match(ug_ids, tab$ugf)
+  }
+  a <- pos(priorisation$acquisitions)
+  p <- pos(priorisation$principale)
+  cc <- pos(priorisation$concentrantes)
+  liste <- ifelse(!is.na(a), "acquisition", ifelse(!is.na(p), "principal",
+                  ifelse(!is.na(cc), "concentrante", "autre")))
+  position <- ifelse(!is.na(a), a, ifelse(!is.na(p), p, ifelse(!is.na(cc), cc, match(ug_ids, ordre))))
+  list(liste = liste, position = position)
 }
 
-#' Build the plan actions from the chosen answers
-#'
-#' Each action keeps what B6.6 asks: the rule that produced it, the P4 values
-#' used, the versions of the parameters and of the rules, the profile and the
-#' origin. The rule is the decision or signal rule of the UGF; the other
-#' candidate rules go to `regles_candidates`.
+#' Hazard for which a UGF is in the core's `concentrantes` list, or `NA`
 #' @noRd
-.p4_plan_actions <- function(reponses, prep, origine) {
-  corr <- prep$correspondance
+.p4_plan_alea_concentrante <- function(ug, priorisation) {
+  co <- priorisation$concentrantes
+  if (is.null(co) || !nrow(co)) return(NA_character_)
+  k <- match(ug, co$ugf)
+  if (is.na(k)) NA_character_ else as.character(co$alea[k])
+}
+
+#' The core's options of a UGF, as stored in the action (what the user picks from)
+#' @noRd
+.p4_plan_options_ug <- function(prep, ug) {
+  ch <- prep$choix[prep$choix$ug_id == ug, , drop = FALSE]
+  ecols <- grep("^effet_", names(ch), value = TRUE)
+  lapply(seq_len(nrow(ch)), function(k) {
+    ef <- vapply(ecols, function(e) as.character(ch[[e]][k]), "")
+    ef <- ef[!is.na(ef)]
+    names(ef) <- sub("^effet_", "", names(ef))
+    list(option = ch$option[k], tableau = ch$tableau[k], recolte = ch$recolte[k],
+         p4_net_apres = ch$p4_net_apres[k], delta_p4 = ch$delta_p4[k],
+         dominee = isTRUE(ch$dominee[k]), dominee_par = .p4_chr(ch$dominee_par[k]),
+         garde = .p4_chr(ch$garde[k]),
+         arbitrage_axes = as.character(unlist(strsplit(
+           stats::na.omit(ch$arbitrage_axes[k]), ",", fixed = TRUE))),
+         effets = ef, libelle_coeur = ch$libelle_coeur[k])
+  })
+}
+
+#' Fields of an action that do not depend on the choice made
+#' @noRd
+.p4_plan_action_base <- function(prep, ug, li, pos) {
   ud <- prep$ud
   cand <- prep$candidates
   pri <- prep$priorisation$ugf
-  ids <- vapply(reponses, function(r) r$ug_id, character(1))
-  ordre <- order(.p4_plan_cle_tri(ids, prep$priorisation))
-  out <- lapply(reponses[ordre], function(r) {
-    ug <- r$ug_id
-    i <- match(ug, ud$ug_id)
-    ch <- prep$choix[prep$choix$ug_id == ug & prep$choix$option == r$option, , drop = FALSE]
-    ca <- cand[cand$ugf == ug, , drop = FALSE]
-    principal <- ca[ca$origine %in% c("decision", "signal"), , drop = FALSE]
-    regle <- if (nrow(principal)) as.character(principal$regle[1L]) else NA_character_
-    p <- pri[match(ug, pri$ugf), , drop = FALSE]
-    list(
-      id = paste0("p4_", ug), ug_id = ug,
-      ugf_nom = as.character(ud$label[i]),
-      option = r$option, tableau = r$tableau, libelle = r$libelle,
-      annee = r$annee, justification = r$justification, arbitrage = r$arbitrage,
-      conflit_profils = r$conflit_profils, statut = "proposee",
-      origine = origine, profil = prep$profil, modifiee = FALSE,
-      libelle_origine = NA_character_, annee_origine = NA_character_,
-      regle = regle,
-      regles_candidates = as.character(unique(ca$regle)),
-      garde = .p4_chr(ch$garde),
-      arbitrage_axes = as.character(unlist(strsplit(
-        stats::na.omit(ch$arbitrage_axes), ",", fixed = TRUE))),
-      p4 = list(
-        rendement_net = .p4_num(ud$P4[i]), ecart = .p4_num(ud$p4_ecart[i]),
-        decision = .p4_chr(ud$p4_decision[i]),
-        alea_dominant = .p4_chr(ud$p4_alea_dominant[i]),
-        ndp = .p4_num(ud$p4_ndp[i]),
-        signal_seulement = isTRUE(ud$p4_signal_seulement[i]),
-        p4_net_apres = .p4_num(ch$p4_net_apres),
-        rang = if (nrow(p) && !is.na(p$rang)) as.integer(p$rang) else NA_integer_,
-        manque_a_gagner_eur_an = if (nrow(p)) .p4_num(p$manque_a_gagner_eur_an) else NA_real_),
-      version_parametres = prep$regles$version_parametres,
-      version_regles = prep$regles$version_regles,
-      regles_provisoires = isTRUE(prep$regles$provisoire))
-  })
-  unname(out)
+  i <- match(ug, ud$ug_id)
+  ca <- cand[cand$ugf == ug, , drop = FALSE]
+  p <- pri[match(ug, pri$ugf), , drop = FALSE]
+  list(ug_id = ug, ugf_nom = as.character(ud$label[i]), liste = li, position = pos,
+       alea_concentrante = .p4_plan_alea_concentrante(ug, prep$priorisation),
+       regles_candidates = as.character(unique(ca$regle)),
+       version_parametres = prep$regles$version_parametres,
+       version_regles = prep$regles$version_regles,
+       regles_provisoires = isTRUE(prep$regles$provisoire),
+       p4 = list(
+         rendement_net = .p4_num(ud$P4[i]), ecart = .p4_num(ud$p4_ecart[i]),
+         decision = .p4_chr(ud$p4_decision[i]),
+         alea_dominant = .p4_chr(ud$p4_alea_dominant[i]),
+         ndp = .p4_num(ud$p4_ndp[i]),
+         signal_seulement = isTRUE(ud$p4_signal_seulement[i]),
+         p4_net_apres = NA_real_,
+         rang = if (nrow(p) && !is.na(p$rang)) as.integer(p$rang) else NA_integer_,
+         manque_a_gagner_eur_an = if (nrow(p)) .p4_num(p$manque_a_gagner_eur_an) else NA_real_))
 }
 
-#' The core's degraded plan: best-ranked choice per UGF, no drafting
+#' Actions of the UGF that have a choice, from the answers (LLM or degraded)
 #'
-#' The best-ranked choice is the retainable, non-dominated option with the
-#' highest `p4_net_apres` (the core's own numbers); a "signal only" UGF gets its
-#' acquisition. Titles are the translated option names, justification and
-#' trade-off stay empty: nothing is written that the core did not compute.
+#' An answer with `option = ""` (degraded plan) leaves the choice to the user: the
+#' action carries the core's options and no retained option.
+#' @noRd
+.p4_plan_actions_choix <- function(reponses, prep, origine) {
+  ids <- vapply(reponses, function(r) r$ug_id, character(1))
+  lp <- .p4_plan_liste(ids, prep$priorisation, prep$ud$ug_id)
+  out <- lapply(seq_along(reponses), function(k) {
+    r <- reponses[[k]]
+    ug <- r$ug_id
+    b <- .p4_plan_action_base(prep, ug, lp$liste[k], lp$position[k])
+    ca <- prep$candidates[prep$candidates$ugf == ug, , drop = FALSE]
+    principal <- ca[ca$origine %in% c("decision", "signal"), , drop = FALSE]
+    ch <- prep$choix[prep$choix$ug_id == ug & prep$choix$option == r$option, , drop = FALSE]
+    b$p4$p4_net_apres <- if (nrow(ch)) .p4_num(ch$p4_net_apres) else NA_real_
+    c(list(id = paste0("p4_", ug), option = r$option, tableau = r$tableau,
+           libelle = r$libelle, annee = r$annee, justification = r$justification,
+           arbitrage = r$arbitrage, conflit_profils = r$conflit_profils,
+           statut = "proposee", origine = origine, profil = prep$profil,
+           modifiee = FALSE, libelle_origine = NA_character_, annee_origine = NA_character_,
+           action_id = "",
+           regle = if (nrow(principal)) as.character(principal$regle[1L]) else NA_character_,
+           garde = .p4_chr(ch$garde),
+           arbitrage_axes = as.character(unlist(strsplit(
+             stats::na.omit(ch$arbitrage_axes), ",", fixed = TRUE))),
+           options = .p4_plan_options_ug(prep, ug)), b)
+  })
+  out
+}
+
+#' One `proposee` action per retained candidate of the core, for each UGF
+#' that has no option (no drafting by the LLM)
+#'
+#' Rule, table, title and P4 values are the candidate's own. A cut stays out of a
+#' vocation that does not harvest, as everywhere else.
+#' @noRd
+.p4_plan_actions_coeur <- function(prep) {
+  sans <- setdiff(prep$ud$ug_id, prep$choix$ug_id)
+  out <- list()
+  for (ug in sans) {
+    ca <- prep$candidates[prep$candidates$ugf == ug, , drop = FALSE]
+    ca <- ca[!duplicated(ca$action_id), , drop = FALSE]
+    voc <- as.character(prep$ud$vocation[match(ug, prep$ud$ug_id)])
+    if (nrow(ca)) ca <- ca[!(ca$tableau == "coupes" & !voc %in% prep$vocations_recolte), , drop = FALSE]
+    for (k in seq_len(nrow(ca))) {
+      b <- .p4_plan_action_base(prep, ug, "sans_option", k)
+      b$liste <- "sans_option"
+      b$p4$rendement_net <- .p4_num(ca$p4_rendement_net[k])
+      b$p4$ecart <- .p4_num(ca$p4_ecart[k])
+      b$p4$decision <- .p4_chr(ca$p4_decision[k])
+      b$p4$ndp <- .p4_num(ca$p4_ndp[k])
+      b$p4$signal_seulement <- isTRUE(ca$p4_signal_seulement[k])
+      out[[length(out) + 1L]] <- c(list(
+        id = paste0("p4_", ug, "_", ca$action_id[k]), option = "", tableau = as.character(ca$tableau[k]),
+        libelle = as.character(ca$libelle[k]), annee = as.character(prep$annee_base),
+        justification = "", arbitrage = "", conflit_profils = character(0),
+        statut = "proposee", origine = "coeur", profil = prep$profil, modifiee = FALSE,
+        libelle_origine = NA_character_, annee_origine = NA_character_,
+        action_id = as.character(ca$action_id[k]), regle = as.character(ca$regle[k]),
+        garde = NA_character_, arbitrage_axes = character(0), options = list()), b)
+    }
+  }
+  out
+}
+
+#' Build the plan actions, in the blocks of the core's lists
+#'
+#' Blocks: main ranking (core rank), concentrating UGF, acquisitions, the UGF in
+#' none of those lists, then the core's own candidates for UGF without option.
+#' Inside a block, the core's order; nothing is merged across blocks.
+#' @noRd
+.p4_plan_actions <- function(reponses, prep, origine) {
+  out <- c(.p4_plan_actions_choix(reponses, prep, origine), .p4_plan_actions_coeur(prep))
+  bloc <- match(vapply(out, function(a) a$liste, ""), c("principal", "concentrante", "acquisition",
+                                                         "autre", "sans_option"))
+  pos <- vapply(out, function(a) as.numeric(a$position), 0)
+  out <- unname(out[order(bloc, pos)])
+  lapply(out, function(a) { a$position <- NULL; a })
+}
+
+#' The core's degraded plan: no option retained, the user picks
+#'
+#' For each UGF that has options, an answer with `option = ""`: nothing is chosen
+#' for the user (no ranking of the options by the app), no title, no
+#' justification.
 #' @return A list of answers, as [p4_plan_valider_reponse()] returns them.
 #' @noRd
 .p4_plan_repli_reponses <- function(prep) {
-  i18n <- get_i18n(prep$language)
   corr <- prep$correspondance
   lapply(unique(prep$choix$ug_id), function(ug) {
-    ch <- prep$choix[prep$choix$ug_id == ug, , drop = FALSE]
-    if (!any(ch$acquisition)) {
-      libres <- ch[!ch$dominee %in% TRUE, , drop = FALSE]
-      if (!nrow(libres)) libres <- ch
-      ch <- libres[order(-libres$p4_net_apres, libres$option != "conserver"), , drop = FALSE]
-    }
-    ch <- ch[1L, , drop = FALSE]
     list(ugf = corr$ugf_contexte[match(ug, corr$ugf)], ug_id = ug,
-         option = ch$option, tableau = ch$tableau,
-         libelle = i18n$t(paste0("p4_opt_", ch$option)),
+         option = "", tableau = "", libelle = "",
          annee = as.character(prep$annee_base),
          justification = "", arbitrage = "", conflit_profils = character(0))
-  })
-}
-
-#' UGF of the context that have no choice: kept visible, with their rules
-#' @noRd
-.p4_plan_sans_option <- function(prep) {
-  ug <- setdiff(prep$ud$ug_id, prep$choix$ug_id)
-  lapply(ug, function(u) {
-    i <- match(u, prep$ud$ug_id)
-    ca <- prep$candidates[prep$candidates$ugf == u, , drop = FALSE]
-    list(ug_id = u, ugf_nom = as.character(prep$ud$label[i]),
-         actions_candidates = as.character(ca$action_id))
   })
 }
 
@@ -612,8 +704,7 @@ p4_plan_valider_reponse <- function(reponse, prep) {
     profil = prep$profil, langue = prep$language, origine = origine,
     horizon_annees = prep$horizon_annees, annee_base = prep$annee_base,
     regles = prep$regles, rejets = rejets, erreur = erreur,
-    actions = .p4_plan_actions(reponses, prep, origine),
-    sans_option = .p4_plan_sans_option(prep)))
+    actions = .p4_plan_actions(reponses, prep, origine)))
 }
 
 #' Final plan from the LLM's raw answer, or from the failure
@@ -705,7 +796,18 @@ p4_plan_lancer <- function(prep) {
     a$modifiee <- isTRUE(a$modifiee)
     a$regles_provisoires <- isTRUE(a$regles_provisoires)
     for (k in c("libelle_origine", "annee_origine", "regle", "garde", "annee")) a[[k]] <- .p4_chr(a[[k]])
-    for (k in c("libelle", "justification", "arbitrage", "ugf_nom")) a[[k]] <- .p4_txt(a[[k]])
+    for (k in c("libelle", "justification", "arbitrage", "ugf_nom", "option", "tableau",
+                "liste", "action_id")) a[[k]] <- .p4_txt(a[[k]])
+    a$alea_concentrante <- .p4_chr(a$alea_concentrante)
+    a$options <- lapply(lst(a$options), function(o) {
+      ef <- unlist(o$effets)
+      list(option = .p4_txt(o$option), tableau = .p4_txt(o$tableau), recolte = isTRUE(o$recolte),
+           p4_net_apres = .p4_num(o$p4_net_apres), delta_p4 = .p4_num(o$delta_p4),
+           dominee = isTRUE(o$dominee), dominee_par = .p4_chr(o$dominee_par),
+           garde = .p4_chr(o$garde), arbitrage_axes = chr(o$arbitrage_axes),
+           effets = if (is.null(ef)) list() else stats::setNames(as.list(as.character(ef)), names(ef)),
+           libelle_coeur = .p4_txt(o$libelle_coeur))
+    })
     a$version_parametres <- .p4_num(a$version_parametres)
     a$version_regles <- .p4_num(a$version_regles)
     a$p4 <- list(
@@ -716,10 +818,6 @@ p4_plan_lancer <- function(prep) {
       rang = if (is.null(a$p4$rang) || is.na(a$p4$rang)) NA_integer_ else as.integer(a$p4$rang),
       manque_a_gagner_eur_an = .p4_num(a$p4$manque_a_gagner_eur_an))
     a
-  })
-  plan$sans_option <- lapply(lst(plan$sans_option), function(s) {
-    s$actions_candidates <- chr(s$actions_candidates)
-    s
   })
   plan
 }
@@ -751,9 +849,21 @@ p4_plan_lancer <- function(prep) {
     }
     ids <- c(ids, a$id)
     if (!dans(a$statut, .P4_PLAN_STATUTS)) invalide("status")
-    if (!dans(a$origine, .P4_PLAN_ORIGINES)) invalide("action origin")
-    if (!dans(a$tableau, .P4_PLAN_TABLEAUX)) invalide("table")
-    if (!dans(a$option, .P4_PLAN_OPTIONS)) invalide("option")
+    if (!dans(a$origine, .P4_PLAN_ORIGINES_ACTION)) invalide("action origin")
+    if (!dans(a$liste, .P4_PLAN_LISTES)) invalide("list")
+    # Une option vide : plan degrade que l'utilisateur n'a pas encore tranche
+    # (jamais validee), ou action du coeur sans option.
+    sans_option <- is.character(a$option) && length(a$option) == 1L && !is.na(a$option) && !nzchar(a$option)
+    if (sans_option) {
+      ok <- (identical(a$origine, "repli") && !identical(a$statut, "validee")) || identical(a$origine, "coeur")
+      if (!ok) invalide("option")
+      if (identical(a$origine, "repli")) {
+        if (!identical(a$tableau, "")) invalide("table")
+      } else if (!dans(a$tableau, .P4_PLAN_TABLEAUX)) invalide("table")
+    } else {
+      if (!dans(a$option, .P4_PLAN_OPTIONS)) invalide("option")
+      if (!dans(a$tableau, .P4_PLAN_TABLEAUX)) invalide("table")
+    }
   }
   if (anyDuplicated(ids)) invalide("duplicated action id")
   plan
@@ -889,11 +999,51 @@ p4_plan_sauver <- function(project_id, plan) {
   i
 }
 
+#' An action of the degraded plan cannot be validated before an option is chosen
+#' @noRd
+.p4_plan_exiger_option <- function(a) {
+  if (identical(a$origine, "repli") && !nzchar(a$option)) {
+    cli::cli_abort("Choose an option before validating this action.",
+                   class = "nemetonshiny_plan_p4_option_manquante")
+  }
+  invisible(a)
+}
+
+#' Choose, among the core's options, the one of a degraded-plan action
+#'
+#' The `option` and the `tableau` come from the core's data stored in the action;
+#' the action goes back to `proposee` (a choice is never a validation).
+#' @param plan A plan.
+#' @param id Action id.
+#' @param option Option key, among the action's `options`.
+#' @return The updated plan; classed error `nemetonshiny_plan_p4_option_inconnue`.
+#' @noRd
+p4_plan_choisir <- function(plan, id, option) {
+  i <- .p4_plan_index(plan, id)
+  a <- plan$actions[[i]]
+  k <- if (identical(a$origine, "repli") && is.character(option) && length(option) == 1L) {
+    match(option, vapply(a$options, function(o) o$option, ""))
+  } else NA_integer_
+  if (is.na(k)) {
+    cli::cli_abort("Unknown option for this action.", class = "nemetonshiny_plan_p4_option_inconnue")
+  }
+  o <- a$options[[k]]
+  a$option <- o$option
+  a$tableau <- o$tableau
+  a$garde <- o$garde
+  a$arbitrage_axes <- o$arbitrage_axes
+  a$p4$p4_net_apres <- o$p4_net_apres
+  a$statut <- "proposee"
+  plan$actions[[i]] <- a
+  plan
+}
+
 #' Accept an action
 #' @return The updated plan.
 #' @noRd
 p4_plan_accepter <- function(plan, id) {
   i <- .p4_plan_index(plan, id)
+  .p4_plan_exiger_option(plan$actions[[i]])
   plan$actions[[i]]$statut <- "validee"
   plan
 }
@@ -920,6 +1070,7 @@ p4_plan_rejeter <- function(plan, id) {
 #' @noRd
 p4_plan_modifier <- function(plan, id, libelle, annee) {
   i <- .p4_plan_index(plan, id)
+  .p4_plan_exiger_option(plan$actions[[i]])
   if (!.p4_texte_ok(libelle, .P4_LIBELLE_MAX)) {
     cli::cli_abort("Invalid title.", class = "nemetonshiny_plan_p4_libelle_invalide")
   }

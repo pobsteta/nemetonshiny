@@ -11,6 +11,15 @@
   nemetonshiny:::p4_plan_preparer(projet, res, profil, langue)
 }
 
+.avec_projet <- function(code) {
+  withr::with_tempdir({
+    testthat::local_mocked_bindings(
+      get_app_options = function() list(project_dir = getwd()), .package = "nemetonshiny")
+    pid <- suppressMessages(nemetonshiny:::create_project(name = "Plan P4", parcels = NULL)$id)
+    code(pid)
+  })
+}
+
 # Reponse conforme : une action par UGF qui a un choix, option de `choisir`.
 .reponse_json <- function(prep, choisir = function(ch) ch$option[1L], modif = identity) {
   corr <- prep$correspondance
@@ -71,8 +80,7 @@ test_that("foret de reference : les etages du coeur arrivent intacts dans le con
   # UGF 4 et 5 : aucune coupe ne vient de P4 ; UGF 2 et 4 : aucune option a arbitrer.
   expect_false(any(prep$choix$tableau[prep$choix$ug_id %in% c("ug4", "ug5")] == "coupes"))
   expect_true(all(prep$candidates$garde[prep$candidates$ugf == "ug4" & prep$candidates$recolte] == "vocation"))
-  expect_setequal(vapply(nemetonshiny:::.p4_plan_sans_option(prep), function(s) s$ug_id, ""),
-                  c("ug2", "ug4"))
+  expect_setequal(setdiff(prep$ud$ug_id, prep$choix$ug_id), c("ug2", "ug4"))
 })
 
 test_that("foret de reference : UGF 1 a 5, chacune telle que le coeur la calcule", {
@@ -129,7 +137,7 @@ test_that("reponse conforme : plan d'origine llm, ordre du coeur, tracabilite co
   plan <- .plan_lance(prep, as.character(.reponse_json(prep)))
   expect_identical(plan$origine, "llm")
   expect_identical(plan$rejets, list())
-  expect_identical(vapply(plan$actions, function(a) a$ug_id, ""), c("ug3", "ug1", "ug5"))
+  expect_identical(vapply(plan$actions, function(a) a$ug_id, ""), c("ug3", "ug1", "ug5", "ug2"))
   expect_true(all(vapply(plan$actions, function(a) a$statut == "proposee", NA)))
   a3 <- plan$actions[[1]]
   expect_identical(c(a3$regle, a3$profil, a3$origine), c("D3a", "industrie_bois", "llm"))
@@ -144,22 +152,146 @@ test_that("reponse conforme : plan d'origine llm, ordre du coeur, tracabilite co
 
 # ---- Repli : API absente ou en erreur ------------------------------------
 
-test_that("erreur d'API : plan degrade du coeur, option la mieux classee, sans redaction", {
+test_that("erreur d'API : plan degrade du coeur, aucun choix fait, options du coeur portees", {
   prep <- .plan_prep()
   plan <- .plan_lance(prep, simpleError("429"))
   expect_identical(c(plan$origine, plan$erreur), c("repli", "api"))
-  expect_identical(vapply(plan$actions, function(a) a$option, ""),
-                   c("intervenir", "intervenir", "convertir"))
-  expect_true(all(vapply(plan$actions, function(a) a$justification == "" && a$origine == "repli", NA)))
-  # Les titres sont les noms traduits des options, rien d'invente.
-  expect_identical(plan$actions[[1]]$libelle, nemetonshiny:::get_i18n("fr")$t("p4_opt_intervenir"))
+  ch <- Filter(function(a) a$origine == "repli", plan$actions)
+  expect_length(ch, 3L)
+  # Pour chaque UGF qui a des options : aucune option retenue, ni titre, ni justification.
+  for (a in ch) {
+    expect_identical(c(a$option, a$tableau, a$libelle, a$justification, a$statut),
+                     c("", "", "", "", "proposee"))
+    expect_identical(a$origine, "repli")
+  }
+  # Les options du coeur sont portees, avec p4_net_apres, effets, dominee ou non.
+  a3 <- ch[[which(vapply(ch, function(a) a$ug_id, "") == "ug3")]]
+  expect_setequal(vapply(a3$options, function(o) o$option, ""), c("conserver", "intervenir"))
+  o <- a3$options[[which(vapply(a3$options, function(o) o$option, "") == "intervenir")]]
+  expect_equal(o$p4_net_apres, 0.01953232, tolerance = 1e-6)
+  expect_identical(c(o$tableau, o$recolte, o$dominee), c("coupes", TRUE, FALSE))
+  expect_identical(o$effets[["P"]], "+")
+  expect_true(a3$options[[which(vapply(a3$options, function(o) o$option, "") == "conserver")]]$dominee)
+})
+
+test_that("repli : l'utilisateur choisit, l'option et le tableau viennent du coeur, pas de validation sans choix", {
+  prep <- .plan_prep()
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, erreur = "x")
+  id <- "p4_ug3"
+  expect_error(nemetonshiny:::p4_plan_accepter(plan, id), class = "nemetonshiny_plan_p4_option_manquante")
+  expect_error(nemetonshiny:::p4_plan_modifier(plan, id, "Titre", as.character(plan$annee_base + 1L)),
+               class = "nemetonshiny_plan_p4_option_manquante")
+  # Rejeter reste possible sans choix.
+  expect_identical(nemetonshiny:::p4_plan_rejeter(plan, id)$actions[[1]]$statut, "abandonnee")
+  expect_error(nemetonshiny:::p4_plan_choisir(plan, id, "raser"), class = "nemetonshiny_plan_p4_option_inconnue")
+  # Une action du coeur n'a pas d'option a choisir.
+  expect_error(nemetonshiny:::p4_plan_choisir(plan, "p4_ug2_coupe_accroissement", "intervenir"),
+               class = "nemetonshiny_plan_p4_option_inconnue")
+  p <- nemetonshiny:::p4_plan_choisir(plan, id, "intervenir")
+  a <- p$actions[[which(vapply(p$actions, function(x) x$id, "") == id)]]
+  expect_identical(c(a$option, a$tableau, a$statut), c("intervenir", "coupes", "proposee"))
+  expect_equal(a$p4$p4_net_apres, 0.01953232, tolerance = 1e-6)
+  # Le choix ne valide rien ; accepter est maintenant permis.
+  p <- nemetonshiny:::p4_plan_accepter(p, id)
+  expect_identical(p$actions[[which(vapply(p$actions, function(x) x$id, "") == id)]]$statut, "validee")
+  # Aller-retour du plan choisi et valide.
+  .avec_projet(function(pid) {
+    expect_true(nemetonshiny:::p4_plan_sauver(pid, p))
+    expect_identical(nemetonshiny:::p4_plan_charger(pid), p)
+  })
+  # Un fichier qui valide une action sans option est invalide.
+  faux <- plan; faux$actions[[1]]$statut <- "validee"
+  expect_error(nemetonshiny:::.p4_plan_lire(faux), class = "nemetonshiny_plan_p4_invalide")
+  # Option vide hors repli (plan LLM) : invalide.
+  llm <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+  llm$actions[[1]]$option <- ""
+  expect_error(nemetonshiny:::.p4_plan_lire(llm), class = "nemetonshiny_plan_p4_invalide")
+})
+
+test_that("trois listes du coeur, separees, chacune dans l'ordre du coeur ; liste dans le plan", {
+  prep <- .plan_prep()
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+  liste <- vapply(plan$actions, function(a) a$liste, "")
+  ug <- vapply(plan$actions, function(a) a$ug_id, "")
+  # Forêt de reference : principal = UGF 3 (rang 1), concentrante = UGF 1, acquisition = aucune.
+  expect_identical(ug[liste == "principal"], prep$priorisation$principale$ugf[order(prep$priorisation$principale$rang)])
+  expect_identical(ug[liste == "concentrante"], "ug1")
+  expect_identical(ug[liste == "acquisition"], character(0))
+  expect_identical(ug[liste == "autre"], "ug5")
+  expect_identical(ug[liste == "sans_option"], "ug2")
+  # Blocs dans l'ordre : principal, concentrante, acquisition, autre, sans_option.
+  expect_identical(liste, c("principal", "concentrante", "autre", "sans_option"))
+  expect_identical(plan$actions[[1]]$p4$rang, 1L)
+  expect_identical(plan$actions[[2]]$alea_concentrante, "tempete")
+  # En signal seulement : les acquisitions suivent l'ordre du coeur.
+  pa <- .plan_prep(ndp = 2L)
+  planA <- nemetonshiny:::p4_plan_finaliser(pa, as.character(.reponse_json(pa)))
+  ugA <- vapply(planA$actions, function(a) a$ug_id, "")
+  acq <- pa$priorisation$acquisitions
+  expect_identical(ugA[vapply(planA$actions, function(a) a$liste, "") == "acquisition"],
+                   acq$ugf[order(acq$rang)])
+  # Le panneau montre un bloc par liste, avec son titre.
+  i18n <- nemetonshiny:::get_i18n("fr")
+  h <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), c(G = "generalist")))
+  for (l in c("principal", "concentrante", "autre", "sans_option")) {
+    expect_match(h, i18n$t(paste0("p4p_liste_", l)), fixed = TRUE)
+  }
+  expect_false(grepl(i18n$t("p4p_liste_acquisition"), h, fixed = TRUE))
+  # Liste inconnue a la lecture : invalide.
+  plan$actions[[1]]$liste <- "melange"
+  expect_error(nemetonshiny:::.p4_plan_lire(plan), class = "nemetonshiny_plan_p4_invalide")
+})
+
+test_that("UGF sans option : une action `coeur` par candidate, a valider, sans LLM", {
+  prep <- .plan_prep()
+  for (plan in list(nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep))),
+                    nemetonshiny:::p4_plan_finaliser(prep, erreur = "x"))) {
+    co <- Filter(function(a) a$origine == "coeur", plan$actions)
+    # UGF 2 : la candidate d'accroissement du coeur ; UGF 4 : le coeur n'en rend aucune.
+    expect_identical(vapply(co, function(a) a$ug_id, ""), "ug2")
+    a <- co[[1]]
+    cand <- prep$candidates[prep$candidates$ugf == "ug2", ]
+    expect_identical(c(a$regle, a$tableau, a$action_id, a$statut, a$option, a$justification),
+                     c("D2", "coupes", "coupe_accroissement", "proposee", "", ""))
+    expect_identical(a$libelle, cand$libelle)
+    expect_equal(a$p4$rendement_net, cand$p4_rendement_net)
+    expect_identical(a$liste, "sans_option")
+    # Elle se valide comme les autres.
+    p <- nemetonshiny:::p4_plan_accepter(plan, a$id)
+    expect_identical(p$actions[[which(vapply(p$actions, function(x) x$id, "") == a$id)]]$statut, "validee")
+    # Aucune coupe pour UGF 4 (protection), ni action du coeur.
+    expect_false(any(vapply(plan$actions, function(x) x$ug_id == "ug4", NA)))
+  }
+  # Le LLM ne la recoit pas a arbitrer et n'a pas a y repondre.
+  expect_false(grepl("ugf_2", paste(vapply(prep$contexte[[2]]$options, function(o) o$id, ""), collapse = "")))
+  expect_length(prep$contexte[[2]]$options, 0L)
+  # Plusieurs candidates sans option : une action par candidate.
+  prep2 <- prep
+  extra <- prep$candidates[prep$candidates$ugf == "ug2", ][1, ]
+  extra$action_id <- "autre_candidate"
+  extra$regle <- "D2b"
+  prep2$candidates <- rbind(prep$candidates, extra)
+  plan2 <- nemetonshiny:::p4_plan_finaliser(prep2, erreur = "x")
+  co2 <- Filter(function(a) a$origine == "coeur", plan2$actions)
+  expect_identical(vapply(co2, function(a) a$action_id, ""), c("coupe_accroissement", "autre_candidate"))
+  expect_identical(length(unique(vapply(co2, function(a) a$id, ""))), 2L)
+  # Une coupe du coeur hors vocation production ou mixte n'entre pas au plan.
+  prep3 <- prep
+  prep3$ud$vocation[prep3$ud$ug_id == "ug2"] <- "protection"
+  expect_length(Filter(function(a) a$origine == "coeur", nemetonshiny:::p4_plan_finaliser(prep3, erreur = "x")$actions), 0L)
+  # Aller-retour.
+  .avec_projet(function(pid) {
+    plan <- nemetonshiny:::p4_plan_finaliser(prep2, erreur = "x")
+    expect_true(nemetonshiny:::p4_plan_sauver(pid, plan))
+    expect_identical(nemetonshiny:::p4_plan_charger(pid), plan)
+  })
 })
 
 test_that("sans reponse (cle absente) : meme plan degrade", {
   prep <- .plan_prep()
   plan <- nemetonshiny:::p4_plan_finaliser(prep, erreur = "cle_absente")
   expect_identical(c(plan$origine, plan$erreur), c("repli", "api"))
-  expect_length(plan$actions, 3L)
+  expect_length(plan$actions, 4L)
 })
 
 # ---- Rejet des sorties non conformes ---------------------------------------
@@ -184,7 +316,7 @@ test_that("sortie non conforme : rejetee, remplacee par le repli, motif visible"
     expect_identical(plan$origine, "repli", info = code)
     expect_identical(plan$erreur, "reponse_rejetee", info = code)
     expect_true(code %in% .rejets_codes(plan), info = code)
-    expect_length(plan$actions, 3L)
+    expect_length(plan$actions, 4L)
   }
 })
 
@@ -234,7 +366,9 @@ test_that("signal seulement : le choix est l'acquisition, rien d'autre", {
   mauvais <- .reponse_json(prep, modif = function(a) { for (i in seq_along(a)) a[[i]]$option <- "intervenir"; a })
   plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(mauvais))
   expect_true("signal_hors_acquisition" %in% .rejets_codes(plan))
-  expect_true(all(vapply(plan$actions, function(a) a$option == "acquisition" && a$tableau != "coupes", NA)))
+  # Plan degrade : rien de retenu, la seule option portee est l'acquisition (jamais une coupe).
+  expect_true(all(vapply(plan$actions, function(a) a$option == "" && a$origine == "repli" &&
+    all(vapply(a$options, function(o) o$option == "acquisition" && o$tableau != "coupes", NA)), NA)))
   # Le LLM propose l'acquisition : accepte.
   ok <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
   expect_identical(ok$origine, "llm")
@@ -366,7 +500,7 @@ test_that("p4_plan_lancer ne rejette jamais : une erreur de finalisation donne l
     p4_plan_valider_reponse = function(...) stop("bug interne"), .package = "nemetonshiny")
   plan <- .plan_lance(prep, as.character(.reponse_json(prep)))
   expect_identical(c(plan$origine, plan$erreur), c("repli", "erreur"))
-  expect_length(plan$actions, 3L)
+  expect_length(plan$actions, 4L)
   # Le motif est visible dans le panneau.
   i18n <- nemetonshiny:::get_i18n("fr")
   h <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), c(G = "generalist")))
@@ -379,14 +513,6 @@ test_that("p4_plan_lancer ne rejette jamais : une erreur de finalisation donne l
 
 # ---- Persistance --------------------------------------------------------------
 
-.avec_projet <- function(code) {
-  withr::with_tempdir({
-    testthat::local_mocked_bindings(
-      get_app_options = function() list(project_dir = getwd()), .package = "nemetonshiny")
-    pid <- suppressMessages(nemetonshiny:::create_project(name = "Plan P4", parcels = NULL)$id)
-    code(pid)
-  })
-}
 
 test_that("plan : aller-retour a l'identique, format versionne", {
   skip_if_not_installed("sf")
@@ -660,7 +786,7 @@ test_that("module : sans cle d'API, le bouton ecrit le plan degrade du coeur", {
       })
     plan <- nemetonshiny:::p4_plan_charger(pid)
     expect_identical(c(plan$origine, plan$erreur, plan$profil), c("repli", "api", "naturaliste"))
-    expect_length(plan$actions, 3L)
+    expect_length(plan$actions, 4L)
   })
 })
 
@@ -843,7 +969,7 @@ test_that("module : tache en erreur -> plan degrade du coeur, origine repli, mot
           if (!is.null(nemetonshiny:::p4_plan_charger(pid))) break })
         plan <- nemetonshiny:::p4_plan_charger(pid)
         expect_identical(c(plan$origine, plan$erreur), c("repli", "erreur"))
-        expect_length(plan$actions, 3L)
+        expect_length(plan$actions, 4L)
       })
   })
 })
@@ -872,4 +998,42 @@ test_that("aucun litteral /an ni ' : ' dans l'interface du plan", {
   # Le montant annuel passe par i18n.
   i18n_en <- nemetonshiny:::get_i18n("en")
   expect_identical(sprintf(i18n_en$t("p4p_par_an"), "100"), "100/yr")
+})
+
+test_that("module : plan degrade, accepter refuse sans option, choisir puis accepter", {
+  skip_if_not_installed("sf")
+  .avec_projet(function(pid) {
+    testthat::local_mocked_bindings(get_llm_api_key_var = function(provider) NULL,
+                                    .package = "nemetonshiny")
+    toasts <- .capter_toasts()
+    projet <- .p4_projet_ref()
+    prep <- .plan_prep(projet = projet)
+    nemetonshiny:::p4_plan_sauver(pid, nemetonshiny:::p4_plan_finaliser(prep, erreur = "x"))
+    shiny::testServer(nemetonshiny:::mod_p4_plan_server,
+      args = list(app_state = .etat_app(projet, pid),
+                  family_scores = shiny::reactive(projet$indicators_sf)), {
+        session$setInputs(accepter = list(id = "p4_ug3"))
+        a <- function(id) Filter(function(x) x$id == id, nemetonshiny:::p4_plan_charger(pid)$actions)[[1]]
+        expect_identical(c(a("p4_ug3")$statut, a("p4_ug3")$option), c("proposee", ""))
+        expect_true(nemetonshiny:::get_i18n("fr")$t("p4p_err_option") %in% toasts$msgs)
+        session$setInputs(choisir = list(id = "p4_ug3", option = "intervenir"))
+        expect_identical(c(a("p4_ug3")$option, a("p4_ug3")$tableau), c("intervenir", "coupes"))
+        session$setInputs(accepter = list(id = "p4_ug3"))
+        expect_identical(a("p4_ug3")$statut, "validee")
+      })
+  })
+})
+
+test_that("panneau : plan degrade, options du coeur proposees, accepter et modifier desactives", {
+  prep <- .plan_prep()
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, erreur = "x")
+  i18n <- nemetonshiny:::get_i18n("fr")
+  h <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), c(G = "generalist")))
+  expect_match(h, i18n$t("p4p_choisir_msg"), fixed = TRUE)
+  expect_match(h, i18n$t("p4p_dominee"), fixed = TRUE)
+  expect_match(h, "t-choisir", fixed = TRUE)
+  # Trois actions a choisir : accepter et modifier desactives (2 x 3), rejeter non.
+  desactives <- regmatches(h, gregexpr("<button[^>]*disabled[^>]*>[^<]*", h))[[1]]
+  expect_equal(sum(grepl(paste0(">", i18n$t("p4p_accepter"), "$"), desactives)), 3L)
+  expect_equal(sum(grepl(paste0(">", i18n$t("p4p_rejeter"), "$"), desactives)), 0L)
 })
