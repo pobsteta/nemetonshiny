@@ -30,6 +30,10 @@ P4_PLAN_SCHEMA_VERSION <- 1L
 #' @noRd
 .P4_PLAN_ORIGINES <- c("llm", "repli")
 
+#' Options an action can carry (the core's options, plus the acquisition)
+#' @noRd
+.P4_PLAN_OPTIONS <- c("conserver", "intervenir", "convertir", "acquisition")
+
 #' Pseudo-option of a "signal only" UGF: the core's acquisition action
 #' @noRd
 .P4_OPTION_ACQUISITION <- "acquisition"
@@ -188,7 +192,7 @@ p4_plan_preparer <- function(project, res, profil = "generalist", language = "fr
 
   coeur <- .p4_silencieux({
     cand <- nemeton::p4_actions_candidates(ud, pareto, res$ruine, regles, params,
-                                           id_field = "ug_id")
+                                           id_field = "ug_id", garde_profil = garde)
     opt <- nemeton::p4_options(ud, regles, res$ruine, axes = axes, parametres = params,
                                id_field = "ug_id", garde_profil = garde)
     pri <- nemeton::p4_prioriser(ud, pareto, res$ruine, params, id_field = "ug_id")
@@ -220,14 +224,16 @@ p4_plan_preparer <- function(project, res, profil = "generalist", language = "fr
 #' Add to the core's context what the LLM needs to pick coherently
 #'
 #' For each option, its `tableau` and whether it harvests (closed lists of the
-#' core, no free text); for a "signal only" UGF, the single `acquisition`
-#' choice. The numbers and identifiers of the core are left untouched.
+#' core, no free text); for a UGF whose choice is the acquisition, that choice
+#' (read from `choix`, the very table the validator uses). The numbers and identifiers of the core are left untouched.
 #' @noRd
 .p4_plan_enrichir_contexte <- function(ctx, corr, choix) {
   ids <- corr$ugf[match(vapply(ctx, function(x) x$ugf, character(1)), corr$ugf_contexte)]
   for (i in seq_along(ctx)) {
     ch <- choix[choix$ug_id == ids[i], , drop = FALSE]
-    if (isTRUE(ctx[[i]]$p4$signal_seulement)) {
+    # La branche suit ce que le LLM peut CHOISIR (le meme `choix` que le
+    # validateur), pas le drapeau `signal_seulement` du coeur.
+    if (any(ch$acquisition)) {
       ctx[[i]]$options <- lapply(seq_len(nrow(ch)), function(k) {
         list(id = ch$option[k], tableau = ch$tableau[k], recolte = ch$recolte[k])
       })
@@ -302,7 +308,9 @@ p4_plan_prompts <- function(prep) {
     c(build_system_prompt(lang_param, expert = prep$profil),
       if (fr) "Tu r\u00e9diges un plan d'actions \u00e0 partir d'un diagnostic P4 d\u00e9j\u00e0 calcul\u00e9. R\u00e8gles :" else
         "You draft an action plan from an already computed P4 diagnosis. Rules:",
-      paste0("- ", regles), poids),
+      paste0("- ", regles), poids,
+      if (fr) sprintf("Ne nomme jamais ton propre profil (\u00ab %s \u00bb) dans conflit_profils.", prep$profil) else
+        sprintf("Never name your own profile (\"%s\") in conflit_profils.", prep$profil)),
     collapse = "\n")
   contexte <- prep$contexte
   attributes(contexte) <- NULL
@@ -330,11 +338,28 @@ p4_plan_prompts <- function(prep) {
   if (!is.character(texte) || length(texte) != 1L || is.na(texte) || !nzchar(trimws(texte))) {
     return(NULL)
   }
-  txt <- sub("(?s).*?```(?:json)?\\s*", "", texte, perl = TRUE)
-  txt <- sub("(?s)```.*$", "", txt, perl = TRUE)
-  m <- regmatches(txt, regexpr("\\{[\\s\\S]*\\}", txt, perl = TRUE))
-  if (length(m) && nzchar(m)) txt <- m
-  tryCatch(jsonlite::fromJSON(txt, simplifyVector = FALSE), error = function(e) NULL)
+  essai <- function(x) tryCatch(jsonlite::fromJSON(x, simplifyVector = FALSE), error = function(e) NULL)
+  # 1. Un bloc ```json (ou ```) : le premier qui se lit.
+  blocs <- regmatches(texte, gregexpr("(?s)```(?:json)?[ \\t]*\\r?\\n?(.*?)```", texte, perl = TRUE))[[1L]]
+  for (b in blocs) {
+    r <- essai(sub("```$", "", sub("^```(?:json)?[ \\t]*\\r?\\n?", "", b, perl = TRUE)))
+    if (is.list(r) && !is.null(names(r))) return(r)
+  }
+  # 2. Sinon le premier objet `{...}` qui se lit : on essaie chaque accolade
+  #    ouvrante avec chaque accolade fermante, de la plus longue a la plus courte.
+  ch <- strsplit(texte, "", fixed = TRUE)[[1L]]
+  ouv <- which(ch == "{")
+  fer <- which(ch == "}")
+  n <- 0L
+  for (o in ouv) {
+    for (f in rev(fer[fer > o])) {
+      n <- n + 1L
+      if (n > 400L) return(NULL)
+      r <- essai(paste(ch[o:f], collapse = ""))
+      if (is.list(r) && !is.null(names(r))) return(r)
+    }
+  }
+  NULL
 }
 
 #' Is `x` a non-empty single string within a length bound?
@@ -371,8 +396,8 @@ p4_plan_prompts <- function(prep) {
 #' UGF (`ugf_<n>` of the context), once; an option PROVIDED for that UGF (a
 #' "signal only" UGF accepts only `acquisition`); a `tableau` in the core's
 #' vocabulary and coherent with the core's invariant (harvest if and only if
-#' `coupes`); no cut outside the vocations of the rules; every UGF that has a
-#' choice answered; `annee` in range; `conflit_profils` among known profiles.
+#' `coupes`); the `tableau` equal to the core's for the chosen option; no cut outside the vocations of the rules; every UGF that has a
+#' choice answered; `annee` in range; `conflit_profils` among known profiles other than the current one (deduplicated).
 #'
 #' @param reponse Raw text of the LLM.
 #' @param prep Output of [p4_plan_preparer()].
@@ -395,7 +420,6 @@ p4_plan_valider_reponse <- function(reponse, prep) {
   ids_ctx <- corr$ugf_contexte
   ug_de <- function(ugf) corr$ugf[match(ugf, ids_ctx)]
   voc_ug <- stats::setNames(as.character(prep$ud$vocation), prep$ud$ug_id)
-  signal <- stats::setNames(as.logical(prep$ud$p4_signal_seulement), prep$ud$ug_id)
   profils <- .p4_plan_profils_connus()
 
   vus <- character(0)
@@ -416,7 +440,7 @@ p4_plan_valider_reponse <- function(reponse, prep) {
       rej("statut_invalide", ugf); next
     }
     if (!is.character(a$option) || length(a$option) != 1L || !a$option %in% ch$option) {
-      rej(if (isTRUE(signal[[ug]]) && nrow(ch)) "signal_hors_acquisition" else "option_inventee", ugf)
+      rej(if (any(ch$acquisition)) "signal_hors_acquisition" else "option_inventee", ugf)
       next
     }
     k <- match(a$option, ch$option)
@@ -430,6 +454,8 @@ p4_plan_valider_reponse <- function(reponse, prep) {
     if (identical(a$tableau, "coupes") && !voc_ug[[ug]] %in% prep$vocations_recolte) {
       rej("coupe_hors_vocation", ugf); next
     }
+    # Le tableau est celui du coeur pour l'option retenue, pas un choix du LLM.
+    if (!identical(a$tableau, ch$tableau[k])) { rej("tableau_modifie", ugf); next }
     if (!.p4_texte_ok(a$libelle, .P4_LIBELLE_MAX) || !.p4_texte_ok(a$justification, .P4_TEXTE_MAX) ||
         !.p4_texte_ok(a$arbitrage, .P4_TEXTE_MAX)) {
       rej("texte_invalide", ugf); next
@@ -437,14 +463,16 @@ p4_plan_valider_reponse <- function(reponse, prep) {
     annee <- .p4_annee_normaliser(a$annee, prep$annee_base, prep$horizon_annees)
     if (is.na(annee)) { rej("annee_invalide", ugf); next }
     cp <- a$conflit_profils
-    if (!is.list(cp) || !all(vapply(cp, function(z) is.character(z) && length(z) == 1L && z %in% profils, logical(1)))) {
+    # Profils connus, jamais le profil courant (il ne diverge pas de lui-meme).
+    if (!is.list(cp) || !all(vapply(cp, function(z) is.character(z) && length(z) == 1L &&
+                                      z %in% setdiff(profils, prep$profil), logical(1)))) {
       rej("conflit_profils_invalide", ugf); next
     }
     actions[[length(actions) + 1L]] <- list(
       ugf = ugf, ug_id = ug, option = a$option, tableau = a$tableau,
       libelle = trimws(a$libelle), annee = annee,
       justification = trimws(a$justification), arbitrage = trimws(a$arbitrage),
-      conflit_profils = as.character(unlist(cp)))
+      conflit_profils = unique(as.character(unlist(cp))))
   }
   # Toute UGF qui a un choix doit etre repondue.
   attendues <- corr$ugf_contexte[corr$ugf %in% prep$choix$ug_id]
@@ -593,13 +621,15 @@ p4_plan_valider_reponse <- function(reponse, prep) {
 #' @param prep Output of [p4_plan_preparer()].
 #' @param reponse Raw text of the LLM, or `NULL` when the call failed.
 #' @param erreur `NULL`, or the failure of the call (a string or a condition):
-#'   the plan is then the degraded one, with `erreur = "api"`.
+#'   the plan is then the degraded one, with `erreur = motif`.
+#' @param motif Reason recorded in `plan$erreur` for a failure: `"api"` (no key
+#'   or the call failed) or `"erreur"` (an internal error while finalising).
 #' @return A plan (`origine` `llm` when the answer conformed, else `repli`,
 #'   with the rejection reasons in `rejets`).
 #' @noRd
-p4_plan_finaliser <- function(prep, reponse = NULL, erreur = NULL) {
+p4_plan_finaliser <- function(prep, reponse = NULL, erreur = NULL, motif = "api") {
   if (!is.null(erreur) || is.null(reponse)) {
-    return(.p4_plan_assembler(prep, .p4_plan_repli_reponses(prep), "repli", erreur = "api"))
+    return(.p4_plan_assembler(prep, .p4_plan_repli_reponses(prep), "repli", erreur = motif))
   }
   v <- p4_plan_valider_reponse(reponse, prep)
   if (!v$ok) {
@@ -609,24 +639,50 @@ p4_plan_finaliser <- function(prep, reponse = NULL, erreur = NULL) {
   .p4_plan_assembler(prep, v$actions, "llm")
 }
 
+#' Finalise without ever raising: an internal error gives the degraded plan
+#'
+#' Last resort: `NULL` when even the degraded plan cannot be built (the caller
+#' then reports the failure; nothing is written).
+#' @noRd
+.p4_plan_finaliser_sur <- function(prep, reponse = NULL, erreur = NULL) {
+  tryCatch(
+    p4_plan_finaliser(prep, reponse = reponse, erreur = erreur),
+    error = function(e) p4_plan_repli_erreur(prep, e))
+}
+
+#' Degraded plan after an internal error (`erreur = "erreur"`), or `NULL`
+#' @noRd
+p4_plan_repli_erreur <- function(prep, e = NULL) {
+  tryCatch(p4_plan_finaliser(prep, erreur = e %||% "erreur", motif = "erreur"),
+           error = function(e2) NULL)
+}
+
 #' Draft the plan: LLM call off the Shiny loop, validation, fallback
 #'
 #' @param prep Output of [p4_plan_preparer()].
-#' @return A promise resolving to a plan; it never rejects (an API failure
-#'   gives the degraded plan).
+#' @return A promise resolving to a plan, or to `NULL` when even the degraded
+#'   plan failed. It never rejects: an API failure or an internal error gives
+#'   the degraded plan.
 #' @noRd
 p4_plan_lancer <- function(prep) {
   appel <- tryCatch(llm_chat_async(prep$system, prep$prompt), error = function(e) e)
   if (inherits(appel, "error")) {
-    return(promises::promise_resolve(p4_plan_finaliser(prep, erreur = appel)))
+    return(promises::promise_resolve(.p4_plan_finaliser_sur(prep, erreur = appel)))
   }
   promises::then(appel,
-    onFulfilled = function(txt) p4_plan_finaliser(prep, reponse = txt),
-    onRejected = function(e) p4_plan_finaliser(prep, erreur = e))
+    onFulfilled = function(txt) .p4_plan_finaliser_sur(prep, reponse = txt),
+    onRejected = function(e) .p4_plan_finaliser_sur(prep, erreur = e))
 }
 
 
 # ---- Plan : format, lecture, ecriture ---------------------------------
+
+#' A free text field: `NULL` and `NA` become `""`
+#' @noRd
+.p4_txt <- function(x) {
+  if (is.null(x) || !length(x) || is.na(x[[1L]])) return("")
+  as.character(x[[1L]])
+}
 
 #' Put a plan in its canonical types (JSON round trip stable)
 #' @noRd
@@ -649,6 +705,7 @@ p4_plan_lancer <- function(prep) {
     a$modifiee <- isTRUE(a$modifiee)
     a$regles_provisoires <- isTRUE(a$regles_provisoires)
     for (k in c("libelle_origine", "annee_origine", "regle", "garde", "annee")) a[[k]] <- .p4_chr(a[[k]])
+    for (k in c("libelle", "justification", "arbitrage", "ugf_nom")) a[[k]] <- .p4_txt(a[[k]])
     a$version_parametres <- .p4_num(a$version_parametres)
     a$version_regles <- .p4_num(a$version_regles)
     a$p4 <- list(
@@ -675,6 +732,33 @@ p4_plan_lancer <- function(prep) {
 #' @noRd
 .p4_plan_migrations <- function() list()
 
+#' Strict check of a plan at the current version
+#'
+#' Closed lists for `origine`, `statut`, `tableau` and `option`; a mandatory
+#' non-empty `id`, unique. Anything else is an invalid file, never a plan the
+#' interface would show with an unknown word.
+#' @noRd
+.p4_plan_verifier <- function(plan) {
+  invalide <- function(quoi) {
+    cli::cli_abort("Invalid P4 plan: {quoi}.", class = "nemetonshiny_plan_p4_invalide")
+  }
+  dans <- function(x, liste) is.character(x) && length(x) == 1L && !is.na(x) && x %in% liste
+  if (!dans(plan$origine, .P4_PLAN_ORIGINES)) invalide("origin")
+  ids <- character(0)
+  for (a in plan$actions) {
+    if (!is.list(a) || !is.character(a$id) || length(a$id) != 1L || is.na(a$id) || !nzchar(a$id)) {
+      invalide("action without id")
+    }
+    ids <- c(ids, a$id)
+    if (!dans(a$statut, .P4_PLAN_STATUTS)) invalide("status")
+    if (!dans(a$origine, .P4_PLAN_ORIGINES)) invalide("action origin")
+    if (!dans(a$tableau, .P4_PLAN_TABLEAUX)) invalide("table")
+    if (!dans(a$option, .P4_PLAN_OPTIONS)) invalide("option")
+  }
+  if (anyDuplicated(ids)) invalide("duplicated action id")
+  plan
+}
+
 #' Read and migrate a P4 plan list (strict)
 #'
 #' @param plan The parsed JSON.
@@ -700,7 +784,7 @@ p4_plan_lancer <- function(prep) {
     plan <- f(plan)
     v <- as.numeric(plan$version)
   }
-  .p4_plan_normaliser(plan)
+  .p4_plan_verifier(.p4_plan_normaliser(plan))
 }
 
 #' Path of a project's P4 plan file
@@ -725,15 +809,52 @@ p4_plan_charger <- function(project_id) {
   brut <- tryCatch(jsonlite::read_json(path, simplifyVector = FALSE), error = function(e) NULL)
   plan <- tryCatch(if (!is.null(brut)) .p4_plan_lire(brut), error = function(e) e)
   if (is.null(plan) || inherits(plan, "error")) {
+    # Mis de cote par renommage : le fichier n'est plus a la place que la
+    # prochaine sauvegarde ecrit.
     copie <- file.path(dirname(path), sprintf("plan_p4.illisible-%s.json",
                                               format(Sys.time(), "%Y%m%d_%H%M%S")))
-    file.copy(path, copie)
+    k <- 1L
+    base <- copie
+    while (file.exists(copie)) {
+      copie <- sub("\\.json$", sprintf("-%d.json", k), base)
+      k <- k + 1L
+    }
+    if (!isTRUE(file.rename(path, copie))) {
+      file.copy(path, copie)
+      suppressWarnings(file.remove(path))
+    }
     cls <- if (inherits(plan, "nemetonshiny_plan_p4_futur")) "nemetonshiny_plan_p4_futur" else
       "nemetonshiny_plan_p4_invalide"
-    cli::cli_warn("P4 plan unreadable, copy kept: {.file {copie}}", class = cls)
+    cli::cli_warn("P4 plan unreadable, set aside as {.file {copie}}", class = cls)
     return(NULL)
   }
   plan
+}
+
+#' Does a plan hold work of the user (a validated or modified action)?
+#' @noRd
+p4_plan_a_validations <- function(plan) {
+  !is.null(plan) && any(vapply(plan$actions, function(a) {
+    identical(a$statut, "validee") || isTRUE(a$modifiee)
+  }, NA))
+}
+
+#' Keep a copy of the saved plan before it is replaced
+#'
+#' @return The path of the copy `data/plan_p4.<timestamp>.json`, or `NULL` when
+#'   there is nothing to keep.
+#' @noRd
+p4_plan_archiver <- function(project_id) {
+  path <- p4_plan_chemin(project_id)
+  if (is.null(path) || !file.exists(path)) return(NULL)
+  copie <- file.path(dirname(path), sprintf("plan_p4.%s.json", format(Sys.time(), "%Y%m%d_%H%M%S")))
+  k <- 1L
+  base <- copie
+  while (file.exists(copie)) {
+    copie <- sub("\\.json$", sprintf("-%d.json", k), base)
+    k <- k + 1L
+  }
+  if (isTRUE(file.copy(path, copie))) copie else NULL
 }
 
 #' Save a project's P4 plan atomically

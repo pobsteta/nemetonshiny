@@ -38,13 +38,14 @@
 }
 
 # Lance le plan avec un LLM simule et rend le plan resolu.
-.plan_lance <- function(prep, reponse) {
+.plan_lance <- function(prep, reponse, attendre_null = FALSE) {
   withr::local_options(nemetonshiny.llm_inline = TRUE)
   testthat::local_mocked_bindings(create_llm_chat = .chat_factice(reponse),
                                   .env = parent.frame())
   out <- NULL
-  promises::then(nemetonshiny:::p4_plan_lancer(prep), function(p) out <<- p)
-  for (i in 1:40) { later::run_now(0.05); if (!is.null(out)) break }
+  fini <- FALSE
+  promises::then(nemetonshiny:::p4_plan_lancer(prep), function(p) { out <<- p; fini <<- TRUE })
+  for (i in 1:40) { later::run_now(0.05); if (fini || (!attendre_null && !is.null(out))) break }
   out
 }
 
@@ -72,6 +73,30 @@ test_that("foret de reference : les etages du coeur arrivent intacts dans le con
   expect_true(all(prep$candidates$garde[prep$candidates$ugf == "ug4" & prep$candidates$recolte] == "vocation"))
   expect_setequal(vapply(nemetonshiny:::.p4_plan_sans_option(prep), function(s) s$ug_id, ""),
                   c("ug2", "ug4"))
+})
+
+test_that("foret de reference : UGF 1 a 5, chacune telle que le coeur la calcule", {
+  prep <- .plan_prep()
+  ctx <- prep$contexte
+  ids <- function(i) vapply(ctx[[i]]$options, function(o) o$id, "")
+  # UGF 1 : une action de reduction d'exposition parmi ses candidates (regle C1).
+  expect_true("reduction_exposition_diversification" %in%
+                prep$candidates$action_id[prep$candidates$ugf == "ug1"])
+  expect_true(any(prep$candidates$regle[prep$candidates$ugf == "ug1"] == "C1"))
+  # UGF 2 : equilibre, priorite nulle, et la candidate de coupe d'accroissement du coeur.
+  expect_identical(ctx[[2]]$p4$decision, "equilibre")
+  expect_equal(ctx[[2]]$priorite$manque_a_gagner_eur_an, 0)
+  expect_true(is.na(ctx[[2]]$priorite$rang))
+  expect_true("coupe_accroissement" %in% prep$candidates$action_id[prep$candidates$ugf == "ug2"])
+  # UGF 3 : trois options calculees (la convertir est dominee), deux retenables.
+  o3 <- prep$options[prep$options$ugf == "ug3", ]
+  expect_setequal(o3$option, c("conserver", "intervenir", "convertir"))
+  expect_identical(o3$statut[o3$option == "convertir"], "dominee")
+  expect_setequal(ids(3), c("conserver", "intervenir"))
+  # UGF 4 et 5 : equilibre.
+  expect_identical(vapply(ctx[4:5], function(x) x$p4$decision, ""), c("equilibre", "equilibre"))
+  expect_length(ctx[[4]]$options, 0L)
+  expect_setequal(ids(5), c("conserver", "convertir"))
 })
 
 test_that("le contexte envoye au LLM ne porte que des identifiants ugf_<n>, aucun nom", {
@@ -246,6 +271,112 @@ test_that("seuil d'alerte d'un profil : passe au coeur par garde_profil", {
   expect_identical(g(data.frame(p4_net_apres = c(0.01, 0.03, NA))), c(FALSE, TRUE, TRUE))
 })
 
+test_that("tableau : celui du coeur pour l'option retenue, pas un choix du LLM", {
+  prep <- .plan_prep()
+  # UGF 1 `conserver` : tableau `aucun` ; ni recolte ni coupes dans les deux cas, donc
+  # l'invariant recolte <=> coupes ne l'attrape pas : seul `tableau_modifie` le fait.
+  r <- .reponse_json(prep, modif = function(a) { a[[1]]$tableau <- "travaux"; a })
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(r))
+  expect_true("tableau_modifie" %in% .rejets_codes(plan))
+  expect_false("tableau_incoherent" %in% .rejets_codes(plan))
+  expect_identical(plan$origine, "repli")
+  # Le motif est traduit et visible.
+  i18n <- nemetonshiny:::get_i18n("fr")
+  h <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), c(G = "generalist")))
+  expect_match(h, i18n$t("p4r_tableau_modifie"), fixed = TRUE)
+})
+
+test_that("ndp_min_decision = 4 avec NDP 3 : le contexte et le validateur disent la meme chose", {
+  projet <- .p4_projet_ref(ndp = 3L)
+  projet$metadata$p4_regles_actions <- list(ndp_min_decision = 4L)
+  prep <- .plan_prep(projet = projet)
+  # Le coeur ne marque pas ces UGF « signal seulement », mais leur seul choix est l'acquisition.
+  expect_false(any(vapply(prep$contexte, function(x) isTRUE(x$p4$signal_seulement), NA)))
+  expect_setequal(prep$choix$option, "acquisition")
+  ids <- vapply(prep$contexte, function(x) paste(vapply(x$options, function(o) o$id, ""), collapse = ","), "")
+  expect_true(all(ids == "acquisition"))
+  # Le validateur accepte l'acquisition et refuse toute autre option.
+  ok <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+  expect_identical(ok$origine, "llm")
+  mauvais <- .reponse_json(prep, modif = function(a) { a[[1]]$option <- "intervenir"; a })
+  expect_true("signal_hors_acquisition" %in%
+                .rejets_codes(nemetonshiny:::p4_plan_finaliser(prep, as.character(mauvais))))
+})
+
+test_that("garde_profil du profil : transmis aussi aux candidates du coeur", {
+  vu <- list()
+  orig_cand <- nemeton::p4_actions_candidates
+  orig_opt <- nemeton::p4_options
+  testthat::local_mocked_bindings(
+    p4_plan_garde_profil = function(profil) function(x) rep(TRUE, nrow(x)),
+    .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    p4_actions_candidates = function(...) { vu$cand <<- list(...)$garde_profil; orig_cand(...) },
+    p4_options = function(...) { vu$opt <<- list(...)$garde_profil; orig_opt(...) },
+    .package = "nemeton")
+  .plan_prep()
+  expect_true(is.function(vu$cand))
+  expect_true(is.function(vu$opt))
+})
+
+test_that("conflit_profils : profil courant refuse, doublons retires, libelles affiches", {
+  prep <- .plan_prep("naturaliste")
+  conflit <- function(l) .reponse_json(prep, modif = function(a) { a[[1]]$conflit_profils <- as.list(l); a })
+  # Le profil courant ne peut pas etre « en conflit » avec lui-meme.
+  p <- nemetonshiny:::p4_plan_finaliser(prep, as.character(conflit("naturaliste")))
+  expect_true("conflit_profils_invalide" %in% .rejets_codes(p))
+  # Doublons retires.
+  p <- nemetonshiny:::p4_plan_finaliser(prep, as.character(conflit(c("industrie_bois", "industrie_bois"))))
+  expect_identical(p$origine, "llm")
+  a <- p$actions[[which(vapply(p$actions, function(x) x$ug_id, "") == "ug1")]]
+  expect_identical(a$conflit_profils, "industrie_bois")
+  # Le panneau montre le libelle du profil, pas sa cle.
+  h <- as.character(nemetonshiny:::p4_plan_panel(p, nemetonshiny:::get_i18n("fr"), shiny::NS("t"),
+                                                 c(`Industrie du bois` = "industrie_bois")))
+  i18n <- nemetonshiny:::get_i18n("fr")
+  expect_match(h, paste0(i18n$t("p4p_conflit"), "[^<]*</strong>[^<]*Industrie du bois"))
+  expect_false(grepl("autrement[^<]*</strong>[^<]*industrie_bois", h))
+  # Le prompt de l'utilisateur reste identique d'un profil a l'autre : la consigne est dans le systeme.
+  expect_match(prep$system, "naturaliste", fixed = TRUE)
+})
+
+test_that("extraction du JSON : bloc json d'abord, sinon premier objet qui se lit", {
+  ex <- nemetonshiny:::.p4_plan_extraire_json
+  # Bloc ```json apres de la prose pleine d'accolades.
+  t1 <- paste("Voici {mon} plan, avec des accolades {pas du json} dans la prose.",
+              "```json", '{"actions": []}', "```", "Fin {x}.", sep = "\n")
+  expect_identical(ex(t1), list(actions = list()))
+  # Sans bloc : le premier objet qui se parse, pas du premier `{` au dernier `}`.
+  t2 <- 'Note {a} puis la reponse {"actions": [{"ugf": "ugf_1"}]} et un reste {b}.'
+  expect_identical(ex(t2)$actions[[1]]$ugf, "ugf_1")
+  # Un bloc qui ne se lit pas laisse la place au suivant.
+  t3 <- paste("```json", "{pas du json", "```", "```", '{"actions": []}', "```", sep = "\n")
+  expect_identical(ex(t3), list(actions = list()))
+  expect_null(ex("rien {a} ici"))
+  expect_null(ex(NA_character_))
+  # Bout en bout : la prose avec accolades ne casse pas la validation.
+  prep <- .plan_prep()
+  rep <- paste0("Mon analyse {provisoire} :\n```json\n", .reponse_json(prep), "\n```\nCordialement {IA}")
+  expect_identical(nemetonshiny:::p4_plan_finaliser(prep, rep)$origine, "llm")
+})
+
+test_that("p4_plan_lancer ne rejette jamais : une erreur de finalisation donne le repli, motif erreur", {
+  prep <- .plan_prep()
+  testthat::local_mocked_bindings(
+    p4_plan_valider_reponse = function(...) stop("bug interne"), .package = "nemetonshiny")
+  plan <- .plan_lance(prep, as.character(.reponse_json(prep)))
+  expect_identical(c(plan$origine, plan$erreur), c("repli", "erreur"))
+  expect_length(plan$actions, 3L)
+  # Le motif est visible dans le panneau.
+  i18n <- nemetonshiny:::get_i18n("fr")
+  h <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), c(G = "generalist")))
+  expect_match(h, i18n$t("p4p_repli_erreur"), fixed = TRUE)
+  # Dernier recours : meme le repli echoue -> la promesse se resout (NULL), sans rejet.
+  testthat::local_mocked_bindings(
+    p4_plan_finaliser = function(...) stop("tout casse"), .package = "nemetonshiny")
+  expect_null(.plan_lance(prep, as.character(.reponse_json(prep)), attendre_null = TRUE))
+})
+
 # ---- Persistance --------------------------------------------------------------
 
 .avec_projet <- function(code) {
@@ -293,6 +424,98 @@ test_that("plan : version future ou illisible mise de cote, jamais ecrasee", {
   })
   expect_error(nemetonshiny:::.p4_plan_lire(list(version = 2.5)), class = "nemetonshiny_plan_p4_invalide")
   expect_error(nemetonshiny:::.p4_plan_lire(list()), class = "nemetonshiny_plan_p4_invalide")
+})
+
+test_that("plan : lecture stricte, fichier invalide mis de cote (renomme), jamais ecrase", {
+  skip_if_not_installed("sf")
+  prep <- .plan_prep()
+  plan0 <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+  # Chaque liste fermee et l'identifiant sont exiges, a la lecture.
+  casse <- list(
+    statut = function(p) { p$actions[[1]]$statut <- "bidule"; p },
+    origine_action = function(p) { p$actions[[1]]$origine <- "ia"; p },
+    origine_plan = function(p) { p$origine <- "autre"; p },
+    tableau = function(p) { p$actions[[1]]$tableau <- "ailleurs"; p },
+    option = function(p) { p$actions[[1]]$option <- "raser"; p },
+    id_absent = function(p) { p$actions[[1]]$id <- NULL; p },
+    id_vide = function(p) { p$actions[[1]]$id <- ""; p },
+    id_double = function(p) { p$actions[[2]]$id <- p$actions[[1]]$id; p })
+  for (nom in names(casse)) {
+    expect_error(nemetonshiny:::.p4_plan_lire(casse[[nom]](plan0)),
+                 class = "nemetonshiny_plan_p4_invalide", info = nom)
+  }
+  expect_identical(nemetonshiny:::.p4_plan_lire(plan0), plan0)
+  # Un fichier invalide est renomme : la place est libre, rien n'est ecrase, un avertissement le dit.
+  .avec_projet(function(pid) {
+    f <- nemetonshiny:::p4_plan_chemin(pid)
+    for (nom in c("statut", "tableau", "option", "id_vide")) {
+      nemetonshiny:::p4_plan_sauver(pid, plan0)
+      brut <- jsonlite::read_json(f)
+      brut$actions[[1]] <- jsonlite::parse_json(
+        jsonlite::toJSON(casse[[nom]](list(actions = list(plan0$actions[[1]])))$actions[[1]],
+                         auto_unbox = TRUE, null = "null", na = "null"))
+      jsonlite::write_json(brut, f, auto_unbox = TRUE, null = "null")
+      avant <- paste(readLines(f, warn = FALSE), collapse = "\n")
+      expect_warning(res <- nemetonshiny:::p4_plan_charger(pid),
+                     class = "nemetonshiny_plan_p4_invalide", info = nom)
+      expect_null(res)
+      expect_false(file.exists(f), info = nom)
+      mis <- list.files(dirname(f), "^plan_p4\\.illisible-", full.names = TRUE)
+      lus <- vapply(mis, function(m) paste(readLines(m, warn = FALSE), collapse = "\n"), "")
+      expect_true(avant %in% lus, info = nom)
+    }
+    # Plusieurs mises de cote dans la meme seconde ne s'ecrasent pas.
+    expect_length(list.files(dirname(f), "^plan_p4\\.illisible-"), 4L)
+  })
+})
+
+test_that("plan : textes null deviennent vides, label NA aussi, aller-retour a l'identique", {
+  skip_if_not_installed("sf")
+  projet <- .p4_projet_ref()
+  projet$indicators_sf$label[3] <- NA_character_
+  projet$ugs$label[3] <- NA_character_
+  prep <- .plan_prep(projet = projet)
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, erreur = "x")
+  a3 <- plan$actions[[which(vapply(plan$actions, function(a) a$ug_id, "") == "ug3")]]
+  expect_identical(a3$ugf_nom, "")
+  .avec_projet(function(pid) {
+    expect_true(nemetonshiny:::p4_plan_sauver(pid, plan))
+    expect_identical(nemetonshiny:::p4_plan_charger(pid), plan)
+    # Des champs texte `null` dans le fichier : lus comme des chaines vides.
+    f <- nemetonshiny:::p4_plan_chemin(pid)
+    txt <- paste(readLines(f, warn = FALSE), collapse = "\n")
+    txt <- gsub('"justification": ""', '"justification": null', txt, fixed = TRUE)
+    txt <- gsub('"arbitrage": ""', '"arbitrage": null', txt, fixed = TRUE)
+    txt <- gsub('"ugf_nom": ""', '"ugf_nom": null', txt, fixed = TRUE)
+    expect_true(grepl('"ugf_nom": null', txt, fixed = TRUE))
+    writeLines(txt, f)
+    lu <- nemetonshiny:::p4_plan_charger(pid)
+    expect_identical(lu, plan)
+  })
+  expect_identical(nemetonshiny:::.p4_txt(NULL), "")
+  expect_identical(nemetonshiny:::.p4_txt(NA_character_), "")
+})
+
+test_that("copie datee du plan avant remplacement, seulement s'il porte du travail de l'utilisateur", {
+  skip_if_not_installed("sf")
+  prep <- .plan_prep()
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+  expect_false(nemetonshiny:::p4_plan_a_validations(plan))
+  expect_false(nemetonshiny:::p4_plan_a_validations(NULL))
+  expect_true(nemetonshiny:::p4_plan_a_validations(
+    nemetonshiny:::p4_plan_accepter(plan, plan$actions[[1]]$id)))
+  expect_false(nemetonshiny:::p4_plan_a_validations(
+    nemetonshiny:::p4_plan_rejeter(plan, plan$actions[[1]]$id)))
+  .avec_projet(function(pid) {
+    expect_null(nemetonshiny:::p4_plan_archiver(pid))             # rien a garder
+    nemetonshiny:::p4_plan_sauver(pid, plan)
+    c1 <- nemetonshiny:::p4_plan_archiver(pid)
+    c2 <- nemetonshiny:::p4_plan_archiver(pid)                    # meme seconde : autre nom
+    expect_true(all(file.exists(c(c1, c2))))
+    expect_false(identical(c1, c2))
+    expect_match(basename(c1), "^plan_p4\\.[0-9]{8}_[0-9]{6}")
+    expect_identical(readLines(c1, warn = FALSE), readLines(nemetonshiny:::p4_plan_chemin(pid), warn = FALSE))
+  })
 })
 
 test_that("plan : la chaine de migration s'applique dans l'ordre", {
@@ -391,13 +614,22 @@ test_that("cles i18n du plan P4 : FR et EN presentes, cles nouvelles de 30 carac
     expect_true(all(nzchar(unlist(nemetonshiny:::TRANSLATIONS[[k]][c("fr", "en")]))), info = k)
     expect_lte(nchar(k), 30L)
   }
-  # Tous les motifs de rejet que le service peut produire sont traduits.
+  # Liste explicite des motifs de rejet : elle doit etre celle des cles `p4r_*`.
+  motifs <- c("reponse_illisible", "action_illisible", "champ_manquant", "champ_en_trop",
+              "ugf_inconnue", "ugf_doublon", "ugf_manquante", "statut_invalide",
+              "option_inventee", "signal_hors_acquisition", "tableau_invalide",
+              "tableau_incoherent", "tableau_modifie", "coupe_hors_vocation",
+              "texte_invalide", "annee_invalide", "conflit_profils_invalide")
+  cles_motifs <- sub("^p4r_", "", grep("^p4r_", names(nemetonshiny:::TRANSLATIONS), value = TRUE))
+  expect_setequal(cles_motifs, motifs)
+  # Tout motif que le service ecrit en dur est dans la liste.
   skip_sans_sources(chemin_source("R", "service_p4_plan.R"))
-  src <- paste(readLines(chemin_source("R", "service_p4_plan.R"), warn = FALSE), collapse = "\n")
-  codes <- unique(regmatches(src, gregexpr('rej\\("[a-z_]+"', src))[[1]])
-  codes <- sub('rej\\("', "", sub('"$', "", codes))
+  lignes <- readLines(chemin_source("R", "service_p4_plan.R"), warn = FALSE)
+  lignes <- sub("#.*$", "", lignes)
+  appels <- grep("\\brej\\(|code = \"", lignes, value = TRUE)
+  codes <- unique(gsub('"', "", unlist(regmatches(appels, gregexpr('"[a-z_]+"', appels)))))
   expect_gt(length(codes), 10L)
-  expect_true(all(paste0("p4r_", codes) %in% names(nemetonshiny:::TRANSLATIONS)))
+  expect_true(all(codes %in% motifs), info = paste(setdiff(codes, motifs), collapse = ", "))
 })
 
 test_that("le service du plan P4 ne contient aucun caractere non ASCII", {
@@ -461,4 +693,183 @@ test_that("module : avec cle, LLM simule, validation puis accepter / modifier / 
         expect_identical(nemetonshiny:::p4_plan_charger(pid)$actions[[2]]$statut, "abandonnee")
       })
   })
+})
+
+# ---- Module : erreurs, confirmation, tache en cours -----------------------------
+
+# Capte les toasts du module (cles i18n, pas de texte fige).
+.capter_toasts <- function(env = parent.frame()) {
+  vus <- new.env()
+  vus$msgs <- character(0)
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, ..., type = "message") {
+      vus$msgs <- c(vus$msgs, if (is.character(ui)) ui else "")
+      invisible("id")
+    },
+    .package = "shiny", .env = env)
+  vus
+}
+
+test_that("module : une erreur du coeur est attrapee, toast d'erreur, aucun plan ecrit, session intacte", {
+  skip_if_not_installed("sf")
+  .avec_projet(function(pid) {
+    testthat::local_mocked_bindings(get_llm_api_key_var = function(provider) NULL,
+                                    .package = "nemetonshiny")
+    toasts <- .capter_toasts()
+    projet <- .p4_projet_ref()
+    # Regles refusees par le validateur du coeur (plancher de 3).
+    projet$metadata$p4_regles_actions <- list(ndp_min_decision = 2L)
+    etat <- .etat_app(projet, pid)
+    shiny::testServer(nemetonshiny:::mod_p4_plan_server,
+      args = list(app_state = etat, family_scores = shiny::reactive(projet$indicators_sf)), {
+        expect_no_error(session$setInputs(profil = "generalist", generer = 1))
+        # La session vit encore : un second clic repasse par la meme erreur, sans fermer.
+        expect_no_error(session$setInputs(generer = 2))
+      })
+    expect_false(file.exists(nemetonshiny:::p4_plan_chemin(pid)))
+    expect_true(nemetonshiny:::get_i18n("fr")$t("p4p_err_preparation") %in% toasts$msgs)
+  })
+})
+
+test_that("module : plan avec actions validees, Generer demande confirmation et ne remplace rien", {
+  skip_if_not_installed("sf")
+  .avec_projet(function(pid) {
+    testthat::local_mocked_bindings(get_llm_api_key_var = function(provider) "CLE_P4_ABSENTE",
+                                    .package = "nemetonshiny")
+    withr::local_envvar(CLE_P4_ABSENTE = "")
+    projet <- .p4_projet_ref()
+    prep <- .plan_prep(projet = projet)
+    plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+    plan <- nemetonshiny:::p4_plan_accepter(plan, plan$actions[[1]]$id)
+    nemetonshiny:::p4_plan_sauver(pid, plan)
+    avant <- readLines(nemetonshiny:::p4_plan_chemin(pid), warn = FALSE)
+    modales <- 0L
+    testthat::local_mocked_bindings(
+      showModal = function(...) { modales <<- modales + 1L; invisible() },
+      .package = "shiny")
+    etat <- .etat_app(projet, pid)
+    dossier <- dirname(nemetonshiny:::p4_plan_chemin(pid))
+    shiny::testServer(nemetonshiny:::mod_p4_plan_server,
+      args = list(app_state = etat, family_scores = shiny::reactive(projet$indicators_sf)), {
+        session$setInputs(profil = "naturaliste", generer = 1)
+        # Modale posee, plan intact, aucune copie.
+        expect_identical(modales, 1L)
+        expect_identical(readLines(nemetonshiny:::p4_plan_chemin(pid), warn = FALSE), avant)
+        expect_length(list.files(dossier, "^plan_p4\\.[0-9]"), 0L)
+        # Confirmation : copie datee de l'ancien plan, puis nouveau plan (sans cle : repli).
+        session$setInputs(generer_confirme = 1)
+        copies <- list.files(dossier, "^plan_p4\\.[0-9]", full.names = TRUE)
+        expect_length(copies, 1L)
+        expect_identical(readLines(copies, warn = FALSE), avant)
+        nouveau <- nemetonshiny:::p4_plan_charger(pid)
+        expect_identical(c(nouveau$origine, nouveau$profil), c("repli", "naturaliste"))
+      })
+  })
+})
+
+test_that("module : plan sans travail de l'utilisateur, remplace sans modale ni copie", {
+  skip_if_not_installed("sf")
+  .avec_projet(function(pid) {
+    testthat::local_mocked_bindings(get_llm_api_key_var = function(provider) "CLE_P4_ABSENTE",
+                                    .package = "nemetonshiny")
+    withr::local_envvar(CLE_P4_ABSENTE = "")
+    projet <- .p4_projet_ref()
+    prep <- .plan_prep(projet = projet)
+    plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+    plan <- nemetonshiny:::p4_plan_rejeter(plan, plan$actions[[1]]$id)  # rejeter n'est pas valider
+    nemetonshiny:::p4_plan_sauver(pid, plan)
+    modales <- 0L
+    testthat::local_mocked_bindings(
+      showModal = function(...) { modales <<- modales + 1L; invisible() }, .package = "shiny")
+    shiny::testServer(nemetonshiny:::mod_p4_plan_server,
+      args = list(app_state = .etat_app(projet, pid),
+                  family_scores = shiny::reactive(projet$indicators_sf)), {
+        session$setInputs(profil = "generalist", generer = 1)
+      })
+    expect_identical(modales, 0L)
+    expect_length(list.files(dirname(nemetonshiny:::p4_plan_chemin(pid)), "^plan_p4\\.[0-9]"), 0L)
+    expect_identical(nemetonshiny:::p4_plan_charger(pid)$origine, "repli")
+  })
+})
+
+test_that("module : pendant la redaction, accepter, modifier et rejeter sont sans effet", {
+  skip_if_not_installed("sf")
+  .avec_projet(function(pid) {
+    testthat::local_mocked_bindings(get_llm_api_key_var = function(provider) NULL,
+                                    .package = "nemetonshiny")
+    # La tache ne se termine jamais : le statut reste « running ».
+    testthat::local_mocked_bindings(
+      p4_plan_lancer = function(prep) promises::promise(function(resolve, reject) NULL),
+      .package = "nemetonshiny")
+    modales <- 0L
+    testthat::local_mocked_bindings(
+      showModal = function(...) { modales <<- modales + 1L; invisible() }, .package = "shiny")
+    projet <- .p4_projet_ref()
+    prep <- .plan_prep(projet = projet)
+    plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+    nemetonshiny:::p4_plan_sauver(pid, plan)
+    avant <- readLines(nemetonshiny:::p4_plan_chemin(pid), warn = FALSE)
+    id <- plan$actions[[1]]$id
+    shiny::testServer(nemetonshiny:::mod_p4_plan_server,
+      args = list(app_state = .etat_app(projet, pid),
+                  family_scores = shiny::reactive(projet$indicators_sf)), {
+        session$setInputs(profil = "generalist", generer = 1)
+        session$flushReact()
+        expect_identical(task$status(), "running")
+        session$setInputs(accepter = list(id = id))
+        session$setInputs(rejeter = list(id = id))
+        session$setInputs(modifier = list(id = id))
+        session$setInputs(edit_libelle = "X", edit_annee = "2030", edit_ok = 1)
+        expect_identical(readLines(nemetonshiny:::p4_plan_chemin(pid), warn = FALSE), avant)
+        expect_identical(modales, 0L)
+      })
+  })
+})
+
+test_that("module : tache en erreur -> plan degrade du coeur, origine repli, motif erreur", {
+  skip_if_not_installed("sf")
+  .avec_projet(function(pid) {
+    testthat::local_mocked_bindings(get_llm_api_key_var = function(provider) NULL,
+                                    .package = "nemetonshiny")
+    testthat::local_mocked_bindings(
+      p4_plan_lancer = function(prep) promises::promise_reject("boum"), .package = "nemetonshiny")
+    projet <- .p4_projet_ref()
+    shiny::testServer(nemetonshiny:::mod_p4_plan_server,
+      args = list(app_state = .etat_app(projet, pid),
+                  family_scores = shiny::reactive(projet$indicators_sf)), {
+        session$setInputs(profil = "generalist", generer = 1)
+        # ExtendedTask signale l'erreur par un avertissement : attendu ici.
+        suppressWarnings(for (i in 1:60) { later::run_now(0.05); session$flushReact()
+          if (!is.null(nemetonshiny:::p4_plan_charger(pid))) break })
+        plan <- nemetonshiny:::p4_plan_charger(pid)
+        expect_identical(c(plan$origine, plan$erreur), c("repli", "erreur"))
+        expect_length(plan$actions, 3L)
+      })
+  })
+})
+
+test_that("panneau : gestes desactives pendant la redaction ; bouton Generer ambre seul", {
+  prep <- .plan_prep()
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))
+  i18n <- nemetonshiny:::get_i18n("fr")
+  ch <- c(Generaliste = "generalist")
+  libre <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), ch))
+  occupe <- as.character(nemetonshiny:::p4_plan_panel(plan, i18n, shiny::NS("t"), ch, occupe = TRUE))
+  expect_false(grepl("disabled", libre, fixed = TRUE))
+  # Trois boutons par action, tous desactives.
+  expect_equal(lengths(regmatches(occupe, gregexpr("<button[^>]*disabled", occupe))), 3L * length(plan$actions))
+  # Bouton Generer : btn-ia, sans variante « light » ni vert par defaut.
+  bouton <- regmatches(libre, regexpr("<button[^>]*generer[^>]*>", libre))
+  expect_match(bouton, "btn-ia", fixed = TRUE)
+  expect_false(grepl("btn-light|btn-primary", bouton))
+})
+
+test_that("aucun litteral /an ni ' : ' dans l'interface du plan", {
+  skip_sans_sources(chemin_source("R", "mod_p4_plan.R"))
+  l <- readLines(chemin_source("R", "mod_p4_plan.R"), warn = FALSE)
+  l <- l[!grepl("^\\s*#", l)]
+  expect_false(any(grepl('"/an"|" : "', l)))
+  # Le montant annuel passe par i18n.
+  i18n_en <- nemetonshiny:::get_i18n("en")
+  expect_identical(sprintf(i18n_en$t("p4p_par_an"), "100"), "100/yr")
 })

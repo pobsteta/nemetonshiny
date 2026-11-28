@@ -54,29 +54,90 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
 
     task <- shiny::ExtendedTask$new(function(prep) p4_plan_lancer(prep))
     bslib::bind_task_button(task, "generer")
+    en_cours <- function() identical(task$status(), "running")
+    pret <- function() bslib::update_task_button("generer", state = "ready", session = session)
 
-    shiny::observeEvent(input$generer, {
+    # Remplace le plan courant par un plan genere. Si le plan courant porte des
+    # actions validees ou modifiees, une copie datee en est gardee d'abord ; si
+    # la copie echoue, rien n'est ecrase.
+    sauver_generation <- function(plan) {
       i18n <- i18n_r()
-      if (deny_if_readonly(app_state, i18n)) return()
+      if (is.null(plan)) {
+        shiny::showNotification(i18n$t("p4p_err_generation"), type = "error", duration = 8)
+        return(invisible(FALSE))
+      }
+      pid <- app_state$project_id
+      if (p4_plan_a_validations(plan_rv()) && !is.null(pid)) {
+        chemin <- p4_plan_chemin(pid)
+        if (!is.null(chemin) && file.exists(chemin) && is.null(p4_plan_archiver(pid))) {
+          shiny::showNotification(i18n$t("p4p_err_sauvegarde"), type = "error", duration = 8)
+          return(invisible(FALSE))
+        }
+      }
+      sauver(plan)
+      invisible(TRUE)
+    }
+
+    lancer <- function() {
+      i18n <- i18n_r()
       project <- app_state$current_project
-      prep <- p4_plan_preparer(project, p4_res(), input$profil %||% "generalist",
-                               app_state$language %||% "fr")
+      prep <- tryCatch(
+        p4_plan_preparer(project, p4_res(), input$profil %||% "generalist",
+                         app_state$language %||% "fr"),
+        error = function(e) e)
+      if (inherits(prep, "error")) {
+        # Une erreur du coeur (regles ou parametres refuses) : on le dit,
+        # rien n'est ecrit, la session continue.
+        pret()
+        shiny::showNotification(i18n$t("p4p_err_preparation"), type = "error", duration = 10)
+        return(invisible())
+      }
       if (is.null(prep)) {
+        pret()
         shiny::showNotification(i18n$t("p4p_sans_p4"), type = "warning", duration = 6)
-        return()
+        return(invisible())
       }
       suivi$pid <- app_state$project_id
+      suivi$prep <- prep
       provider <- get_app_config("llm_provider", "anthropic")
       cle <- get_llm_api_key_var(provider)
       if (!is.null(cle) && nchar(Sys.getenv(cle)) == 0L) {
         # Pas de cle : pas d'appel, le plan degrade du coeur.
-        sauver(p4_plan_finaliser(prep, erreur = "cle_absente"))
-        return()
+        pret()
+        sauver_generation(.p4_plan_finaliser_sur(prep, erreur = "cle_absente"))
+        return(invisible())
       }
       suivi$notif <- shiny::showNotification(
         htmltools::div(shiny::icon("spinner", class = "fa-spin me-2"), i18n$t("p4p_lance")),
         type = "message", duration = NULL)
       task$invoke(prep)
+      invisible()
+    }
+
+    shiny::observeEvent(input$generer, {
+      i18n <- i18n_r()
+      if (deny_if_readonly(app_state, i18n) || en_cours()) { pret(); return() }
+      if (p4_plan_a_validations(plan_rv())) {
+        # Demander avant d'ecraser le travail de l'utilisateur ; le bouton
+        # repasse a "pret" : aucune tache ne part tant qu'il n'a pas dit oui.
+        pret()
+        shiny::showModal(shiny::modalDialog(
+          title = i18n$t("p4p_remplacer_titre"),
+          i18n$t("p4p_remplacer_texte"),
+          footer = htmltools::tagList(
+            shiny::modalButton(i18n$t("p4p_annuler")),
+            shiny::actionButton(ns("generer_confirme"), i18n$t("p4p_remplacer"),
+                                class = "btn-warning")),
+          easyClose = TRUE))
+        return()
+      }
+      lancer()
+    })
+    shiny::observeEvent(input$generer_confirme, {
+      shiny::removeModal()
+      i18n <- i18n_r()
+      if (deny_if_readonly(app_state, i18n) || en_cours()) return()
+      lancer()
     })
 
     shiny::observeEvent(task$status(), {
@@ -85,13 +146,21 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
       if (!is.null(suivi$notif)) shiny::removeNotification(suivi$notif)
       suivi$notif <- NULL
       if (!identical(shiny::isolate(app_state$project_id), suivi$pid)) return()
-      if (identical(st, "success")) sauver(task$result())
+      plan <- if (identical(st, "success")) {
+        task$result()
+      } else {
+        # Tache en erreur : meme repli que l'erreur interne, motif visible.
+        p4_plan_repli_erreur(suivi$prep)
+      }
+      sauver_generation(plan)
     })
 
     # ---- Gestes de l'utilisateur -----------------------------------
     appliquer <- function(f, ...) {
       i18n <- i18n_r()
       if (deny_if_readonly(app_state, i18n)) return(invisible(FALSE))
+      # Pendant la redaction, un geste serait ecrase par le retour du LLM.
+      if (en_cours()) return(invisible(FALSE))
       plan <- plan_rv()
       if (is.null(plan)) return(invisible(FALSE))
       nouveau <- tryCatch(f(plan, ...), error = function(e) e)
@@ -113,6 +182,7 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
     })
     shiny::observeEvent(input$modifier, {
       i18n <- i18n_r()
+      if (en_cours()) return()
       a <- Filter(function(x) identical(x$id, input$modifier$id), plan_rv()$actions)
       if (!length(a)) return()
       a <- a[[1L]]
@@ -137,9 +207,18 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
       i18n <- i18n_r()
       res <- p4_res()
       if (is.null(res)) return(NULL)
+      occupe <- en_cours()
+      if (occupe) {
+        # Le panneau est redessine au demarrage de la tache : le bouton est
+        # recree a "pret", on le remet a "occupe" une fois affiche.
+        session$onFlushed(function() {
+          bslib::update_task_button("generer", state = "busy", session = session)
+        }, once = TRUE)
+      }
       p4_plan_panel(plan_rv(), i18n, ns, p4_plan_profils_choix(app_state$language %||% "fr"),
                     shiny::isolate(input$profil) %||% "generalist",
-                    p4_possible = is.null(res$erreur) && !is.null(res$units$P4))
+                    p4_possible = is.null(res$erreur) && !is.null(res$units$P4),
+                    occupe = occupe)
     })
   })
 }
@@ -153,11 +232,17 @@ p4_plan_profils_choix <- function(lang) {
 
 #' One action of the plan, as a card
 #' @noRd
-.p4_plan_action_ui <- function(a, i18n, ns, sans_redaction) {
+.p4_plan_action_ui <- function(a, i18n, ns, sans_redaction, profils = character(0), occupe = FALSE) {
   lang <- i18n$language %||% "fr"
+  champ <- function(cle, valeur) sprintf(i18n$t("p4p_champ"), i18n$t(cle), valeur)
+  libelle_profil <- function(k) {
+    j <- match(k, profils)
+    if (is.na(j) || is.null(names(profils))) k else names(profils)[j]
+  }
   bouton <- function(evt, cle, classe, id) {
     htmltools::tags$button(
       type = "button", class = paste("btn btn-sm", classe),
+      disabled = if (occupe) NA else NULL,
       onclick = sprintf("Shiny.setInputValue('%s', %s, {priority: 'event'})", ns(evt),
                         jsonlite::toJSON(list(id = id), auto_unbox = TRUE)),
       i18n$t(cle))
@@ -180,18 +265,18 @@ p4_plan_profils_choix <- function(lang) {
       }),
     htmltools::div(htmltools::strong(a$libelle), " ", htmltools::span(class = "text-muted", a$annee)),
     if (nzchar(a$justification)) {
-      htmltools::p(class = "mb-1 small", htmltools::strong(paste0(i18n$t("p4p_justification"), " : ")),
+      htmltools::p(class = "mb-1 small", htmltools::strong(champ("p4p_justification", "")),
                    a$justification)
     } else if (sans_redaction) {
       htmltools::p(class = "mb-1 small text-muted", i18n$t("p4p_sans_redaction"))
     },
     if (nzchar(a$arbitrage)) {
-      htmltools::p(class = "mb-1 small", htmltools::strong(paste0(i18n$t("p4p_arbitrage"), " : ")),
+      htmltools::p(class = "mb-1 small", htmltools::strong(champ("p4p_arbitrage", "")),
                    a$arbitrage)
     },
     if (length(a$conflit_profils)) {
-      htmltools::p(class = "mb-1 small", htmltools::strong(paste0(i18n$t("p4p_conflit"), " : ")),
-                   paste(a$conflit_profils, collapse = ", "))
+      htmltools::p(class = "mb-1 small", htmltools::strong(champ("p4p_conflit", "")),
+                   paste(unique(vapply(a$conflit_profils, libelle_profil, "")), collapse = ", "))
     },
     htmltools::p(
       class = "mb-1 small text-muted",
@@ -199,7 +284,8 @@ p4_plan_profils_choix <- function(lang) {
               .p4_pct(a$p4$rendement_net, lang),
               i18n$t("p4p_net_apres"), .p4_pct(a$p4$p4_net_apres, lang),
               if (!is.na(a$p4$manque_a_gagner_eur_an) && a$p4$manque_a_gagner_eur_an > 0) {
-                paste(i18n$t("p4p_manque"), .p4_eur(a$p4$manque_a_gagner_eur_an, lang, "/an"))
+                paste(i18n$t("p4p_manque"),
+                    sprintf(i18n$t("p4p_par_an"), .p4_eur(a$p4$manque_a_gagner_eur_an, lang)))
               } else "")),
     htmltools::div(
       class = "d-flex gap-2",
@@ -216,9 +302,11 @@ p4_plan_profils_choix <- function(lang) {
 #' @param profils Named vector of profile choices.
 #' @param profil Selected profile key.
 #' @param p4_possible Whether P4 is computed for the project.
+#' @param occupe Whether a drafting is running (the user's gestures are disabled).
 #' @return An htmltools tag.
 #' @noRd
-p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_possible = TRUE) {
+p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_possible = TRUE,
+                          occupe = FALSE) {
   llm <- !is.null(plan) && identical(plan$origine, "llm")
   entete_classe <- if (llm) "bg-ia" else NULL
   notes <- NULL
@@ -226,7 +314,8 @@ p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_pos
     motifs <- vapply(plan$rejets, function(r) i18n$t(paste0("p4r_", r$code)), character(1))
     notes <- htmltools::div(
       class = "alert alert-warning py-1 mb-2",
-      i18n$t(if (identical(plan$erreur, "reponse_rejetee")) "p4p_repli_rejet" else "p4p_repli_api"),
+      i18n$t(switch(if (is.na(plan$erreur %||% NA)) "api" else plan$erreur, reponse_rejetee = "p4p_repli_rejet",
+                    erreur = "p4p_repli_erreur", "p4p_repli_api")),
       if (length(motifs)) htmltools::tags$ul(
         class = "mb-0 small",
         lapply(unique(motifs), htmltools::tags$li)))
@@ -243,12 +332,12 @@ p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_pos
                    if (isTRUE(plan$regles$provisoire)) paste0(" - ", i18n$t("p4p_provisoire"))),
       notes,
       lapply(plan$actions, .p4_plan_action_ui, i18n = i18n, ns = ns,
-             sans_redaction = !llm),
+             sans_redaction = !llm, profils = profils, occupe = occupe),
       if (length(plan$sans_option)) {
         htmltools::p(class = "small text-muted mb-0",
-                     paste0(i18n$t("p4p_sans_option"), " : ",
-                            paste(vapply(plan$sans_option, function(s) s$ugf_nom, character(1)),
-                                  collapse = ", ")))
+                     sprintf(i18n$t("p4p_champ"), i18n$t("p4p_sans_option"),
+                             paste(vapply(plan$sans_option, function(s) s$ugf_nom, character(1)),
+                                   collapse = ", ")))
       })
   }
   bslib::card(
@@ -266,7 +355,7 @@ p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_pos
             class = "mb-3",
             bslib::input_task_button(
               ns("generer"), i18n$t("p4p_generer"), label_busy = i18n$t("p4p_en_cours"),
-              icon = bsicons::bs_icon("stars"), type = "light", class = "btn-ia btn-sm")))
+              icon = bsicons::bs_icon("stars"), type = NULL, class = "btn btn-ia btn-sm")))
       },
       corps))
 }

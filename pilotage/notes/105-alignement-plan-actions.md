@@ -30,11 +30,13 @@ Le plan P4 inverse cela : le LLM recoit les options calculees par le coeur (`p4_
 
 ## Valeurs provisoires de `poids_p4` (a relire par Pascal)
 
+Le tableau ne cite que des fichiers qui existent dans `inst/experts/`. `CLAUDE.md` liste un profil « Proprietaire prive » (`proprietaire_prive`) qui n'a pas de fichier : dans l'app il est porte par `owner` (alias `owner` -> `proprietaire_prive` du corpus RAG, `R/service_rag.R`), range donc sous `owner`. De meme `hunter` porte le profil « Chasseur ».
+
 Regle de la fiche : `fort` si P est une famille prioritaire du profil, `faible` pour le naturaliste, `moyen` sinon. Les profils dont la liste est « Toutes » (gestionnaire expert, chercheur) sont mis a `moyen` : « toutes les familles » ne designe pas P en particulier. Les profils historiques sans liste dans `CLAUDE.md` ont ete classes d'apres leur prompt (`owner`, `producer` : rentabilite et production, donc `fort` ; `manager`, `hunter`, `adaptation_climat`, `generalist` et les deux profils internes : `moyen`).
 
 | fort | moyen | faible |
 |---|---|---|
-| proprietaire_prive, gestionnaire_onf, gestionnaire_coop, elu_regional, industrie_bois, bucheron, investisseur, owner, producer | gestionnaire_expert, chercheur, proprietaire_public, technicien, elu_local, chasseur (hunter), citoyen, manager, adaptation_climat, generalist, planificateur, regeneration | naturaliste |
+| gestionnaire_onf, gestionnaire_coop, elu_regional, industrie_bois, bucheron, investisseur, owner, producer | gestionnaire_expert, chercheur, proprietaire_public, technicien, elu_local, hunter, citoyen, manager, adaptation_climat, generalist, planificateur, regeneration | naturaliste |
 
 ## Decisions de sens prises par prudence (a confirmer)
 
