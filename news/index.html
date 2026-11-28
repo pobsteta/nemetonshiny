@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9030</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9031</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,27 @@
       <small>Source: <a href="https://github.com/pobsteta/nemetonshiny/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2026.11.6.9031" id="nemetonshiny-20261169031-en-développement">nemetonshiny 2026.11.6.9031 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169031-en-d%C3%A9veloppement"></a></h2>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.11.49</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (mission 105).</p>
+<div class="section level3">
+<h3 id="changements-2026-11-6-9031">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9031"></a></h3>
+<ul><li>
+<strong>Plan d’actions P4 rédigé par l’IA et validé par l’utilisateur (partie B du brief, spec 072)</strong> : dans l’onglet Synthèse, sous la synthèse P4, une carte demande au LLM, profil par profil, de retenir <strong>une option fournie par UGF</strong> (options, priorités et valeurs P4 viennent du cœur, l’app ne recalcule rien et ne réordonne rien) et de la rédiger. Le contexte transmis ne contient que des identifiants <code>ugf_&lt;n&gt;</code> ; les noms d’UGF sont rétablis après la réponse.</li>
+<li>
+<strong>Sortie structurée</strong> (<code>ugf</code>, <code>option</code>, <code>tableau</code>, <code>libelle</code>, <code>annee</code>, <code>justification</code>, <code>arbitrage</code>, <code>conflit_profils</code>, <code>statut = "proposee"</code>) validée contre un schéma strict. Toute réponse non conforme (option inventée, UGF inconnue ou manquante, tableau incohérent avec « récolte = coupes », coupe hors vocation production ou mixte, autre option que l’acquisition en « signal seulement »…) est rejetée <strong>en bloc</strong> et remplacée par le plan dégradé du cœur, sans rédaction ; les motifs du rejet sont affichés. Même repli sans clé d’API ou en cas d’erreur de l’API.</li>
+<li>
+<strong>Validation</strong> : accepter, modifier (intitulé, année ou période) ou rejeter chaque action. Le plan est enregistré dans <code>data/plan_p4.json</code> (format versionné, version 1, lecture stricte, chaîne de migration prête, aller-retour testé) avec, par action, la règle, les valeurs P4, les versions des paramètres et des règles, le profil, l’origine (<code>llm</code> ou <code>repli</code>) et le statut. Un projet existant n’a pas ce fichier et se charge à l’identique ; <code>action_plan.json</code> n’est ni lu ni écrit.</li>
+<li>
+<strong>Profils experts</strong> : bloc <code>p4</code> (six règles FR et EN, <code>poids_p4</code> fort, moyen ou faible, <strong>valeurs provisoires à relire</strong>) dans chaque <code>inst/experts/*.yml</code>, <code>generalist</code> compris, et dans le gabarit. Champ facultatif <code>p4.seuil_p4_net_min</code> : seuil d’alerte d’un profil, transmis au cœur par <code>garde_profil</code>.</li>
+<li>UI : contenu rédigé par l’IA en ambre (<code>bg-ia</code>, icône <code>stars</code>), plan dégradé en neutre ; bouton lié à la tâche asynchrone (<code>ExtendedTask</code>) avec retour immédiat. Clés i18n FR/EN <code>p4p_*</code>, <code>p4r_*</code>, <code>p4s_*</code>, <code>p4t_*</code>, <code>p4_opt_*</code>.</li>
+<li>
+<strong>Décisions de Pascal du 2026-11-28 (plan P4)</strong> : le plan dégradé ne retient plus aucune option, l’utilisateur choisit parmi celles du cœur (avec <code>p4_net_apres</code>, effets, dominée ou non) ; accepter et modifier sont refusés tant qu’aucune option n’est choisie ; les trois listes de priorité du cœur (classement principal, UGF concentrantes, acquisitions) sont montrées en blocs séparés, chacune dans l’ordre du cœur, sans ordre fondu ; chaque candidate du cœur d’une UGF sans option entre au plan comme action <code>coeur</code> à valider, sans rédaction du LLM. Champs <code>liste</code>, <code>options</code>, <code>action_id</code> ; origine d’action <code>coeur</code>. Le pont vers le Kanban reste à part.</li>
+<li>
+<strong>Robustesse du plan P4 (relecture de la mission 105)</strong> : une erreur du cœur à la préparation est attrapée (toast, aucun plan écrit) ; régénérer un plan qui porte des actions validées ou modifiées demande confirmation et garde une copie <code>data/plan_p4.&lt;horodatage&gt;.json</code> ; accepter, modifier et rejeter sont désactivés pendant la rédaction ; une erreur interne ou une tâche en erreur donne le plan dégradé du cœur (motif <code>erreur</code>) ; le tableau de l’option est celui du cœur (<code>tableau_modifie</code>) ; lecture stricte de <code>plan_p4.json</code> (listes fermées, <code>id</code> obligatoire, textes <code>null</code> lus comme vides), un fichier invalide est renommé et non écrasé ; extraction du JSON en bloc ``<code>json d'abord ;</code>garde_profil` transmis aussi aux candidates.</li>
+<li>Tests : <code>tests/testthat/test-p4_plan.R</code> (LLM simulé), forêt de référence de la spec 072 partagée dans <code>helper-p4_reference.R</code>. Note d’alignement : <code>pilotage/notes/105-alignement-plan-actions.md</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.11.6.9030" id="nemetonshiny-20261169030-en-développement">nemetonshiny 2026.11.6.9030 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169030-en-d%C3%A9veloppement"></a></h2>
 <p>Demande le cœur <strong>nemeton &gt;= 2026.11.48</strong> (<code>Imports</code>, P4). Aucun changement cassant côté API (mission 103).</p>
