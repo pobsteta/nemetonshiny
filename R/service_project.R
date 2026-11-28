@@ -3028,15 +3028,11 @@ save_ug_data <- function(project_id, projet) {
     # une valeur. Un projet sans parcellaire ONF garde un `ugs.json` sans ces
     # champs plutot que cinq tableaux de `null` ; la lecture les rajoute a NA.
     ugs_path <- file.path(data_dir, "ugs.json")
+    # Colonnes ONF, type de gestion, vocation (mission 103) : ecrites seulement
+    # quand elles portent une valeur, et le fichier porte sa version de schema
+    # des qu'il declare une vocation (voir `.ug_schema_ecrire()`).
     ugs <- .ug_onf_normaliser(ugs)
-    vides <- UG_ONF_COLS[vapply(UG_ONF_COLS, function(col) all(is.na(ugs[[col]])),
-                                logical(1))]
-    # Type de gestion (mission 067) : meme principe, ecrit seulement quand au
-    # moins une UGF en declare un ; la lecture le remet a `non_renseigne`.
-    if (all(ugs$type_gestion == UG_TYPE_GESTION_DEFAUT)) vides <- c(vides, "type_gestion")
-    ugs <- ugs[, setdiff(names(ugs), vides), drop = FALSE]
-    .write_json_atomic(ugs, ugs_path, auto_unbox = TRUE, pretty = TRUE,
-                       dataframe = "columns")
+    .ug_schema_ecrire(ugs, ugs_path)
 
     # Update metadata
     update_project_metadata(project_id, list(
@@ -3084,12 +3080,9 @@ load_ug_data <- function(project_id) {
 
   tryCatch({
     tenements <- sf::st_read(gpkg_path, quiet = TRUE)
-    ugs <- jsonlite::read_json(ugs_path, simplifyVector = TRUE)
-
-    # Ensure ugs is a proper data.frame
-    if (!is.data.frame(ugs)) {
-      ugs <- as.data.frame(ugs, stringsAsFactors = FALSE)
-    }
+    # Version de schema lue et stricte (mission 103) : un fichier plus recent
+    # que l'app est refuse avec un message, jamais lu a moitie.
+    ugs <- .ug_schema_lire(ugs_path)
 
     # Ensure required columns exist
     required_tenement_cols <- c("tenement_id", "parent_parcelle_id", "ug_id", "surface_m2")

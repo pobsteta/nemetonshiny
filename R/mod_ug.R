@@ -432,6 +432,32 @@ mod_ug_table_actions_bar <- function(id) {
 
     shiny::hr(),
 
+    # Vocation declaree (liste fermee) et perte saisie facultative : entrees de
+    # P4 (rendement net du risque, spec 072). Sans vocation, P4 reste absent.
+    htmltools::div(
+      class = "mb-3",
+      shiny::selectInput(
+        ns("sel_vocation"),
+        label = i18n$t("ug_vocation"),
+        choices = .ug_vocation_choix(i18n),
+        selected = ""
+      ),
+      shiny::numericInput(
+        ns("num_perte_saisie"),
+        label = i18n$t("ug_perte_saisie"),
+        value = NA, min = 0, max = 100, step = 0.1
+      ),
+      shiny::actionButton(
+        ns("btn_set_vocation"),
+        label = i18n$t("ug_vocation_apply"),
+        icon = shiny::icon("scale-balanced"),
+        class = "btn-outline-primary",
+        width = "100%"
+      )
+    ),
+
+    shiny::hr(),
+
     # UG detail panel
     htmltools::div(
       id = ns("detail_panel"),
@@ -446,6 +472,19 @@ mod_ug_table_actions_bar <- function(id) {
 #' @noRd
 .ug_gestion_choix <- function(i18n) {
   stats::setNames(UG_TYPES_GESTION, effet_gestion_libelle_type(UG_TYPES_GESTION, i18n))
+}
+
+
+#' Choix du selecteur de vocation (cle stable -> libelle i18n)
+#'
+#' La liste vient du coeur (`ug_vocations()`) ; le premier choix, vide, efface
+#' la vocation (P4 absent pour l'UGF).
+#' @noRd
+.ug_vocation_choix <- function(i18n) {
+  v <- ug_vocations()
+  c(stats::setNames("", i18n$t("ug_vocation_aucune")),
+    stats::setNames(v, vapply(v, function(k) i18n$t(paste0("p4_vocation_", k)),
+                              character(1))))
 }
 
 
@@ -557,6 +596,16 @@ mod_ug_server <- function(id, app_state) {
         label = i18n()$t("ug_gestion"),
         choices = .ug_gestion_choix(i18n()),
         selected = shiny::isolate(input$sel_type_gestion) %||% UG_TYPE_GESTION_DEFAUT
+      )
+    })
+
+    # Libelles de la vocation dans la langue courante.
+    shiny::observe({
+      shiny::updateSelectInput(
+        session, "sel_vocation",
+        label = i18n()$t("ug_vocation"),
+        choices = .ug_vocation_choix(i18n()),
+        selected = shiny::isolate(input$sel_vocation) %||% ""
       )
     })
 
@@ -2059,6 +2108,48 @@ mod_ug_server <- function(id, app_state) {
 
       shiny::showNotification(
         sprintf(i18n()$t("ug_gestion_maj_fmt"), length(sel)),
+        type = "message"
+      )
+    })
+
+    # ================================================================
+    # ACTION: Set the declared vocation and the entered loss (P4)
+    # ================================================================
+    shiny::observeEvent(input$btn_set_vocation, {
+      if (deny_if_readonly(app_state)) return()
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      voc <- input$sel_vocation %||% ""
+      # Pourcentage par an saisi, proportion stockee.
+      perte <- suppressWarnings(as.numeric(input$num_perte_saisie)) / 100
+
+      if (is.null(sel) || length(sel) == 0 || is.null(listing)) {
+        shiny::showNotification(i18n()$t("ug_select_one"), type = "warning")
+        return()
+      }
+      # Valeur hors liste ou perte hors 0-100 % : refusee, rien n'est ecrit.
+      if (nzchar(voc) && !voc %in% ug_vocations()) {
+        shiny::showNotification(i18n()$t("ug_vocation_refuse"), type = "error")
+        return()
+      }
+      if (!is.na(perte) && (perte < 0 || perte > 1)) {
+        shiny::showNotification(i18n()$t("ug_perte_saisie_refuse"), type = "error")
+        return()
+      }
+
+      projet <- rv$projet_ug
+      for (idx in sel) {
+        projet <- ug_set_vocation(projet, listing$ug_id[idx],
+                                  if (nzchar(voc)) voc else NA_character_)
+        projet <- ug_set_perte_saisie(projet, listing$ug_id[idx], perte)
+      }
+
+      if (!is.null(projet$metadata$id) && !isTRUE(.sauver_ug(projet))) return()
+      rv$projet_ug <- projet
+      app_state$current_project$ugs <- projet$ugs
+
+      shiny::showNotification(
+        sprintf(i18n()$t("ug_vocation_maj_fmt"), length(sel)),
         type = "message"
       )
     })

@@ -612,6 +612,11 @@ prepare_report_data <- function(project, family_scores, language,
     # reGeneration section (spec 027 L6) - NULL when no run is available
     regeneration = .build_regeneration_report_block(regen_units, i18n, language),
 
+    # P4 section (spec 072) - NULL without a declared vocation
+    p4 = tryCatch(
+      .build_p4_report_block(p4_calculer(project, family_scores), i18n, language),
+      error = function(e) NULL),
+
     # Language
     language = language,
 

@@ -236,6 +236,17 @@ mod_family_server <- function(id, family_code, app_state) {
         get_i18n(app_state$language))
     })
 
+    # ================================================================
+    # OUTPUT: P4, rendement net du risque (famille P, spec 072). Calcule par
+    # le coeur via service_p4.R ; vide sans vocation declaree.
+    # ================================================================
+    output$p4_panel <- shiny::renderUI({
+      if (!identical(toupper(family_code), "P")) return(NULL)
+      project <- app_state$current_project
+      p4_panel(p4_calculer(project, project_family_scores(project)),
+               get_i18n(app_state$language))
+    })
+
     # Render maps dynamically
     shiny::observe({
       sf_data <- indicators_sf()

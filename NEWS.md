@@ -1,3 +1,15 @@
+# nemetonshiny 2026.11.6.9030 (en développement)
+
+Demande le cœur **nemeton >= 2026.11.48** (`Imports`, P4). Aucun changement cassant (mission 103) : un `ugs.json` qui déclare une vocation porte une version de schéma (`schema_ug` = 2) qu'une app antérieure ne sait pas lire ; un projet sans vocation garde le fichier d'avant, octet pour octet.
+
+## Changements
+
+- **P4, rendement net du risque (spec 072 du cœur, partie A du brief)** : deux champs par UGF, `vocation` (liste fermée lue dans `nemeton::p4_parametres()` : production, mixte, protection, accueil, naturalité) et `perte_saisie` (proportion par an, facultative), saisis dans l'onglet UGF. Format `ugs.json` versionné (lecture stricte, migration 1 vers 2, aller-retour testé).
+- **Service `R/service_p4.R`** : assemble les entrées (scores `R*_norm` par `normalize_indicator()`) et appelle le cœur (`indicateur_p4_rendement_net()`, `p4_synthese_foret()`, `p4_ruine_foret()`, `p4_selectionner_axes()`, `p4_pareto()`). Sans vocation, P4 est absent et rien ne change.
+- **Affichage** (`R/mod_p4.R`) : détail de la famille P (brut = net + pertes, taux exigé, décision, aléa dominant, Pareto, rendement géométrique), synthèse forêt et risque de ruine par aléa. « Signal seulement » (NDP < 3) : aucune décision de coupe affichée.
+- **Export** : colonnes P4 du cœur dans le GeoPackage de la synthèse, section P4 du rapport Quarto. Clés i18n FR/EN `p4_*` et `ug_vocation*`.
+- Non fait : P4 n'entre pas encore dans le score `famille_production` ; pas de saisie des prix dans l'interface (surcharge `metadata$p4_parametres`).
+
 # nemetonshiny 2026.11.6.9029 (en développement)
 
 Aucun changement cassant (mission 100).
