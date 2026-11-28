@@ -146,6 +146,10 @@ mod_synthesis_server <- function(id, app_state) {
       project_family_scores(app_state$current_project)
     })
 
+    # Plan d'actions P4 : redaction par IA, validation par l'utilisateur
+    # (mission 105). Le calcul reste dans le service et dans le coeur.
+    mod_p4_plan_server("p4_plan", app_state, family_scores)
+
     # ================================================================
     # OUTPUT: P4 a l'echelle de la foret + risque de ruine (spec 072). Vide
     # sans vocation declaree : rien ne change pour les projets existants.

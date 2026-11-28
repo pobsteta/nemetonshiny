@@ -659,7 +659,10 @@ mod_synthesis_ui <- function(id) {
         ),
         # P4 a l'echelle de la foret et risque de ruine (spec 072) : vide sans
         # vocation declaree.
-        shiny::uiOutput(ns("p4_synthese"))
+        shiny::uiOutput(ns("p4_synthese")),
+        # Plan d'actions P4 redige par IA et valide par l'utilisateur
+        # (mission 105) : vide sans P4.
+        mod_p4_plan_ui(ns("p4_plan"))
       )
     ),
     bslib::nav_panel(
