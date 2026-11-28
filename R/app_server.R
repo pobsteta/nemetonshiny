@@ -213,7 +213,9 @@ app_server <- function(input, output, session) {
               target = "_blank",
               get_i18n(app_state$language)$t("documentation_link")
             )
-          )
+          ),
+
+          .aide_versions_tag(get_i18n(app_state$language))
         )
       )
     )
