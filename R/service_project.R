@@ -3135,6 +3135,9 @@ load_ug_data <- function(project_id) {
     list(tenements = tenements, ugs = ugs)
 
   }, error = function(e) {
+    if (inherits(e, "nemetonshiny_schema_ug_futur")) {
+      .ug_motif_env[[project_id]] <- "schema_futur"
+    }
     cli::cli_warn("Failed to load UG data: {e$message}")
     NULL
   })

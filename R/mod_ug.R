@@ -671,6 +671,15 @@ mod_ug_server <- function(id, app_state) {
       rv$map_needs_zoom <- TRUE
       rv$selected_tenement_ids <- character(0)
 
+      # Fichier cree par une app plus recente : on le dit, au lieu d'un
+      # decoupage par defaut silencieux (le fichier est mis de cote).
+      if (!is.null(project$metadata$id) &&
+          identical(.ug_motif_prendre(project$metadata$id), "schema_futur")) {
+        shiny::showNotification(
+          get_i18n(shiny::isolate(app_state$language) %||% "fr")$t("ug_schema_futur"),
+          type = "error", duration = NULL)
+      }
+
       # Try to load existing UG data
       if (has_ug_data(project)) {
         rv$projet_ug <- project
@@ -2115,13 +2124,32 @@ mod_ug_server <- function(id, app_state) {
     # ================================================================
     # ACTION: Set the declared vocation and the entered loss (P4)
     # ================================================================
+    # Le formulaire est pre-rempli depuis la selection : seule la valeur
+    # CHANGEE est ecrite (appliquer une vocation n'efface pas une perte saisie).
+    p4_init <- shiny::reactiveVal(list(vocation = "", perte = NA_real_))
+    shiny::observeEvent(input$ug_table_rows_selected, {
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      init <- list(vocation = "", perte = NA_real_)
+      if (length(sel) > 0 && !is.null(listing)) {
+        voc <- unique(listing$vocation[sel])
+        per <- unique(listing$perte_saisie[sel])
+        if (length(voc) == 1L && !is.na(voc)) init$vocation <- voc
+        if (length(per) == 1L && !is.na(per)) init$perte <- 100 * per
+      }
+      p4_init(init)
+      shiny::updateSelectInput(session, "sel_vocation", selected = init$vocation)
+      shiny::updateNumericInput(session, "num_perte_saisie", value = init$perte)
+    }, ignoreNULL = FALSE)
+
     shiny::observeEvent(input$btn_set_vocation, {
       if (deny_if_readonly(app_state)) return()
       sel <- input$ug_table_rows_selected
       listing <- ug_listing()
       voc <- input$sel_vocation %||% ""
       # Pourcentage par an saisi, proportion stockee.
-      perte <- suppressWarnings(as.numeric(input$num_perte_saisie)) / 100
+      perte_pct <- suppressWarnings(as.numeric(input$num_perte_saisie))
+      perte <- perte_pct / 100
 
       if (is.null(sel) || length(sel) == 0 || is.null(listing)) {
         shiny::showNotification(i18n()$t("ug_select_one"), type = "warning")
@@ -2136,17 +2164,23 @@ mod_ug_server <- function(id, app_state) {
         shiny::showNotification(i18n()$t("ug_perte_saisie_refuse"), type = "error")
         return()
       }
+      ch <- .ug_p4_champs_modifies(p4_init(), voc, perte_pct)
 
       projet <- rv$projet_ug
       for (idx in sel) {
-        projet <- ug_set_vocation(projet, listing$ug_id[idx],
-                                  if (nzchar(voc)) voc else NA_character_)
-        projet <- ug_set_perte_saisie(projet, listing$ug_id[idx], perte)
+        if (ch$vocation) {
+          projet <- ug_set_vocation(projet, listing$ug_id[idx],
+                                    if (nzchar(voc)) voc else NA_character_)
+        }
+        if (ch$perte) {
+          projet <- ug_set_perte_saisie(projet, listing$ug_id[idx], perte)
+        }
       }
 
       if (!is.null(projet$metadata$id) && !isTRUE(.sauver_ug(projet))) return()
       rv$projet_ug <- projet
       app_state$current_project$ugs <- projet$ugs
+      p4_init(list(vocation = voc, perte = perte_pct))
 
       shiny::showNotification(
         sprintf(i18n()$t("ug_vocation_maj_fmt"), length(sel)),

@@ -1,6 +1,8 @@
 # nemetonshiny 2026.11.6.9030 (en développement)
 
-Demande le cœur **nemeton >= 2026.11.48** (`Imports`, P4). Aucun changement cassant (mission 103) : un `ugs.json` qui déclare une vocation porte une version de schéma (`schema_ug` = 2) qu'une app antérieure ne sait pas lire ; un projet sans vocation garde le fichier d'avant, octet pour octet.
+Demande le cœur **nemeton >= 2026.11.48** (`Imports`, P4). Aucun changement cassant côté API (mission 103).
+
+**Compatibilité de format (à lire)** : un projet qui déclare une vocation ou une perte saisie écrit `ugs.json` en schéma 2 (`schema_ug` = 2). **Une version antérieure de l'application ne lit plus un tel projet** (elle met le fichier de côté et recrée un découpage par défaut). Un projet sans vocation garde le fichier d'avant, octet pour octet. Cette version, elle, refuse avec un message un fichier d'une version future et le met de côté (notification dans l'onglet UGF).
 
 ## Changements
 
@@ -8,7 +10,10 @@ Demande le cœur **nemeton >= 2026.11.48** (`Imports`, P4). Aucun changement cas
 - **Service `R/service_p4.R`** : assemble les entrées (scores `R*_norm` par `normalize_indicator()`) et appelle le cœur (`indicateur_p4_rendement_net()`, `p4_synthese_foret()`, `p4_ruine_foret()`, `p4_selectionner_axes()`, `p4_pareto()`). Sans vocation, P4 est absent et rien ne change.
 - **Affichage** (`R/mod_p4.R`) : détail de la famille P (brut = net + pertes, taux exigé, décision, aléa dominant, Pareto, rendement géométrique), synthèse forêt et risque de ruine par aléa. « Signal seulement » (NDP < 3) : aucune décision de coupe affichée.
 - **Export** : colonnes P4 du cœur dans le GeoPackage de la synthèse, section P4 du rapport Quarto. Clés i18n FR/EN `p4_*` et `ug_vocation*`.
-- Non fait : P4 n'entre pas encore dans le score `famille_production` ; pas de saisie des prix dans l'interface (surcharge `metadata$p4_parametres`).
+- **P4 dans la famille Production** (décision de Pascal) : dès qu'une UGF a une vocation et un P4 calculé, `P4` entre dans `famille_production` et donc dans le score global, par `create_family_index()` du cœur (colonne `indicateur_p4_rendement_net`). Sans vocation, aucun changement.
+- Une UGF sans vocation dans un projet qui en déclare ailleurs s'affiche « vocation non déclarée » (écran, rapport) : ni décision, ni drapeau « signal seulement », ni poids dans la famille, la synthèse ou le Pareto.
+- Sans capital, gain ni prix : message clair (« à fournir ») au lieu d'une erreur ; pas de saisie des prix dans l'interface pour l'instant (surcharge `metadata$p4_parametres`).
+- Robustesse : P4 ne fait jamais échouer le calcul des familles ni l'export GeoPackage (export sans colonnes P4 et notification). Le bouton « Appliquer » n'écrit que les champs modifiés (formulaire pré-rempli depuis la sélection). Schéma : `schema_ug` 1 explicite accepté ; 2.5, nul, vide, `{}` et `[]` refusés (classes `nemetonshiny_schema_ug_invalide` et `nemetonshiny_schema_ug_futur`).
 
 # nemetonshiny 2026.11.6.9029 (en développement)
 

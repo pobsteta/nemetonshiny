@@ -77,13 +77,15 @@ p4_panel <- function(res, i18n) {
     lignes <- lapply(seq_len(nrow(u)), function(i) {
       list(
         u$label[i],
-        .p4_lib("p4_vocation_", u$vocation[i], i18n),
+        if (isTRUE(u$p4_declaree[i])) .p4_lib("p4_vocation_", u$vocation[i], i18n) else "\u2014",
         .p4_pct(u$p4_rendement_brut[i], lang),
         .p4_pct(u$p4_pertes_attendues[i], lang),
         htmltools::strong(.p4_pct(u$P4[i], lang)),
         .p4_pct(u$p4_rendement_geometrique[i], lang),
         .p4_pct(u$p4_taux_exige[i], lang),
-        if (is.na(dec[i])) {
+        if (!isTRUE(u$p4_declaree[i])) {
+          htmltools::span(class = "text-muted", i18n$t("p4_non_declaree"))
+        } else if (is.na(dec[i])) {
           htmltools::span(class = "badge text-bg-warning", i18n$t("p4_signal_seulement"))
         } else {
           htmltools::span(class = "badge text-bg-light border",

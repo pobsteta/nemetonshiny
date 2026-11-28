@@ -261,7 +261,7 @@ ug_vocations <- function() {
     cli::cli_warn(c(
       "Unknown vocation {.val {unique(voc[inconnue])}} ignored.",
       "i" = "Allowed: {paste(ug_vocations(), collapse = ', ')}."
-    ))
+    ), class = "nemetonshiny_vocation_ignoree")
     voc[inconnue] <- NA_character_
   }
   perte <- suppressWarnings(plat(ugs[["perte_saisie"]], as.numeric))
@@ -315,22 +315,32 @@ ug_vocations <- function() {
 #' Read `ugs.json` with a strict schema version
 #'
 #' A flat file is version 1 (every project written before mission 103). An
-#' envelope carries `schema_ug`: a version that is not an integer, below 2, or
-#' above `UG_SCHEMA_VERSION` is refused with an explicit error (an app too old
-#' must not silently drop fields it does not know). The table is then migrated
-#' to the current version by `.ug_migrer()`.
+#' envelope carries `schema_ug`; `1` written explicitly is accepted as version
+#' 1. Refused, with an explicit error: a version that is not a whole number
+#' (`2.5`, text, `null`, empty), a version below 1 (class
+#' `nemetonshiny_schema_ug_invalide`), an empty document (`{}` or `[]`, same
+#' class), and a version above `UG_SCHEMA_VERSION` (class
+#' `nemetonshiny_schema_ug_futur`: an app too old must not silently drop fields
+#' it does not know). The table is then migrated by `.ug_migrer()`.
 #'
 #' @param path Path of `ugs.json`.
 #' @return A data.frame, with the read version in attribute `schema_ug`.
 #' @noRd
 .ug_schema_lire <- function(path) {
   x <- jsonlite::read_json(path, simplifyVector = TRUE)
+  invalide <- function(msg) {
+    cli::cli_abort(msg, class = "nemetonshiny_schema_ug_invalide")
+  }
+  if (!is.data.frame(x) && length(x) == 0L) {
+    invalide("ugs.json is empty: no UGF table and no schema version.")
+  }
   version <- 1L
   if (is.list(x) && !is.data.frame(x) && "schema_ug" %in% names(x)) {
-    v <- suppressWarnings(as.integer(x$schema_ug))
-    if (length(v) != 1L || is.na(v) || v < 2L) {
-      cli::cli_abort("Invalid ugs.json schema version: {.val {x$schema_ug}}.")
+    v <- x$schema_ug
+    if (!(is.numeric(v) && length(v) == 1L && is.finite(v) && v == floor(v) && v >= 1)) {
+      invalide("Invalid ugs.json schema version (a whole number from 1 is expected).")
     }
+    v <- as.integer(v)
     if (v > UG_SCHEMA_VERSION) {
       cli::cli_abort(c(
         "ugs.json uses schema version {v}, newer than the {UG_SCHEMA_VERSION} this app reads.",
@@ -338,7 +348,8 @@ ug_vocations <- function() {
       ), class = "nemetonshiny_schema_ug_futur")
     }
     version <- v
-    x <- x$ugs
+    x <- if ("ugs" %in% names(x)) x$ugs else x[setdiff(names(x), "schema_ug")]
+    if (length(x) == 0L) invalide("ugs.json holds no UGF table.")
   }
   ugs <- .ug_colonnes_en_df(x)
   ugs <- .ug_migrer(ugs, version)
@@ -902,6 +913,28 @@ ug_set_perte_saisie <- function(projet, ug_id, perte_saisie) {
   projet
 }
 
+
+#' Which P4 fields did the user change in the form?
+#'
+#' The form is pre-filled from the selected UGF (`init`: `vocation` as "" for
+#' none, `perte` in percent per year or `NA`). Only a field that differs from
+#' what was pre-filled is written, so applying a vocation never overwrites an
+#' entered loss (and the other way round).
+#'
+#' @param init List with `vocation` and `perte` as pre-filled.
+#' @param vocation Character. Current value of the vocation input.
+#' @param perte Numeric. Current value of the loss input (percent per year).
+#' @return List of two logicals, `vocation` and `perte`.
+#' @noRd
+.ug_p4_champs_modifies <- function(init, vocation, perte) {
+  vocation <- vocation %||% ""
+  igal_na <- function(a, b) (is.na(a) && is.na(b)) || (!is.na(a) && !is.na(b) && isTRUE(all.equal(a, b)))
+  list(
+    vocation = !identical(as.character(vocation), as.character(init$vocation %||% "")),
+    perte = !igal_na(suppressWarnings(as.numeric(perte)),
+                     suppressWarnings(as.numeric(init$perte %||% NA_real_)))
+  )
+}
 
 #' Delete an empty UG
 #'

@@ -1004,8 +1004,11 @@ mod_synthesis_server <- function(id, app_state) {
         }
 
         # Colonnes P4 du coeur quand une vocation est declaree (spec 072).
-        sf_data <- p4_ajouter_colonnes(
-          sf_data, p4_calculer(app_state$current_project, sf_data))
+        # L'export ne depend jamais de P4 : sans P4, il est fait sans ses colonnes.
+        sf_data <- p4_colonnes_export(
+          sf_data, app_state$current_project,
+          on_echec = function() shiny::showNotification(
+            get_i18n(app_state$language)$t("p4_export_sans"), type = "warning"))
         sf::st_write(sf_data, file, driver = "GPKG", delete_dsn = TRUE, quiet = TRUE)
       }
     )

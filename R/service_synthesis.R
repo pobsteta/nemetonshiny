@@ -37,6 +37,12 @@ project_family_scores <- function(project) {
   # sans cache reGeneration, base_sf est inchange.
   base_sf <- add_regen_r_indicators(base_sf, project)
 
+  # P4 (rendement net du risque, spec 072) : present seulement sur les UGF
+  # qui declarent une vocation et ont un P4 calcule ; il entre alors dans
+  # `famille_production` par `create_family_index()`, comme P1 a P3. Sans
+  # vocation, base_sf est inchange.
+  base_sf <- add_p4_to_indicators(base_sf, project)
+
   # R5-R7, injectes ici, recoivent leur `_norm` comme les indicateurs lus du
   # parquet : `projet_lire()$familles` porte les notes de tous.
   base_sf <- .add_normalized_indicators(base_sf, quiet = TRUE)
