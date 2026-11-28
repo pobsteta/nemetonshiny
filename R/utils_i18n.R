@@ -3271,6 +3271,8 @@ TRANSLATIONS <- list(
   # ============================================================
   help = list(fr = "Aide", en = "Help"),
   help_title = list(fr = "Guide d'utilisation", en = "User Guide"),
+  help_versions = list(fr = "Versions : nemetonshiny %s \u00b7 nemeton %s", en = "Versions: nemetonshiny %s \u00b7 nemeton %s"),
+  version_unknown = list(fr = "inconnue", en = "unknown"),
   help_intro = list(
     fr = "N\u00e9m\u00e9ton vous permet d'analyser des parcelles foresti\u00e8res selon 12 familles d'indicateurs.",
     en = "N\u00e9m\u00e9ton allows you to analyze forest parcels across 12 indicator families."
