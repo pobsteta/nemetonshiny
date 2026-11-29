@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9033</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9034</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,11 +34,13 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.11.6.9033" id="nemetonshiny-20261169033-en-développement">nemetonshiny 2026.11.6.9033 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169033-en-d%C3%A9veloppement"></a></h2>
+<h2 class="pkg-version" data-toc-text="2026.11.6.9034" id="nemetonshiny-20261169034-en-développement">nemetonshiny 2026.11.6.9034 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169034-en-d%C3%A9veloppement"></a></h2>
 <p>Demande le cœur <strong>nemeton &gt;= 2026.11.49</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (mission 105).</p>
 <div class="section level3">
-<h3 id="changements-2026-11-6-9033">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9033"></a></h3>
+<h3 id="changements-2026-11-6-9034">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9034"></a></h3>
 <ul><li>
+<strong>Suivi sanitaire : l’onglet ICD affiche les messages d’attente des autres cartes</strong> (mission 114) : chargement de la carte (pastille sur la carte), calcul du graphique au clic sur un pixel et calcul de la comparaison avec FAST, tous affichés avant le travail long et retirés à la fin, y compris en cas d’erreur. Clé i18n <code>icd_carte_chargement</code>.</li>
+<li>
 <strong>Suivi sanitaire : la ligne Source et le bandeau bleu d’information passent sous la carte</strong> (mission 113) dans Alertes FAST, Carte FAST, Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu, Source). Les bandeaux d’avertissement ou d’erreur restent au-dessus ; la carte reste en UI statique.</li>
 <li>
 <strong>Tableau des UGF : colonne « Vocation »</strong> (mission 107), juste après le groupe : libellé i18n de la vocation déclarée (<code>p4_vocation_&lt;cle&gt;</code>), « — » sans vocation ; toujours affichée, elle suit la langue et se met à jour après « Appliquer la vocation ». Construction du tableau extraite dans <code>.ug_table_affichage()</code> (testée hors Shiny). Clé i18n <code>ug_col_vocation</code>.</li>

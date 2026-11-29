@@ -1,6 +1,6 @@
 # Changelog
 
-## nemetonshiny 2026.11.6.9033 (en développement)
+## nemetonshiny 2026.11.6.9034 (en développement)
 
 Demande le cœur **nemeton \>= 2026.11.49** (`Imports` :
 `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`,
@@ -9,6 +9,11 @@ Demande le cœur **nemeton \>= 2026.11.49** (`Imports` :
 
 ### Changements
 
+- **Suivi sanitaire : l’onglet ICD affiche les messages d’attente des
+  autres cartes** (mission 114) : chargement de la carte (pastille sur
+  la carte), calcul du graphique au clic sur un pixel et calcul de la
+  comparaison avec FAST, tous affichés avant le travail long et retirés
+  à la fin, y compris en cas d’erreur. Clé i18n `icd_carte_chargement`.
 - **Suivi sanitaire : la ligne Source et le bandeau bleu d’information
   passent sous la carte** (mission 113) dans Alertes FAST, Carte FAST,
   Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu,
