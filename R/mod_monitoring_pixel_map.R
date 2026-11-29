@@ -93,15 +93,16 @@ mod_monitoring_pixel_map_ui <- function(id) {
         # v0.52.11 - bandeau titre inline (remplace le card_header).
         # Style `alert-info` leger, padding minimal, symetrique avec
         # la barre verte " Aucune alerte FAST " d'Alertes FAST.
-        htmltools::div(
-          class = "alert alert-info d-flex align-items-center gap-2 py-1 px-2 mb-2 small",
-          bsicons::bs_icon("map", class = "fs-5 flex-shrink-0"),
-          htmltools::tags$span(i18n$t("monitoring_pixel_map_title"))
-        ),
+        # Mission 113 : le bandeau bleu passe SOUS la carte.
         htmltools::div(
           style = "position: relative;",
           leaflet::leafletOutput(ns("map"), height = "55vh"),
           shiny::uiOutput(ns("loading_overlay"))
+        ),
+        htmltools::div(
+          class = "alert alert-info d-flex align-items-center gap-2 py-1 px-2 mt-2 mb-0 small",
+          bsicons::bs_icon("map", class = "fs-5 flex-shrink-0"),
+          htmltools::tags$span(i18n$t("monitoring_pixel_map_title"))
         )
       )
     )

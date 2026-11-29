@@ -172,11 +172,15 @@ mod_monitoring_fordead_map_ui <- function(id) {
   # indisponible " s'affichent desormais via un overlay positionne par-dessus
   # la carte, sans toucher au widget leaflet.
   htmltools::div(
-    style = "position: relative;",
-    leaflet::leafletOutput(ns("map"), height = "55vh"),
-    shiny::uiOutput(ns("overlay")),
-    # Mission 099 : source Sentinel-2 effective du dernier run.
-    shiny::uiOutput(ns("source_s2"))
+    htmltools::div(
+      style = "position: relative;",
+      leaflet::leafletOutput(ns("map"), height = "55vh"),
+      shiny::uiOutput(ns("overlay"))
+    ),
+    # Mission 099 : source Sentinel-2 effective du dernier run. Mission 113 :
+    # hors du conteneur `position: relative` pour que l'overlay ne la couvre
+    # pas ; sous la carte.
+    htmltools::div(class = "mt-2", shiny::uiOutput(ns("source_s2")))
   )
 }
 

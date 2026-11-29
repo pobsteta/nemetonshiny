@@ -78,12 +78,13 @@ mod_monitoring_reconfort_map_ui <- function(id) {
       # connectee " et au-dessus des sous-onglets - parite de placement et de
       # style avec le bandeau FORDEAD. Le module expose `validity` (voir le
       # `invisible(list(...))` de retour) que le parent consomme.
-      shiny::uiOutput(ns("source_s2")),
       htmltools::div(
         style = "position: relative;",
         leaflet::leafletOutput(ns("map"), height = "55vh"),
         shiny::uiOutput(ns("overlay"))
-      )
+      ),
+      # Mission 113 : la ligne Source passe sous la carte.
+      htmltools::div(class = "mt-2", shiny::uiOutput(ns("source_s2")))
     )
   )
 }

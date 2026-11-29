@@ -20,13 +20,14 @@ mod_monitoring_icd_ui <- function(id) {
         width = 250L, position = "right", open = "always",
         shiny::uiOutput(ns("controls"))
       ),
-      shiny::uiOutput(ns("source_s2")),
       shiny::uiOutput(ns("bandeau")),
       htmltools::div(
         style = "position: relative;",
         leaflet::leafletOutput(ns("map"), height = "55vh"),
         shiny::uiOutput(ns("overlay"))
       ),
+      # Mission 113 : la ligne Source passe sous la carte.
+      htmltools::div(class = "mt-2", shiny::uiOutput(ns("source_s2"))),
       shiny::uiOutput(ns("sans_icd")),
       shiny::uiOutput(ns("comparaison"))
     )
