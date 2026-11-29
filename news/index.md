@@ -1,6 +1,6 @@
 # Changelog
 
-## nemetonshiny 2026.11.6.9031 (en développement)
+## nemetonshiny 2026.11.6.9032 (en développement)
 
 Demande le cœur **nemeton \>= 2026.11.49** (`Imports` :
 `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`,
@@ -9,6 +9,12 @@ Demande le cœur **nemeton \>= 2026.11.49** (`Imports` :
 
 ### Changements
 
+- **Tableau des UGF : colonne « Vocation »** (mission 107), juste après
+  le groupe : libellé i18n de la vocation déclarée
+  (`p4_vocation_<cle>`), « — » sans vocation ; toujours affichée, elle
+  suit la langue et se met à jour après « Appliquer la vocation ».
+  Construction du tableau extraite dans `.ug_table_affichage()` (testée
+  hors Shiny). Clé i18n `ug_col_vocation`.
 - **Plan d’actions P4 rédigé par l’IA et validé par l’utilisateur
   (partie B du brief, spec 072)** : dans l’onglet Synthèse, sous la
   synthèse P4, une carte demande au LLM, profil par profil, de retenir

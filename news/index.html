@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9031</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9032</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,11 +34,13 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.11.6.9031" id="nemetonshiny-20261169031-en-développement">nemetonshiny 2026.11.6.9031 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169031-en-d%C3%A9veloppement"></a></h2>
+<h2 class="pkg-version" data-toc-text="2026.11.6.9032" id="nemetonshiny-20261169032-en-développement">nemetonshiny 2026.11.6.9032 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169032-en-d%C3%A9veloppement"></a></h2>
 <p>Demande le cœur <strong>nemeton &gt;= 2026.11.49</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (mission 105).</p>
 <div class="section level3">
-<h3 id="changements-2026-11-6-9031">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9031"></a></h3>
+<h3 id="changements-2026-11-6-9032">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9032"></a></h3>
 <ul><li>
+<strong>Tableau des UGF : colonne « Vocation »</strong> (mission 107), juste après le groupe : libellé i18n de la vocation déclarée (<code>p4_vocation_&lt;cle&gt;</code>), « — » sans vocation ; toujours affichée, elle suit la langue et se met à jour après « Appliquer la vocation ». Construction du tableau extraite dans <code>.ug_table_affichage()</code> (testée hors Shiny). Clé i18n <code>ug_col_vocation</code>.</li>
+<li>
 <strong>Plan d’actions P4 rédigé par l’IA et validé par l’utilisateur (partie B du brief, spec 072)</strong> : dans l’onglet Synthèse, sous la synthèse P4, une carte demande au LLM, profil par profil, de retenir <strong>une option fournie par UGF</strong> (options, priorités et valeurs P4 viennent du cœur, l’app ne recalcule rien et ne réordonne rien) et de la rédiger. Le contexte transmis ne contient que des identifiants <code>ugf_&lt;n&gt;</code> ; les noms d’UGF sont rétablis après la réponse.</li>
 <li>
 <strong>Sortie structurée</strong> (<code>ugf</code>, <code>option</code>, <code>tableau</code>, <code>libelle</code>, <code>annee</code>, <code>justification</code>, <code>arbitrage</code>, <code>conflit_profils</code>, <code>statut = "proposee"</code>) validée contre un schéma strict. Toute réponse non conforme (option inventée, UGF inconnue ou manquante, tableau incohérent avec « récolte = coupes », coupe hors vocation production ou mixte, autre option que l’acquisition en « signal seulement »…) est rejetée <strong>en bloc</strong> et remplacée par le plan dégradé du cœur, sans rédaction ; les motifs du rejet sont affichés. Même repli sans clé d’API ou en cas d’erreur de l’API.</li>
