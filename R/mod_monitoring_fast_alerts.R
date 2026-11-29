@@ -261,10 +261,16 @@ mod_monitoring_fast_alerts_ui <- function(id) {
       # resolution Sentinel-2 (10 m) et decrit ce qui est peint selon le
       # mode (frequence / intensite) et l'indice. Output SEPARE du
       # leafletOutput (comme `banner`) -> re-render sans detruire la map.
-      shiny::uiOutput(ns("source_s2")),
-      shiny::uiOutput(ns("resolution_badge")),
+      # Mission 113 : le bandeau bleu et la ligne Source passent SOUS la
+      # carte (ordre : carte, bandeau bleu, Source) ; `banner` (erreur,
+      # avertissement, zone saine) reste au-dessus.
       shiny::uiOutput(ns("banner")),
-      leaflet::leafletOutput(ns("map"), height = "55vh")
+      leaflet::leafletOutput(ns("map"), height = "55vh"),
+      htmltools::div(
+        class = "mt-2",
+        shiny::uiOutput(ns("resolution_badge")),
+        shiny::uiOutput(ns("source_s2"))
+      )
     )
   )
 }

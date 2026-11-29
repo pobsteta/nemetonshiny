@@ -1,9 +1,10 @@
-# nemetonshiny 2026.11.6.9032 (en développement)
+# nemetonshiny 2026.11.6.9033 (en développement)
 
 Demande le cœur **nemeton >= 2026.11.49** (`Imports` : `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`, `p4_contexte_llm()`, `p4_regles_actions()`). Aucun changement cassant (mission 105).
 
 ## Changements
 
+- **Suivi sanitaire : la ligne Source et le bandeau bleu d'information passent sous la carte** (mission 113) dans Alertes FAST, Carte FAST, Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu, Source). Les bandeaux d'avertissement ou d'erreur restent au-dessus ; la carte reste en UI statique.
 - **Tableau des UGF : colonne « Vocation »** (mission 107), juste après le groupe : libellé i18n de la vocation déclarée (`p4_vocation_<cle>`), « --- » sans vocation ; toujours affichée, elle suit la langue et se met à jour après « Appliquer la vocation ». Construction du tableau extraite dans `.ug_table_affichage()` (testée hors Shiny). Clé i18n `ug_col_vocation`.
 - **Plan d'actions P4 rédigé par l'IA et validé par l'utilisateur (partie B du brief, spec 072)** : dans l'onglet Synthèse, sous la synthèse P4, une carte demande au LLM, profil par profil, de retenir **une option fournie par UGF** (options, priorités et valeurs P4 viennent du cœur, l'app ne recalcule rien et ne réordonne rien) et de la rédiger. Le contexte transmis ne contient que des identifiants `ugf_<n>` ; les noms d'UGF sont rétablis après la réponse.
 - **Sortie structurée** (`ugf`, `option`, `tableau`, `libelle`, `annee`, `justification`, `arbitrage`, `conflit_profils`, `statut = "proposee"`) validée contre un schéma strict. Toute réponse non conforme (option inventée, UGF inconnue ou manquante, tableau incohérent avec « récolte = coupes », coupe hors vocation production ou mixte, autre option que l'acquisition en « signal seulement »…) est rejetée **en bloc** et remplacée par le plan dégradé du cœur, sans rédaction ; les motifs du rejet sont affichés. Même repli sans clé d'API ou en cas d'erreur de l'API.
