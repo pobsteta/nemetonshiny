@@ -475,6 +475,55 @@ mod_ug_table_actions_bar <- function(id) {
 }
 
 
+#' Table d'affichage des UGF (onglet UGF)
+#'
+#' Fonction pure, testable hors Shiny. La colonne Vocation suit la colonne
+#' du groupe et est toujours presente : sans vocation declaree, "---" (P4
+#' absent pour l'UGF). Le libelle vient de la cle i18n `p4_vocation_<cle>`.
+#' @param listing Data.frame de `ug_list()`.
+#' @param i18n Objet i18n (`get_i18n()`).
+#' @param groupe_col Libelle de la colonne du groupe.
+#' @param refs Vecteur des references cadastrales, ou `NULL` (colonne omise).
+#' @noRd
+.ug_table_affichage <- function(listing, i18n, groupe_col, refs = NULL) {
+  sig_col <- if (!is.null(listing$surface_sig_m2)) {
+    round(listing$surface_sig_m2 / 10000, 2)
+  } else {
+    round(listing$surface_m2 / 10000, 2)
+  }
+  voc <- as.character(listing$vocation %||% rep(NA_character_, nrow(listing)))
+  voc_lib <- vapply(voc, function(k) {
+    if (is.na(k) || !nzchar(k)) return("---")
+    i18n$t(paste0("p4_vocation_", k))
+  }, character(1), USE.NAMES = FALSE)
+
+  display_df <- data.frame(
+    `Label UGF` = listing$label,
+    `__groupe__` = ifelse(is.na(listing$groupe), "---", listing$groupe),
+    `__vocation__` = voc_lib,
+    Tenements = listing$n_tenements,
+    `Surface cadastrale (ha)` = round(listing$surface_m2 / 10000, 2),
+    `Surface SIG (ha)` = sig_col,
+    check.names = FALSE,
+    stringsAsFactors = FALSE
+  )
+  names(display_df)[names(display_df) == "__groupe__"] <- groupe_col
+  names(display_df)[names(display_df) == "__vocation__"] <- i18n$t("ug_col_vocation")
+
+  # Foret et parcelle ONF : colonnes affichees seulement quand le projet en
+  # porte, sinon deux colonnes vides pour une foret privee.
+  if (any(!is.na(listing$onf_foret_id))) {
+    foret <- ifelse(is.na(listing$onf_foret_nom), listing$onf_foret_id,
+                    listing$onf_foret_nom)
+    display_df[[i18n$t("ug_col_onf_foret")]] <- ifelse(is.na(foret), "---", foret)
+    display_df[[i18n$t("ug_col_onf_parcelle")]] <-
+      ifelse(is.na(listing$onf_parcelle), "---", listing$onf_parcelle)
+  }
+  if (!is.null(refs)) display_df[["Refs cadastrales"]] <- refs
+  display_df
+}
+
+
 #' Choix du selecteur de vocation (cle stable -> libelle i18n)
 #'
 #' La liste vient du coeur (`ug_vocations()`) ; le premier choix, vide, efface
@@ -1676,12 +1725,6 @@ mod_ug_server <- function(id, app_state) {
         ))
       }
 
-      # Build display table (show both cadastral and SIG surfaces)
-      sig_col <- if (!is.null(listing$surface_sig_m2)) {
-        round(listing$surface_sig_m2 / 10000, 2)
-      } else {
-        round(listing$surface_m2 / 10000, 2)
-      }
       # Column header for the groupe column matches the profile's
       # field_label (e.g. "Groupe d'amenagement" / "Groupe" / "Zone").
       groupe_col <- get_groupes_field_label(profile_key(), lang = lang())
@@ -1699,36 +1742,14 @@ mod_ug_server <- function(id, app_state) {
       }
       profile_colors_full <- get_groupes_colors(profile_key())
       groupe_bg_colors <- vapply(profile_colors_full, lighten, character(1))
-      display_df <- data.frame(
-        `Label UGF` = listing$label,
-        `__groupe__` = ifelse(is.na(listing$groupe), "---", listing$groupe),
-        Tenements = listing$n_tenements,
-        `Surface cadastrale (ha)` = round(listing$surface_m2 / 10000, 2),
-        `Surface SIG (ha)` = sig_col,
-        check.names = FALSE,
-        stringsAsFactors = FALSE
-      )
-      names(display_df)[names(display_df) == "__groupe__"] <- groupe_col
-
-      # Foret et parcelle ONF (brief 2026-10-08) : colonnes affichees seulement
-      # quand le projet en porte, sinon deux colonnes vides pour une foret
-      # privee.
-      if (any(!is.na(listing$onf_foret_id))) {
-        foret <- ifelse(is.na(listing$onf_foret_nom), listing$onf_foret_id,
-                        listing$onf_foret_nom)
-        display_df[[i18n()$t("ug_col_onf_foret")]] <- ifelse(is.na(foret), "---", foret)
-        display_df[[i18n()$t("ug_col_onf_parcelle")]] <-
-          ifelse(is.na(listing$onf_parcelle), "---", listing$onf_parcelle)
-      }
-
-      # Get cadastral refs for each UG
+      # Refs cadastrales de chaque UG
       projet <- rv$projet_ug
       refs <- vapply(listing$ug_id, function(uid) {
         r <- ug_cadastral_refs(projet, uid)
         if (nrow(r) == 0) return("")
         paste(r$geo_parcelle, collapse = ", ")
       }, character(1))
-      display_df[["Refs cadastrales"]] <- refs
+      display_df <- .ug_table_affichage(listing, i18n(), groupe_col, refs)
 
       DT::datatable(
         display_df,

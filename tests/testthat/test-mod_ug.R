@@ -476,3 +476,40 @@ test_that("la modale du chemin A propose la commune du projet ouvert", {
     expect_false(identical(onf_creer_task$status(), "running"))
   })
 })
+
+# ==============================================================================
+# Colonne Vocation du tableau des UGF (mission 107)
+# ==============================================================================
+
+test_that(".ug_table_affichage porte la colonne Vocation apres le groupe", {
+  listing <- data.frame(
+    ug_id = c("a", "b", "c"), label = c("A", "B", "C"),
+    groupe = c("G1", NA, "G2"), n_tenements = c(1L, 2L, 3L),
+    surface_m2 = c(10000, 20000, 30000), surface_sig_m2 = c(10000, 20000, 30000),
+    onf_foret_id = NA_character_, onf_foret_nom = NA_character_,
+    onf_parcelle = NA_character_,
+    vocation = c("production", NA, "protection"),
+    stringsAsFactors = FALSE
+  )
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    df <- nemetonshiny:::.ug_table_affichage(listing, i18n, "Groupe", c("", "", ""))
+    expect_equal(names(df)[3], i18n$t("ug_col_vocation"))
+    expect_equal(names(df)[2], "Groupe")
+    expect_equal(df[[3]], c(i18n$t("p4_vocation_production"), "---",
+                            i18n$t("p4_vocation_protection")))
+  }
+  expect_equal(nemetonshiny:::get_i18n("fr")$t("ug_col_vocation"), "Vocation")
+  expect_equal(nemetonshiny:::get_i18n("en")$t("ug_col_vocation"), "Vocation")
+})
+
+test_that(".ug_table_affichage garde la colonne sans aucune vocation", {
+  listing <- data.frame(
+    ug_id = "a", label = "A", groupe = "G", n_tenements = 1L,
+    surface_m2 = 10000, onf_foret_id = NA_character_,
+    vocation = NA_character_, stringsAsFactors = FALSE
+  )
+  i18n <- nemetonshiny:::get_i18n("fr")
+  df <- nemetonshiny:::.ug_table_affichage(listing, i18n, "Groupe")
+  expect_equal(df[["Vocation"]], "---")
+})
