@@ -5039,6 +5039,10 @@ TRANSLATIONS <- list(
     fr = "For\u00eat ONF",
     en = "ONF forest"
   ),
+  ug_col_vocation = list(
+    fr = "Vocation",
+    en = "Vocation"
+  ),
   ug_col_onf_parcelle = list(
     fr = "Parcelle ONF",
     en = "ONF parcel"
