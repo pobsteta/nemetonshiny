@@ -1,9 +1,10 @@
-# nemetonshiny 2026.11.6.9033 (en développement)
+# nemetonshiny 2026.11.6.9034 (en développement)
 
 Demande le cœur **nemeton >= 2026.11.49** (`Imports` : `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`, `p4_contexte_llm()`, `p4_regles_actions()`). Aucun changement cassant (mission 105).
 
 ## Changements
 
+- **Suivi sanitaire : l'onglet ICD affiche les messages d'attente des autres cartes** (mission 114) : chargement de la carte (pastille sur la carte), calcul du graphique au clic sur un pixel et calcul de la comparaison avec FAST, tous affichés avant le travail long et retirés à la fin, y compris en cas d'erreur. Clé i18n `icd_carte_chargement`.
 - **Suivi sanitaire : la ligne Source et le bandeau bleu d'information passent sous la carte** (mission 113) dans Alertes FAST, Carte FAST, Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu, Source). Les bandeaux d'avertissement ou d'erreur restent au-dessus ; la carte reste en UI statique.
 - **Tableau des UGF : colonne « Vocation »** (mission 107), juste après le groupe : libellé i18n de la vocation déclarée (`p4_vocation_<cle>`), « --- » sans vocation ; toujours affichée, elle suit la langue et se met à jour après « Appliquer la vocation ». Construction du tableau extraite dans `.ug_table_affichage()` (testée hors Shiny). Clé i18n `ug_col_vocation`.
 - **Plan d'actions P4 rédigé par l'IA et validé par l'utilisateur (partie B du brief, spec 072)** : dans l'onglet Synthèse, sous la synthèse P4, une carte demande au LLM, profil par profil, de retenir **une option fournie par UGF** (options, priorités et valeurs P4 viennent du cœur, l'app ne recalcule rien et ne réordonne rien) et de la rédiger. Le contexte transmis ne contient que des identifiants `ugf_<n>` ; les noms d'UGF sont rétablis après la réponse.

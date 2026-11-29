@@ -152,15 +152,41 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       )
     })
 
-    raster_r <- shiny::reactive({
-      refresh_r()
-      rd <- result_dir_r(); z <- zone_r(); an <- input$annee
-      if (is.null(rd) || is.na(z) || is.null(an) || !nzchar(an)) return(NULL)
-      icd_lire_carte(z, an, rd)
-    })
+    # Mission 114 : la lecture de la carte est differee apres le flush
+    # (`onFlushed`) pour que le message " chargement " parte au client avant
+    # le travail long ; `loading` le porte, comme `loading_overlay` des
+    # cartes pixel.
+    raster_rv <- shiny::reactiveVal(NULL)
+    loading <- shiny::reactiveVal(FALSE)
+    raster_r <- shiny::reactive(raster_rv())
+
+    shiny::observeEvent(
+      list(refresh_r(), result_dir_r(), zone_r(), input$annee), {
+        rd <- result_dir_r(); z <- zone_r(); an <- input$annee
+        if (is.null(rd) || is.na(z) || is.null(an) || !nzchar(an)) {
+          loading(FALSE)
+          raster_rv(NULL)
+          return()
+        }
+        loading(TRUE)
+        session$onFlushed(function() {
+          on.exit(loading(FALSE), add = TRUE)
+          shiny::isolate(raster_rv(icd_lire_carte(z, an, rd)))
+        }, once = TRUE)
+      }, ignoreNULL = FALSE)
 
     output$overlay <- shiny::renderUI({
       i18n <- i18n_r()
+      if (isTRUE(loading())) {
+        return(htmltools::div(
+          class = "position-absolute top-50 start-50 translate-middle",
+          style = paste("z-index: 1000; padding: 12px 18px;",
+                        "background: rgba(255,255,255,0.85);",
+                        "border-radius: 6px;",
+                        "box-shadow: 0 2px 6px rgba(0,0,0,0.15);"),
+          shiny::icon("gear", class = "fa-spin me-2"),
+          i18n$t("icd_carte_chargement")))
+      }
       msg <- if (is.null(raster_r())) {
         list(t = "icd_carte_vide_titre", b = "icd_carte_vide_corps")
       } else NULL
@@ -273,39 +299,50 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       if (is.null(rd) || is.na(z) || is.null(raster_r())) return()
       lat <- input$map_click$lat; lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
-      s <- icd_lire_pixel(z, lng, lat, rd)
-      if (is.null(s)) {
-        shiny::showNotification(i18n$t("icd_pixel_hors_grille"),
-                                type = "warning", duration = 8)
-        return()
-      }
-      annee <- suppressWarnings(as.integer(input$annee))
-      titre <- sprintf(i18n$t("icd_modal_titre"), round(lat, 5), round(lng, 5))
-      if (is.na(s$essence)) {
-        shiny::showModal(shiny::modalDialog(
-          title = titre, easyClose = TRUE,
-          footer = shiny::modalButton(i18n$t("close")),
-          htmltools::p(i18n$t("icd_pas_icd"))))
-        return()
-      }
-      output$icd_g1 <- plotly::renderPlotly(
-        plotly::config(plot_icd_indices(s, input$valeur %||% "z", i18n_r()),
-                       responsive = TRUE))
-      output$icd_g2 <- plotly::renderPlotly(
-        plotly::config(plot_icd_composite(s, i18n_r()), responsive = TRUE))
-      entete <- icd_entete_pixel(s, annee, i18n)
-      shiny::showModal(shiny::modalDialog(
-        title = titre, size = "xl", easyClose = TRUE,
-        footer = shiny::modalButton(i18n$t("close")),
-        htmltools::div(class = "small mb-2",
-                       lapply(entete, function(l) htmltools::div(l)),
-                       .note_coupes()),
-        shiny::radioButtons(
-          session$ns("valeur"), i18n$t("icd_val_lbl"), inline = TRUE,
-          choiceNames = list(i18n$t("icd_val_z"), i18n$t("icd_val_brut")),
-          choiceValues = list("z", "brut"), selected = "z"),
-        plotly::plotlyOutput(session$ns("icd_g1"), height = "340px"),
-        plotly::plotlyOutput(session$ns("icd_g2"), height = "340px")))
+      # Mission 114 : message " calcul en cours " affiche tout de suite, le
+      # calcul part apres le flush ; `on.exit` le retire quoi qu'il arrive
+      # (succes, pixel hors grille, erreur de lecture).
+      nid <- session$ns("icd_pixel_loading")
+      shiny::showNotification(i18n$t("monitoring_pixel_map_computing"),
+                              id = nid, type = "message", duration = NULL)
+      session$onFlushed(function() {
+        on.exit(shiny::removeNotification(nid, session = session), add = TRUE)
+        shiny::isolate({
+          s <- icd_lire_pixel(z, lng, lat, rd)
+          if (is.null(s)) {
+            shiny::showNotification(i18n$t("icd_pixel_hors_grille"),
+                                    type = "warning", duration = 8)
+            return()
+          }
+          annee <- suppressWarnings(as.integer(input$annee))
+          titre <- sprintf(i18n$t("icd_modal_titre"), round(lat, 5), round(lng, 5))
+          if (is.na(s$essence)) {
+            shiny::showModal(shiny::modalDialog(
+              title = titre, easyClose = TRUE,
+              footer = shiny::modalButton(i18n$t("close")),
+              htmltools::p(i18n$t("icd_pas_icd"))))
+            return()
+          }
+          output$icd_g1 <- plotly::renderPlotly(
+            plotly::config(plot_icd_indices(s, input$valeur %||% "z", i18n_r()),
+                           responsive = TRUE))
+          output$icd_g2 <- plotly::renderPlotly(
+            plotly::config(plot_icd_composite(s, i18n_r()), responsive = TRUE))
+          entete <- icd_entete_pixel(s, annee, i18n)
+          shiny::showModal(shiny::modalDialog(
+            title = titre, size = "xl", easyClose = TRUE,
+            footer = shiny::modalButton(i18n$t("close")),
+            htmltools::div(class = "small mb-2",
+                           lapply(entete, function(l) htmltools::div(l)),
+                           .note_coupes()),
+            shiny::radioButtons(
+              session$ns("valeur"), i18n$t("icd_val_lbl"), inline = TRUE,
+              choiceNames = list(i18n$t("icd_val_z"), i18n$t("icd_val_brut")),
+              choiceValues = list("z", "brut"), selected = "z"),
+            plotly::plotlyOutput(session$ns("icd_g1"), height = "340px"),
+            plotly::plotlyOutput(session$ns("icd_g2"), height = "340px")))
+        })
+      }, once = TRUE)
     })
 
     # --- Comparaison avec FAST (a la demande) ----------------------------
@@ -322,13 +359,16 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       nid <- session$ns("icd_cmp_calcul")
       shiny::showNotification(i18n$t("icd_cmp_calcul"), id = nid,
                               type = "message", duration = NULL)
-      tryCatch(
-        cmp_r(icd_comparer_fast(z, input$annee, rd, con = con,
-                                cache_dir = .fast_alert_cache_dir(proj$path))),
-        finally = {
-          shiny::removeNotification(nid)
+      annee <- input$annee
+      session$onFlushed(function() {
+        on.exit({
+          shiny::removeNotification(nid, session = session)
           if (!is.null(con)) close_monitoring_db_connection(con)
-        })
+        }, add = TRUE)
+        shiny::isolate(
+          cmp_r(icd_comparer_fast(z, annee, rd, con = con,
+                                  cache_dir = .fast_alert_cache_dir(proj$path))))
+      }, once = TRUE)
     })
 
     output$comparaison <- shiny::renderUI({
