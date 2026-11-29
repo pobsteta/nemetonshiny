@@ -6820,6 +6820,23 @@ TRANSLATIONS <- list(
     fr = "4 \u2014 sol nu",
     en = "4 \u2014 bare soil"
   ),
+  # ----- ICD validation (mission 116) -----
+  validation_sampling_title_icd = list(
+    fr = "Plan de validation ICD",
+    en = "ICD validation plan"
+  ),
+  validation_icd_annee_fmt = list(
+    fr = "Ann\u00e9e de l'ICD (onglet ICD) : %d",
+    en = "ICD year (ICD tab): %d"
+  ),
+  validation_no_icd_title = list(
+    fr = "Pas d'ICD pour cette zone et cette ann\u00e9e",
+    en = "No ICD for this zone and year"
+  ),
+  validation_no_icd_body = list(
+    fr = "Lancez d'abord le calcul de l'ICD (mode ICD), puis choisissez l'ann\u00e9e dans l'onglet ICD.",
+    en = "Run the ICD computation first (ICD mode), then pick the year in the ICD tab."
+  ),
   # ----- RECONFORT validation (spec 021 G4) -----
   validation_sampling_title_reconfort = list(
     fr = "Plan de validation RECONFORT",

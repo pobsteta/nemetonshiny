@@ -100,19 +100,30 @@ mod_validation_sampling_ui <- function(id, source = NULL) {
       # FORDEAD anomaly_index / RECONFORT score) = defaut, parite FAST ; les
       # classes ci-dessous restent le masque d'eligibilite. Uniforme = poids
       # par classe (historique).
-      shiny::radioButtons(
-        ns("weighting"),
-        label = i18n$t("validation_weighting_label"),
-        choices = stats::setNames(
-          c("continuous", "uniform"),
-          c(i18n$t("validation_weighting_continuous"),
-            i18n$t("validation_weighting_uniform"))
-        ),
-        selected = "continuous"
-      ),
+      # ICD (mission 116) : tirage uniforme seulement, aucun raster continu.
+      if (!identical(source, "ICD")) {
+        shiny::radioButtons(
+          ns("weighting"),
+          label = i18n$t("validation_weighting_label"),
+          choices = stats::setNames(
+            c("continuous", "uniform"),
+            c(i18n$t("validation_weighting_continuous"),
+              i18n$t("validation_weighting_uniform"))
+          ),
+          selected = "continuous"
+        )
+      },
       # spec 021 - RECONFORT : masque categoriel 1/2/3, alertes c(2,3),
       # temoins c(1). FORDEAD : echelle 0-4.
-      if (identical(source, "RECONFORT")) {
+      if (identical(source, "ICD")) {
+        shiny::checkboxGroupInput(
+          ns("classes"),
+          label   = i18n$t("validation_classes_label"),
+          choices = .validation_icd_choix(i18n, 4:1),
+          selected = c("3", "4"),
+          inline = FALSE
+        )
+      } else if (identical(source, "RECONFORT")) {
         shiny::checkboxGroupInput(
           ns("classes"),
           label   = i18n$t("validation_classes_label"),
@@ -141,7 +152,15 @@ mod_validation_sampling_ui <- function(id, source = NULL) {
           inline = FALSE
         )
       },
-      if (identical(source, "RECONFORT")) {
+      if (identical(source, "ICD")) {
+        shiny::checkboxGroupInput(
+          ns("control_classes"),
+          label   = i18n$t("validation_control_classes_label"),
+          choices = .validation_icd_choix(i18n, 0:4),
+          selected = "0",
+          inline = FALSE
+        )
+      } else if (identical(source, "RECONFORT")) {
         shiny::checkboxGroupInput(
           ns("control_classes"),
           label   = i18n$t("validation_control_classes_label"),
@@ -178,6 +197,7 @@ mod_validation_sampling_ui <- function(id, source = NULL) {
       title = i18n$t("validation_sampling_title"),
 
       radio_ui,
+      if (identical(source, "ICD")) shiny::uiOutput(ns("icd_annee")),
       param_ui,
       shiny::actionButton(
         ns("generate"),
@@ -239,7 +259,9 @@ mod_validation_sampling_server <- function(id, app_state,
                                            date_range_r,
                                            trend_params_r = shiny::reactive(NULL),
                                            source_fixed = NULL,
-                                           run_zone_id_r = zone_id_r) {
+                                           run_zone_id_r = zone_id_r,
+                                           icd_annee_r = shiny::reactive(NULL),
+                                           icd_result_dir_r = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
 
     i18n_r <- shiny::reactive({
@@ -271,6 +293,15 @@ mod_validation_sampling_server <- function(id, app_state,
       })
     }
 
+    # ICD (mission 116) : l'annee est celle de l'onglet ICD ; on la rappelle.
+    output$icd_annee <- shiny::renderUI({
+      an <- suppressWarnings(as.integer(icd_annee_r()))
+      if (length(an) != 1L || is.na(an)) return(NULL)
+      htmltools::div(
+        class = "small text-muted mb-2",
+        sprintf(i18n_r()$t("validation_icd_annee_fmt"), an))
+    })
+
     # Libelles des classes FORDEAD (4 = sol nu ... 1 = faible), traduits dans
     # la langue courante : l'UI les pose en dur en francais. Le resultat
     # alimente le checkbox `classes` via updateCheckboxGroupInput (preserve la
@@ -280,6 +311,16 @@ mod_validation_sampling_server <- function(id, app_state,
     shiny::observe({
       i18n <- i18n_r()
       src  <- current_source()
+      if (identical(src, "ICD")) {
+        # Niveaux de l'ICD, dans la langue courante (4 a 1 ; temoins 0 a 4).
+        shiny::updateCheckboxGroupInput(
+          session, "classes", choices = .validation_icd_choix(i18n, 4:1),
+          selected = input$classes %||% c("3", "4"))
+        shiny::updateCheckboxGroupInput(
+          session, "control_classes", choices = .validation_icd_choix(i18n, 0:4),
+          selected = input$control_classes %||% "0")
+        return()
+      }
       if (identical(src, "RECONFORT") || identical(src, "FAST")) return()
       labels <- .fordead_class_labels(i18n)
       # Ordre decroissant de severite : 4, 3, 2, 1.
@@ -316,6 +357,10 @@ mod_validation_sampling_server <- function(id, app_state,
       zid <- suppressWarnings(as.integer(zone_id_r()))
       if (length(zid) != 1L || is.na(zid)) return(NULL)
       src <- current_source()
+      if (identical(src, "ICD")) {
+        return(.icd_mask_pour_module(proj, zid, run_zone_id_r(),
+                                     icd_annee_r(), icd_result_dir_r()))
+      }
       cd <- file.path(proj$path, "cache", "layers",
                       switch(src,
                              FORDEAD   = "fordead",
@@ -505,7 +550,9 @@ mod_validation_sampling_server <- function(id, app_state,
           # alimente par le retour `index_r` de mod_monitoring_fast_alerts
           # (cf. v0.52.14) pour le source FAST. Source FORDEAD est
           # `index`-agnostic mais le param est inoffensif.
-          index           = th$index
+          index           = th$index,
+          annee           = icd_annee_r(),
+          result_dir      = icd_result_dir_r()
         ),
         error = function(e) e
       )
@@ -582,6 +629,10 @@ mod_validation_sampling_server <- function(id, app_state,
       if (is.null(proj) || is.null(proj$path)) return(NULL)
       zone_id <- as.integer(plan$zone_id[1])
       src <- as.character(plan$source[1])
+      if (identical(src, "ICD")) {
+        return(.icd_mask_pour_module(proj, zone_id, run_zone_id_r(),
+                                     icd_annee_r(), icd_result_dir_r()))
+      }
       cd <- file.path(proj$path, "cache", "layers",
                       switch(src,
                              FORDEAD   = "fordead",
@@ -610,7 +661,10 @@ mod_validation_sampling_server <- function(id, app_state,
         # spec 014 - raster de severite non georeference / non alignable
         # (ponderation continue) : message dedie, != " pas de masque ".
         weight_mismatch <- "validation_weight_mismatch" %in% err$class
-        title_key <- if (empty_trend) {
+        no_icd <- "validation_no_icd" %in% err$class
+        title_key <- if (no_icd) {
+          "validation_no_icd_title"
+        } else if (empty_trend) {
           "validation_empty_trend_title"
         } else if (empty_mask) {
           "validation_empty_mask_title"
@@ -619,7 +673,9 @@ mod_validation_sampling_server <- function(id, app_state,
         } else {
           "validation_no_mask_title"
         }
-        body_key <- if (empty_trend) {
+        body_key <- if (no_icd) {
+          "validation_no_icd_body"
+        } else if (empty_trend) {
           "validation_empty_trend_body"
         } else if (empty_mask) {
           "validation_empty_mask_body"
@@ -959,7 +1015,7 @@ mod_validation_sampling_server <- function(id, app_state,
 #' @return list(`r_show`, `pal`, `legend` = list(colors, labels, title)).
 #' @noRd
 .validation_overlay_style <- function(r, source, i18n, index = NULL) {
-  source <- if (source %in% c("FAST", "RECONFORT")) source else "FORDEAD"
+  source <- if (source %in% c("FAST", "RECONFORT", "ICD")) source else "FORDEAD"
   saine  <- as.integer(.validation_classe_saine(source))
   r_show <- terra::ifel(is.na(r) | r <= saine, NA, r)
   if (identical(source, "FAST")) {
@@ -969,6 +1025,11 @@ mod_validation_sampling_server <- function(id, app_state,
                      character(1))
     title <- if (!is.null(index) && !is.na(index) && nzchar(index))
       sprintf(i18n$t("fast_alert_legend_title"), index) else NULL
+  } else if (identical(source, "ICD")) {
+    cols <- .ICD_COULEURS_NIVEAUX
+    keep <- c("1", "2", "3", "4")
+    labels <- vapply(keep, function(k) i18n$t(paste0("icd_niv_", k)), character(1))
+    title <- i18n$t("icd_legende_titre")
   } else if (identical(source, "RECONFORT")) {
     cols <- .RECONFORT_CLASSIF_COLORS
     keep <- c("2", "3")
@@ -988,4 +1049,24 @@ mod_validation_sampling_server <- function(id, app_state,
   list(r_show = r_show, pal = pal,
        legend = list(colors = unname(cols[keep]), labels = unname(labels),
                      title = title))
+}
+
+
+#' Choices of the ICD level checkboxes (value = level, label = i18n name)
+#' @param levels Integer vector of levels, in display order.
+#' @noRd
+.validation_icd_choix <- function(i18n, levels) {
+  stats::setNames(
+    as.character(levels),
+    vapply(levels, function(k) i18n$t(paste0("icd_niv_", k)), character(1)))
+}
+
+#' ICD level raster clipped to the stratum, for the validation tab
+#' (distribution hint, auto-relax, map overlay). `NULL` without result.
+#' @noRd
+.icd_mask_pour_module <- function(proj, zone_id, run_zone_id, annee, result_dir) {
+  con <- get_monitoring_db_connection(project = proj, read_only = TRUE)
+  if (is.null(con)) return(NULL)
+  on.exit(close_monitoring_db_connection(con), add = TRUE)
+  .read_icd_mask_stratum(con, zone_id, run_zone_id, annee, result_dir)
 }
