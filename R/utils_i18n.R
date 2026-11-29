@@ -8420,6 +8420,10 @@ TRANSLATIONS <- list(
     fr = "Comparer avec FAST",
     en = "Compare with FAST"
   ),
+  icd_carte_chargement = list(
+    fr = "Chargement de la carte ICD\u2026",
+    en = "Loading the ICD map\u2026"
+  ),
   icd_cmp_calcul = list(
     fr = "Comparaison avec FAST en cours\u2026",
     en = "Comparing with FAST\u2026"

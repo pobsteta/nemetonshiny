@@ -133,6 +133,7 @@ test_that("le clic ouvre une modale avec les deux graphiques et appelle le coeur
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       session$setInputs(map_click = list(lat = 45.1, lng = 5.2))
       expect_equal(appel, c(9, 5.2, 45.1))
   })
@@ -153,6 +154,7 @@ test_that("un pixel hors des quatre peuplements ouvre une modale qui le dit", {
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       session$setInputs(map_click = list(lat = 45.1, lng = 5.2))
   })
   expect_match(modale, get_i18n("fr")$t("icd_pas_icd"), fixed = TRUE)
@@ -166,6 +168,7 @@ test_that("des poids modifies gardent la carte et affichent le bandeau", {
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       expect_true(obsolete_r())
       expect_false(is.null(raster_r()))             # la carte reste
       html <- paste(as.character(output$bandeau), collapse = " ")
@@ -179,6 +182,7 @@ test_that("sans bandeau quand les poids n'ont pas change", {
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       expect_false(grepl("alert-warning",
                          paste(as.character(output$bandeau), collapse = " ")))
   })
@@ -198,6 +202,7 @@ test_that("carte et modale disent que les coupes rases ne sont pas retirees", {
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       expect_match(paste(as.character(output$sans_icd), collapse = " "), msg, fixed = TRUE)
       session$setInputs(map_click = list(lat = 45.1, lng = 5.2))
   })
@@ -212,6 +217,7 @@ test_that("coupes retirees : aucune mention", {
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       expect_false(grepl(get_i18n("fr")$t("icd_coupes_non_retirees"),
                          paste(as.character(output$sans_icd), collapse = " "), fixed = TRUE))
   })
@@ -238,6 +244,7 @@ test_that("des poids inchanges laissent la carte et disent combien de pixels san
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       expect_false(obsolete_r())
       expect_false(is.null(raster_r()))
       html <- paste(as.character(output$sans_icd), collapse = " ")
@@ -257,8 +264,10 @@ test_that("la comparaison est vide et le dit quand FAST n'a pas tourne", {
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       expect_null(comparaison <- NULL)
       session$setInputs(cmp_run = 1)
+      session$flushReact()
       html <- paste(as.character(output$comparaison), collapse = " ")
       expect_match(html, get_i18n("fr")$t("icd_cmp_fast_absent"), fixed = TRUE)
       expect_false(grepl("<table", html, fixed = TRUE))
@@ -283,13 +292,109 @@ test_that("la comparaison rend le croisement en ha, l'accord et le kappa comme i
   shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
     args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
       session$setInputs(annee = "2026")
+      session$flushReact()
       session$setInputs(cmp_run = 1)
+      session$flushReact()
       html <- paste(as.character(output$comparaison), collapse = " ")
       expect_match(html, "<table", fixed = TRUE)
       expect_match(html, "40.0 %", fixed = TRUE)
       expect_match(html, "0.123", fixed = TRUE)
       expect_match(html, get_i18n("fr")$t("icd_cmp_kappa_note"), fixed = TRUE)
       expect_match(html, get_i18n("fr")$t("icd_cmp_egale_titre"), fixed = TRUE)
+  })
+})
+
+# --- Mission 114 : messages d'attente (parite FORDEAD / RECONFORT / FAST) -----
+
+.notes_icd <- function() {
+  e <- new.env()
+  e$poses <- character(0); e$retires <- character(0)
+  e
+}
+
+test_that("le clic montre la notification de calcul puis la retire", {
+  n <- .notes_icd()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, id = NULL, ...) { n$poses <- c(n$poses, id) },
+    removeNotification = function(id, ...) { n$retires <- c(n$retires, id) },
+    showModal = function(...) NULL,
+    .package = "shiny")
+  testthat::local_mocked_bindings(
+    icd_lire_carte = function(...) .niveau_raster(),
+    icd_lire_pixel = function(...) .serie_icd())
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .etat_icd())
+  shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
+    args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
+      session$setInputs(annee = "2026")
+      session$flushReact()
+      n$poses <- character(0); n$retires <- character(0)
+      session$setInputs(map_click = list(lat = 45.1, lng = 5.2))
+      expect_true(any(grepl("icd_pixel_loading", n$poses)))
+      expect_true(any(grepl("icd_pixel_loading", n$retires)))
+  })
+})
+
+test_that("la notification de clic est retiree meme quand la lecture echoue", {
+  n <- .notes_icd()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, id = NULL, ...) { n$poses <- c(n$poses, id) },
+    removeNotification = function(id, ...) { n$retires <- c(n$retires, id) },
+    showModal = function(...) NULL,
+    .package = "shiny")
+  testthat::local_mocked_bindings(
+    icd_lire_carte = function(...) .niveau_raster(),
+    icd_lire_pixel = function(...) stop("lecture impossible"))
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .etat_icd())
+  shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
+    args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
+      session$setInputs(annee = "2026")
+      session$flushReact()
+      try(session$setInputs(map_click = list(lat = 45.1, lng = 5.2)), silent = TRUE)
+      expect_true(any(grepl("icd_pixel_loading", n$retires)))
+  })
+})
+
+test_that("la notification de comparaison part avant le calcul et est retiree meme en erreur", {
+  n <- .notes_icd()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, id = NULL, ...) { n$poses <- c(n$poses, id) },
+    removeNotification = function(id, ...) { n$retires <- c(n$retires, id) },
+    .package = "shiny")
+  testthat::local_mocked_bindings(
+    icd_lire_carte = function(...) .niveau_raster(),
+    icd_comparer_fast = function(...) {
+      # Au moment du calcul, le message est deja pose et pas encore retire.
+      n$vu_pose <- any(grepl("icd_cmp_calcul", n$poses))
+      n$vu_retire <- any(grepl("icd_cmp_calcul", n$retires))
+      stop("comparaison impossible")
+    },
+    get_monitoring_db_connection = function(...) NULL,
+    close_monitoring_db_connection = function(...) invisible(TRUE))
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .etat_icd())
+  shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
+    args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
+      session$setInputs(annee = "2026")
+      session$flushReact()
+      try(session$setInputs(cmp_run = 1), silent = TRUE)
+      expect_true(n$vu_pose)
+      expect_false(n$vu_retire)
+      expect_true(any(grepl("icd_cmp_calcul", n$retires)))
+  })
+})
+
+test_that("l'overlay de chargement de la carte apparait puis disparait", {
+  testthat::local_mocked_bindings(icd_lire_carte = function(...) .niveau_raster())
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .etat_icd())
+  msg <- get_i18n("fr")$t("icd_carte_chargement")
+  shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
+    args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
+      session$setInputs(annee = "2026")
+      # Avant le flush : lecture differee, overlay de chargement affiche.
+      expect_match(paste(as.character(output$overlay), collapse = " "), msg, fixed = TRUE)
+      session$flushReact()
+      expect_false(grepl(msg, paste(as.character(output$overlay), collapse = " "),
+                         fixed = TRUE))
+      expect_false(is.null(raster_r()))
   })
 })
 
