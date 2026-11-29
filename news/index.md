@@ -1,6 +1,6 @@
 # Changelog
 
-## nemetonshiny 2026.11.6.9032 (en développement)
+## nemetonshiny 2026.11.6.9033 (en développement)
 
 Demande le cœur **nemeton \>= 2026.11.49** (`Imports` :
 `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`,
@@ -9,6 +9,11 @@ Demande le cœur **nemeton \>= 2026.11.49** (`Imports` :
 
 ### Changements
 
+- **Suivi sanitaire : la ligne Source et le bandeau bleu d’information
+  passent sous la carte** (mission 113) dans Alertes FAST, Carte FAST,
+  Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu,
+  Source). Les bandeaux d’avertissement ou d’erreur restent au-dessus ;
+  la carte reste en UI statique.
 - **Tableau des UGF : colonne « Vocation »** (mission 107), juste après
   le groupe : libellé i18n de la vocation déclarée
   (`p4_vocation_<cle>`), « — » sans vocation ; toujours affichée, elle
