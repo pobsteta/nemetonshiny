@@ -129,14 +129,30 @@ test_that("un prix absurde est refuse par le coeur : rien n'est ecrit", {
   expect_false(ecrit)
 })
 
-test_that("P4 se calcule une fois les prix poses (petit projet factice)", {
+test_that("P4 de bout en bout par p4_calculer() : prix pre-remplis, erreur NULL, synthese non NULL", {
+  # Le coeur 2026.11.55 rendait p4_err_generique (ruine en echec, synthese NaN
+  # faute de capital) ; le correctif (p4_capital) est dans 2026.11.56, dont les
+  # builds de developpement suivant la 2026.11.55 (>= 2026.11.55.9000).
+  skip_if(utils::packageVersion("nemeton") < "2026.11.55.9000",
+          "coeur < 2026.11.56 (p4_capital absent)")
   p <- .p4_projet_ref(ndp = 3L, capital = FALSE, p1p2 = TRUE)
   p$indicators_sf$species <- c("QURO", "FASY", "PIAB", "QURO", "FASY")
   # Sans prix : pas de source, P4 absent (comportement existant).
   sans <- nemetonshiny:::p4_calculer(p)
   expect_identical(sans$erreur, "p4_err_sans_source")
-  # Prix poses par le service, relus par p4_parametres_projet() : le coeur
-  # calcule P4 pour chaque UGF vocation declaree.
+  # Prix poses par le service, relus par p4_parametres_projet().
+  t <- nemetonshiny:::p4_prix_preremplir(
+    nemetonshiny:::p4_prix_table_vide(c("FASY", "PIAB", "QURO")), "privee")
+  p$metadata$p4_parametres <- list(prix = nemetonshiny:::p4_prix_vers_metadata(t))
+  res <- nemetonshiny:::p4_calculer(p)
+  expect_null(res$erreur)
+  expect_false(is.null(res$synthese))
+  expect_true(all(!is.na(res$units$P4[!is.na(res$units$vocation)])))
+})
+
+test_that("P4 par unite : tous calcules ; un prix manquant laisse P4 vide, jamais invente", {
+  p <- .p4_projet_ref(ndp = 3L, capital = FALSE, p1p2 = TRUE)
+  p$indicators_sf$species <- c("QURO", "FASY", "PIAB", "QURO", "FASY")
   t <- nemetonshiny:::p4_prix_preremplir(
     nemetonshiny:::p4_prix_table_vide(c("FASY", "PIAB", "QURO")), "privee")
   p$metadata$p4_parametres <- list(prix = nemetonshiny:::p4_prix_vers_metadata(t))
@@ -146,7 +162,6 @@ test_that("P4 se calcule une fois les prix poses (petit projet factice)", {
     ud, parametres = nemetonshiny:::p4_parametres_projet(p), ndp = 3L)
   expect_true(all(!is.na(r$P4)))
   expect_true(all(r$p4_status == "calculated"))
-  # Un prix manquant pour une essence : P4 reste NA pour ses UGF, jamais invente.
   p$metadata$p4_parametres$prix$par_essence$FASY <- NULL
   r2 <- suppressWarnings(nemeton::indicateur_p4_rendement_net(
     ud, parametres = nemetonshiny:::p4_parametres_projet(p), ndp = 3L))
@@ -156,20 +171,135 @@ test_that("P4 se calcule une fois les prix poses (petit projet factice)", {
 
 test_that("i18n : les cles de l'ecran existent en FR et EN", {
   cles <- grep("^p4_prix_", names(nemetonshiny:::TRANSLATIONS), value = TRUE)
-  expect_gt(length(cles), 15L)
+  expect_gt(length(cles), 30L)
   for (k in cles) {
     expect_true(nzchar(nemetonshiny:::TRANSLATIONS[[k]]$fr), info = k)
     expect_true(nzchar(nemetonshiny:::TRANSLATIONS[[k]]$en), info = k)
     expect_lte(nchar(k), 30L)
   }
   i <- nemetonshiny:::get_i18n("fr")
+  # Source, annee, page quand elle existe ; categorie dans sa propre colonne.
   expect_identical(
-    nemetonshiny:::.p4_prix_source_libelle(i, "foret_privee", "moyenne", 2025L),
-    "France Bois Forêt 2025")
+    nemetonshiny:::.p4_prix_source_libelle(i, "foret_privee", 2025L, "12-13"),
+    "France Bois For\u00eat 2025, p. 12-13")
   expect_identical(
-    nemetonshiny:::.p4_prix_source_libelle(i, "foret_publique", "total", 2024L),
-    "ONF automne 2024 (total)")
-  expect_identical(nemetonshiny:::.p4_prix_source_libelle(i, NA, NA, NA), "à saisir")
+    nemetonshiny:::.p4_prix_source_libelle(i, "foret_publique", 2024L, "388"),
+    "ONF automne 2024, p. 388")
+  expect_identical(
+    nemetonshiny:::.p4_prix_source_libelle(i, "foret_publique", 2024L, NA),
+    "ONF automne 2024")
+  expect_identical(
+    nemetonshiny:::.p4_prix_source_libelle(i, "foret_privee", 2025L, "54", TRUE),
+    "France Bois For\u00eat 2025, p. 54 (correspondance approch\u00e9e)")
+  expect_identical(nemetonshiny:::.p4_prix_source_libelle(i, NA, NA, NA), "\u00e0 saisir")
+})
+
+test_that("categories : colonne propre, moyenne comprise, libelles i18n (FR et EN)", {
+  fr <- nemetonshiny:::get_i18n("fr"); en <- nemetonshiny:::get_i18n("en")
+  expect_identical(nemetonshiny:::.p4_prix_categorie_libelle(fr, "moyenne"), "moyenne")
+  expect_identical(nemetonshiny:::.p4_prix_categorie_libelle(fr, "30_45"), "30 \u00e0 45 cm")
+  expect_identical(nemetonshiny:::.p4_prix_categorie_libelle(en, "30_45"), "30 to 45 cm")
+  expect_identical(nemetonshiny:::.p4_prix_categorie_libelle(fr, NA), "")
+  expect_identical(nemetonshiny:::.p4_prix_categorie_libelle(fr, "inconnue"), "inconnue")
+  # Toute categorie du coeur a sa cle : aucun code brut a l'ecran.
+  for (k in unique(nemeton::p4_prix_reference()$categorie)) {
+    expect_false(is.null(nemetonshiny:::TRANSLATIONS[[paste0("p4_prix_cat_", k)]]), info = k)
+  }
+  t <- nemetonshiny:::p4_prix_preremplir(nemetonshiny:::p4_prix_table_vide("FASY"), "privee")
+  expect_identical(nemetonshiny:::.p4_prix_infos_ligne(fr, t, 1L)$categorie, "moyenne")
+})
+
+test_that("chaque ligne donne source, annee et licence ; la page est lue dans le coeur", {
+  fr <- nemetonshiny:::get_i18n("fr")
+  t <- nemetonshiny:::p4_prix_preremplir(
+    nemetonshiny:::p4_prix_table_vide(c("FASY", "QURO")), "publique")
+  expect_identical(t$page, c("388", "388"))
+  inf <- nemetonshiny:::.p4_prix_infos_ligne(fr, t, 1L)
+  expect_identical(inf$source, "ONF automne 2024, p. 388")
+  expect_identical(inf$annee, "2024")
+  expect_identical(inf$licence, "CC BY 4.0")
+  tp <- nemetonshiny:::p4_prix_preremplir(nemetonshiny:::p4_prix_table_vide("FASY"), "privee")
+  ip <- nemetonshiny:::.p4_prix_infos_ligne(fr, tp, 1L)
+  expect_match(ip$source, "^France Bois For\u00eat 2025, p\\. ")
+  expect_identical(ip$licence, "r\u00e9utilisation autoris\u00e9e")
+  # Sources sous le tableau : la page y figure.
+  s <- nemetonshiny:::p4_prix_sources()
+  expect_identical(s$pages[s$foret == "publique"], "388")
+  expect_match(s$licence[s$foret == "publique"], "CC BY 4.0", fixed = TRUE)
+  # Relecture d'un projet : page et licence retrouvees avec l'origine.
+  p <- list(metadata = list(p4_parametres = list(prix = nemetonshiny:::p4_prix_vers_metadata(t))))
+  lu <- nemetonshiny:::p4_prix_lire(p, c("FASY", "QURO"))
+  expect_identical(lu$page, c("388", "388"))
+  expect_identical(lu$licence, t$licence)
+})
+
+test_that("correspondance approchee : signalee, et exclue avec approchee = FALSE comme le coeur", {
+  t0 <- nemetonshiny:::p4_prix_table_vide(c("PINI", "FASY"))
+  ref <- nemeton::p4_prix_par_essence("privee", approchee = TRUE)
+  skip_if(!"PINI" %in% names(ref), "pas de PINI dans la reference privee du coeur")
+  r <- nemetonshiny:::p4_prix_preremplir(t0, "privee")
+  expect_equal(r$prix[r$code == "PINI"], unname(ref[["PINI"]]))
+  expect_true(r$approchee[r$code == "PINI"])
+  expect_false(r$approchee[r$code == "FASY"])
+  r2 <- nemetonshiny:::p4_prix_preremplir(t0, "privee", approchee = FALSE)
+  expect_true(is.na(r2$prix[r2$code == "PINI"]))
+  expect_false(is.na(r2$prix[r2$code == "FASY"]))
+  expect_identical(
+    names(nemeton::p4_prix_par_essence("privee", approchee = FALSE)),
+    setdiff(names(ref), "PINI"))
+})
+
+test_that("identifiants d'input : sans collision, toujours des noms valides", {
+  codes <- c("A-B", "A.B", "A_B", "A B", "FASY", "QURO", "\u00e9a")
+  id <- nemetonshiny:::p4_prix_id(codes)
+  expect_false(anyDuplicated(id) > 0L)
+  expect_true(all(grepl("^[A-Za-z0-9_]+$", id)))
+  expect_identical(nemetonshiny:::p4_prix_id(c("FASY", "QURO")), c("FASY", "QURO"))
+})
+
+test_that("libelle : libelle_<langue> quand le coeur le fournit, sinon le francais", {
+  # Le coeur ne publie que libelle_fr (verifie) : l'anglais retombe sur le francais.
+  expect_false("libelle_en" %in% names(nemeton::p4_prix_reference()))
+  fr <- nemetonshiny:::p4_prix_table_vide("FASY", "fr")$libelle
+  expect_identical(nemetonshiny:::p4_prix_table_vide("FASY", "en")$libelle, fr)
+})
+
+test_that("validation cote service : nombre, au moins 0, fini ; cle i18n, jamais le texte du coeur", {
+  expect_null(nemetonshiny:::p4_prix_valider(c(0, 12.5, NA)))
+  expect_identical(nemetonshiny:::p4_prix_valider(-1), "p4_prix_err_negatif")
+  expect_identical(nemetonshiny:::p4_prix_valider(c(5, Inf)), "p4_prix_err_fini")
+  expect_identical(nemetonshiny:::p4_prix_valider(NaN), "p4_prix_err_nombre")
+  expect_identical(nemetonshiny:::p4_prix_valider("abc"), "p4_prix_err_nombre")
+  ecrit <- FALSE
+  testthat::local_mocked_bindings(
+    update_project_metadata = function(...) { ecrit <<- TRUE; TRUE },
+    .package = "nemetonshiny")
+  for (v in list(-5, Inf)) {
+    t <- nemetonshiny:::p4_prix_table_vide("FASY"); t$prix <- v; t$source <- "saisi"
+    e <- tryCatch(nemetonshiny:::p4_prix_enregistrer(.projet_prix(), t),
+                  error = function(e) e)
+    expect_s3_class(e, "nemetonshiny_p4_prix_refuse")
+    expect_true(e$cle %in% c("p4_prix_err_negatif", "p4_prix_err_fini"))
+    expect_false(is.null(nemetonshiny:::TRANSLATIONS[[e$cle]]))
+  }
+  expect_false(ecrit)
+})
+
+test_that("une erreur inattendue du coeur devient la cle generique, sans son texte anglais", {
+  ecrit <- FALSE
+  testthat::local_mocked_bindings(
+    update_project_metadata = function(...) { ecrit <<- TRUE; TRUE },
+    .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    p4_parametres = function(...) stop("Boom: internal core failure"),
+    .package = "nemeton")
+  t <- nemetonshiny:::p4_prix_synchroniser(nemetonshiny:::p4_prix_table_vide("FASY"), 40)
+  e <- suppressMessages(tryCatch(
+    nemetonshiny:::p4_prix_enregistrer(.projet_prix(), t), error = function(e) e))
+  expect_s3_class(e, "nemetonshiny_p4_prix_refuse")
+  expect_identical(e$cle, "p4_prix_err_generique")
+  expect_false(grepl("Boom", conditionMessage(e), fixed = TRUE))
+  expect_false(ecrit)
 })
 
 test_that("la fenetre se construit avec les sources lues dans le coeur", {

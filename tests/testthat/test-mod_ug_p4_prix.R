@@ -1,0 +1,166 @@
+# Mission 119 : module UGF, fenetre des prix du bois sur pied (P4).
+# Le module ne lit ni n'ecrit les prix : ces tests verifient le cablage
+# (ouverture, pre-remplissage, refus en lecture seule, projet courant mis a jour).
+
+.projet_prix_mod <- function(par_essence = NULL) {
+  ind <- data.frame(ug_id = c("ug1", "ug2", "ug3"),
+                    species = c("FASY", "QURO", "LARI"), stringsAsFactors = FALSE)
+  md <- list(id = "prix_mod")
+  if (!is.null(par_essence)) {
+    md$p4_parametres <- list(prix = list(
+      provisoire = TRUE, par_essence = par_essence,
+      origine = lapply(par_essence, function(x) list(source = "saisi"))))
+  }
+  list(indicators_sf = ind, metadata = md)
+}
+
+# Enregistre ce que le module montre (modale, toasts) sans session navigateur.
+.espion_ui <- function() {
+  e <- new.env()
+  e$modales <- list(); e$toasts <- character(); e$maj <- list(); e$retiree <- 0L
+  e
+}
+
+.avec_espion <- function(e, code) {
+  testthat::with_mocked_bindings(
+    showModal = function(ui, ...) e$modales[[length(e$modales) + 1L]] <- ui,
+    removeModal = function(...) e$retiree <- e$retiree + 1L,
+    showNotification = function(ui, ..., type = "default") {
+      e$toasts <- c(e$toasts, paste0(type, ":", as.character(ui)))
+      invisible("id")
+    },
+    updateNumericInput = function(session, inputId, ..., value = NULL) {
+      e$maj[[inputId]] <- value
+    },
+    .package = "shiny", code)
+}
+
+test_that("ouverture : la fenetre liste les essences du projet, pre-remplie de ses prix", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"), .package = "nemetonshiny")
+  e <- .espion_ui()
+  app_state <- shiny::reactiveValues(
+    language = "fr", current_project = .projet_prix_mod(list(FASY = 77)))
+  shiny::testServer(nemetonshiny:::mod_ug_server, args = list(app_state = app_state), {
+    .avec_espion(e, session$setInputs(btn_p4_prix = 1L))
+  })
+  expect_length(e$modales, 1L)
+  html <- as.character(e$modales[[1L]])
+  expect_match(html, "p4_prix_FASY", fixed = TRUE)
+  expect_match(html, "p4_prix_QURO", fixed = TRUE)
+  expect_match(html, "p4_prix_LARI", fixed = TRUE)
+  # Pre-remplissage depuis le projet : le prix enregistre est dans la case.
+  expect_match(html, "id=\"[^\"]*p4_prix_FASY\"[^>]*value=\"77\"")
+  expect_false(grepl("id=\"[^\"]*p4_prix_QURO\"[^>]*value=\"[0-9]", html))
+})
+
+test_that("ouverture sans essence connue : un avertissement, pas de fenetre", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"), .package = "nemetonshiny")
+  e <- .espion_ui()
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL)
+  shiny::testServer(nemetonshiny:::mod_ug_server, args = list(app_state = app_state), {
+    .avec_espion(e, session$setInputs(btn_p4_prix = 1L))
+  })
+  expect_length(e$modales, 0L)
+  expect_true(any(grepl("^warning:", e$toasts)))
+})
+
+test_that("pre-remplissage : cases vides seulement, le toast compte les cases remplies", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"), .package = "nemetonshiny")
+  e <- .espion_ui()
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .projet_prix_mod())
+  attendu <- nemeton::p4_prix_par_essence("privee")
+  shiny::testServer(nemetonshiny:::mod_ug_server, args = list(app_state = app_state), {
+    .avec_espion(e, {
+      session$setInputs(btn_p4_prix = 1L)
+      # FASY saisi a la main ; LARI n'a pas de reference ; QURO est vide.
+      session$setInputs(p4_prix_FASY = 12, p4_prix_QURO = NA, p4_prix_LARI = NA,
+                        p4_prix_foret = "privee")
+      session$setInputs(btn_p4_prix_prerempli = 1L)
+    })
+  })
+  expect_equal(e$maj$`p4_prix_QURO`, unname(attendu[["QURO"]]))
+  expect_null(e$maj$`p4_prix_FASY`)          # un prix saisi n'est jamais ecrase
+  expect_null(e$maj$`p4_prix_LARI`)          # sans reference : reste vide
+  toast <- grep("^message:.*prix", e$toasts, value = TRUE)
+  expect_length(toast, 1L)
+  expect_match(toast, "1 prix ajout", fixed = FALSE)   # 1 seule case remplie a l'instant
+})
+
+test_that("enregistrement refuse en lecture seule : rien n'est ecrit, projet inchange", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"), .package = "nemetonshiny")
+  ecrit <- FALSE
+  testthat::local_mocked_bindings(
+    update_project_metadata = function(...) { ecrit <<- TRUE; TRUE },
+    .package = "nemetonshiny")
+  e <- .espion_ui()
+  projet <- .projet_prix_mod()
+  app_state <- shiny::reactiveValues(language = "fr", current_project = projet,
+                                     readonly = TRUE)
+  shiny::testServer(nemetonshiny:::mod_ug_server, args = list(app_state = app_state), {
+    .avec_espion(e, {
+      session$setInputs(btn_p4_prix = 1L)
+      session$setInputs(p4_prix_FASY = 50, p4_prix_QURO = NA, p4_prix_LARI = NA)
+      session$setInputs(btn_p4_prix_enregistrer = 1L)
+    })
+  })
+  expect_false(ecrit)
+  expect_identical(shiny::isolate(app_state$current_project), projet)
+  expect_equal(e$retiree, 0L)
+  expect_true(any(grepl("^warning:", e$toasts)))
+})
+
+test_that("enregistrement : le projet courant porte les prix, la fenetre se ferme", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"), .package = "nemetonshiny")
+  ecrit <- NULL
+  testthat::local_mocked_bindings(
+    update_project_metadata = function(id, updates, ...) { ecrit <<- updates; TRUE },
+    .package = "nemetonshiny")
+  e <- .espion_ui()
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .projet_prix_mod())
+  shiny::testServer(nemetonshiny:::mod_ug_server, args = list(app_state = app_state), {
+    .avec_espion(e, {
+      session$setInputs(btn_p4_prix = 1L)
+      session$setInputs(p4_prix_FASY = 50, p4_prix_QURO = NA, p4_prix_LARI = NA)
+      session$setInputs(btn_p4_prix_enregistrer = 1L)
+    })
+  })
+  p <- shiny::isolate(app_state$current_project)
+  prix <- p$metadata$p4_parametres$prix
+  expect_true(prix$provisoire)
+  expect_equal(prix$par_essence$FASY, 50)
+  expect_identical(prix$origine$FASY$source, "saisi")
+  expect_identical(ecrit$p4_parametres$prix, prix)
+  expect_equal(e$retiree, 1L)
+  expect_true(any(grepl("^message:", e$toasts)))
+})
+
+test_that("un prix negatif est refuse avec un message i18n : rien d'ecrit, fenetre ouverte", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"), .package = "nemetonshiny")
+  ecrit <- FALSE
+  testthat::local_mocked_bindings(
+    update_project_metadata = function(...) { ecrit <<- TRUE; TRUE },
+    .package = "nemetonshiny")
+  e <- .espion_ui()
+  projet <- .projet_prix_mod()
+  app_state <- shiny::reactiveValues(language = "fr", current_project = projet)
+  shiny::testServer(nemetonshiny:::mod_ug_server, args = list(app_state = app_state), {
+    .avec_espion(e, {
+      session$setInputs(btn_p4_prix = 1L)
+      session$setInputs(p4_prix_FASY = -3, p4_prix_QURO = NA, p4_prix_LARI = NA)
+      session$setInputs(btn_p4_prix_enregistrer = 1L)
+    })
+  })
+  expect_false(ecrit)
+  expect_identical(shiny::isolate(app_state$current_project), projet)
+  expect_equal(e$retiree, 0L)
+  err <- grep("^error:", e$toasts, value = TRUE)
+  expect_length(err, 1L)
+  expect_match(err, "négatif|negatif", fixed = FALSE)
+  expect_false(grepl("must|price", err))
+})

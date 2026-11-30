@@ -476,9 +476,25 @@ mod_ug_table_actions_bar <- function(id) {
 }
 
 
-#' Libelle de la source d'un prix (cle stable -> texte i18n)
+#' Libelle i18n d'une categorie de prix (cle stable -> texte)
+#'
+#' `moyenne` (foret privee), `total` et les classes de diametre de l'ONF ; une
+#' categorie inconnue est rendue telle quelle.
 #' @noRd
-.p4_prix_source_libelle <- function(i18n, source, categorie, annee) {
+.p4_prix_categorie_libelle <- function(i18n, categorie) {
+  if (is.null(categorie) || length(categorie) != 1L || is.na(categorie)) return("")
+  cle <- paste0("p4_prix_cat_", categorie)
+  if (is.null(TRANSLATIONS[[cle]])) return(as.character(categorie))
+  i18n$t(cle)
+}
+
+#' Libelle de la source d'un prix (cle stable -> texte i18n)
+#'
+#' Source, annee et page quand elle existe ; une correspondance approchee est
+#' signalee.
+#' @noRd
+.p4_prix_source_libelle <- function(i18n, source, annee = NA, page = NA,
+                                    approchee = FALSE) {
   if (is.null(source) || is.na(source)) return(i18n$t("p4_prix_a_saisir"))
   if (identical(source, "saisi")) return(i18n$t("p4_prix_src_saisi"))
   base <- if (identical(source, "foret_privee")) {
@@ -486,43 +502,74 @@ mod_ug_table_actions_bar <- function(id) {
   } else {
     sprintf(i18n$t("p4_prix_src_onf_fmt"), annee)
   }
-  if (identical(source, "foret_publique") && !is.na(categorie)) {
-    base <- paste0(base, " (", categorie, ")")
+  if (!is.null(page) && !is.na(page) && nzchar(page)) {
+    base <- paste0(base, ", ", sprintf(i18n$t("p4_prix_pages_fmt"), page))
   }
+  if (isTRUE(approchee)) base <- paste0(base, " (", i18n$t("p4_prix_approchee"), ")")
   base
+}
+
+#' Licence courte d'une ligne de prix
+#'
+#' ONF : la licence du coeur (CC BY 4.0) ; foret privee : la mention i18n
+#' "reutilisation autorisee" (le texte complet est sous le tableau).
+#' @noRd
+.p4_prix_licence_libelle <- function(i18n, source, licence) {
+  if (is.null(source) || is.na(source) || identical(source, "saisi")) return("")
+  if (identical(source, "foret_privee")) return(i18n$t("p4_prix_lic_autorisee"))
+  if (is.null(licence) || is.na(licence)) "" else licence
+}
+
+#' Les quatre colonnes d'information d'une ligne, depuis la table
+#' @noRd
+.p4_prix_infos_ligne <- function(i18n, t, i) {
+  list(
+    categorie = .p4_prix_categorie_libelle(i18n, t$categorie[i]),
+    source = .p4_prix_source_libelle(i18n, t$source[i], t$annee[i], t$page[i],
+                                     t$approchee[i]),
+    annee = if (is.na(t$annee[i])) "" else as.character(t$annee[i]),
+    licence = .p4_prix_licence_libelle(i18n, t$source[i], t$licence[i]))
 }
 
 #' Fenetre des prix du bois sur pied (P4)
 #'
-#' Tableau des essences du projet (saisie, source) et pre-remplissage depuis la
-#' foret privee ou l'ONF. Les prix sont provisoires.
+#' Tableau des essences du projet (saisie, categorie, source, annee, licence) et
+#' pre-remplissage depuis la foret privee ou l'ONF. Les prix sont provisoires.
 #' @param ns Fonction d'espace de noms du module.
 #' @param i18n Objet i18n.
 #' @param table Table de `p4_prix_lire()`.
 #' @noRd
 .p4_prix_modal <- function(ns, i18n, table) {
   cats <- p4_prix_categories_onf_projet(table$code)
+  cats_choix <- stats::setNames(
+    cats, vapply(cats, function(k) .p4_prix_categorie_libelle(i18n, k), character(1)))
   lignes <- lapply(seq_len(nrow(table)), function(i) {
+    id <- p4_prix_id(table$code[i])
     htmltools::tags$tr(
       htmltools::tags$td(table$libelle[i]),
       htmltools::tags$td(htmltools::tags$code(table$code[i])),
       htmltools::tags$td(shiny::numericInput(
-        ns(paste0("p4_prix_", table$code[i])), label = NULL,
+        ns(paste0("p4_prix_", id)), label = NULL,
         value = table$prix[i], min = 0, step = 1, width = "110px")),
-      htmltools::tags$td(shiny::textOutput(
-        ns(paste0("p4_prix_src_", table$code[i])), inline = TRUE))
+      htmltools::tags$td(shiny::textOutput(ns(paste0("p4_prix_cat_", id)), inline = TRUE)),
+      htmltools::tags$td(shiny::textOutput(ns(paste0("p4_prix_src_", id)), inline = TRUE)),
+      htmltools::tags$td(shiny::textOutput(ns(paste0("p4_prix_an_", id)), inline = TRUE)),
+      htmltools::tags$td(class = "small",
+                         shiny::textOutput(ns(paste0("p4_prix_lic_", id)), inline = TRUE))
     )
   })
   srcs <- p4_prix_sources()
   notes <- lapply(seq_len(nrow(srcs)), function(i) {
+    pages <- if (is.na(srcs$pages[i])) "" else
+      paste0(", ", sprintf(i18n$t("p4_prix_pages_fmt"), srcs$pages[i]))
     htmltools::tags$li(htmltools::tags$strong(
       if (srcs$foret[i] == "privee") i18n$t("p4_prix_foret_privee") else i18n$t("p4_prix_foret_publique")),
-      " : ", srcs$source[i], " \u2014 ", srcs$licence[i], " ",
+      " : ", srcs$source[i], pages, " \u2014 ", srcs$licence[i], " ",
       htmltools::tags$a(href = srcs$url[i], target = "_blank", rel = "noopener", srcs$url[i]))
   })
   shiny::modalDialog(
     title = i18n$t("p4_prix_titre"),
-    size = "l",
+    size = "xl",
     easyClose = FALSE,
     htmltools::div(class = "alert alert-warning py-2", i18n$t("p4_prix_provisoire")),
     htmltools::div(
@@ -536,7 +583,7 @@ mod_ug_table_actions_bar <- function(id) {
         condition = sprintf("input['%s'] == 'publique'", ns("p4_prix_foret")),
         shiny::selectInput(
           ns("p4_prix_categorie"), label = i18n$t("p4_prix_categorie_onf"),
-          choices = cats, selected = "total", width = "180px")),
+          choices = cats_choix, selected = "total", width = "180px")),
       htmltools::div(shiny::actionButton(
         ns("btn_p4_prix_prerempli"), label = i18n$t("p4_prix_prerempli"),
         icon = shiny::icon("wand-magic-sparkles"), class = "btn-outline-primary mb-3"))
@@ -547,7 +594,10 @@ mod_ug_table_actions_bar <- function(id) {
         htmltools::tags$th(i18n$t("p4_prix_col_essence")),
         htmltools::tags$th(i18n$t("p4_prix_col_code")),
         htmltools::tags$th(i18n$t("p4_prix_col_prix")),
-        htmltools::tags$th(i18n$t("p4_prix_col_source")))),
+        htmltools::tags$th(i18n$t("p4_prix_col_categorie")),
+        htmltools::tags$th(i18n$t("p4_prix_col_source")),
+        htmltools::tags$th(i18n$t("p4_prix_col_annee")),
+        htmltools::tags$th(i18n$t("p4_prix_col_licence")))),
       htmltools::tags$tbody(lignes)),
     htmltools::tags$small(class = "text-muted", i18n$t("p4_prix_sources_titre")),
     htmltools::tags$ul(class = "small text-muted", notes),
@@ -2311,12 +2361,33 @@ mod_ug_server <- function(id, app_state) {
     p4_prix_synchro <- shiny::reactive({
       t <- p4_prix_etat()
       if (is.null(t)) return(NULL)
-      v <- vapply(t$code, function(cd) {
-        x <- suppressWarnings(as.numeric(input[[paste0("p4_prix_", cd)]]))
+      v <- vapply(p4_prix_id(t$code), function(id) {
+        x <- suppressWarnings(as.numeric(input[[paste0("p4_prix_", id)]]))
         if (length(x) == 1L) x else NA_real_
       }, numeric(1), USE.NAMES = FALSE)
       p4_prix_synchroniser(t, v)
     })
+
+    # Colonnes d'information d'une ligne (categorie, source, annee, licence) :
+    # enregistrees a l'ouverture de la fenetre, une fois par essence.
+    .p4_prix_sorties <- function(codes) {
+      for (i in seq_along(codes)) {
+        local({
+          cd <- codes[i]
+          id <- p4_prix_id(cd)
+          info <- function(champ) {
+            t <- p4_prix_synchro()
+            k <- match(cd, t$code)
+            if (is.null(t) || is.na(k)) return("")
+            .p4_prix_infos_ligne(i18n(), t, k)[[champ]]
+          }
+          output[[paste0("p4_prix_cat_", id)]] <- shiny::renderText(info("categorie"))
+          output[[paste0("p4_prix_src_", id)]] <- shiny::renderText(info("source"))
+          output[[paste0("p4_prix_an_", id)]] <- shiny::renderText(info("annee"))
+          output[[paste0("p4_prix_lic_", id)]] <- shiny::renderText(info("licence"))
+        })
+      }
+    }
 
     shiny::observeEvent(input$btn_p4_prix, {
       projet <- app_state$current_project
@@ -2325,8 +2396,9 @@ mod_ug_server <- function(id, app_state) {
         shiny::showNotification(i18n()$t("p4_prix_aucune_essence"), type = "warning")
         return()
       }
-      t <- p4_prix_lire(projet, codes)
+      t <- p4_prix_lire(projet, codes, i18n()$language %||% "fr")
       p4_prix_etat(t)
+      .p4_prix_sorties(codes)
       shiny::showModal(.p4_prix_modal(session$ns, i18n(), t))
     })
 
@@ -2335,27 +2407,16 @@ mod_ug_server <- function(id, app_state) {
       if (is.null(t)) return()
       t <- p4_prix_preremplir(t, input$p4_prix_foret %||% "privee",
                               input$p4_prix_categorie %||% "total")
-      for (cd in attr(t, "remplies")) {
-        shiny::updateNumericInput(session, paste0("p4_prix_", cd),
+      remplies <- attr(t, "remplies")
+      for (cd in remplies) {
+        shiny::updateNumericInput(session, paste0("p4_prix_", p4_prix_id(cd)),
                                   value = t$prix[t$code == cd])
       }
       attr(t, "remplies") <- NULL
       p4_prix_etat(t)
       shiny::showNotification(
-        sprintf(i18n()$t("p4_prix_prerempli_fmt"), sum(!is.na(t$prix))),
+        sprintf(i18n()$t("p4_prix_prerempli_fmt"), length(remplies)),
         type = "message")
-    })
-
-    shiny::observe({
-      t <- p4_prix_synchro()
-      if (is.null(t)) return()
-      for (i in seq_len(nrow(t))) {
-        local({
-          cd <- t$code[i]; src <- t$source[i]; cat <- t$categorie[i]; an <- t$annee[i]
-          output[[paste0("p4_prix_src_", cd)]] <- shiny::renderText(
-            .p4_prix_source_libelle(i18n(), src, cat, an))
-        })
-      }
     })
 
     shiny::observeEvent(input$btn_p4_prix_enregistrer, {
@@ -2363,15 +2424,26 @@ mod_ug_server <- function(id, app_state) {
       projet <- app_state$current_project
       t <- p4_prix_synchro()
       if (is.null(projet) || is.null(t)) return()
+      bouton <- session$ns("btn_p4_prix_enregistrer")
+      session$sendCustomMessage("nemetonSetDisabled", list(id = bouton, disabled = TRUE))
+      fini <- FALSE
+      on.exit(if (!fini) session$sendCustomMessage(
+        "nemetonSetDisabled", list(id = bouton, disabled = FALSE)), add = TRUE)
       shiny::showNotification(i18n()$t("p4_prix_enregistrement"), type = "message",
                               duration = 3)
       neuf <- tryCatch(p4_prix_enregistrer(projet, t), error = function(e) {
+        # Jamais le texte anglais du coeur : une cle i18n.
+        cle <- if (inherits(e, "nemetonshiny_p4_prix_refuse")) e$cle else "p4_prix_err_generique"
+        if (!inherits(e, "nemetonshiny_p4_prix_refuse")) {
+          cli::cli_alert_warning("P4 prices not saved: {conditionMessage(e)}")
+        }
         shiny::showNotification(
-          sprintf(i18n()$t("p4_prix_echec_fmt"), conditionMessage(e)),
+          sprintf(i18n()$t("p4_prix_echec_fmt"), i18n()$t(cle)),
           type = "error", duration = 10)
         NULL
       })
       if (is.null(neuf)) return()
+      fini <- TRUE
       # P4 se recalcule : la carte et la synthese lisent le projet courant.
       app_state$current_project <- neuf
       shiny::removeModal()
