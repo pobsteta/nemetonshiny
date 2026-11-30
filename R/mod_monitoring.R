@@ -496,6 +496,15 @@ mod_monitoring_ui <- function(id) {
           icon  = bsicons::bs_icon("graph-down-arrow"),
           mod_monitoring_icd_ui(ns("icd_map"))
         ),
+        # Mission 116 - Plan de validation ICD (couche `niveau`).
+        # Masque hors mode "icd" par l'observer de visibilite.
+        bslib::nav_panel(
+          title = i18n$t("validation_sampling_title_icd"),
+          value = "validation_sampling_icd",
+          icon  = bsicons::bs_icon("compass"),
+          mod_validation_sampling_ui(ns("validation_sampling_icd"),
+                                     source = "ICD")
+        ),
         # ----- Sub-tabs - Plan de validation (spec 014, v0.43.0) -----
         # v0.43.3 - passe de 1 onglet single avec radio a 2 sous-onglets
         # mode-driven, symetriques avec les couples Alertes/Carte :
@@ -751,7 +760,7 @@ mod_monitoring_server <- function(id, app_state) {
       fordead_tabs  <- c("pixel_map_fordead",
                          "validation_sampling_fordead")
       reconfort_tabs <- c("pixel_map_reconfort", "validation_sampling_reconfort")
-      icd_tabs       <- "pixel_map_icd"
+      icd_tabs       <- c("pixel_map_icd", "validation_sampling_icd")
 
       if (identical(mode, "quick")) {
         .show(fast_tabs)
@@ -4435,6 +4444,21 @@ mod_monitoring_server <- function(id, app_state) {
       source_fixed = "RECONFORT"
     )
 
+    # Mission 116 - Plan de validation ICD : niveau de l'ICD de l'annee choisie
+    # dans l'onglet ICD, lu sur la zone `_tot` (celle du calcul), comme la carte.
+    validation_sampling_icd_ret <- mod_validation_sampling_server(
+      "validation_sampling_icd",
+      app_state    = app_state,
+      zone_id_r    = shiny::reactive(input$zone_id),
+      run_zone_id_r = shiny::reactive(fordead_zone_id()),
+      mode_r       = shiny::reactive(input$mode),
+      thresholds_r = shiny::reactive(list(index = "NDVI")),
+      date_range_r = shiny::reactive(NULL),
+      source_fixed = "ICD",
+      icd_annee_r      = icd_map_ret$annee,
+      icd_result_dir_r = icd_map_ret$result_dir
+    )
+
     list(
       zones                       = zones,
       fast_task                   = fast_task,
@@ -4445,7 +4469,8 @@ mod_monitoring_server <- function(id, app_state) {
       fordead_map                 = fordead_map_ret,
       validation_sampling_fast    = validation_sampling_fast_ret,
       validation_sampling_fordead = validation_sampling_fordead_ret,
-      validation_sampling_reconfort = validation_sampling_reconfort_ret
+      validation_sampling_reconfort = validation_sampling_reconfort_ret,
+      validation_sampling_icd     = validation_sampling_icd_ret
     )
   })
 }

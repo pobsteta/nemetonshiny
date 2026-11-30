@@ -59,7 +59,7 @@
 #'   column (raw severity at the drawn point).
 #' @noRd
 generate_validation_plan <- function(con, project,
-                                     source = c("FORDEAD", "FAST", "RECONFORT"),
+                                     source = c("FORDEAD", "FAST", "RECONFORT", "ICD"),
                                      zone_id = NULL,
                                      n_validation = 20L,
                                      n_control    = 5L,
@@ -80,9 +80,16 @@ generate_validation_plan <- function(con, project,
                                      date_to        = NULL,
                                      # v0.52.15 - mono-indice (spec 017 coeur).
                                      # NULL -> "NDVI" (defaut coeur).
-                                     index          = NULL) {
+                                     index          = NULL,
+                                     # Mission 116 : ICD, couche `niveau` de l'annee
+                                     # `annee`, lue dans `result_dir`.
+                                     annee          = NULL,
+                                     result_dir     = NULL) {
   source <- match.arg(source)
   weighting <- match.arg(weighting)
+  # ICD : aucun raster continu (mission 115, `icd_min` varie a l'inverse de la
+  # gravite), tirage uniforme seulement.
+  if (identical(source, "ICD")) weighting <- "uniform"
   if (is.null(project) || is.null(project$id)) {
     rlang::abort("No project loaded.", class = "validation_no_project")
   }
@@ -119,6 +126,14 @@ generate_validation_plan <- function(con, project,
       mask_zone_id <- fd$zone_id
       read_zone_id <- fd$zone_id
     }
+  } else if (identical(source, "ICD")) {
+    ic <- .read_icd_mask_chain(zone_id, run_zone_id, annee, result_dir)
+    alert_raster <- ic$raster
+    if (is.null(alert_raster)) {
+      rlang::abort("No ICD result for this zone and year.",
+                   class = c("validation_no_icd", "validation_no_mask"))
+    }
+    mask_zone_id <- ic$zone_id
   } else {
     alert_raster <- .resolve_alert_raster(
       project, con, mask_zone_id, source,
@@ -181,7 +196,11 @@ generate_validation_plan <- function(con, project,
   )
 
   plan$zone_id       <- zone_id
-  plan$source_run_id <- .extract_mask_run_id(project, source, mask_zone_id)
+  plan$source_run_id <- if (identical(source, "ICD")) {
+    sprintf("icd_%d", as.integer(annee))
+  } else {
+    .extract_mask_run_id(project, source, mask_zone_id)
+  }
   plan$generated_at  <- Sys.time()
   plan
 }
@@ -247,6 +266,33 @@ generate_validation_plan <- function(con, project,
   if (is.null(fd$raster)) return(NULL)
   .clip_fast_to_stratum(fd$raster,
                         .fast_stratum_aoi(con, zone_id, fd$zone_id))
+}
+
+# ICD (mission 116) : couche `niveau` de l'annee, lue sur la zone du calcul
+# (`_tot`) puis, a defaut, sur la strate. `NULL` sans annee, sans dossier ou
+# sans resultat pour cette annee. Rend list(raster, zone_id).
+.read_icd_mask_chain <- function(zone_id, run_zone_id, annee, result_dir) {
+  none <- list(raster = NULL, zone_id = NULL)
+  an <- suppressWarnings(as.integer(annee))
+  if (length(an) != 1L || is.na(an) || is.null(result_dir) ||
+      length(result_dir) != 1L || is.na(result_dir) || !nzchar(result_dir)) {
+    return(none)
+  }
+  strate <- suppressWarnings(as.integer(zone_id))
+  run <- .fast_run_zone("FAST", run_zone_id, strate)  # meme regle `_tot`
+  for (id in unique(c(run, strate))) {
+    if (is.na(id)) next
+    r <- icd_lire_carte(id, an, result_dir)
+    if (!is.null(r)) return(list(raster = r, zone_id = id))
+  }
+  none
+}
+
+# Carte ICD decoupee a la strate choisie (presentation pure, parite FORDEAD).
+.read_icd_mask_stratum <- function(con, zone_id, run_zone_id, annee, result_dir) {
+  ic <- .read_icd_mask_chain(zone_id, run_zone_id, annee, result_dir)
+  if (is.null(ic$raster)) return(NULL)
+  .clip_fast_to_stratum(ic$raster, .fast_stratum_aoi(con, zone_id, ic$zone_id))
 }
 
 .read_fordead_mask_stratum <- function(con, project, zone_id) {

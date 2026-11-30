@@ -161,6 +161,6 @@ test_that("un prix negatif est refuse avec un message i18n : rien d'ecrit, fenet
   expect_equal(e$retiree, 0L)
   err <- grep("^error:", e$toasts, value = TRUE)
   expect_length(err, 1L)
-  expect_match(err, "négatif|negatif", fixed = FALSE)
+  expect_match(err, "n\u00e9gatif|negatif", fixed = FALSE)
   expect_false(grepl("must|price", err))
 })

@@ -133,8 +133,6 @@ test_that("P4 de bout en bout par p4_calculer() : prix pre-remplis, erreur NULL,
   # Le coeur 2026.11.55 rendait p4_err_generique (ruine en echec, synthese NaN
   # faute de capital) ; le correctif (p4_capital) est dans 2026.11.56, dont les
   # builds de developpement suivant la 2026.11.55 (>= 2026.11.55.9000).
-  skip_if(utils::packageVersion("nemeton") < "2026.11.55.9000",
-          "coeur < 2026.11.56 (p4_capital absent)")
   p <- .p4_projet_ref(ndp = 3L, capital = FALSE, p1p2 = TRUE)
   p$indicators_sf$species <- c("QURO", "FASY", "PIAB", "QURO", "FASY")
   # Sans prix : pas de source, P4 absent (comportement existant).
