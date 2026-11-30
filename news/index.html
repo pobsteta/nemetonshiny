@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9034</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9035</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,11 +34,13 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.11.6.9034" id="nemetonshiny-20261169034-en-développement">nemetonshiny 2026.11.6.9034 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169034-en-d%C3%A9veloppement"></a></h2>
-<p>Demande le cœur <strong>nemeton &gt;= 2026.11.49</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (mission 105).</p>
+<h2 class="pkg-version" data-toc-text="2026.11.6.9035" id="nemetonshiny-20261169035-en-développement">nemetonshiny 2026.11.6.9035 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169035-en-d%C3%A9veloppement"></a></h2>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.11.55</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (mission 105).</p>
 <div class="section level3">
-<h3 id="changements-2026-11-6-9034">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9034"></a></h3>
+<h3 id="changements-2026-11-6-9035">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9035"></a></h3>
 <ul><li>
+<strong>Suivi sanitaire : onglet « Plan de validation ICD »</strong> (mission 116), en mode ICD, sur le modèle des plans FAST, FORDEAD et RECONFORT : tirage <code>nemeton::create_validation_sampling_plan(source = "ICD")</code> sur la couche <code>niveau</code> de l’ICD de l’année choisie dans l’onglet ICD (lue sur la zone <code>_tot</code>, découpée à la strate), classes 3 et 4 en validation et 0 en témoin par défaut, libellés des niveaux <code>icd_niv_*</code>, pondération uniforme seulement, mêmes exports (QGIS, persistance). Sans ICD calculé, message invitant à lancer l’ICD. Clés i18n <code>validation_sampling_title_icd</code>, <code>validation_icd_annee_fmt</code>, <code>validation_no_icd_*</code>. Demande le cœur &gt;= 2026.11.55.</li>
+<li>
 <strong>Suivi sanitaire : l’onglet ICD affiche les messages d’attente des autres cartes</strong> (mission 114) : chargement de la carte (pastille sur la carte), calcul du graphique au clic sur un pixel et calcul de la comparaison avec FAST, tous affichés avant le travail long et retirés à la fin, y compris en cas d’erreur. Clé i18n <code>icd_carte_chargement</code>.</li>
 <li>
 <strong>Suivi sanitaire : la ligne Source et le bandeau bleu d’information passent sous la carte</strong> (mission 113) dans Alertes FAST, Carte FAST, Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu, Source). Les bandeaux d’avertissement ou d’erreur restent au-dessus ; la carte reste en UI statique.</li>
