@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9035</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9036</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,11 +34,13 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.11.6.9035" id="nemetonshiny-20261169035-en-développement">nemetonshiny 2026.11.6.9035 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169035-en-d%C3%A9veloppement"></a></h2>
-<p>Demande le cœur <strong>nemeton &gt;= 2026.11.55</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (mission 105).</p>
+<h2 class="pkg-version" data-toc-text="2026.11.6.9036" id="nemetonshiny-20261169036-en-développement">nemetonshiny 2026.11.6.9036 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169036-en-d%C3%A9veloppement"></a></h2>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.11.56</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (missions 105 et 119 ; <code>p4_capital</code> du cœur 2026.11.56 pour le recalcul de P4 depuis des prix).</p>
 <div class="section level3">
-<h3 id="changements-2026-11-6-9035">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9035"></a></h3>
+<h3 id="changements-2026-11-6-9036">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9036"></a></h3>
 <ul><li>
+<strong>Écran « Prix du bois sur pied (P4) »</strong> (mission 119) : dans l’onglet UGF, sous la vocation, une fenêtre liste les essences du projet, avec un prix en €/m³ saisissable et, par ligne, la catégorie (colonne propre, « moyenne » comprise, classes de diamètre ONF traduites), la source avec sa page, l’année et la licence. « Pré-remplir » prend la forêt privée (France Bois Forêt 2025) ou la forêt publique (ONF, automne 2024, <code>total</code> ou classe de diamètre) par <code><a href="https://pobsteta.github.io/nemeton/reference/p4_prix_par_essence.html" class="external-link">nemeton::p4_prix_par_essence()</a></code> et ne remplit que les cases vides ; une essence sans référence reste « à saisir », une correspondance approchée (laricio → PINI) est signalée. Enregistré dans <code>metadata$p4_parametres$prix</code> (<code>provisoire</code>, <code>par_essence</code>, <code>origine</code>), P4 se recalcule. Prix validés côté service (nombre, au moins 0, fini) ; un refus est une clé i18n, jamais le texte anglais du cœur. Le bouton Enregistrer est désactivé pendant l’opération. Demande le cœur <strong>nemeton &gt;= 2026.11.56</strong> : avec la 2026.11.55, <code>p4_calculer()</code> rendait <code>p4_err_generique</code> une fois les prix posés (ruine en échec, synthèse sans capital), corrigé par <code>p4_capital</code> du cœur. Les libellés d’essence sont français : le cœur ne fournit pas encore <code>libelle_en</code>. La lecture de <code>p4_prix_essences.csv</code> du cœur est isolée dans <code>.p4_prix_correspondance()</code>, à remplacer par l’API cœur (mission 122). Un projet sans prix se charge à l’identique.</li>
+<li>
 <strong>Suivi sanitaire : onglet « Plan de validation ICD »</strong> (mission 116), en mode ICD, sur le modèle des plans FAST, FORDEAD et RECONFORT : tirage <code>nemeton::create_validation_sampling_plan(source = "ICD")</code> sur la couche <code>niveau</code> de l’ICD de l’année choisie dans l’onglet ICD (lue sur la zone <code>_tot</code>, découpée à la strate), classes 3 et 4 en validation et 0 en témoin par défaut, libellés des niveaux <code>icd_niv_*</code>, pondération uniforme seulement, mêmes exports (QGIS, persistance). Sans ICD calculé, message invitant à lancer l’ICD. Clés i18n <code>validation_sampling_title_icd</code>, <code>validation_icd_annee_fmt</code>, <code>validation_no_icd_*</code>. Demande le cœur &gt;= 2026.11.55.</li>
 <li>
 <strong>Suivi sanitaire : l’onglet ICD affiche les messages d’attente des autres cartes</strong> (mission 114) : chargement de la carte (pastille sur la carte), calcul du graphique au clic sur un pixel et calcul de la comparaison avec FAST, tous affichés avant le travail long et retirés à la fin, y compris en cas d’erreur. Clé i18n <code>icd_carte_chargement</code>.</li>

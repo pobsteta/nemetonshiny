@@ -1,14 +1,37 @@
 # Changelog
 
-## nemetonshiny 2026.11.6.9035 (en développement)
+## nemetonshiny 2026.11.6.9036 (en développement)
 
-Demande le cœur **nemeton \>= 2026.11.55** (`Imports` :
+Demande le cœur **nemeton \>= 2026.11.56** (`Imports` :
 `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`,
 `p4_contexte_llm()`, `p4_regles_actions()`). Aucun changement cassant
-(mission 105).
+(missions 105 et 119 ; `p4_capital` du cœur 2026.11.56 pour le recalcul
+de P4 depuis des prix).
 
 ### Changements
 
+- **Écran « Prix du bois sur pied (P4) »** (mission 119) : dans l’onglet
+  UGF, sous la vocation, une fenêtre liste les essences du projet, avec
+  un prix en €/m³ saisissable et, par ligne, la catégorie (colonne
+  propre, « moyenne » comprise, classes de diamètre ONF traduites), la
+  source avec sa page, l’année et la licence. « Pré-remplir » prend la
+  forêt privée (France Bois Forêt 2025) ou la forêt publique (ONF,
+  automne 2024, `total` ou classe de diamètre) par
+  [`nemeton::p4_prix_par_essence()`](https://pobsteta.github.io/nemeton/reference/p4_prix_par_essence.html)
+  et ne remplit que les cases vides ; une essence sans référence reste «
+  à saisir », une correspondance approchée (laricio → PINI) est
+  signalée. Enregistré dans `metadata$p4_parametres$prix` (`provisoire`,
+  `par_essence`, `origine`), P4 se recalcule. Prix validés côté service
+  (nombre, au moins 0, fini) ; un refus est une clé i18n, jamais le
+  texte anglais du cœur. Le bouton Enregistrer est désactivé pendant
+  l’opération. Demande le cœur **nemeton \>= 2026.11.56** : avec la
+  2026.11.55, `p4_calculer()` rendait `p4_err_generique` une fois les
+  prix posés (ruine en échec, synthèse sans capital), corrigé par
+  `p4_capital` du cœur. Les libellés d’essence sont français : le cœur
+  ne fournit pas encore `libelle_en`. La lecture de
+  `p4_prix_essences.csv` du cœur est isolée dans
+  `.p4_prix_correspondance()`, à remplacer par l’API cœur (mission 122).
+  Un projet sans prix se charge à l’identique.
 - **Suivi sanitaire : onglet « Plan de validation ICD »** (mission 116),
   en mode ICD, sur le modèle des plans FAST, FORDEAD et RECONFORT :
   tirage `nemeton::create_validation_sampling_plan(source = "ICD")` sur
