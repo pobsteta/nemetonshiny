@@ -382,7 +382,7 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
     })
 
     invisible(list(obsolete = obsolete_r, annee = shiny::reactive(input$annee),
-                   comparaison = cmp_r))
+                   result_dir = result_dir_r, comparaison = cmp_r))
   })
 }
 

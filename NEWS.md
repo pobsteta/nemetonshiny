@@ -1,9 +1,10 @@
-# nemetonshiny 2026.11.6.9034 (en développement)
+# nemetonshiny 2026.11.6.9035 (en développement)
 
-Demande le cœur **nemeton >= 2026.11.49** (`Imports` : `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`, `p4_contexte_llm()`, `p4_regles_actions()`). Aucun changement cassant (mission 105).
+Demande le cœur **nemeton >= 2026.11.55** (`Imports` : `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`, `p4_contexte_llm()`, `p4_regles_actions()`). Aucun changement cassant (mission 105).
 
 ## Changements
 
+- **Suivi sanitaire : onglet « Plan de validation ICD »** (mission 116), en mode ICD, sur le modèle des plans FAST, FORDEAD et RECONFORT : tirage `nemeton::create_validation_sampling_plan(source = "ICD")` sur la couche `niveau` de l'ICD de l'année choisie dans l'onglet ICD (lue sur la zone `_tot`, découpée à la strate), classes 3 et 4 en validation et 0 en témoin par défaut, libellés des niveaux `icd_niv_*`, pondération uniforme seulement, mêmes exports (QGIS, persistance). Sans ICD calculé, message invitant à lancer l'ICD. Clés i18n `validation_sampling_title_icd`, `validation_icd_annee_fmt`, `validation_no_icd_*`. Demande le cœur >= 2026.11.55.
 - **Suivi sanitaire : l'onglet ICD affiche les messages d'attente des autres cartes** (mission 114) : chargement de la carte (pastille sur la carte), calcul du graphique au clic sur un pixel et calcul de la comparaison avec FAST, tous affichés avant le travail long et retirés à la fin, y compris en cas d'erreur. Clé i18n `icd_carte_chargement`.
 - **Suivi sanitaire : la ligne Source et le bandeau bleu d'information passent sous la carte** (mission 113) dans Alertes FAST, Carte FAST, Carte FORDEAD, ICD et Carte RECONFORT (ordre : carte, bandeau bleu, Source). Les bandeaux d'avertissement ou d'erreur restent au-dessus ; la carte reste en UI statique.
 - **Tableau des UGF : colonne « Vocation »** (mission 107), juste après le groupe : libellé i18n de la vocation déclarée (`p4_vocation_<cle>`), « --- » sans vocation ; toujours affichée, elle suit la langue et se met à jour après « Appliquer la vocation ». Construction du tableau extraite dans `.ug_table_affichage()` (testée hors Shiny). Clé i18n `ug_col_vocation`.
