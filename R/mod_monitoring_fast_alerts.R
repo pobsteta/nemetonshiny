@@ -81,8 +81,11 @@
 #' @noRd
 .compute_fast_mask <- function(con, zone, index, threshold, dr, mode,
                                window_days, months, min_years, alpha,
-                               cache_dir, mask_cache, result_cache) {
-  nemeton::compute_fast_alert_mask(
+                               cache_dir, mask_cache, result_cache,
+                               source_s2) {
+  # Mission 109 : source TOUJOURS passee ; les trois dossiers sont ceux de cette
+  # source. L'option du coeur est allumee le temps de l'appel.
+  .s2_avec_dossiers(nemeton::compute_fast_alert_mask(
     con              = con,
     zone_id          = as.integer(zone),
     index            = index,
@@ -98,8 +101,9 @@
     mask_cache_dir   = mask_cache,
     cache_result     = TRUE,
     result_cache_dir = result_cache,
-    parallel         = TRUE
-  )
+    parallel         = TRUE,
+    source_s2        = source_s2
+  ))
 }
 
 #' Clip a `_tot` FAST mask to the stratum picked in the zone menu
@@ -307,12 +311,16 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       get_i18n(app_state$language %||% "fr")
     })
 
-    # Mission 099 : source Sentinel-2 du dernier run FAST.
+    # Missions 099 et 109 : source Sentinel-2 de FAST. `lecture_fast` : ce que le
+    # coeur dit du masque affiche (tag du fichier contre source declaree).
+    lecture_fast <- shiny::reactiveVal(NULL)
     output$source_s2 <- shiny::renderUI({
       refresh_r()
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return(NULL)
-      .source_s2_ligne_ui(.source_s2_info_projet("fast", proj), i18n_r())
+      .source_s2_ligne_ui(
+        .source_s2_info_projet("fast", proj, lecture = lecture_fast()),
+        i18n_r())
     })
 
     # v0.53.0 - capture la derniere cause d'echec du raster (NULL =
@@ -413,19 +421,17 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
     # `refresh_r()` is taken as an explicit dep so the reactive
     # re-evaluates after an ingestion that may have just created the
     # cache directory - symmetric with mod_monitoring_pixel_map.
-    cache_dir_r <- shiny::reactive({
+    # Mission 109 : cache de bandes de la source declaree s'il porte des scenes,
+    # sinon celui de l'autre source (run replie). NULL sans bandes.
+    bandes_r <- shiny::reactive({
       refresh_r()
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
       ppath <- proj$path %||% proj$project_path
       if (is.null(ppath) || !nzchar(ppath)) return(NULL)
-      cd <- file.path(ppath, "cache", "layers", "sentinel2")
-      if (!dir.exists(cd)) return(NULL)
-      # Mission 099 : source THEIA -> cache frere `<cache>_theia` ; sans choix,
-      # ou en Sen2Cor, le cache d'avant.
-      .source_s2_dossier_lecture(cd, project_source_s2(proj$metadata),
-                                methode = "fast")
+      .source_s2_fast_bandes(ppath, project_source_s2(proj$metadata))
     })
+    cache_dir_r <- shiny::reactive(bandes_r()$dossier)
 
     # Inventaire disque des scenes S2 cachees (scene_id + obs_date), requis
     # par `nemeton::extract_pixel_trend()` au clic. Meme logique que la Carte
@@ -512,11 +518,13 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       # continu intermediaire calcule par `read_fast_alert_raster()`
       # a l'interieur de `compute_fast_alert_mask()`. Le mask 0-4
       # final est persiste sous son propre cache (`mask_cache_dir`).
+      # Mission 109 : dossiers de la source dont on lit les bandes.
+      src_bandes <- bandes_r()$source
       result_cache <- .fast_alert_cache_dir(
-        app_state$current_project$path
+        app_state$current_project$path, src_bandes
       )
       mask_cache <- .fast_alert_mask_cache_dir(
-        app_state$current_project$path
+        app_state$current_project$path, src_bandes
       )
       # v0.60.0 - `parallel = TRUE` en dur (retrait du checkbox UI
       # introduit en v0.58.0). Le coeur fait un fallback sequentiel
@@ -528,7 +536,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
         # count/rolling cote coeur.
         .compute_fast_mask(con, zone, idx, thr, dr, mode,
                            th$window_days, months_v, min_years_v, alpha_v,
-                           cd, mask_cache, result_cache),
+                           cd, mask_cache, result_cache, src_bandes),
         error = function(e) {
           cli::cli_alert_warning(
             "compute_fast_alert_mask failed (index={idx}): {e$message}"
@@ -557,6 +565,11 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
         }
         return(NULL)
       }
+      # Mission 109 : ce que le coeur dit du masque produit (tag du fichier
+      # contre source declaree), pour la ligne " Source ".
+      lecture_fast(.source_s2_lecture_masque_fast(
+        app_state$current_project$path, zone, mask_path,
+        project_source_s2(app_state$current_project$metadata)))
       out <- tryCatch(
         terra::rast(mask_path),
         error = function(e) {
@@ -708,8 +721,9 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       alpha_v      <- as.numeric(input$trend_alpha %||% 0.05)
       thr          <- th$ndmi %||% th$ndvi          # ignore en trend (Theil-Sen)
       window_v     <- th$window_days %||% 30L
-      result_cache <- .fast_alert_cache_dir(proj$path)
-      mask_cache   <- .fast_alert_mask_cache_dir(proj$path)
+      src_bandes   <- bandes_r()$source
+      result_cache <- .fast_alert_cache_dir(proj$path, src_bandes)
+      mask_cache   <- .fast_alert_mask_cache_dir(proj$path, src_bandes)
 
       # Differe : laisse `raster_r` afficher l'indice selectionne d'abord,
       # puis rechauffe le cache des deux indices hors du cycle de rendu.
@@ -720,7 +734,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
           tryCatch(
             .compute_fast_mask(con, zone, idx, thr, dr, "trend",
                                window_v, months_v, min_years_v, alpha_v,
-                               cd, mask_cache, result_cache),
+                               cd, mask_cache, result_cache, src_bandes),
             error = function(e)
               cli::cli_alert_warning(
                 "trend pre-warm failed (index={idx}): {conditionMessage(e)}"

@@ -107,19 +107,23 @@ mod_monitoring_reconfort_map_ui <- function(id) {
 #'   cache are keyed on (the `_tot` zone, parity FORDEAD). `zone_id_r` (the
 #'   stratum picked in the dropdown) only clips the display. Defaults to
 #'   `zone_id_r` for back-compat.
+#' @param run_id_r Reactive returning the run to display (mission 109, "show the
+#'   existing result"), or `NULL` for the latest run of the cache. Optional.
 #' @return invisible list with a `validity` reactive.
 #' @noRd
 mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
                                                 refresh_r = shiny::reactive(0L),
                                                 result_r = shiny::reactive(NULL),
-                                                run_zone_id_r = zone_id_r) {
+                                                run_zone_id_r = zone_id_r,
+                                                run_id_r = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
 
     i18n_r <- shiny::reactive({
       get_i18n(app_state$language %||% "fr")
     })
 
-    # Mission 099 : source Sentinel-2 du dernier run, "indicatif" hors calage.
+    # Missions 099 et 109 : source Sentinel-2 du run affiche, "indicatif" hors
+    # calage, et source LUE quand le coeur a servi l'autre source (repli).
     output$source_s2 <- shiny::renderUI({
       refresh_r(); result_r()
       proj <- app_state$current_project
@@ -127,14 +131,19 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       z <- suppressWarnings(as.integer(run_zone_id_r()))
       .source_s2_ligne_ui(
         .source_s2_info_projet("reconfort", proj,
-                               if (length(z) == 1L && !is.na(z)) z else NULL),
+                               if (length(z) == 1L && !is.na(z)) z else NULL,
+                               lecture = .source_s2_lecture(manifest_r())),
         i18n_r())
     })
 
     # ----- cache_dir resolver -------------------------------------------
+    # Mission 109 : racine RECONFORT sans suffixe ; le coeur en tire
+    # `reconfort_<source>` et lit la source declaree, puis l'autre. Rien n'est
+    # teste ici (`dir.exists`) : le coeur rend NULL quand rien n'existe, et un
+    # test ici couperait le repli.
     .reconfort_cache_dir <- function(proj) {
       if (is.null(proj) || is.null(proj$path)) return(NA_character_)
-      file.path(proj$path, "cache", "layers", "reconfort")
+      .reconfort_cache_dir_coeur(proj$path)
     }
 
     # ----- Layer manifest (coeur) ----------------------------------------
@@ -169,10 +178,13 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       if (is.null(zone) || !isTRUE(nzchar(zone)) ||
           is.null(proj) || is.null(proj$path)) return(NULL)
       cd <- .reconfort_cache_dir(proj)
-      if (is.na(cd) || !dir.exists(cd)) return(NULL)
+      if (is.na(cd)) return(NULL)
+      rid <- run_id_r()
       m <- tryCatch(
-        nemeton::reconfort_cache_manifest(cd, zone_id = as.integer(zone),
-                                          include_range = TRUE),
+        .s2_avec_dossiers(nemeton::reconfort_cache_manifest(
+          cd, zone_id = as.integer(zone), run_id = rid, include_range = TRUE,
+          source_s2 = .source_s2_declaree(
+            "reconfort", project_source_s2(proj$metadata)))),
         error = function(e) {
           cli::cli_alert_warning("reconfort_cache_manifest failed: {e$message}")
           NULL
@@ -670,13 +682,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return()
       cd <- .reconfort_cache_dir(proj)
-      if (is.na(cd) || !dir.exists(cd)) {
-        shiny::showNotification(
-          i18n$t("monitoring_reconfort_pixel_no_data"),
-          type = "warning", duration = 8
-        )
-        return()
-      }
+      if (is.na(cd)) return()
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
@@ -701,14 +707,16 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       # capturees plus haut en contexte reactif.
       shiny::isolate({
       s <- tryCatch(
-        nemeton::read_reconfort_pixel_series(
+        .s2_avec_dossiers(nemeton::read_reconfort_pixel_series(
           con       = NULL,   # spec : con reserve, NULL accepte
           zone_id   = as.integer(zone),
           xy        = c(lng, lat),
           crs       = 4326,
           run_id    = NULL,   # dernier run
-          cache_dir = cd
-        ),
+          cache_dir = cd,
+          source_s2 = .source_s2_declaree(
+            "reconfort", project_source_s2(proj$metadata))
+        )),
         error = function(e) {
           cli::cli_alert_warning(sprintf(
             "read_reconfort_pixel_series failed: %s", conditionMessage(e)))
@@ -832,6 +840,12 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           style = "height: 760px;",
           plotly::plotlyOutput(session$ns("pixel_ts_plot"), height = "100%")
         ),
+        # Mission 109 : source de la serie (et repli, si le coeur a servi l'autre
+        # source) ; sous la serie, comme sous chaque carte.
+        .source_s2_ligne_ui(
+          .source_s2_info_projet("reconfort", proj, as.integer(zone),
+                                 lecture = .source_s2_lecture(s)),
+          i18n),
         htmltools::tags$details(
           class = "mt-2",
           htmltools::tags$summary(i18n$t("pixel_table_label")),

@@ -5,15 +5,18 @@
 
 test_that("le marqueur est propre au moteur et au projet", {
   p <- withr::local_tempdir()
-  rc <- nemetonshiny:::.moteur_sante_marker_path(p, "reconfort")
-  fd <- nemetonshiny:::.moteur_sante_marker_path(p, "fordead")
-  expect_identical(rc, file.path(p, "cache", "layers", "reconfort", "engine_run.json"))
-  expect_identical(fd, file.path(p, "cache", "layers", "fordead", "engine_run.json"))
+  rc <- nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", "theia")
+  fd <- nemetonshiny:::.moteur_sante_marker_path(p, "fordead", "theia")
+  expect_identical(rc, file.path(p, "cache", "layers", "reconfort_theia", "engine_run.json"))
+  expect_identical(fd, file.path(p, "cache", "layers", "fordead_theia", "engine_run.json"))
   expect_false(dir.exists(dirname(rc)))                     # sans `creer` : rien n'est cree
-  nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", creer = TRUE)
+  nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", "theia", creer = TRUE)
   expect_true(dir.exists(dirname(rc)))
-  expect_null(nemetonshiny:::.moteur_sante_marker_path(NULL, "fordead"))
-  expect_error(nemetonshiny:::.moteur_sante_marker_path(p, "fast"))
+  expect_null(nemetonshiny:::.moteur_sante_marker_path(NULL, "fordead", "theia"))
+  expect_error(nemetonshiny:::.moteur_sante_marker_path(p, "fast", "theia"))
+  # Un marqueur par source : le choix du projet peut changer pendant un run.
+  expect_identical(nemetonshiny:::.moteur_sante_marker_paths(p, "fordead"),
+                   c(fd, file.path(p, "cache", "layers", "fordead_sen2cor", "engine_run.json")))
 })
 
 # --- Lancement : marker_path transmis (ou retire sur un coeur ancien) ----------
@@ -53,15 +56,15 @@ test_that("les deux moteurs passent marker_path a .run_capped et au worker", {
   mod <- paste(readLines(f_mod,
                          encoding = "UTF-8"), collapse = "\n")
   expect_true(grepl('\\.moteur_sante_marker_path\\(proj\\$path, "reconfort"', mod))
-  expect_true(grepl('"fordead",\\s*creer = TRUE', mod))
+  expect_true(grepl('"fordead",\\s*\\.source_s2_declaree\\([^)]*\\)[^)]*\\),\\s*creer = TRUE', mod))
 })
 
 # --- Arret : stop_memory_capped appele avec le bon marqueur --------------------
 
 test_that("l'arret appelle stop_memory_capped avec le marqueur du moteur vivant", {
   p <- withr::local_tempdir()
-  rc <- nemetonshiny:::.moteur_sante_marker_path(p, "reconfort")
-  fd <- nemetonshiny:::.moteur_sante_marker_path(p, "fordead")
+  rc <- nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", "theia")
+  fd <- nemetonshiny:::.moteur_sante_marker_path(p, "fordead", "theia")
   arretes <- character(0)
   res <- nemetonshiny:::.moteurs_sante_arreter(
     p, "reconfort",
@@ -129,7 +132,8 @@ test_that("les enveloppes du coeur ne levent jamais et reGeneration reste inchan
     .capped_marker_alive = function(marker, ...) {
       # Un moteur tue ne vit plus (le signal partage rappelle l'arret).
       if (marker %in% morts) return(NULL)
-      if (any(vapply(vivants, function(m) grepl(m, marker, fixed = TRUE), TRUE))) list(pid = 9L) else NULL
+      # Un moteur vit sous le marqueur de SA source (THEIA, defaut de RECONFORT).
+      if (any(vapply(vivants, function(m) grepl(paste0(m, "_theia"), marker, fixed = TRUE), TRUE))) list(pid = 9L) else NULL
     },
     .capped_marker_stop = function(marker, ...) { stops[[length(stops) + 1L]] <<- marker; morts <<- c(morts, marker); TRUE },
     shiny::testServer(mod_monitoring_server, args = list(app_state = app_state), {
@@ -147,7 +151,7 @@ test_that("le bouton d'arret RECONFORT tue l'enfant et pose toujours le drapeau 
     vivants = "reconfort",
     expr = function(session, input, app_state, env) session$setInputs(run_reconfort_cancel = 1L))
   expect_length(r$stops, 1L)
-  expect_identical(r$stops[[1]], nemetonshiny:::.moteur_sante_marker_path(p, "reconfort"))
+  expect_identical(r$stops[[1]], nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", "theia"))
   expect_true(file.exists(file.path(p, "data", "reconfort_cancel.flag")))
 })
 
@@ -158,7 +162,7 @@ test_that("le bouton d'arret FORDEAD tue l'enfant FORDEAD seul", {
     vivants = "fordead",
     expr = function(session, input, app_state, env) session$setInputs(run_health_cancel = 1L))
   expect_length(r$stops, 1L)
-  expect_identical(r$stops[[1]], nemetonshiny:::.moteur_sante_marker_path(p, "fordead"))
+  expect_identical(r$stops[[1]], nemetonshiny:::.moteur_sante_marker_path(p, "fordead", "theia"))
   expect_true(file.exists(file.path(p, "data", "fordead_cancel.flag")))
 })
 
@@ -211,8 +215,8 @@ test_that("RECONFORT : le lancement transmet le marqueur du moteur", {
     })
   expect_length(rec$.calls(), 1L)
   expect_identical(rec$.calls()[[1]]$marker_path,
-                   nemetonshiny:::.moteur_sante_marker_path(p, "reconfort"))
-  expect_true(dir.exists(file.path(p, "cache", "layers", "reconfort")))
+                   nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", "theia"))
+  expect_true(dir.exists(file.path(p, "cache", "layers", "reconfort_theia")))
 })
 
 test_that("FORDEAD : pas de second lancement tant qu'un moteur vit", {
@@ -239,7 +243,7 @@ test_that("le lien \" Arreter ce calcul \" tue le moteur vivant", {
     expr = function(session, input, app_state, env)
       session$setInputs(arreter_moteur_fordead = 1L))
   expect_length(r$stops, 1L)
-  expect_identical(r$stops[[1]], nemetonshiny:::.moteur_sante_marker_path(p, "fordead"))
+  expect_identical(r$stops[[1]], nemetonshiny:::.moteur_sante_marker_path(p, "fordead", "theia"))
 })
 
 # --- Verrou perime repris par le coeur ------------------------------------------
@@ -274,7 +278,7 @@ test_that("un vrai run_memory_capped est tue par le chemin d'arret de l'app", {
   skip_if_not("marker_path" %in% names(formals(nemeton::run_memory_capped)),
               "coeur sans marker_path")
   p <- withr::local_tempdir()
-  mp <- nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", creer = TRUE)
+  mp <- nemetonshiny:::.moteur_sante_marker_path(p, "reconfort", "theia", creer = TRUE)
   bg <- callr::r_bg(function(m) {
     nemeton::run_memory_capped(fun = "Sys.sleep", args = list(time = 120),
                                package = "base", marker_path = m, quiet = TRUE)

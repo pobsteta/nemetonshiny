@@ -164,7 +164,7 @@ test_that("reconfort map click produces the 4-panel pixel dieback plate + DT tab
   testthat::local_mocked_bindings(
     check_reconfort_validity = function(aoi, ...) list(geo_valid = TRUE, advisory = TRUE),
     read_reconfort_pixel_series = function(con, zone_id, xy, crs = 4326,
-                                           run_id = NULL, cache_dir) series,
+                                           run_id = NULL, cache_dir, source_s2 = NULL) series,
     # Le module délègue TOUT le dérivé au cœur : on mocke prepare_* pour
     # rester déterministe et vérifier que le `smooth` du toggle est propagé.
     prepare_pixel_dieback_series = function(df, smooth = "light", ...) {
@@ -435,7 +435,7 @@ test_that("cache fallback shows persisted rasters after a project reload", {
   )
   testthat::local_mocked_bindings(
     reconfort_cache_manifest = function(cache_dir, zone_id, run_id = NULL,
-                                        include_range = FALSE) {
+                                        include_range = FALSE, source_s2 = NULL) {
       caz$called <- TRUE
       cache_manifest
     },

@@ -361,18 +361,20 @@ mod_validation_sampling_server <- function(id, app_state,
         return(.icd_mask_pour_module(proj, zid, run_zone_id_r(),
                                      icd_annee_r(), icd_result_dir_r()))
       }
-      cd <- file.path(proj$path, "cache", "layers",
-                      switch(src,
-                             FORDEAD   = "fordead",
-                             RECONFORT = "reconfort",
-                             "fast_sampling"))
-      if (!dir.exists(cd)) return(NULL)
+      # Mission 109 : FORDEAD et RECONFORT sont lus par le coeur dans les dossiers
+      # par source (`.read_categorical_mask_stratum()`), sans test d'existence
+      # d'un dossier non suffixe (qui n'existe plus apres la migration) ; seul
+      # le masque FAST de l'echantillonnage a son propre dossier.
+      cd <- file.path(proj$path, "cache", "layers", "fast_sampling")
       con <- get_monitoring_db_connection(project = proj, read_only = TRUE)
       if (is.null(con)) return(NULL)
       on.exit(close_monitoring_db_connection(con), add = TRUE)
       # FAST : masque lu sur `_tot` puis decoupe a la strate (mission 017).
       if (!src %in% c("FORDEAD", "RECONFORT")) {
-        return(.read_fast_mask_stratum(con, zid, run_zone_id_r(), cd))
+        return(.read_fast_mask_stratum(
+          con, zid, run_zone_id_r(), cd,
+          source_s2 = .source_s2_declaree(
+            "fast", project_source_s2(proj$metadata))))
       }
       # FORDEAD (mission 019) / RECONFORT (mission 021) : masque lu sur `_tot`
       # puis decoupe a la strate.
@@ -633,16 +635,15 @@ mod_validation_sampling_server <- function(id, app_state,
         return(.icd_mask_pour_module(proj, zone_id, run_zone_id_r(),
                                      icd_annee_r(), icd_result_dir_r()))
       }
-      cd <- file.path(proj$path, "cache", "layers",
-                      switch(src,
-                             FORDEAD   = "fordead",
-                             RECONFORT = "reconfort",
-                             "fast_sampling"))
+      cd <- file.path(proj$path, "cache", "layers", "fast_sampling")
       con <- get_monitoring_db_connection(project = proj, read_only = TRUE)
       if (is.null(con)) return(NULL)
       on.exit(close_monitoring_db_connection(con), add = TRUE)
       if (!src %in% c("FORDEAD", "RECONFORT")) {
-        return(.read_fast_mask_stratum(con, zone_id, run_zone_id_r(), cd))
+        return(.read_fast_mask_stratum(
+          con, zone_id, run_zone_id_r(), cd,
+          source_s2 = .source_s2_declaree(
+            "fast", project_source_s2(proj$metadata))))
       }
       .read_categorical_mask_stratum(con, proj, zone_id, src)
     })

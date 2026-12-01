@@ -92,6 +92,9 @@
   a <- list(...)
   if (!.capped_accepts_log_path()) a$log_path <- NULL
   if (!.capped_accepts_marker_path()) a$marker_path <- NULL
+  # Mission 109 : l'enfant ne partage pas les options du parent. Le coeur y lit
+  # et y ecrit par source : l'option lui est transmise a chaque lancement.
+  a$options <- utils::modifyList(.s2_options_coeur(), as.list(a$options))
   do.call(nemeton::run_memory_capped, a)
 }
 
@@ -137,14 +140,16 @@
 # Moteurs Sante plafonnes dont l'app tient un marqueur de run.
 .moteurs_sante_plafonnes <- c("reconfort", "fordead", "icd")
 
-# Marqueur de run d'un moteur Sante : `<projet>/cache/layers/<moteur>/
-# engine_run.json`. NULL sans projet. `creer` : cree le dossier (le coeur ecrit
-# le marqueur sans le creer).
-.moteur_sante_marker_path <- function(project_path, moteur, creer = FALSE) {
-  if (is.null(project_path) || length(project_path) != 1L ||
-      is.na(project_path) || !nzchar(project_path)) return(NULL)
+# Marqueur de run d'un moteur Sante : `<projet>/cache/layers/<moteur>_<source>/
+# engine_run.json`, dans le dossier de la source du lancement (jamais dans
+# l'ancienne disposition). NULL sans projet. `creer` : cree le dossier (le coeur
+# ecrit le marqueur sans le creer) ; c'est un lancement, jamais une lecture.
+.moteur_sante_marker_path <- function(project_path, moteur, source_s2,
+                                      creer = FALSE) {
   moteur <- match.arg(moteur, .moteurs_sante_plafonnes)
-  mp <- file.path(project_path, "cache", "layers", moteur, "engine_run.json")
+  d <- .source_s2_dossier_de(project_path, moteur, source_s2)
+  if (is.null(d)) return(NULL)
+  mp <- file.path(d, "engine_run.json")
   if (isTRUE(creer)) {
     tryCatch(dir.create(dirname(mp), recursive = TRUE, showWarnings = FALSE),
              error = function(e) NULL)
@@ -152,12 +157,29 @@
   mp
 }
 
+# Les marqueurs possibles d'un moteur : un par source (le choix du projet peut
+# changer pendant qu'un run tourne).
+.moteur_sante_marker_paths <- function(project_path, moteur) {
+  out <- lapply(SOURCE_S2_VALEURS, function(s)
+    .moteur_sante_marker_path(project_path, moteur, s))
+  unlist(out)
+}
+
 # Un moteur du meme type vit-il encore sur ce projet ? Marqueur (liste) ou NULL.
 .moteur_sante_vivant <- function(project_path, moteur,
                                  alive = .capped_marker_alive) {
-  mp <- .moteur_sante_marker_path(project_path, moteur)
-  if (is.null(mp)) return(NULL)
-  alive(mp)
+  for (mp in .moteur_sante_marker_paths(project_path, moteur)) {
+    m <- alive(mp)
+    if (!is.null(m)) return(m)
+  }
+  NULL
+}
+
+# Moteurs plafonnes qui vivent encore sur le projet (noms).
+.source_s2_moteurs_vivants <- function(project_path,
+                                       alive = .capped_marker_alive) {
+  Filter(function(m) !is.null(.moteur_sante_vivant(project_path, m, alive)),
+         .moteurs_sante_plafonnes)
 }
 
 # Arret dur : tue les moteurs Sante vivants du projet. Renvoie les moteurs
@@ -169,9 +191,13 @@
                                    arreter = .sante_marker_stop) {
   arretes <- character(0)
   for (m in moteurs) {
-    mp <- .moteur_sante_marker_path(project_path, m)
-    if (is.null(mp) || is.null(alive(mp))) next
-    if (isTRUE(arreter(mp))) arretes <- c(arretes, m)
+    for (mp in .moteur_sante_marker_paths(project_path, m)) {
+      if (is.null(mp) || is.null(alive(mp))) next
+      if (isTRUE(arreter(mp))) {
+        arretes <- c(arretes, m)
+        break
+      }
+    }
   }
   arretes
 }
@@ -182,21 +208,25 @@
 # Isoles pour etre testes sans lancer de tache : sans choix de source, la liste
 # est exactement celle d'avant ; avec un choix, `source_s2` est ajoute.
 
-# Ingestion Sentinel-2 de FAST (appel direct dans le worker).
+# Ingestion Sentinel-2 de FAST (appel direct dans le worker). Le worker n'herite
+# pas de l'option du processus principal : elle est allumee ici, autour de
+# l'appel. `source_s2` est TOUJOURS passe (choix du projet, sinon defaut FAST) ;
+# `cache_dir` et `prewarm_mask_cache_dir` sont deja ceux de cette source.
 .fast_ingest_coeur <- function(con, zone_id, start, end, bands, max_cloud,
                                skip_cached, cache_dir, progress_callback,
                                cancel_path, prewarm_alerts,
                                prewarm_mask_cache_dir, source_s2 = NULL) {
-  do.call(nemeton::ingest_sentinel2_timeseries, c(list(
+  .s2_avec_dossiers(do.call(nemeton::ingest_sentinel2_timeseries, c(list(
     con = con, zone_id = zone_id, start = start, end = end, bands = bands,
     max_cloud = max_cloud, skip_cached = skip_cached, cache_dir = cache_dir,
     progress_callback = progress_callback, cancel_path = cancel_path,
     prewarm_alerts = prewarm_alerts,
     prewarm_mask_cache_dir = prewarm_mask_cache_dir),
-    .source_s2_args(source_s2)))
+    .source_s2_args(source_s2, "fast"))))
 }
 
-# Arguments de `nemeton::run_fordead_dieback()` (enfant plafonne).
+# Arguments de `nemeton::run_fordead_dieback()` (enfant plafonne : l'option du
+# coeur lui est transmise par `.run_capped()`).
 .fordead_args_coeur <- function(zone_id, cache_dir, dates_training,
                                 dates_monitoring, threshold_anomaly,
                                 vegetation_index, output_dir, keep_output,
@@ -206,15 +236,18 @@
          threshold_anomaly = threshold_anomaly,
          vegetation_index = vegetation_index, output_dir = output_dir,
          keep_output = keep_output, cancel_path = cancel_path),
-    .source_s2_args(source_s2))
+    .source_s2_args(source_s2, "fordead"))
 }
 
-# Arguments de `nemeton::run_reconfort_dieback()` (enfant plafonne).
+# Arguments de `nemeton::run_reconfort_dieback()` (enfant plafonne). `skip_ingest`
+# n'est ajoute que s'il est vrai : sans lui, l'appel est celui d'avant.
 .reconfort_args_coeur <- function(zone_id, cache_dir, s2_year, output_dir,
-                                  cancel_path, source_s2 = NULL) {
+                                  cancel_path, source_s2 = NULL,
+                                  skip_ingest = FALSE) {
   c(list(zone_id = zone_id, cache_dir = cache_dir, s2_year = s2_year,
          output_dir = output_dir, cancel_path = cancel_path),
-    .source_s2_args(source_s2))
+    .source_s2_args(source_s2, "reconfort"),
+    if (isTRUE(skip_ingest)) list(skip_ingest = TRUE))
 }
 
 run_ingestion_async <- function() {
@@ -267,9 +300,9 @@ run_ingestion_async <- function() {
                                    # ici car redondant avec spec 018.
                                    prewarm_alerts = TRUE,
                                    prewarm_mask_cache_dir = NULL,
-                                   # Mission 099 : source Sentinel-2 du projet.
-                                   # NULL = par methode : aucun `source_s2`
-                                   # n'est passe au coeur (appel inchange).
+                                   # Missions 099 et 109 : source Sentinel-2 du projet.
+                                   # NULL = defaut de la methode ; la source est
+                                   # TOUJOURS passee au coeur.
                                    source_s2 = NULL,
                                    # Nom d'affichage (projet) resolu cote
                                    # parent depuis app_state - toujours a jour,
@@ -749,8 +782,9 @@ run_fordead_async <- function() {
                                    # Nom d'affichage (projet) resolu cote parent
                                    # - cf. run_ingestion_async. NULL -> repli DB.
                                    project_name = NULL,
-                                   # Mission 099 : source Sentinel-2 du projet
-                                   # (NULL = par methode, rien n'est passe).
+                                   # Missions 099 et 109 : source Sentinel-2 du projet
+                                   # (NULL = defaut de la methode) ; elle est
+                                   # TOUJOURS passee au coeur.
                                    source_s2 = NULL) {
     if (requireNamespace("future", quietly = TRUE)) {
       plan_classes <- class(future::plan())
@@ -968,9 +1002,13 @@ run_reconfort_async <- function() {
                                    # Nom d'affichage (projet) resolu cote parent
                                    # - cf. run_ingestion_async. NULL -> repli DB.
                                    project_name = NULL,
-                                   # Mission 099 : source Sentinel-2 du projet
-                                   # (NULL = par methode, rien n'est passe).
-                                   source_s2 = NULL) {
+                                   # Missions 099 et 109 : source Sentinel-2 du projet
+                                   # (NULL = defaut de la methode) ; elle est
+                                   # TOUJOURS passee au coeur.
+                                   source_s2 = NULL,
+                                   # Mission 109 : refaire la classification
+                                   # seule, scenes du dossier de travail gardees.
+                                   skip_ingest = FALSE) {
     if (requireNamespace("future", quietly = TRUE)) {
       plan_classes <- class(future::plan())
       is_parallel <- any(c("multisession", "multicore", "cluster") %in% plan_classes)
@@ -1075,7 +1113,7 @@ run_reconfort_async <- function() {
           args = .reconfort_args_coeur(
             zone_id = zone_id, cache_dir = cache_dir, s2_year = s2_year,
             output_dir = output_dir, cancel_path = cancel_path,
-            source_s2 = source_s2),
+            source_s2 = source_s2, skip_ingest = skip_ingest),
           db_url            = child_db_url,
           progress_path     = progress_path,
           progress_callback = ntfy_cb
@@ -1460,14 +1498,19 @@ run_reconfort_async <- function() {
   if (is.null(project) || is.null(project$path)) return(NULL)
   zone_id <- suppressWarnings(as.integer(zone_id)[1])
   if (length(zone_id) != 1L || is.na(zone_id)) return(NULL)
-  # Mission 099 : le dernier run FORDEAD peut etre dans `fordead_theia`.
-  zdir <- file.path(
-    .source_s2_dossier_methode("fordead", project$path,
-                               project_source_s2(project$metadata), zone_id),
-    paste0("zone_", zone_id))
-  if (!dir.exists(zdir)) return(NULL)
-  masks <- list.files(zdir, pattern = "^dieback_mask_.*\\.tif$",
-                      full.names = TRUE)
+  # Mission 109 : le dernier run FORDEAD est dans le dossier de la source
+  # declaree, ou, a defaut, dans celui de l'autre source (meme ordre que les
+  # lecteurs du coeur). Lecture seule : aucun dossier n'est cree.
+  declaree <- .source_s2_declaree("fordead", project_source_s2(project$metadata))
+  masks <- character(0)
+  for (src in c(declaree, .source_s2_autre(declaree))) {
+    zdir <- file.path(.source_s2_dossier_de(project$path, "fordead", src),
+                      paste0("zone_", zone_id))
+    if (!dir.exists(zdir)) next
+    masks <- list.files(zdir, pattern = "^dieback_mask_.*\\.tif$",
+                        full.names = TRUE)
+    if (length(masks)) break
+  }
   if (!length(masks)) return(NULL)
   mtimes <- file.info(masks)$mtime
   latest <- masks[which.max(mtimes)]

@@ -3651,6 +3651,126 @@ TRANSLATIONS <- list(
     fr = "THEIA a refus\u00e9 la requ\u00eate : v\u00e9rifier les cl\u00e9s THEIA (TLD_ACCESS_KEY et TLD_SECRET_KEY) dans Sources & param\u00e8tres.",
     en = "THEIA refused the request: check the THEIA keys (TLD_ACCESS_KEY and TLD_SECRET_KEY) in Sources & settings."
   ),
+  mois_01 = list(
+    fr = "janvier",
+    en = "January"
+  ),
+  mois_02 = list(
+    fr = "f\u00e9vrier",
+    en = "February"
+  ),
+  mois_03 = list(
+    fr = "mars",
+    en = "March"
+  ),
+  mois_04 = list(
+    fr = "avril",
+    en = "April"
+  ),
+  mois_05 = list(
+    fr = "mai",
+    en = "May"
+  ),
+  mois_06 = list(
+    fr = "juin",
+    en = "June"
+  ),
+  mois_07 = list(
+    fr = "juillet",
+    en = "July"
+  ),
+  mois_08 = list(
+    fr = "ao\u00fbt",
+    en = "August"
+  ),
+  mois_09 = list(
+    fr = "septembre",
+    en = "September"
+  ),
+  mois_10 = list(
+    fr = "octobre",
+    en = "October"
+  ),
+  mois_11 = list(
+    fr = "novembre",
+    en = "November"
+  ),
+  mois_12 = list(
+    fr = "d\u00e9cembre",
+    en = "December"
+  ),
+  date_paris_fmt = list(
+    fr = "%s %s %d \u00e0 %s, heure de Paris",
+    en = "%s %s %d at %s, Paris time"
+  ),
+  s2_nom_theia = list(
+    fr = "Theia",
+    en = "Theia"
+  ),
+  s2_nom_sen2cor = list(
+    fr = "Sen2Cor",
+    en = "Sen2Cor"
+  ),
+  s2_lue_repli = list(
+    fr = "%s (repli : %s indisponible)",
+    en = "%s (fallback: %s unavailable)"
+  ),
+  s2_lue_declaree = list(
+    fr = "%s (source d\u00e9clar\u00e9e : %s)",
+    en = "%s (declared source: %s)"
+  ),
+  s2_mig_resume = list(
+    fr = "Dossiers du suivi sanitaire rang\u00e9s par source : %d renomm\u00e9(s), %d fusionn\u00e9(s).",
+    en = "Health-monitoring folders arranged by source: %d renamed, %d merged."
+  ),
+  s2_mig_occupe = list(
+    fr = "Une m\u00e9thode du suivi sanitaire tourne encore sur ce projet : la migration des dossiers par source est report\u00e9e \u00e0 la prochaine ouverture. Les lancements sont d\u00e9sactiv\u00e9s.",
+    en = "A health-monitoring method is still running on this project: the per-source folder migration is postponed to the next opening. Launches are disabled."
+  ),
+  s2_mig_erreur = list(
+    fr = "La migration des dossiers par source n'a pas pu s'ex\u00e9cuter (%s). Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rouvrir le projet pour r\u00e9essayer.",
+    en = "The per-source folder migration could not run (%s). Health-monitoring launches are disabled; reopen the project to retry."
+  ),
+  s2_mig_sans_journal = list(
+    fr = "(journal non \u00e9crit)",
+    en = "(journal not written)"
+  ),
+  s2_mig_incomplete = list(
+    fr = "Migration des dossiers par source incompl\u00e8te : %d conflit(s), %d dossier(s) occup\u00e9(s), %d lien(s), %d \u00e9chec(s). Journal : %s. Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rien n'a \u00e9t\u00e9 supprim\u00e9, rouvrir le projet apr\u00e8s correction.",
+    en = "Per-source folder migration incomplete: %d conflict(s), %d busy folder(s), %d link(s), %d failure(s). Journal: %s. Health-monitoring launches are disabled; nothing was deleted, reopen the project after fixing."
+  ),
+  s2_mig_lancements_bloques = list(
+    fr = "Lancement refus\u00e9 : la migration des dossiers par source n'a pas abouti (voir l'avertissement du suivi sanitaire).",
+    en = "Launch refused: the per-source folder migration did not complete (see the health-monitoring warning)."
+  ),
+  reconfort_existant_titre = list(
+    fr = "Un r\u00e9sultat RECONFORT existe d\u00e9j\u00e0",
+    en = "A RECONFORT result already exists"
+  ),
+  reconfort_existant_texte = list(
+    fr = "Un r\u00e9sultat existe pour cette zone, l'ann\u00e9e %d et la source %s, calcul\u00e9 le %s.",
+    en = "A result exists for this zone, year %d and source %s, computed on %s."
+  ),
+  reconfort_existant_autre = list(
+    fr = "Aucun r\u00e9sultat %s pour cette zone et cette ann\u00e9e ; un r\u00e9sultat %s existe.",
+    en = "No %s result for this zone and year; a %s result exists."
+  ),
+  reconfort_btn_afficher = list(
+    fr = "Afficher l'existant",
+    en = "Show the existing result"
+  ),
+  reconfort_btn_relancer = list(
+    fr = "Relancer",
+    en = "Run again"
+  ),
+  reconfort_btn_lancer_en = list(
+    fr = "Lancer en %s",
+    en = "Run with %s"
+  ),
+  reconfort_existant_affiche = list(
+    fr = "R\u00e9sultat existant affich\u00e9.",
+    en = "Existing result shown."
+  ),
   fast_params_saved = list(
     fr = "Suivi sanitaire : seuils enregistr\u00e9s",
     en = "Health monitoring: thresholds saved"

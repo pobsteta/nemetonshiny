@@ -109,7 +109,7 @@ test_that("l'onglet ICD et son sous-onglet suivent RECONFORT", {
 
 .etat_icd <- function(poids_obsoletes = FALSE) {
   dir <- withr::local_tempdir(.local_envir = parent.frame())
-  rd <- file.path(dir, "cache", "layers", "icd")
+  rd <- file.path(dir, "cache", "layers", "icd_sen2cor")
   dir.create(rd, recursive = TRUE)
   p <- nemetonshiny:::project_icd_poids(NULL)
   v <- nemetonshiny:::icd_poids_resume(p)$valide
@@ -599,5 +599,5 @@ test_that("le couple SUFOSAT du cache part avec le calcul", {
     expr = function(session, input, st) { session$flushReact(); session$setInputs(run_icd = 1) })
   a <- r$task$.calls()[[1]]
   expect_identical(a$sufosat, suf)
-  expect_match(a$marker_path, "layers/icd/engine_run.json", fixed = TRUE)
+  expect_match(a$marker_path, "layers/icd_sen2cor/engine_run.json", fixed = TRUE)
 })

@@ -588,7 +588,12 @@ build_reflectance_stack <- function(cache_dir, scene_id, aoi = NULL,
 build_spectral_diversity <- function(parcels, project_path,
                                      nb_cpu = getOption("nemeton.biodivmapr_cpu", 1L)) {
   if (is.null(project_path) || !nzchar(project_path)) return(NULL)
-  cache_dir <- file.path(project_path, "cache", "layers", "sentinel2")
+  # Mission 109 : bandes de la source du projet (sinon defaut de FAST), ou de
+  # l'autre source a defaut de scenes. Lecture seule.
+  cache_dir <- .source_s2_fast_bandes(
+    project_path, .source_s2_choix_projet(project_path))$dossier %||%
+    .source_s2_dossier_methode("fast", project_path,
+                               .source_s2_choix_projet(project_path))
   if (!dir.exists(cache_dir)) {
     cli::cli_alert_info(
       "Spectral diversity (B4/L3): no Sentinel-2 cache at {.path {cache_dir}} \\
@@ -4117,7 +4122,12 @@ ndvi_from_irc <- function(irc) {
 build_s2_ndvi_layer <- function(cache_dir, aoi = NULL, max_scenes = 12L) {
   if (is.null(cache_dir) || !nzchar(cache_dir)) return(NULL)
 
-  s2_dir <- file.path(cache_dir, "sentinel2")
+  # Mission 109 : `cache_dir` est `<projet>/cache/layers` ; les bandes sont dans
+  # le dossier de la source du projet.
+  s2_dir <- .source_s2_fast_bandes(
+    dirname(dirname(cache_dir)), .source_s2_choix_projet(dirname(dirname(cache_dir))))$dossier %||%
+    .source_s2_dossier_methode("fast", dirname(dirname(cache_dir)),
+                               .source_s2_choix_projet(dirname(dirname(cache_dir))))
   scenes <- .scan_s2_cache_scenes(s2_dir)
   if (is.null(scenes) || nrow(scenes) == 0L) return(NULL)
 

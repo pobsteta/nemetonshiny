@@ -347,6 +347,7 @@ mod_monitoring_ui <- function(id) {
     htmltools::tags$div(
       class = "p-2",
       shiny::uiOutput(ns("db_status")),
+      shiny::uiOutput(ns("source_s2_migration_banner")),
       shiny::uiOutput(ns("validity_banners")),
       # v0.94.x - Bandeau RECONFORT " hors domaine de calibration " remonte
       # ici (mode reconfort), juste sous " Base de suivi connectee " et
@@ -557,6 +558,26 @@ mod_monitoring_server <- function(id, app_state) {
 
     i18n_r <- shiny::reactive({
       get_i18n(app_state$language %||% "fr")
+    })
+
+    # Mission 109 : la migration des dossiers vers la disposition par source n'a
+    # pas abouti -> les lancements (FAST, FORDEAD, RECONFORT, ICD, reprise)
+    # sont refuses : jamais d'ecriture dans l'ancienne disposition. Le bandeau
+    # ci-dessous reste affiche tant que le projet n'est pas rouvert avec succes.
+    .lancement_bloque_migration <- function() {
+      if (!.source_s2_lancement_bloque(shiny::isolate(app_state$source_s2_migration))) {
+        return(FALSE)
+      }
+      shiny::showNotification(i18n_r()$t("s2_mig_lancements_bloques"),
+                              type = "warning", duration = 8)
+      TRUE
+    }
+    output$source_s2_migration_banner <- shiny::renderUI({
+      w <- .source_s2_migration_avertissement(app_state$source_s2_migration,
+                                              i18n_r())
+      if (is.null(w)) return(NULL)
+      htmltools::div(class = "alert alert-warning py-2 px-2 mt-2 small mb-0",
+                     role = "alert", w)
     })
 
     # Requetes du lancement enchaine en cours, une par moteur sante. Trois
@@ -2487,7 +2508,9 @@ mod_monitoring_server <- function(id, app_state) {
       }
       ingest_progress_path(ppath)
 
-      cache_dir <- .resolve_s2_cache_dir(app_state$current_project)
+      # Mission 109 : cache de la source de FAST (cree : c'est un lancement).
+      cache_dir <- .resolve_s2_cache_dir(app_state$current_project, "fast",
+                                         creer = TRUE)
 
       lpath <- .resolve_progress_path(app_state$current_project,
                                       "ingest_console.log")
@@ -2503,7 +2526,10 @@ mod_monitoring_server <- function(id, app_state) {
 
       # Mission 099 : le temoin de source du run precedent ne doit pas decrire
       # celui-ci s'il echoue ou s'il est annule.
-      .source_s2_invalider_temoin_fast(cache_dir)
+      for (.src in SOURCE_S2_VALEURS) {
+        .source_s2_invalider_temoin_fast(
+          .source_s2_dossier_de(app_state$current_project$path, "fast", .src))
+      }
 
       fast_task$invoke(
         zone_id       = zone_id_int,
@@ -2528,9 +2554,12 @@ mod_monitoring_server <- function(id, app_state) {
                         app_state$current_project$name,
         prewarm_alerts         = TRUE,
         prewarm_mask_cache_dir = .fast_alert_cache_dir(
-          app_state$current_project$path
+          app_state$current_project$path,
+          .source_s2_declaree(
+            "fast", project_source_s2(app_state$current_project$metadata))
         ),
-        # Mission 099 : NULL (par methode) = rien n'est passe au coeur.
+        # Mission 109 : la source est toujours passee au coeur (choix du projet,
+        # sinon defaut de FAST).
         source_s2 = project_source_s2(app_state$current_project$metadata)
       )
     }
@@ -2544,6 +2573,7 @@ mod_monitoring_server <- function(id, app_state) {
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
     .lancer_fast <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return()
       # New manual launch: discard any prior force-unlock so the
       # button correctly greys out for the new worker.
       force_unlock_quick(FALSE)
@@ -2669,6 +2699,7 @@ mod_monitoring_server <- function(id, app_state) {
     # cote coeur saute les tuiles deja telechargees -> reprise effective.
     shiny::observeEvent(input$ingest_resume, {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return()
       if (identical(fast_task$status(), "running")) return()
       sp <- .resolve_progress_path(app_state$current_project,
                                    "ingest_run.json")
@@ -2827,10 +2858,14 @@ mod_monitoring_server <- function(id, app_state) {
         }
         # Mission 099 : source effective du run (temoin pour la carte) et
         # notifications lisibles du repli / du resultat indicatif.
-        .fast_s2_dossier <- .resolve_s2_cache_dir(shiny::isolate(app_state$current_project))
+        # Mission 109 : le temoin va dans le dossier de la source EFFECTIVE du run
+        # (apres un repli, celle que le coeur dit), pas forcement la declaree.
+        .fast_proj <- shiny::isolate(app_state$current_project)
+        .fast_src <- .source_s2_normaliser(result$summary$source_s2) %||%
+          .source_s2_declaree("fast", project_source_s2(.fast_proj$metadata))
         .source_s2_ecrire_temoin_fast(
-          .fast_s2_dossier, result$summary,
-          project_source_s2(shiny::isolate(app_state$current_project)$metadata))
+          .source_s2_dossier_de(.fast_proj$path, "fast", .fast_src),
+          result$summary, project_source_s2(.fast_proj$metadata))
         .source_s2_notifier_projet("fast", shiny::isolate(app_state$current_project),
                                    NULL, i18n)
         n_scenes <- as.integer(result$summary$n_scenes %||% 0L)
@@ -3111,6 +3146,7 @@ mod_monitoring_server <- function(id, app_state) {
     # bloque plus.
     .invoke_fordead <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return(invisible(FALSE))
       # Meme garde que RECONFORT : la confirmation G3 appelle cette fonction
       # directement, sans passer par le controle de `.lancer_fordead()`.
       if (identical(fordead_task$status(), "running")) {
@@ -3171,7 +3207,8 @@ mod_monitoring_server <- function(id, app_state) {
         vegetation_index  = "CRSWIR",
         # Phase A (D2) - zone `_tot`, pas la strate selectionnee.
         zone_id           = id_tot,
-        cache_dir         = .resolve_s2_cache_dir(app_state$current_project),
+        cache_dir         = .resolve_s2_cache_dir(app_state$current_project,
+                                                  "fordead", creer = TRUE),
         db_url            = .resolve_monitoring_db_url(app_state$current_project),
         progress_path     = ppath,
         # v0.71.1 - Force l'output FORDEAD dans le cache projet
@@ -3194,6 +3231,9 @@ mod_monitoring_server <- function(id, app_state) {
         # Arret dur de l'enfant plafonne (mission 075).
         marker_path       = .moteur_sante_marker_path(
                               app_state$current_project$path, "fordead",
+                              .source_s2_declaree(
+                                "fordead",
+                                project_source_s2(app_state$current_project$metadata)),
                               creer = TRUE),
         source_s2         = project_source_s2(app_state$current_project$metadata)
       )
@@ -3235,6 +3275,7 @@ mod_monitoring_server <- function(id, app_state) {
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
     .lancer_fordead <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return()
       # New manual launch: discard any prior force-unlock so the
       # button correctly greys out for the new worker.
       force_unlock_health(FALSE)
@@ -3641,6 +3682,11 @@ mod_monitoring_server <- function(id, app_state) {
     # NULL until a run completes (the sub-module then falls back to the
     # DB-only alerts view).
     reconfort_result <- shiny::reactiveVal(NULL)
+    # Run RECONFORT que l'utilisateur a demande d'afficher (fenetre " un
+    # resultat existe ") : NULL = le plus recent du cache.
+    reconfort_run_id_affiche <- shiny::reactiveVal(NULL)
+    # Contexte de la fenetre ouverte (zone, annee, source, resultats trouves).
+    reconfort_en_attente <- shiny::reactiveVal(NULL)
 
     # Drop the in-memory result when the PROJECT changes (not the zone) :
     # the rasters belong to the previous project's run. Across strates of
@@ -3650,6 +3696,7 @@ mod_monitoring_server <- function(id, app_state) {
     # updates that keep the same id do not clear the result.
     shiny::observeEvent(app_state$current_project$id, {
       reconfort_result(NULL)
+      reconfort_run_id_affiche(NULL)
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
     reconfort_map_ret <- mod_monitoring_reconfort_map_server(
@@ -3660,7 +3707,9 @@ mod_monitoring_server <- function(id, app_state) {
       result_r  = shiny::reactive(reconfort_result()),
       # Run et cache sur la zone `_tot` (parite FORDEAD) ; la strate du menu
       # ne sert qu'a decouper l'affichage.
-      run_zone_id_r = shiny::reactive(as.character(fordead_zone_id()))
+      run_zone_id_r = shiny::reactive(as.character(fordead_zone_id())),
+      # Mission 109 : run choisi dans la fenetre " un resultat existe ".
+      run_id_r = shiny::reactive(reconfort_run_id_affiche())
     )
 
     # Bandeaux RECONFORT rendus au niveau parent (UI :
@@ -3800,14 +3849,12 @@ mod_monitoring_server <- function(id, app_state) {
       shiny::outputOptions(output, .o, suspendWhenHidden = FALSE)
     }
 
-    # Resolve / create the RECONFORT cache dir for the active project.
+    # Mission 109 : racine RECONFORT donnee au coeur (sans suffixe, il en tire
+    # `reconfort_<source>`). Rien n'est cree ici : le coeur et le dossier de
+    # sortie (suffixe, cree au lancement) le font.
     .reconfort_cache_dir <- function(proj) {
       if (is.null(proj) || is.null(proj$path)) return(NULL)
-      cd <- file.path(proj$path, "cache", "layers", "reconfort")
-      if (!dir.exists(cd))
-        tryCatch(dir.create(cd, recursive = TRUE, showWarnings = FALSE),
-                 error = function(e) NULL)
-      cd
+      .reconfort_cache_dir_coeur(proj$path)
     }
 
     # Button state : grey out while a RECONFORT run is in flight (and no
@@ -3895,8 +3942,13 @@ mod_monitoring_server <- function(id, app_state) {
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
-    .invoke_reconfort <- function(zone_id = NULL) {
+    # `demander` : mission 109, un resultat existe deja pour cette zone, cette
+    # annee et cette source -> fenetre (Annuler / Afficher l'existant / Relancer)
+    # au lieu de relancer. Le lancement enchaine (Tout calculer) ne demande pas :
+    # il relance, comme avant.
+    .invoke_reconfort <- function(zone_id = NULL, demander = TRUE) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return(invisible(FALSE))
       # Le run precedent tourne encore (annule mais pas encore sorti, ou
       # simplement en cours) : NE PAS purger son drapeau d'annulation ni
       # mettre un second run en file - l'annulation etait revoquee et le
@@ -3933,6 +3985,37 @@ mod_monitoring_server <- function(id, app_state) {
           type = "warning", duration = 6)
         return(invisible(FALSE))
       }
+      # Zone `_tot` (union des UGF), comme FORDEAD et comme la chaine : le run
+      # manuel ciblait la strate du menu, la chaine `_tot`, et le cache comme
+      # le clic lisaient la strate - trois zones pour un meme resultat.
+      zid <- as.integer(zone_id %||% fordead_zone_id())
+      if (is.na(zid)) {
+        shiny::showNotification(i18n$t("monitoring_validate_zone"),
+                                type = "warning", duration = 4)
+        return(invisible(FALSE))
+      }
+      src <- .source_s2_declaree("reconfort", project_source_s2(proj$metadata))
+      if (isTRUE(demander)) {
+        ex <- .reconfort_existant(proj$path, zid, s2_year, src)
+        if (!is.null(ex$meme) || !is.null(ex$autre)) {
+          reconfort_en_attente(list(zid = zid, s2_year = s2_year, source = src,
+                                    existant = ex))
+          shiny::showModal(.reconfort_modale_existant(
+            ex, s2_year, src, i18n, session$ns))
+          return(invisible(FALSE))
+        }
+      }
+      .demarrer_reconfort(zid, s2_year, src, skip_ingest = FALSE)
+    }
+
+    # Lance le run RECONFORT (apres les gardes et, au besoin, la fenetre).
+    # `skip_ingest` : refaire la classification seule, scenes du dossier de
+    # travail gardees (le coeur lit alors `s2_download/extracted`).
+    .demarrer_reconfort <- function(zid, s2_year, src, skip_ingest = FALSE) {
+      i18n <- i18n_r()
+      proj <- app_state$current_project
+      cd <- .reconfort_cache_dir(proj)
+      reconfort_run_id_affiche(NULL)
       reconfort_result_consumed(FALSE)
       reconfort_result(NULL)   # clear the previous run's layered display
       force_unlock_reconfort(FALSE)
@@ -3951,19 +4034,11 @@ mod_monitoring_server <- function(id, app_state) {
         tryCatch(unlink(ppath), error = function(e) NULL)
       }
       reconfort_progress_path(ppath)
-
-      # Zone `_tot` (union des UGF), comme FORDEAD et comme la chaine : le run
-      # manuel ciblait la strate du menu, la chaine `_tot`, et le cache comme
-      # le clic lisaient la strate - trois zones pour un meme resultat.
-      zid <- as.integer(zone_id %||% fordead_zone_id())
-      if (is.na(zid)) {
-        shiny::showNotification(i18n$t("monitoring_validate_zone"),
-                                type = "warning", duration = 4)
-        reconfort_run_start(NULL); reconfort_run_msg(NULL)
-        shiny::removeNotification(session$ns("reconfort_progress"))
-        return(invisible(FALSE))
-      }
-      out <- if (!is.null(cd)) file.path(cd, paste0("output_zone_", zid)) else NULL
+      # Dossier de travail dans le dossier de la source : cree ici (un lancement).
+      out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", src),
+                       paste0("output_zone_", zid))
+      tryCatch(dir.create(out, recursive = TRUE, showWarnings = FALSE),
+               error = function(e) NULL)
 
       # Purge d'un flag residuel d'un run precedent. SANS CECI, le garde-fou
       # anti-" phantom cancel " du coeur (.make_cancel_checker) verrait le
@@ -3989,14 +4064,47 @@ mod_monitoring_server <- function(id, app_state) {
         output_dir    = out,
         cancel_path   = .reconfort_cancel_flag,
         # Arret dur de l'enfant plafonne (mission 075).
-        marker_path   = .moteur_sante_marker_path(proj$path, "reconfort",
+        marker_path   = .moteur_sante_marker_path(proj$path, "reconfort", src,
                                                   creer = TRUE),
         # Nom de projet (a jour) pour l'en-tete ntfy - cf. FAST.
         project_name  = proj$metadata$name %||% proj$name,
-        source_s2     = project_source_s2(proj$metadata)
+        source_s2     = project_source_s2(proj$metadata),
+        skip_ingest   = isTRUE(skip_ingest)
       )
       invisible(TRUE)
     }
+
+    # --- Fenetre " un resultat existe deja " (mission 109) -------------------
+    shiny::observeEvent(input$reconfort_modal_afficher, {
+      p <- reconfort_en_attente()
+      shiny::removeModal()
+      reconfort_en_attente(NULL)
+      if (is.null(p) || is.null(p$existant$meme)) return()
+      # Charge ce run sans calcul : la carte relit le cache sur ce run.
+      reconfort_result(NULL)
+      reconfort_run_id_affiche(p$existant$meme$run_id)
+      reconfort_refresh(reconfort_refresh() + 1L)
+      shiny::showNotification(i18n_r()$t("reconfort_existant_affiche"),
+                              type = "message", duration = 6)
+    })
+    shiny::observeEvent(input$reconfort_modal_relancer, {
+      p <- reconfort_en_attente()
+      shiny::removeModal()
+      reconfort_en_attente(NULL)
+      if (is.null(p)) return()
+      proj <- app_state$current_project
+      out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", p$source),
+                       paste0("output_zone_", p$zid))
+      .demarrer_reconfort(p$zid, p$s2_year, p$source,
+                          skip_ingest = .reconfort_peut_reprendre(out, p$s2_year))
+    })
+    shiny::observeEvent(input$reconfort_modal_lancer_autre, {
+      p <- reconfort_en_attente()
+      shiny::removeModal()
+      reconfort_en_attente(NULL)
+      if (is.null(p)) return()
+      .demarrer_reconfort(p$zid, p$s2_year, p$source, skip_ingest = FALSE)
+    })
 
     shiny::observeEvent(input$run_reconfort, {
       .invoke_reconfort()
@@ -4028,7 +4136,7 @@ mod_monitoring_server <- function(id, app_state) {
         return()
       }
       sante_reconfort_pipeline_req(req)
-      if (!isTRUE(.invoke_reconfort(zone_id = zid_pipeline))) {
+      if (!isTRUE(.invoke_reconfort(zone_id = zid_pipeline, demander = FALSE))) {
         sante_reconfort_pipeline_req(NULL)
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
@@ -4226,6 +4334,7 @@ mod_monitoring_server <- function(id, app_state) {
     # `zone_id` : le lancement enchaine l'impose (cf. `.invoke_reconfort`).
     .invoke_icd <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return(invisible(FALSE))
       if (identical(icd_task$status(), "running")) {
         shiny::showNotification(i18n$t("monitoring_run_precedent_actif"),
                                 type = "warning", duration = 8)
@@ -4259,8 +4368,9 @@ mod_monitoring_server <- function(id, app_state) {
           type = "error", duration = 10)
         return(invisible(FALSE))
       }
-      cd <- .resolve_s2_cache_dir(proj)
-      rd <- .icd_result_dir(proj$path, creer = TRUE)
+      cd <- .resolve_s2_cache_dir(proj, "icd", creer = TRUE)
+      rd <- .icd_result_dir(proj$path, .source_s2_declaree(
+        "icd", project_source_s2(proj$metadata)), creer = TRUE)
 
       icd_result_consumed(FALSE)
       force_unlock_icd(FALSE)
@@ -4287,7 +4397,10 @@ mod_monitoring_server <- function(id, app_state) {
         sufosat = .icd_sufosat_chemins(proj$path, proj$metadata),
         db_url = .resolve_monitoring_db_url(proj),
         progress_path = ppath, cancel_path = flag,
-        marker_path = .moteur_sante_marker_path(proj$path, "icd", creer = TRUE),
+        marker_path = .moteur_sante_marker_path(
+          proj$path, "icd",
+          .source_s2_declaree("icd", project_source_s2(proj$metadata)),
+          creer = TRUE),
         source_s2 = project_source_s2(proj$metadata))
       invisible(TRUE)
     }
@@ -4556,9 +4669,11 @@ mod_monitoring_server <- function(id, app_state) {
 # (3) `mod_validation_sampling.R` pour la previsualisation
 # Il est CRITIQUE que les 3 utilisent le meme chemin, sinon le hash D6
 # est calcule/lu a des endroits differents et le cache rate.
-.fast_alert_cache_dir <- function(project_path) {
-  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
-  file.path(project_path, "cache", "layers", "fast_alert")
+# Mission 109 : le dossier est celui de la source (`fast_alert_<source>`), jamais
+# l'ancien `fast_alert`. `source_s2` : source de FAST pour ce projet
+# (`.source_s2_declaree("fast", choix)`). Ne cree rien.
+.fast_alert_cache_dir <- function(project_path, source_s2) {
+  .source_s2_dossier_de(project_path, "fast_alert", source_s2)
 }
 
 # v0.57.0 - Helper parallele pour le cache des MASKS d'alerte
@@ -4568,9 +4683,9 @@ mod_monitoring_server <- function(id, app_state) {
 # continu (`.fast_alert_cache_dir()`) car ce sont 2 produits differents :
 #   * continu = score d'intensite du deficit NDVI/NBR (read_fast_alert_raster)
 #   * mask    = classe de severite quartilee 0-4 (compute_fast_alert_mask)
-.fast_alert_mask_cache_dir <- function(project_path) {
-  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
-  file.path(project_path, "cache", "layers", "fast_alert_mask")
+# Mission 109 : `fast_alert_mask_<source>`, le dossier que migre le coeur.
+.fast_alert_mask_cache_dir <- function(project_path, source_s2) {
+  .source_s2_dossier_de(project_path, "fast_alert_mask", source_s2)
 }
 
 # Best-effort acquisition date (Date) parsed from a Sentinel-2 scene id
@@ -4589,20 +4704,27 @@ mod_monitoring_server <- function(id, app_state) {
 # falls back to its in-memory legacy path).
 #
 # Layout (NMT cache convention, aligned with lidar_mnh / lidar_mnt /
-# opencanopy/ already used by mod_sampling):
+# opencanopy/ already used by mod_sampling), one folder per source since
+# mission 108/109 :
 #
-#   <project>/cache/layers/sentinel2/
+#   <project>/cache/layers/sentinel2_sen2cor/   (ou sentinel2_theia)
 #     S2A_MSIL2A_20240515.../
 #       B04.tif
 #       B08.tif
 #       B12.tif
 #
-# Worker also re-creates the directory if missing, but we do it here
-# too so the path lookup is consistent on subsequent calls.
-.resolve_s2_cache_dir <- function(project) {
+# `methode` : la methode dont on veut le cache ("fast", "fordead", "icd") ; la
+# source est le choix du projet, sinon le defaut de la methode. Le dossier n'est
+# cree que par un LANCEMENT (`creer = TRUE`) : lire (affichage, indice) ne
+# fabrique jamais un dossier de source, un dossier vide fausserait la lecture.
+.resolve_s2_cache_dir <- function(project, methode = "fast", creer = FALSE) {
   if (is.null(project) || is.null(project$path)) return(NULL)
-  cache_dir <- file.path(project$path, "cache", "layers", "sentinel2")
-  if (!dir.exists(cache_dir)) {
+  # Les bandes sont un seul cache (`sentinel2_<source>`) ; `methode` decide de la
+  # source (defaut de FAST, FORDEAD ou ICD : Sen2Cor).
+  cache_dir <- .source_s2_dossier_de(
+    project$path, "fast",
+    .source_s2_declaree(methode, project_source_s2(project$metadata)))
+  if (isTRUE(creer) && !dir.exists(cache_dir)) {
     tryCatch(
       dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE),
       error = function(e) NULL
@@ -4616,19 +4738,19 @@ mod_monitoring_server <- function(id, app_state) {
 # defaut `tempfile(\"fordead_\")` -> outputs intermediaires (training,
 # masks bruts, calibration) ecrits dans /tmp puis supprimes a la
 # fin (`keep_output = FALSE`). Desormais, on force l'output sous
-# `<projet>/cache/layers/fordead/output_zone_<id>` :
+# `<projet>/cache/layers/fordead_<source>/output_zone_<id>` (mission 109) :
 #   - Plus de pollution /tmp.
 #   - Outputs preserves (`keep_output = TRUE`) -> inspection possible.
 #   - **Per-zone**, ecrase a chaque relance -> taille bornee
 #     (50-200 Mo par zone, pas multiplie par run).
+# Appele au lancement : le dossier est cree.
 .resolve_fordead_output_dir <- function(project, zone_id) {
   if (is.null(project) || is.null(project$path)) return(NULL)
   zid <- suppressWarnings(as.integer(zone_id))
   if (length(zid) != 1L || is.na(zid)) return(NULL)
-  # Mission 099 : sous THEIA, le dossier de FORDEAD est son frere `_theia`.
   out_dir <- file.path(
-    .source_s2_dossier(file.path(project$path, "cache", "layers", "fordead"),
-                       project_source_s2(project$metadata)),
+    .source_s2_dossier_methode("fordead", project$path,
+                               project_source_s2(project$metadata)),
     sprintf("output_zone_%d", zid))
   if (!dir.exists(out_dir)) {
     tryCatch(
@@ -5422,4 +5544,46 @@ mod_monitoring_server <- function(id, app_state) {
     '<path d="M8 8.5 V15 M8 11.5 L9.8 9.8 M6 15 H10"/>',
     '</svg>'
   ))
+}
+
+# Fenetre " un resultat RECONFORT existe deja " (mission 109). Trois boutons,
+# couleurs de la regle du depot et decision de Pascal du 2026-12-01 : Annuler
+# (brun, `btn-secondary`), Afficher l'existant (blanc a bordure verte,
+# `btn-outline-primary`), Relancer (jaune, `btn-warning`).
+# Quand seule l'AUTRE source a un resultat, la fenetre le dit, sans proposer de
+# l'afficher : un seul bouton " Lancer en <source> ".
+# `ex` : `.reconfort_existant()` ; `ns` : `session$ns`.
+.reconfort_modale_existant <- function(ex, s2_year, source, i18n, ns) {
+  annuler <- htmltools::tags$button(
+    type = "button", class = "btn btn-secondary",
+    `data-dismiss` = "modal", `data-bs-dismiss` = "modal",
+    i18n$t("cancel"))
+  if (!is.null(ex$meme)) {
+    texte <- sprintf(i18n$t("reconfort_existant_texte"), as.integer(s2_year),
+                     .source_s2_nom(source, i18n),
+                     .date_paris_lisible(ex$meme$date, i18n))
+    boutons <- list(
+      annuler,
+      shiny::actionButton(ns("reconfort_modal_afficher"),
+                          i18n$t("reconfort_btn_afficher"),
+                          class = "btn-outline-primary"),
+      shiny::actionButton(ns("reconfort_modal_relancer"),
+                          i18n$t("reconfort_btn_relancer"),
+                          class = "btn-warning"))
+  } else {
+    texte <- sprintf(i18n$t("reconfort_existant_autre"),
+                     .source_s2_nom(source, i18n),
+                     .source_s2_nom(ex$autre$source, i18n))
+    boutons <- list(
+      annuler,
+      shiny::actionButton(
+        ns("reconfort_modal_lancer_autre"),
+        sprintf(i18n$t("reconfort_btn_lancer_en"), .source_s2_nom(source, i18n)),
+        class = "btn-primary"))
+  }
+  shiny::modalDialog(
+    title = i18n$t("reconfort_existant_titre"),
+    htmltools::p(texte),
+    footer = htmltools::tagList(boutons),
+    easyClose = FALSE)
 }

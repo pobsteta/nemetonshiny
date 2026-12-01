@@ -67,7 +67,7 @@ test_that("mask_r re-reads the cache when refresh_r is bumped", {
         testthat::local_mocked_bindings(
           read_fordead_dieback_mask = function(con, zone_id,
                                                run_id = NULL,
-                                               cache_dir = NULL) {
+                                               cache_dir = NULL, source_s2 = NULL) {
             read_calls <<- read_calls + 1L
             NULL
           },
@@ -152,7 +152,7 @@ test_that("AC.15.2 — masque avec pixels classe >=1 → carte raster (zone sans
         testthat::local_mocked_bindings(
           find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
           read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                               cache_dir = NULL) {
+                                               cache_dir = NULL, source_s2 = NULL) {
             .fm_test_raster(3)  # classe 3-forte présente
           },
           .package = "nemeton"
@@ -201,7 +201,7 @@ test_that("AC.15.3 — masque tout classe 0 → carte « zone saine »", {
         testthat::local_mocked_bindings(
           find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
           read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                               cache_dir = NULL) {
+                                               cache_dir = NULL, source_s2 = NULL) {
             .fm_test_raster(0)  # tout sain (classe 0)
           },
           .package = "nemeton"
@@ -254,7 +254,7 @@ test_that("AC.15.8 — changer de strate re-masque sans relire une autre zone", 
         testthat::local_mocked_bindings(
           find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
           read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                               cache_dir = NULL) {
+                                               cache_dir = NULL, source_s2 = NULL) {
             read_zone_ids <<- c(read_zone_ids, as.integer(zone_id))
             .fm_test_raster(3)
           },
@@ -331,7 +331,7 @@ test_that("la carte FORDEAD rend la couche UGF + opacité réglable (parité FAS
         testthat::local_mocked_bindings(
           find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
           read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                               cache_dir = NULL) .fm_test_raster(3),
+                                               cache_dir = NULL, source_s2 = NULL) .fm_test_raster(3),
           .package = "nemeton"
         )
         shiny::testServer(
@@ -404,14 +404,14 @@ test_that("Partie B — chaque couche appelle le bon reader cœur + rend un rast
           testthat::local_mocked_bindings(
             find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
             read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                                 cache_dir = NULL) {
+                                                 cache_dir = NULL, source_s2 = NULL) {
               seen$mask <- seen$mask + 1L
               .fm_test_raster(3)
             },
             read_fordead_layer = function(con, zone_id, layer, run_id = NULL,
                                           cache_dir = NULL,
                                           apply_zone_mask = TRUE,
-                                          mask_polygon = NULL) {
+                                          mask_polygon = NULL, source_s2 = NULL) {
               seen$layer <- c(seen$layer, layer)
               if (identical(layer, "first_anomaly")) .fm_test_raster_num(18000)
               else if (identical(layer, "anomaly_index")) .fm_test_raster_num(0.42)
@@ -468,7 +468,7 @@ test_that("Partie B — couche absente (reader NULL) → empty-state « indispon
           find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
           read_fordead_layer = function(con, zone_id, layer, run_id = NULL,
                                         cache_dir = NULL, apply_zone_mask = TRUE,
-                                        mask_polygon = NULL) NULL,  # couche absente
+                                        mask_polygon = NULL, source_s2 = NULL) NULL,  # couche absente
           .package = "nemeton"
         )
         shiny::testServer(
@@ -519,7 +519,7 @@ test_that("date_domain_r + display_r filtrent la sévérité par date de 1re dé
         testthat::local_mocked_bindings(
           find_zones_by_project = function(con, project_uuid) .fm_test_zones(),
           read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                               cache_dir = NULL) sev,
+                                               cache_dir = NULL, source_s2 = NULL) sev,
           read_fordead_layer = function(con, zone_id, layer, run_id = NULL,
                                         cache_dir = NULL, ...) {
             if (identical(layer, "first_anomaly")) fa else NULL
