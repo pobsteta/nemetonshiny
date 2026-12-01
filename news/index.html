@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9036</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9037</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,29 @@
       <small>Source: <a href="https://github.com/pobsteta/nemetonshiny/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2026.11.6.9037" id="nemetonshiny-20261169037-en-développement">nemetonshiny 2026.11.6.9037 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169037-en-d%C3%A9veloppement"></a></h2>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.12.1</strong> (<code>Imports</code> : <code>s2_migrer_dossiers_source()</code>, <code>s2_disposition_projet()</code>, <code>s2_dossier_source()</code>, <code>reconfort_resultat_existant()</code>, repli étiqueté des lecteurs). Mission 109 ; à fusionner après la mission 111 (nemetonmcp).</p>
+<div class="section level3">
+<h3 id="changements-cassants-2026-11-6-9037">Changements cassants<a class="anchor" aria-label="anchor" href="#changements-cassants-2026-11-6-9037"></a></h3>
+<ul><li>
+<strong>Tout projet est rangé par source</strong> : le suivi sanitaire (FAST, FORDEAD, ICD, RECONFORT) lit et écrit dans <code>&lt;dossier&gt;_sen2cor</code> ou <code>&lt;dossier&gt;_theia</code> (<code>sentinel2</code>, <code>fordead</code>, <code>icd</code>, <code>reconfort</code>, <code>fast_alert</code>, <code>fast_alert_mask</code>), jamais dans l’ancienne disposition. L’app ne gère plus d’« ancien projet » : les branches « non migré » sont retirées. Les projets sont migrés par le script <code>pilotage/outils/migrer-projets-source-s2.R</code> de nemetonplateforme (à lancer après l’installation de cette version) ou, à défaut, à l’ouverture. <strong>Une version antérieure de l’application ne lit plus un projet migré</strong> (elle ne lit pas les dossiers suffixés).</li>
+<li>
+<strong>Migration à l’ouverture du projet</strong>, une seule fois par projet ouvert (pas à chaque réaffectation du projet), par <code>nemeton::s2_migrer_dossiers_source(force = TRUE)</code> ; rien n’est supprimé. Un toast résume les dossiers renommés ou fusionnés. Les dossiers laissés en place par le cœur (<code>inconnu</code>, <code>doublon</code>) sont dits dans le résumé (nombre et chemin du journal), sans bloquer les lancements ni rien supprimer. Si une méthode tourne à l’ouverture, la migration est remise à plus tard : l’app la retente d’elle-même, une seule fois, dès que la méthode se termine, et débloque les lancements si elle aboutit. Si elle n’aboutit pas (conflit, dossier occupé, lien, échec, erreur), un avertissement persistant donne le résumé et le chemin du journal relatif au projet (<code>cache/layers/migration_source_s2_journal.json</code>) et <strong>les lancements du suivi sanitaire sont désactivés</strong> : rouvrir le projet après correction. Jamais d’écriture dans l’ancienne disposition.</li>
+<li>Le marqueur de run des moteurs plafonnés est dans le dossier de la source (<code>&lt;moteur&gt;_&lt;source&gt;/engine_run.json</code>) ; le cache de bandes Sentinel-2 est <code>sentinel2_&lt;source&gt;</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changements-2026-11-6-9037">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9037"></a></h3>
+<ul><li>
+<strong>La source passe toujours au cœur</strong> (choix du projet, sinon défaut de la méthode, <code><a href="https://pobsteta.github.io/nemeton/reference/s2_source_resoudre.html" class="external-link">nemeton::s2_source_resoudre()</a></code>), avec les chemins de cette source ; l’option <code>nemeton.dossiers_par_source</code> du cœur est allumée localement pour chaque appel et transmise aux processus enfants (<code>run_memory_capped(options =)</code>) ; les helpers qui devinaient <code>_theia</code> sont retirés.</li>
+<li>
+<strong>Repli étiqueté</strong> : quand le cœur sert l’autre source (FORDEAD, RECONFORT, masque FAST), la ligne « Source » sous la carte et sous la série au pixel dit « Sen2Cor — repli : THEIA (MAJA) indisponible » ou l’inverse ; pour FAST, quand l’étiquette du fichier contredit son dossier : « THEIA (MAJA) — source déclarée : Sen2Cor ». Les sources gardent partout le nom déjà affiché par l’app (<code>s2_src_theia</code>, <code>s2_src_sen2cor</code>), fenêtre RECONFORT et « Lancer en <source srcset="NA"> » compris (décisions de Pascal du 2026-12-01). Plus aucun <code><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.exists()</a></code> devant un appel du cœur (plan de validation, carte RECONFORT, carte FORDEAD).</li>
+<li>
+<strong>RECONFORT : demander avant de relancer.</strong> Si un résultat existe pour la zone, l’année et la source, une fenêtre propose Annuler, Afficher l’existant (charge ce run sans calcul) ou Relancer (avec <code>skip_ingest = TRUE</code> si les scènes du dossier de travail sont encore là, pour la bonne année). Si seule l’autre source a un résultat, la fenêtre le dit et propose « Lancer en <source srcset="NA"> » sans afficher l’autre. Date en heure de Paris. Le lancement enchaîné (Tout calculer) ne demande pas.</li>
+<li>Correction : la comparaison FAST/ICD lisait le cache d’alerte (<code>fast_alert</code>) au lieu du cache de bandes ; elle lit le cache de bandes de la source de FAST.</li>
+<li>Clés i18n <code>s2_lue_*</code>, <code>s2_mig_restes</code>, <code>s2_mig_*</code>, <code>reconfort_existant_*</code>, <code>reconfort_btn_*</code>, <code>mois_01</code> à <code>mois_12</code>, <code>date_paris_fmt</code>. Tests : <code>test-source_s2_dossiers_par_source.R</code>. Note d’alignement : <code>pilotage/notes/109-alignement-dossiers-source.md</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.11.6.9036" id="nemetonshiny-20261169036-en-développement">nemetonshiny 2026.11.6.9036 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169036-en-d%C3%A9veloppement"></a></h2>
 <p>Demande le cœur <strong>nemeton &gt;= 2026.11.56</strong> (<code>Imports</code> : <code>p4_actions_candidates()</code>, <code>p4_options()</code>, <code>p4_prioriser()</code>, <code>p4_contexte_llm()</code>, <code>p4_regles_actions()</code>). Aucun changement cassant (missions 105 et 119 ; <code>p4_capital</code> du cœur 2026.11.56 pour le recalcul de P4 depuis des prix).</p>
