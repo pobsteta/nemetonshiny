@@ -65,6 +65,9 @@ app_server <- function(input, output, session) {
     language = .langue_session_init(session),
     project_dir = get_app_options()$project_dir,
     current_project = NULL,
+    # Mission 109 : etat de la migration des dossiers du suivi sanitaire du
+    # projet ouvert (`.source_s2_migrer_projet()`), NULL sans projet.
+    source_s2_migration = NULL,
     project_status = "none",  # none, draft, downloading, computing, completed
     samples_refresh = 0L,     # bumped by mod_sampling after save_samples()
                               # so mod_monitoring re-checks samples on disk
@@ -327,6 +330,8 @@ app_server <- function(input, output, session) {
   mod_desserte_server("desserte", app_state)
 
   # Monitoring module (E6.b phase 1 - Sentinel-2 continuous monitoring)
+  # Mission 109 : migration des dossiers par source, une fois par projet ouvert.
+  .source_s2_observer_ouverture(app_state)
   mod_monitoring_server("monitoring", app_state)
 
   mod_regeneration_server("regeneration", app_state)

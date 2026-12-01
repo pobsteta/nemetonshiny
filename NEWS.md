@@ -1,3 +1,21 @@
+# nemetonshiny 2026.11.6.9037 (en développement)
+
+Demande le cœur **nemeton >= 2026.12.1** (`Imports` : `s2_migrer_dossiers_source()`, `s2_disposition_projet()`, `s2_dossier_source()`, `reconfort_resultat_existant()`, repli étiqueté des lecteurs). Mission 109 ; à fusionner après la mission 111 (nemetonmcp).
+
+## Changements cassants
+
+- **Tout projet est rangé par source** : le suivi sanitaire (FAST, FORDEAD, ICD, RECONFORT) lit et écrit dans `<dossier>_sen2cor` ou `<dossier>_theia` (`sentinel2`, `fordead`, `icd`, `reconfort`, `fast_alert`, `fast_alert_mask`), jamais dans l'ancienne disposition. L'app ne gère plus d'« ancien projet » : les branches « non migré » sont retirées. Les projets sont migrés par le script `pilotage/outils/migrer-projets-source-s2.R` de nemetonplateforme (à lancer après l'installation de cette version) ou, à défaut, à l'ouverture. **Une version antérieure de l'application ne lit plus un projet migré** (elle ne lit pas les dossiers suffixés).
+- **Migration à l'ouverture du projet**, une seule fois par projet ouvert (pas à chaque réaffectation du projet), par `nemeton::s2_migrer_dossiers_source(force = TRUE)` ; rien n'est supprimé. Un toast résume les dossiers renommés ou fusionnés. Les dossiers laissés en place par le cœur (`inconnu`, `doublon`) sont dits dans le résumé (nombre et chemin du journal), sans bloquer les lancements ni rien supprimer. Si une méthode tourne à l'ouverture, la migration est remise à plus tard : l'app la retente d'elle-même, une seule fois, dès que la méthode se termine, et débloque les lancements si elle aboutit. Si elle n'aboutit pas (conflit, dossier occupé, lien, échec, erreur), un avertissement persistant donne le résumé et le chemin du journal relatif au projet (`cache/layers/migration_source_s2_journal.json`) et **les lancements du suivi sanitaire sont désactivés** : rouvrir le projet après correction. Jamais d'écriture dans l'ancienne disposition.
+- Le marqueur de run des moteurs plafonnés est dans le dossier de la source (`<moteur>_<source>/engine_run.json`) ; le cache de bandes Sentinel-2 est `sentinel2_<source>`.
+
+## Changements
+
+- **La source passe toujours au cœur** (choix du projet, sinon défaut de la méthode, `nemeton::s2_source_resoudre()`), avec les chemins de cette source ; l'option `nemeton.dossiers_par_source` du cœur est allumée localement pour chaque appel et transmise aux processus enfants (`run_memory_capped(options =)`) ; les helpers qui devinaient `_theia` sont retirés.
+- **Repli étiqueté** : quand le cœur sert l'autre source (FORDEAD, RECONFORT, masque FAST), la ligne « Source » sous la carte et sous la série au pixel dit « Sen2Cor — repli : THEIA (MAJA) indisponible » ou l'inverse ; pour FAST, quand l'étiquette du fichier contredit son dossier : « THEIA (MAJA) — source déclarée : Sen2Cor ». Les sources gardent partout le nom déjà affiché par l'app (`s2_src_theia`, `s2_src_sen2cor`), fenêtre RECONFORT et « Lancer en <source> » compris (décisions de Pascal du 2026-12-01). Plus aucun `dir.exists()` devant un appel du cœur (plan de validation, carte RECONFORT, carte FORDEAD).
+- **RECONFORT : demander avant de relancer.** Si un résultat existe pour la zone, l'année et la source, une fenêtre propose Annuler, Afficher l'existant (charge ce run sans calcul) ou Relancer (avec `skip_ingest = TRUE` si les scènes du dossier de travail sont encore là, pour la bonne année). Si seule l'autre source a un résultat, la fenêtre le dit et propose « Lancer en <source> » sans afficher l'autre. Date en heure de Paris. Le lancement enchaîné (Tout calculer) ne demande pas.
+- Correction : la comparaison FAST/ICD lisait le cache d'alerte (`fast_alert`) au lieu du cache de bandes ; elle lit le cache de bandes de la source de FAST.
+- Clés i18n `s2_lue_*`, `s2_mig_restes`, `s2_mig_*`, `reconfort_existant_*`, `reconfort_btn_*`, `mois_01` à `mois_12`, `date_paris_fmt`. Tests : `test-source_s2_dossiers_par_source.R`. Note d'alignement : `pilotage/notes/109-alignement-dossiers-source.md`.
+
 # nemetonshiny 2026.11.6.9036 (en développement)
 
 Demande le cœur **nemeton >= 2026.11.56** (`Imports` : `p4_actions_candidates()`, `p4_options()`, `p4_prioriser()`, `p4_contexte_llm()`, `p4_regles_actions()`). Aucun changement cassant (missions 105 et 119 ; `p4_capital` du cœur 2026.11.56 pour le recalcul de P4 depuis des prix).

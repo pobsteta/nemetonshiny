@@ -227,22 +227,25 @@ generate_validation_plan <- function(con, project,
   source <- match.arg(source)
   none <- list(raster = NULL, zone_id = NULL)
   if (is.null(project$path) || !nzchar(project$path)) return(none)
-  sub <- if (identical(source, "FORDEAD")) "fordead" else "reconfort"
-  cd <- file.path(project$path, "cache", "layers", sub)
-  # Mission 099 : un run FORDEAD sur THEIA est range dans `fordead_theia`.
-  if (identical(source, "FORDEAD")) {
-    cd <- .source_s2_dossier_lecture(cd, project_source_s2(project$metadata),
-                                     methode = "fordead")
+  # Mission 109 : dossier de la source declaree + `source_s2` ; le coeur lit cette
+  # source, puis l'autre. AUCUN `dir.exists` ici : il couperait le repli, et le
+  # coeur rend NULL quand rien n'existe.
+  src <- .source_s2_declaree(tolower(source), project_source_s2(project$metadata))
+  cd <- if (identical(source, "FORDEAD")) {
+    .source_s2_dossier_de(project$path, "fordead", src)
+  } else {
+    .reconfort_cache_dir_coeur(project$path)
   }
-  if (!dir.exists(cd)) return(none)
   strate <- suppressWarnings(as.integer(zone_id))
   ids <- unique(c(.monitoring_tot_zone_id(con, project, strate), strate))
   for (id in ids[!is.na(ids)]) {
     r <- tryCatch(
       if (identical(source, "FORDEAD")) {
-        nemeton::read_fordead_dieback_mask(con, id, cache_dir = cd)
+        .s2_avec_dossiers(nemeton::read_fordead_dieback_mask(
+          con, id, cache_dir = cd, source_s2 = src))
       } else {
-        nemeton::read_reconfort_alert_mask(con, id, cache_dir = cd)
+        .s2_avec_dossiers(nemeton::read_reconfort_alert_mask(
+          con, id, cache_dir = cd, source_s2 = src))
       },
       error = function(e) {
         cli::cli_alert_warning(
@@ -308,10 +311,12 @@ generate_validation_plan <- function(con, project,
 # strate choisie (presentation pure : les classes sont celles de `_tot`, parite
 # FORDEAD). Sert l'histogramme et la surcouche du Plan de validation FAST.
 # NULL si le cache est absent ; si la strate = zone du calcul, pas de decoupe.
-.read_fast_mask_stratum <- function(con, zone_id, run_zone_id, cache_dir) {
+.read_fast_mask_stratum <- function(con, zone_id, run_zone_id, cache_dir,
+                                    source_s2 = NULL) {
   run <- .fast_run_zone("FAST", run_zone_id, zone_id)
   r <- tryCatch(
-    nemeton::read_fast_alert_mask(con, run, cache_dir = cache_dir),
+    .s2_avec_dossiers(nemeton::read_fast_alert_mask(
+      con, run, cache_dir = cache_dir, source_s2 = source_s2)),
     error = function(e) NULL
   )
   if (is.null(r)) return(NULL)
@@ -354,10 +359,10 @@ generate_trend_sanitary_plan <- function(con, project,
   if (length(zone_id) != 1L || is.na(zone_id)) {
     rlang::abort("No monitoring zone selected.", class = "validation_no_zone")
   }
-  cd <- .source_s2_dossier_lecture(
-    file.path(project$path, "cache", "layers", "sentinel2"),
-    project_source_s2(project$metadata), methode = "fast")
-  if (!dir.exists(cd)) {
+  # Mission 109 : bandes de la source declaree, sinon de l'autre source.
+  cd <- .source_s2_fast_bandes(project$path,
+                               project_source_s2(project$metadata))$dossier
+  if (is.null(cd)) {
     rlang::abort("Sentinel-2 cache not found for this project.",
                  class = "validation_no_mask")
   }
@@ -377,7 +382,7 @@ generate_trend_sanitary_plan <- function(con, project,
   }
 
   plan <- tryCatch(
-    nemeton::create_trend_sanitary_plan(
+    .s2_avec_dossiers(nemeton::create_trend_sanitary_plan(
       con              = con,
       zone_id          = calc_zone_id,
       mask_polygon     = mask_polygon,
@@ -392,7 +397,7 @@ generate_trend_sanitary_plan <- function(con, project,
       min_obs_per_year = as.integer(min_obs_per_year),
       alpha            = as.numeric(alpha),
       seed             = seed
-    ),
+    )),
     error = function(e) {
       # Garde-fou coeur : aucun declin significatif (ou raster trend vide).
       if (inherits(e, "nemeton_empty_alert_mask")) {
@@ -456,11 +461,11 @@ generate_trend_sanitary_plan <- function(con, project,
   # distinguer du cache `fast_alert/` et `fast_alert_mask/` du
   # contexte monitoring.
   cd <- file.path(project$path, "cache", "layers", "fast_sampling")
-  if (!dir.exists(cd)) {
-    dir.create(cd, recursive = TRUE, showWarnings = FALSE)
-  }
+  dir.create(cd, recursive = TRUE, showWarnings = FALSE)   # idempotent
+  src_decl <- .source_s2_declaree("fast", project_source_s2(project$metadata))
   r <- tryCatch(
-    nemeton::read_fast_alert_mask(con, zone_id, cache_dir = cd),
+    .s2_avec_dossiers(nemeton::read_fast_alert_mask(
+      con, zone_id, cache_dir = cd, source_s2 = src_decl)),
     error = function(e) NULL
   )
   if (!is.null(r)) return(r)
@@ -473,10 +478,10 @@ generate_trend_sanitary_plan <- function(con, project,
     )
     return(NULL)
   }
-  s2_cache <- .source_s2_dossier_lecture(
-    file.path(project$path, "cache", "layers", "sentinel2"),
-    project_source_s2(project$metadata), methode = "fast")
-  if (!dir.exists(s2_cache)) {
+  bandes <- .source_s2_fast_bandes(project$path,
+                                   project_source_s2(project$metadata))
+  s2_cache <- bandes$dossier
+  if (is.null(s2_cache)) {
     cli::cli_alert_warning(
       "FAST mask compute requires a populated Sentinel-2 cache."
     )
@@ -491,7 +496,7 @@ generate_trend_sanitary_plan <- function(con, project,
   fast_idx <- toupper(index %||% "NDVI")
   fast_thr <- if (identical(fast_idx, "NBR")) nbr_threshold else ndvi_threshold
   tryCatch(
-    nemeton::compute_fast_alert_mask(
+    .s2_avec_dossiers(nemeton::compute_fast_alert_mask(
       con              = con,
       zone_id          = zone_id,
       index            = fast_idx,
@@ -503,8 +508,9 @@ generate_trend_sanitary_plan <- function(con, project,
       cache_dir        = s2_cache,
       mask_cache_dir   = cd,
       cache_result     = TRUE,
-      result_cache_dir = cd
-    ),
+      result_cache_dir = cd,
+      source_s2        = bandes$source
+    )),
     error = function(e) {
       cli::cli_alert_warning(
         "compute_fast_alert_mask failed: {e$message}"
@@ -512,7 +518,8 @@ generate_trend_sanitary_plan <- function(con, project,
     }
   )
   tryCatch(
-    nemeton::read_fast_alert_mask(con, zone_id, cache_dir = cd),
+    .s2_avec_dossiers(nemeton::read_fast_alert_mask(
+      con, zone_id, cache_dir = cd, source_s2 = src_decl)),
     error = function(e) NULL
   )
 }
@@ -550,17 +557,17 @@ generate_trend_sanitary_plan <- function(con, project,
   if (is.null(project$path) || !nzchar(project$path)) return(NULL)
 
   if (identical(source, "FORDEAD")) {
-    cd <- .source_s2_dossier_methode("fordead", project$path,
-                                     project_source_s2(project$metadata))
-    if (!dir.exists(cd)) return(NULL)
+    src <- .source_s2_declaree("fordead", project_source_s2(project$metadata))
+    cd <- .source_s2_dossier_de(project$path, "fordead", src)
     id_tot <- if (is.null(read_zone_id)) {
       .monitoring_tot_zone_id(con, project, zone_id)
     } else {
       read_zone_id
     }
     return(tryCatch(
-      nemeton::read_fordead_layer(con, zone_id = id_tot,
-                                  layer = "anomaly_index", cache_dir = cd),
+      .s2_avec_dossiers(nemeton::read_fordead_layer(
+        con, zone_id = id_tot, layer = "anomaly_index", cache_dir = cd,
+        source_s2 = src)),
       error = function(e) {
         cli::cli_alert_warning("read_fordead_layer (anomaly_index) failed: {e$message}")
         NULL
@@ -569,12 +576,13 @@ generate_trend_sanitary_plan <- function(con, project,
   }
 
   if (identical(source, "RECONFORT")) {
-    cd <- file.path(project$path, "cache", "layers", "reconfort")
-    if (!dir.exists(cd)) return(NULL)
+    cd <- .reconfort_cache_dir_coeur(project$path)
     manifest_zone <- if (is.null(read_zone_id)) zone_id else read_zone_id
     man <- tryCatch(
-      nemeton::reconfort_cache_manifest(cd, zone_id = as.integer(manifest_zone),
-                                        include_range = TRUE),
+      .s2_avec_dossiers(nemeton::reconfort_cache_manifest(
+        cd, zone_id = as.integer(manifest_zone), include_range = TRUE,
+        source_s2 = .source_s2_declaree(
+          "reconfort", project_source_s2(project$metadata)))),
       error = function(e) {
         cli::cli_alert_warning("reconfort_cache_manifest failed: {e$message}")
         NULL
@@ -607,19 +615,21 @@ generate_trend_sanitary_plan <- function(con, project,
 # the path doesn't exist / no matching file is found.
 .extract_mask_run_id <- function(project, source, zone_id) {
   if (is.null(project$path)) return(NA_character_)
-  base <- if (identical(source, "FORDEAD")) {
-    file.path(.source_s2_dossier_methode("fordead", project$path,
-                                         project_source_s2(project$metadata),
-                                         zone_id),
-              sprintf("zone_%d", zone_id))
-  } else if (identical(source, "RECONFORT")) {
-    file.path(project$path, "cache", "layers", "reconfort",
-              sprintf("zone_%d", zone_id))
+  # Mission 109 : le dossier de la source declaree, puis celui de l'autre (meme
+  # ordre que les lecteurs du coeur). Simple recherche d'un nom de fichier.
+  nom <- if (identical(source, "FORDEAD")) "fordead" else
+    if (identical(source, "RECONFORT")) "reconfort" else NULL
+  if (is.null(nom)) {
+    bases <- file.path(project$path, "cache", "layers", "fast_sampling",
+                       sprintf("zone_%d", zone_id))
   } else {
-    file.path(project$path, "cache", "layers", "fast_sampling",
-              sprintf("zone_%d", zone_id))
+    decl <- .source_s2_declaree(nom, project_source_s2(project$metadata))
+    bases <- vapply(c(decl, .source_s2_autre(decl)), function(sr)
+      file.path(.source_s2_dossier_de(project$path, nom, sr),
+                sprintf("zone_%d", zone_id)), character(1))
   }
-  if (!dir.exists(base)) return(NA_character_)
+  base <- bases[dir.exists(bases)][1L]
+  if (is.na(base)) return(NA_character_)
   pattern <- if (identical(source, "FORDEAD")) {
     "^dieback_mask_(.+)\\.tif$"
   } else if (identical(source, "RECONFORT")) {

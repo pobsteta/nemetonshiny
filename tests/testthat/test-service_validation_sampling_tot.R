@@ -20,7 +20,7 @@
 
 .v017_project <- function(env = parent.frame()) {
   path <- withr::local_tempdir(.local_envir = env)
-  dir.create(file.path(path, "cache", "layers", "sentinel2"), recursive = TRUE)
+  dir.create(file.path(path, "cache", "layers", "sentinel2_sen2cor", "S2A_20250101"), recursive = TRUE)
   list(id = "p", path = path, metadata = list(monitoring_zone_id = 6L),
        indicators_sf = NULL)
 }

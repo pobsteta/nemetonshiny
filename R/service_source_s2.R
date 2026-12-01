@@ -1,16 +1,24 @@
-# service_source_s2.R - Source Sentinel-2 du suivi sanitaire (mission 099).
+# service_source_s2.R - Source Sentinel-2 du suivi sanitaire (missions 099 et 109).
 #
 # Aucune logique metier ici (regles 1-3) : la resolution de la source par methode
-# et son calage sont dans `nemeton::s2_source_resoudre()` (nemeton >= 2026.11.47).
-# Ce fichier ne fait que : persister le choix du projet, le passer aux appels
-# du coeur, retrouver le bon dossier de lecture, lire les metadonnees du dernier
-# run, deduire "indicatif" (calee_sur != source effective) et rendre les
-# avertissements et erreurs du coeur lisibles.
+# et son calage sont dans `nemeton::s2_source_resoudre()`, le nom d'un dossier
+# de source dans `nemeton::s2_dossier_source()`, la migration dans
+# `nemeton::s2_migrer_dossiers_source()` et la disposition dans
+# `nemeton::s2_disposition_projet()` (nemeton >= 2026.12.1). Ce fichier ne fait
+# que : persister le choix du projet, passer TOUJOURS la source au coeur,
+# construire les chemins des dossiers par source, migrer un projet a son
+# ouverture, lire les metadonnees du dernier run, deduire "indicatif"
+# (calee_sur != source effective) et rendre les avertissements et erreurs du
+# coeur lisibles.
 #
-# Un choix de source par projet : `NULL` = "par methode" (defaut, aussi pour
-# les projets existants : la cle est simplement absente), `"theia"` ou
-# `"sen2cor"`. Sans choix, AUCUN `source_s2` n'est passe au coeur : les appels,
-# les caches et les dossiers de resultats sont ceux d'avant.
+# Mission 109 : tout projet est range par source (`<dossier>_sen2cor` ou
+# `<dossier>_theia`). Plus de branche "projet non migre" : la migration a lieu a
+# l'ouverture du projet ; si elle n'aboutit pas, l'app avertit et desactive les
+# lancements (jamais d'ecriture dans l'ancienne disposition).
+#
+# Un choix de source par projet : `NULL` = "par methode" (defaut), `"theia"` ou
+# `"sen2cor"`. La source est TOUJOURS passee au coeur : le choix du projet, ou
+# a defaut le defaut de la methode (`nemeton::s2_source_resoudre()`).
 
 # --- Choix du projet ----------------------------------------------------------
 
@@ -46,66 +54,94 @@ set_project_source_s2 <- function(project_id, source_s2 = NULL) {
   invisible(TRUE)
 }
 
-# Arguments a ajouter a un appel `nemeton::` : rien sans choix, sinon
-# `source_s2`. C'est ce qui garantit des appels inchanges "par methode".
-.source_s2_args <- function(source_s2) {
-  s <- .source_s2_normaliser(source_s2)
-  if (is.null(s)) list() else list(source_s2 = s)
+# Source effective d'une methode : le choix du projet, ou a defaut le defaut de
+# la methode (regle du coeur, `nemeton::s2_source_resoudre()`, sans reseau).
+.source_s2_declaree <- function(methode, source_s2 = NULL) {
+  nemeton::s2_source_resoudre(methode, .source_s2_normaliser(source_s2))$source_s2
 }
 
-# --- Dossiers de lecture ------------------------------------------------------
+# L'autre source.
+.source_s2_autre <- function(source) setdiff(SOURCE_S2_VALEURS, source)
 
-# Dossier frere d'une source : Sen2Cor = le dossier tel quel, THEIA =
-# `<dossier>_theia` (meme regle que le coeur, idempotente).
-.source_s2_dossier <- function(dossier, source_s2) {
-  if (is.null(dossier) || length(dossier) != 1L || is.na(dossier) ||
-      !nzchar(dossier)) return(dossier)
-  if (!identical(.source_s2_normaliser(source_s2), "theia")) return(dossier)
-  base <- sub("/+$", "", dossier)
-  if (endsWith(base, "_theia")) base else paste0(base, "_theia")
+# Arguments a ajouter a un appel `nemeton::` : TOUJOURS `source_s2` (mission
+# 109). Sans cela le coeur ecrirait dans le dossier tel qu'on le lui donne, donc
+# dans l'ancienne disposition. `methode` : "fast", "fordead", "reconfort", "icd".
+.source_s2_args <- function(source_s2, methode) {
+  list(source_s2 = .source_s2_declaree(methode, source_s2))
 }
 
-# Horodatage du dernier run d'un dossier de resultats, pour departager le
-# dossier d'origine et son frere `_theia`. La metadonnee du run fait foi
-# (`meta.json` de l'ICD, `run_meta.json` de FORDEAD) ; a defaut, le fichier le
-# plus recent de la zone ; pour FAST (cache sans zone), le temoin de l'app.
-.source_s2_horodatage <- function(dossier, zone_id = NULL, methode = NULL) {
-  cible <- if (is.null(zone_id)) dossier else
-    file.path(dossier, sprintf("zone_%s", zone_id))
-  nom <- switch(if (is.null(methode)) "" else methode,
-                icd = "meta.json", fordead = "run_meta.json",
-                fast = "app_source_s2_fast.json", NULL)
-  if (!is.null(nom)) {
-    f <- list.files(cible, pattern = paste0("^", gsub("\\.", "\\\\.", nom), "$"),
-                    recursive = TRUE, full.names = TRUE)
-    if (length(f)) return(max(as.numeric(file.mtime(f)), na.rm = TRUE))
-  }
-  tous <- list.files(cible, recursive = TRUE, full.names = TRUE)
-  if (length(tous)) return(max(as.numeric(file.mtime(tous)), na.rm = TRUE))
-  as.numeric(file.mtime(cible))
+# --- Disposition par source ----------------------------------------------------
+
+# Le coeur ne lit et n'ecrit par source que lorsque l'option
+# `nemeton.dossiers_par_source` est allumee. L'app tient tout projet pour range
+# par source : elle l'allume LOCALEMENT, le temps de chaque appel, sans toucher
+# a l'option du processus.
+.S2_OPTION_COEUR <- "nemeton.dossiers_par_source"
+
+# Option a transmettre a un processus enfant ou a un worker (`options =` de
+# `nemeton::run_memory_capped()`) : une option du processus principal ne les
+# atteint pas.
+.s2_options_coeur <- function() stats::setNames(list(TRUE), .S2_OPTION_COEUR)
+
+# Evalue `code` avec l'option allumee, puis la rend a son etat d'avant.
+.s2_avec_dossiers <- function(code) {
+  avant <- options(.s2_options_coeur())
+  on.exit(options(avant), add = TRUE)
+  force(code)
 }
 
-# Dossier ou lire les resultats du dernier run. Sans choix, ou en Sen2Cor : le
-# dossier d'avant. En THEIA : `<dossier>_theia` quand il porte un resultat (de
-# la zone, si elle est connue). Quand les deux dossiers en portent un (un run
-# THEIA ancien, puis un run recent qui a bascule sur Sen2Cor, ou l'inverse),
-# c'est le plus recent qui est lu : pour FAST, la source dite par le temoin.
-.source_s2_dossier_lecture <- function(dossier, source_s2, zone_id = NULL,
-                                       methode = NULL) {
-  d <- .source_s2_dossier(dossier, source_s2)
-  if (identical(d, dossier)) return(dossier)
-  a_un <- function(x) dir.exists(if (is.null(zone_id)) x else
-    file.path(x, sprintf("zone_%s", zone_id)))
-  if (!a_un(d)) return(dossier)
-  if (!a_un(dossier)) return(d)
-  if (identical(methode, "fast")) {
-    t <- .source_s2_lire_json(file.path(dossier, "app_source_s2_fast.json"))
-    if (!is.null(t$source_s2)) {
-      return(if (identical(t$source_s2, "theia")) d else dossier)
-    }
-  }
-  if (.source_s2_horodatage(d, zone_id, methode) >=
-      .source_s2_horodatage(dossier, zone_id, methode)) d else dossier
+# --- Dossiers par source -------------------------------------------------------
+
+# Nom de base (sans suffixe de source) de chaque dossier qui depend de la source.
+# `fast_alert` (cache du raster continu) et `fast_alert_mask` (masques 0-4) sont
+# ceux que l'app donne a FAST ; `reconfort` est la racine des sorties RECONFORT.
+S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
+                     reconfort = "reconfort", fast_alert = "fast_alert",
+                     fast_alert_mask = "fast_alert_mask")
+
+# `<projet>/cache/layers`, ou NULL sans projet.
+.source_s2_couches <- function(project_path) {
+  if (is.null(project_path) || length(project_path) != 1L ||
+      is.na(project_path) || !nzchar(project_path)) return(NULL)
+  file.path(project_path, "cache", "layers")
+}
+
+# Dossier d'une source pour un dossier de base (cle de `S2_NOMS_DOSSIER`), par la
+# regle UNIQUE du coeur. Ne cree rien : lire ne doit jamais fabriquer un dossier
+# de source (un dossier vide fausserait la lecture suivante).
+.source_s2_dossier_de <- function(project_path, nom, source) {
+  couches <- .source_s2_couches(project_path)
+  if (is.null(couches)) return(NULL)
+  nemeton::s2_dossier_source(file.path(couches, S2_NOMS_DOSSIER[[nom]]), source)
+}
+
+# Dossier de la source d'une methode pour un projet (suffixe). `choix` : le choix
+# du projet (`project_source_s2()`), NULL = defaut de la methode.
+.source_s2_dossier_methode <- function(methode, project_path, choix = NULL) {
+  .source_s2_dossier_de(project_path, methode,
+                        .source_s2_declaree(methode, choix))
+}
+
+# Dossier `cache_dir` que l'app donne au coeur pour RECONFORT : la racine sans
+# suffixe. Le coeur en tire lui-meme `reconfort_<source>`, et y garde ce qui ne
+# depend pas de la source (modele, masque OSO).
+.reconfort_cache_dir_coeur <- function(project_path) {
+  couches <- .source_s2_couches(project_path)
+  if (is.null(couches)) return(NULL)
+  file.path(couches, "reconfort")
+}
+
+# Date lisible, heure de Paris : FR "1er septembre 2025 a 10 h 00", EN "1
+# September 2025 at 10:00". Les noms de mois passent par l'i18n.
+.date_paris_lisible <- function(x, i18n) {
+  if (is.null(x) || length(x) != 1L || is.na(x)) return("")
+  lt <- as.POSIXlt(as.POSIXct(x), tz = "Europe/Paris")
+  fr <- identical(i18n$language, "fr")
+  jour <- if (fr && lt$mday == 1L) "1er" else as.character(lt$mday)
+  mois <- i18n$t(sprintf("mois_%02d", lt$mon + 1L))
+  heure <- if (fr) sprintf("%d h %02d", lt$hour, lt$min)
+           else sprintf("%02d:%02d", lt$hour, lt$min)
+  sprintf(i18n$t("date_paris_fmt"), jour, mois, lt$year + 1900L, heure)
 }
 
 # --- Metadonnees du dernier run -----------------------------------------------
@@ -133,9 +169,14 @@ set_project_source_s2 <- function(project_id, source_s2 = NULL) {
 #   fordead   : `run_meta.json` du bundle de la zone, sous `<dossier>/zone_<id>`
 #   reconfort : `run_meta.json` du dernier run sous le cache RECONFORT
 #   fast      : temoin ecrit par l'app a la fin de l'ingestion
-.source_s2_meta_run <- function(methode, dossier, zone_id = NULL) {
+.source_s2_meta_run <- function(methode, dossier, zone_id = NULL, run_id = NULL) {
   if (is.null(dossier) || !nzchar(dossier)) return(NULL)
   zid <- if (is.null(zone_id)) NULL else as.character(zone_id)
+  # Mission 109 : un run PRECIS de RECONFORT (fenetre " Afficher l'existant ") :
+  # ses metadonnees, jamais celles du dernier run.
+  if (identical(methode, "reconfort") && !is.null(run_id)) {
+    return(.source_s2_meta_run_reconfort(dossier, zid, as.character(run_id)))
+  }
   switch(
     methode,
     icd = if (is.null(zid)) NULL else
@@ -149,6 +190,24 @@ set_project_source_s2 <- function(project_id, source_s2 = NULL) {
       motif = if (is.null(zid)) NULL else sprintf("(zone_?|z)%s([^0-9]|$)", zid))),
     fast = .source_s2_lire_json(file.path(dossier, "app_source_s2_fast.json")),
     NULL)
+}
+
+# Metadonnees du run `run_id` de RECONFORT : temoin `reconfort_run_<id>.json` ou
+# `run_meta.json` dont le `run_id` correspond ; le plus recent des deux. NULL si
+# aucun ne le dit.
+.source_s2_meta_run_reconfort <- function(dossier, zid, run_id) {
+  if (!dir.exists(dossier)) return(NULL)
+  f <- list.files(dossier, pattern = "^(run_meta|reconfort_run_.*)\\.json$",
+                  recursive = TRUE, full.names = TRUE)
+  if (!is.null(zid)) f <- f[grepl(sprintf("(zone_?|z)%s([^0-9]|$)", zid), f)]
+  ok <- vapply(f, function(x) {
+    m <- .source_s2_lire_json(x)
+    identical(as.character(m$run_id %||% ""), run_id) ||
+      identical(basename(x), sprintf("reconfort_run_%s.json", run_id))
+  }, logical(1))
+  f <- f[ok]
+  if (!length(f)) return(NULL)
+  .source_s2_lire_json(f[which.max(file.mtime(f))])
 }
 
 # Temoin FAST : l'ingestion rend `source_s2` et `repli_sen2cor` ; l'app les range
@@ -272,8 +331,26 @@ source_s2_info <- function(methode, meta = NULL) {
   }
   htmltools::div(
     class = "small text-muted mb-1",
-    sprintf(i18n$t("s2_source_ligne"), .source_s2_etiquette(info$source, i18n)),
+    sprintf(i18n$t("s2_source_ligne"), .source_s2_libelle_lecture(info, i18n)),
     badge, repli)
+}
+
+# Nom d'une source dans les libelles de la mission 109 : le nom deja affiche par
+# l'app (`s2_src_theia` = " THEIA (MAJA) ", `s2_src_sen2cor`), decision de Pascal
+# du 2026-12-01.
+.source_s2_nom <- function(source, i18n) .source_s2_etiquette(source, i18n)
+
+# Libelle de la source d'une ligne. Quand la source LUE n'est pas la source
+# declaree : FAST dit les deux (l'etiquette du fichier contredit son dossier,
+# sans conclure a une panne), les autres methodes disent que l'autre source est
+# indisponible. Sinon, le libelle habituel de la source du run.
+.source_s2_libelle_lecture <- function(info, i18n) {
+  if (isTRUE(info$lecture_repli) && !is.null(info$lue) && !is.null(info$declaree)) {
+    cle <- if (identical(info$methode, "fast")) "s2_lue_declaree" else "s2_lue_repli"
+    return(sprintf(i18n$t(cle), .source_s2_nom(info$lue, i18n),
+                   .source_s2_nom(info$declaree, i18n)))
+  }
+  .source_s2_etiquette(info$source, i18n)
 }
 
 # --- Avertissements et erreurs du coeur ---------------------------------------
@@ -328,48 +405,355 @@ S2_CLASSES_CLES_THEIA <- c(
   out
 }
 
-# Affiche ces notifications (presentation seule).
-.source_s2_notifier <- function(methode, dossier, zone_id, i18n) {
-  meta <- .source_s2_meta_run(methode, dossier, zone_id)
-  if (is.null(meta)) return(invisible(character()))
-  info <- source_s2_info(methode, meta)
-  msgs <- .source_s2_notifications(methode, info, i18n)
-  for (m in msgs) shiny::showNotification(m, type = "warning", duration = 12)
-  invisible(msgs)
-}
-
 # --- Raccourcis par projet (utilises par les modules du suivi sanitaire) -------
 
-# Dossier ou lire les metadonnees et les resultats d'une methode, selon le choix
-# du projet. FAST : le cache Sentinel-2 d'origine (le temoin y est ecrit).
-.source_s2_dossier_methode <- function(methode, project_path, choix = NULL,
-                                       zone_id = NULL) {
-  if (is.null(project_path) || length(project_path) != 1L ||
-      is.na(project_path) || !nzchar(project_path)) return(NULL)
-  base <- file.path(project_path, "cache", "layers")
-  switch(
-    methode,
-    fast = file.path(base, "sentinel2"),
-    fordead = .source_s2_dossier_lecture(file.path(base, "fordead"), choix,
-                                         zone_id, "fordead"),
-    reconfort = file.path(base, "reconfort"),
-    icd = .source_s2_dossier_lecture(.icd_result_dir(project_path), choix,
-                                     zone_id, "icd"),
-    NULL)
+# Metadonnees du dernier run d'une methode pour un projet : le dossier de la
+# source declaree d'abord, puis celui de l'autre source (meme ordre que les
+# lecteurs du coeur). Rend `list(meta, lue)` : les metadonnees (ou NULL) et la
+# source du dossier ou elles ont ete lues (la source declaree sans run).
+.source_s2_meta_projet <- function(methode, project, zone_id = NULL, run_id = NULL) {
+  declaree <- .source_s2_declaree(methode, project_source_s2(project$metadata))
+  for (s in c(declaree, .source_s2_autre(declaree))) {
+    d <- .source_s2_dossier_de(project$path, methode, s)
+    m <- .source_s2_meta_run(methode, d, zone_id, run_id)
+    if (!is.null(m)) return(list(meta = m, lue = s, declaree = declaree))
+  }
+  list(meta = NULL, lue = declaree, declaree = declaree)
 }
 
-# Info d'affichage d'une methode pour un projet (liste de `source_s2_info()`).
-.source_s2_info_projet <- function(methode, project, zone_id = NULL) {
-  choix <- project_source_s2(project$metadata)
-  d <- .source_s2_dossier_methode(methode, project$path, choix, zone_id)
-  source_s2_info(methode, .source_s2_meta_run(methode, d, zone_id))
+# Info d'affichage d'une methode pour un projet (liste de `source_s2_info()`),
+# plus `declaree`, `lue` et `lecture_repli` (la source lue n'est pas la source
+# declaree). `lecture` : ce que le lecteur du coeur a dit du resultat affiche
+# (`.source_s2_lecture()`) ; elle prime sur le dossier ou les metadonnees ont ete
+# trouvees. Une source lue inconnue (ancien emplacement) ne fait pas un repli.
+.source_s2_info_projet <- function(methode, project, zone_id = NULL,
+                                   lecture = NULL, run_id = NULL) {
+  m <- .source_s2_meta_projet(methode, project, zone_id, run_id)
+  info <- source_s2_info(methode, m$meta)
+  lue <- m$lue
+  repli <- !identical(m$lue, m$declaree)
+  if (!is.null(lecture)) {
+    lue <- if (is.na(lecture$source)) m$declaree else lecture$source
+    repli <- isTRUE(lecture$repli)
+  }
+  info$declaree <- m$declaree
+  info$lue <- lue
+  info$lecture_repli <- repli
+  info$methode <- methode
+  info
+}
+
+# Ce que le lecteur du coeur dit d'un resultat : attributs `source_s2` (source
+# lue, NA si inconnue) et `source_s2_repli` (TRUE si ce n'est pas la source
+# demandee). NULL quand le resultat n'est pas etiquete.
+.source_s2_lecture <- function(x) {
+  if (is.null(x)) return(NULL)
+  src <- attr(x, "source_s2", exact = TRUE)
+  repli <- attr(x, "source_s2_repli", exact = TRUE)
+  if (is.null(src) && is.null(repli)) return(NULL)
+  list(source = if (is.null(src) || length(src) != 1L) NA_character_
+                else as.character(src),
+       repli = isTRUE(repli))
+}
+
+# Choix de source du projet (`metadata$source_s2`) lu dans `metadata.json`, pour
+# les services qui n'ont que le chemin du projet. NULL sans fichier ni choix.
+.source_s2_choix_projet <- function(project_path) {
+  if (is.null(project_path) || length(project_path) != 1L || is.na(project_path)) {
+    return(NULL)
+  }
+  project_source_s2(.source_s2_lire_json(file.path(project_path, "metadata.json")))
+}
+
+# Un dossier de bandes Sentinel-2 porte-t-il au moins une scene ?
+.source_s2_a_des_scenes <- function(dossier) {
+  !is.null(dossier) && dir.exists(dossier) &&
+    length(list.dirs(dossier, recursive = FALSE)) > 0L
+}
+
+# Cache de bandes FAST a lire, pour les cartes calculees depuis les bandes : celui
+# de la source declaree s'il porte des scenes, sinon celui de l'autre source (un
+# run THEIA replie sur Sen2Cor a range ses bandes dans `sentinel2_sen2cor`).
+# Rend `list(source, dossier, declaree, repli)` ou NULL sans bandes. Le choix
+# d'une ENTREE de calcul, pas un test pose devant un lecteur du coeur ; lecture
+# seule, aucun dossier cree.
+.source_s2_fast_bandes <- function(project_path, choix = NULL) {
+  declaree <- .source_s2_declaree("fast", choix)
+  for (s in c(declaree, .source_s2_autre(declaree))) {
+    d <- .source_s2_dossier_de(project_path, "fast", s)
+    if (.source_s2_a_des_scenes(d)) {
+      return(list(source = s, dossier = d, declaree = declaree,
+                  repli = !identical(s, declaree)))
+    }
+  }
+  NULL
+}
+
+# Ce que le coeur dit du masque FAST `fast_alert_<run_id>.tif` produit : lecture
+# du masque (sans zone ni connexion) sur la source declaree, puis l'autre. Le tag
+# GeoTIFF du fichier prime sur son dossier : un fichier etiquete autrement que la
+# source declaree est signale `repli`. NULL si rien n'est lisible.
+.source_s2_lecture_masque_fast <- function(project_path, zone_id, mask_path,
+                                           choix = NULL) {
+  rid <- sub("^fast_alert_(.+)\\.tif$", "\\1", basename(mask_path))
+  if (identical(rid, basename(mask_path))) rid <- NULL
+  declaree <- .source_s2_declaree("fast", choix)
+  r <- tryCatch(
+    .s2_avec_dossiers(nemeton::read_fast_alert_mask(
+      NULL, as.integer(zone_id), run_id = rid,
+      cache_dir = .source_s2_dossier_de(project_path, "fast_alert_mask", declaree),
+      apply_zone_mask = FALSE, source_s2 = declaree)),
+    error = function(e) NULL)
+  .source_s2_lecture(r)
 }
 
 # Notifications de fin de run pour un projet.
 .source_s2_notifier_projet <- function(methode, project, zone_id, i18n) {
-  choix <- project_source_s2(project$metadata)
-  .source_s2_notifier(methode,
-                      .source_s2_dossier_methode(methode, project$path, choix,
-                                                 zone_id),
-                      zone_id, i18n)
+  m <- .source_s2_meta_projet(methode, project, zone_id)
+  if (is.null(m$meta)) return(invisible(character()))
+  msgs <- .source_s2_notifications(methode, source_s2_info(methode, m$meta), i18n)
+  for (x in msgs) shiny::showNotification(x, type = "warning", duration = 12)
+  invisible(msgs)
+}
+
+# --- Migration a l'ouverture du projet (mission 109) ---------------------------
+#
+# Une fois par projet ouvert (pas a chaque reaffectation de `current_project`),
+# l'app appelle `nemeton::s2_migrer_dossiers_source()`. Rien n'est supprime ; le
+# coeur saute les dossiers occupes ; le marqueur du coeur rend les appels
+# suivants sans effet. Si la migration n'aboutit pas (pas de marqueur), l'etat du
+# projet est "incomplet" (ou "erreur", "occupe") : avertissement persistant et
+# lancements desactives, jamais d'ecriture dans l'ancienne disposition.
+
+# Journal lisible de la migration, relatif au projet.
+S2_JOURNAL_MIGRATION <- "cache/layers/migration_source_s2_journal.json"
+
+# Actions du journal qui empechent le coeur d'ecrire son marqueur.
+S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
+
+# Actions laissees en place sans bloquer le marqueur : a dire, pas a bloquer.
+S2_ACTIONS_RESTES <- c("inconnu", "doublon")
+
+# Source du dernier ingest FAST, lue dans le temoin de l'app (ancien emplacement
+# `sentinel2`, ou `sentinel2_theia` d'avant la mission 108) : le coeur ne peut
+# pas la deviner pour les caches FAST dont les fichiers ne la portent pas.
+.source_s2_source_fast_ancienne <- function(couches) {
+  for (d in c("sentinel2", "sentinel2_theia")) {
+    t <- .source_s2_lire_json(file.path(couches, d, "app_source_s2_fast.json"))
+    s <- .source_s2_normaliser(t$source_s2)
+    if (!is.null(s)) return(s)
+  }
+  NULL
+}
+
+# Migre un projet. Rend `list(etat, n_renomme, n_fusionne, problemes,
+# chemin_journal, erreur)` ; `etat` : "ok" (marqueur du coeur present),
+# "incomplet" (au moins une ligne conflit / occupe / lien / echec) ou "erreur".
+.source_s2_migrer_projet <- function(project_path) {
+  res <- list(etat = "erreur", n_renomme = 0L, n_fusionne = 0L, n_restes = 0L,
+              problemes = stats::setNames(integer(length(S2_ACTIONS_PROBLEME)),
+                                          S2_ACTIONS_PROBLEME),
+              chemin_journal = NA_character_, erreur = NA_character_)
+  couches <- .source_s2_couches(project_path)
+  if (is.null(couches)) return(res)
+  tryCatch({
+    # `cache/layers` n'est pas un dossier de source : le creer ne fausse rien, et
+    # un projet neuf recoit son marqueur comme les autres.
+    if (!dir.exists(couches)) dir.create(couches, recursive = TRUE,
+                                         showWarnings = FALSE)
+    j <- .s2_avec_dossiers(nemeton::s2_migrer_dossiers_source(
+      couches, source_fast = .source_s2_source_fast_ancienne(couches),
+      force = TRUE))
+    act <- as.character(j$action)
+    res$n_renomme <- sum(act == "renomme")
+    res$n_fusionne <- sum(act == "fusionne")
+    for (a in S2_ACTIONS_PROBLEME) res$problemes[[a]] <- sum(act == a)
+    # Lignes `inconnu` / `doublon` : laissees en place par le coeur, elles ne
+    # bloquent rien mais sont dites (decision de Pascal du 2026-12-01).
+    res$n_restes <- length(unique(as.character(j$de)[act %in% S2_ACTIONS_RESTES]))
+    if (nrow(j) > 0L && !isTRUE(attr(j, "deja_fait"))) {
+      f <- file.path(project_path, S2_JOURNAL_MIGRATION)
+      ok <- tryCatch({
+        jsonlite::write_json(j, f, pretty = TRUE, na = "null", auto_unbox = TRUE)
+        TRUE
+      }, error = function(e) FALSE)
+      if (ok) res$chemin_journal <- S2_JOURNAL_MIGRATION
+    }
+    res$etat <- if (identical(nemeton::s2_disposition_projet(couches),
+                              "par_source")) "ok" else "incomplet"
+  }, error = function(e) {
+    res$etat <<- "erreur"
+    res$erreur <<- conditionMessage(e)
+  })
+  res
+}
+
+# Les lancements du suivi sanitaire sont-ils interdits pour cet etat ?
+.source_s2_lancement_bloque <- function(migration) {
+  !is.null(migration) && migration$etat %in% c("incomplet", "erreur", "occupe")
+}
+
+# Toast de resume : dossiers renommes ou fusionnes, et dossiers laisses en place
+# (`inconnu` / `doublon`) avec le chemin du journal. NULL s'il n'y a rien a dire.
+.source_s2_migration_resume <- function(res, i18n) {
+  if (is.null(res) || !res$etat %in% c("ok", "incomplet")) return(NULL)
+  restes <- as.integer(res$n_restes %||% 0L)
+  out <- character(0)
+  if ((res$n_renomme + res$n_fusionne) > 0L) {
+    out <- sprintf(i18n$t("s2_mig_resume"), res$n_renomme, res$n_fusionne)
+  }
+  if (restes > 0L) {
+    chemin <- if (is.na(res$chemin_journal %||% NA_character_)) {
+      i18n$t("s2_mig_sans_journal")
+    } else res$chemin_journal
+    out <- c(out, sprintf(i18n$t("s2_mig_restes"), restes, chemin))
+  }
+  if (!length(out)) NULL else paste(out, collapse = " ")
+}
+
+# Le resume merite-t-il un avertissement (dossiers laisses en place) ?
+.source_s2_migration_resume_avertit <- function(res) {
+  as.integer(res$n_restes %||% 0L) > 0L
+}
+
+# Avertissement (persistant) quand la migration n'a pas abouti : un resume et le
+# chemin du journal relatif au projet.
+.source_s2_migration_avertissement <- function(res, i18n) {
+  if (!.source_s2_lancement_bloque(res)) return(NULL)
+  if (identical(res$etat, "occupe")) return(i18n$t("s2_mig_occupe"))
+  if (identical(res$etat, "erreur")) {
+    return(sprintf(i18n$t("s2_mig_erreur"), res$erreur %||% ""))
+  }
+  p <- res$problemes
+  chemin <- if (is.na(res$chemin_journal %||% NA_character_)) {
+    i18n$t("s2_mig_sans_journal")
+  } else res$chemin_journal
+  sprintf(i18n$t("s2_mig_incomplete"), p[["conflit"]], p[["occupe"]],
+          p[["lien"]], p[["echec"]], chemin)
+}
+
+# Branche la migration a l'ouverture du projet. `migrer` et `vivants` sont
+# injectables pour les tests. Une fois par projet OUVERT : la reaffectation de
+# `current_project` (rechargement des UGF, des indicateurs...) ne relance rien ;
+# fermer le projet puis le rouvrir relance (c'est le moyen de retenter une
+# migration incomplete).
+# Migration remise a plus tard (etat `occupe`, une methode tourne) : l'app
+# surveille les moteurs toutes les `intervalle_ms` et retente d'elle-meme, UNE
+# fois, des qu'aucun ne vit plus (decision de Pascal du 2026-12-01). Jamais deux
+# tentatives a la fois, jamais pendant qu'une methode tourne.
+.source_s2_observer_ouverture <- function(app_state, migrer = .source_s2_migrer_projet,
+                                          vivants = .source_s2_moteurs_vivants,
+                                          intervalle_ms = 5000) {
+  derniere <- NULL
+  en_cours <- FALSE
+  chemin_r <- shiny::reactive({
+    proj <- app_state$current_project
+    if (is.null(proj)) NULL else proj$path
+  })
+
+  # Une tentative : lecture seule, methode vivante (-> occupe) ou migration.
+  tenter <- function(chemin) {
+    if (en_cours) return(invisible(NULL))
+    en_cours <<- TRUE
+    on.exit(en_cours <<- FALSE, add = TRUE)
+    shiny::isolate({
+      i18n <- get_i18n(app_state$language %||% "fr")
+      res <- if (isTRUE(app_state$readonly)) {
+        list(etat = "lecture_seule")
+      } else if (length(vivants(chemin))) {
+        list(etat = "occupe")
+      } else {
+        migrer(chemin)
+      }
+      res$path <- chemin
+      app_state$source_s2_migration <- res
+      m <- .source_s2_migration_resume(res, i18n)
+      if (!is.null(m)) {
+        shiny::showNotification(
+          m, duration = 10,
+          type = if (.source_s2_migration_resume_avertit(res)) "warning" else "message")
+      }
+      w <- .source_s2_migration_avertissement(res, i18n)
+      if (!is.null(w)) {
+        shiny::showNotification(w, id = "s2_migration_avertissement",
+                                type = "warning", duration = NULL)
+      } else {
+        shiny::removeNotification("s2_migration_avertissement")
+      }
+    })
+    invisible(NULL)
+  }
+
+  # Evenement : le CHEMIN du projet (pas tout `current_project`). Le memo `derniere`
+  # garde la regle " une fois par projet ouvert " meme si le chemin est relu.
+  shiny::observeEvent(chemin_r(), {
+    chemin <- chemin_r()
+    if (is.null(chemin) || length(chemin) != 1L || is.na(chemin) || !nzchar(chemin)) {
+      derniere <<- NULL
+      shiny::isolate(app_state$source_s2_migration <- NULL)
+      return()
+    }
+    if (identical(derniere, chemin)) return()
+    derniere <<- chemin
+    tenter(chemin)
+  }, ignoreNULL = FALSE)
+
+  # Attente de la fin de la methode : le minuteur ne bat que tant que l'etat du
+  # projet ouvert est `occupe`.
+  attente_r <- shiny::reactive({
+    m <- app_state$source_s2_migration
+    if (!identical(m$etat, "occupe")) return(NULL)
+    shiny::invalidateLater(intervalle_ms)
+    Sys.time()
+  })
+  shiny::observeEvent(attente_r(), {
+    m <- shiny::isolate(app_state$source_s2_migration)
+    chemin <- m$path
+    if (!identical(m$etat, "occupe") || !identical(chemin, derniere)) return()
+    if (length(vivants(chemin))) return()      # la methode tourne encore
+    tenter(chemin)
+  })
+}
+
+# --- RECONFORT : un resultat existe-t-il deja ? ----------------------------------
+
+# Resultats deja calcules pour une zone, une annee et une source : celui de la
+# source demandee, et seulement s'il n'y en a pas, celui de l'autre source. Le
+# coeur ne se replie pas ici (`reconfort_resultat_existant()` decide d'un
+# recalcul). `meme` / `autre` : data.frame d'une ligne ou NULL.
+.reconfort_existant <- function(project_path, zone_id, s2_year, source) {
+  cd <- .reconfort_cache_dir_coeur(project_path)
+  if (is.null(cd)) return(list(meme = NULL, autre = NULL))
+  lire <- function(src) tryCatch(
+    .s2_avec_dossiers(nemeton::reconfort_resultat_existant(
+      cd, zone_id = zone_id, s2_year = s2_year, source_s2 = src)),
+    error = function(e) {
+      cli::cli_alert_warning("reconfort_resultat_existant failed: {conditionMessage(e)}")
+      NULL
+    })
+  meme <- lire(source)
+  list(meme = meme,
+       autre = if (is.null(meme)) lire(.source_s2_autre(source)) else NULL)
+}
+
+# Les scenes ingerees du dossier de travail sont-elles encore la, pour la bonne
+# annee ? Alors `skip_ingest = TRUE` refait la classification seule. Prudent :
+# chaque dossier de tuile extrait doit porter des fichiers, ET le dernier run du
+# dossier de travail (`final/run_meta.json`) doit etre de l'annee demandee (un
+# dossier de travail relance sur une autre annee a ecrase ses scenes).
+.reconfort_peut_reprendre <- function(output_dir, s2_year) {
+  if (is.null(output_dir) || !nzchar(output_dir)) return(FALSE)
+  ext <- file.path(output_dir, "s2_download", "extracted")
+  tuiles <- if (dir.exists(ext)) list.dirs(ext, recursive = FALSE) else character()
+  if (!length(tuiles) || any(lengths(lapply(tuiles, list.files)) == 0L)) {
+    return(FALSE)
+  }
+  metas <- Sys.glob(file.path(output_dir, "results", "*", "final", "run_meta.json"))
+  if (!length(metas)) return(FALSE)
+  lus <- lapply(metas, .source_s2_lire_json)
+  ids <- vapply(lus, function(m) as.character(m$run_id %||% ""), character(1))
+  if (all(!nzchar(ids))) return(FALSE)
+  dernier <- lus[[which(ids == max(ids))[1L]]]
+  identical(suppressWarnings(as.integer(dernier$s2_year %||% NA)),
+            suppressWarnings(as.integer(s2_year)))
 }

@@ -100,7 +100,7 @@ test_that("cles i18n de la mission 022: FR/EN, <= 30 caracteres", {
 
 .s022_fast_project <- function(env = parent.frame()) {
   proj <- list(path = withr::local_tempdir(.local_envir = env))
-  cd <- file.path(proj$path, "cache", "layers", "sentinel2")
+  cd <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
   dir.create(cd, recursive = TRUE)
   sid <- "S2A_MSIL2A_20250610T103021_T31TGM"
   dir.create(file.path(cd, sid))

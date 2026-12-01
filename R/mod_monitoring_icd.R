@@ -94,14 +94,13 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       if (length(z) != 1L || is.na(z)) NA_integer_ else z
     })
 
-    # Mission 099 : avec la source THEIA, les resultats sont dans
-    # `<result_dir>_theia` ; sans choix, le dossier d'avant.
+    # Mission 109 : les resultats sont dans `icd_<source>` (source du projet, sinon
+    # defaut de l'ICD). Ne cree rien. Le coeur ne se replie pas sur l'autre source
+    # pour l'ICD : un run replie sur Sen2Cor depuis THEIA n'est pas affiche ici.
     result_dir_r <- shiny::reactive({
       refresh_r()
       proj <- app_state$current_project
-      z <- zone_r()
-      .source_s2_dossier_methode("icd", proj$path, project_source_s2(proj$metadata),
-                                 if (is.na(z)) NULL else z)
+      .source_s2_dossier_methode("icd", proj$path, project_source_s2(proj$metadata))
     })
 
     output$source_s2 <- shiny::renderUI({
@@ -367,7 +366,9 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         }, add = TRUE)
         shiny::isolate(
           cmp_r(icd_comparer_fast(z, annee, rd, con = con,
-                                  cache_dir = .fast_alert_cache_dir(proj$path))))
+                                  cache_dir = .source_s2_fast_bandes(
+                                    proj$path,
+                                    project_source_s2(proj$metadata))$dossier)))
       }, once = TRUE)
     })
 

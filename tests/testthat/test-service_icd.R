@@ -137,8 +137,9 @@ test_that(".icd_enfant passe poids, BD Foret et coupes au coeur et ecrit le temo
   expect_equal(vu$zone, 5L); expect_equal(vu$poids, p); expect_identical(vu$con, "CON")
   expect_s3_class(vu$bd, "sf"); expect_s4_class(vu$sd, "SpatRaster")
   expect_s4_class(vu$sp, "SpatRaster"); expect_identical(vu$cancel, "flag")
-  expect_equal(nemetonshiny:::icd_annees_disponibles(rd, 5L)$annees, 2017:2026)
-  expect_true(nemetonshiny:::icd_coupes_retirees(rd, 5L))
+  rs <- paste0(rd, "_sen2cor")   # dossier de la source effective (defaut de l'ICD)
+  expect_equal(nemetonshiny:::icd_annees_disponibles(rs, 5L)$annees, 2017:2026)
+  expect_true(nemetonshiny:::icd_coupes_retirees(rs, 5L))
 })
 
 test_that("sans SUFOSAT le coeur recoit NULL et le temoin dit coupes non retirees", {
@@ -153,7 +154,7 @@ test_that("sans SUFOSAT le coeur recoit NULL et le temoin dit coupes non retiree
     }, .package = "nemeton")
   nemetonshiny:::.icd_enfant(NULL, 5, "c", rd, p, gpkg)
   expect_null(vu[[1]]); expect_null(vu[[2]])
-  expect_false(nemetonshiny:::icd_coupes_retirees(rd, 5L))
+  expect_false(nemetonshiny:::icd_coupes_retirees(paste0(rd, "_sen2cor"), 5L))
   expect_true(is.na(nemetonshiny:::icd_coupes_retirees(withr::local_tempdir(), 5L)))
 })
 
@@ -239,6 +240,6 @@ test_that(".icd_sufosat_chemins prend le couple en cache, et rien si la source e
 
 test_that("l'ICD figure parmi les moteurs sante a marqueur", {
   expect_true("icd" %in% nemetonshiny:::.moteurs_sante_plafonnes)
-  expect_match(nemetonshiny:::.moteur_sante_marker_path("/p", "icd"),
-               "layers/icd/engine_run.json", fixed = TRUE)
+  expect_match(nemetonshiny:::.moteur_sante_marker_path("/p", "icd", "theia"),
+               "layers/icd_theia/engine_run.json", fixed = TRUE)
 })

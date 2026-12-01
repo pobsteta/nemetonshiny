@@ -181,7 +181,7 @@ test_that(".reconcile_fordead_state returns NULL without a persisted mask", {
 test_that(".reconcile_fordead_state rebuilds a success result from the mask", {
   withr::with_tempdir({
     proj <- list(path = getwd())
-    zdir <- file.path(getwd(), "cache", "layers", "fordead", "zone_3")
+    zdir <- file.path(getwd(), "cache", "layers", "fordead_sen2cor", "zone_3")
     dir.create(zdir, recursive = TRUE)
     file.create(file.path(zdir, "dieback_mask_20260101T080000.tif"))
     Sys.sleep(1.1)
@@ -362,11 +362,15 @@ test_that("v0.42.1 — ntfy_ingest sprintf placeholders are well-formed", {
 
 test_that("v0.55.0 — .fast_alert_cache_dir renvoie le chemin canonique", {
   expect_equal(
-    nemetonshiny:::.fast_alert_cache_dir("/tmp/proj"),
-    file.path("/tmp/proj", "cache", "layers", "fast_alert")
+    nemetonshiny:::.fast_alert_cache_dir("/tmp/proj", "sen2cor"),
+    file.path("/tmp/proj", "cache", "layers", "fast_alert_sen2cor")
   )
-  expect_null(nemetonshiny:::.fast_alert_cache_dir(NULL))
-  expect_null(nemetonshiny:::.fast_alert_cache_dir(""))
+  expect_equal(
+    nemetonshiny:::.fast_alert_cache_dir("/tmp/proj", "theia"),
+    file.path("/tmp/proj", "cache", "layers", "fast_alert_theia")
+  )
+  expect_null(nemetonshiny:::.fast_alert_cache_dir(NULL, "theia"))
+  expect_null(nemetonshiny:::.fast_alert_cache_dir("", "theia"))
 })
 
 test_that("v0.55.0 — clés i18n fast_prewarm_* ont les bons placeholders sprintf", {
@@ -405,15 +409,15 @@ test_that("v0.55.0 — mode → libellé i18n : count = Fréquence, rolling = In
 
 test_that("v0.57.0 — .fast_alert_mask_cache_dir renvoie le chemin canonique", {
   expect_equal(
-    nemetonshiny:::.fast_alert_mask_cache_dir("/tmp/proj"),
-    file.path("/tmp/proj", "cache", "layers", "fast_alert_mask")
+    nemetonshiny:::.fast_alert_mask_cache_dir("/tmp/proj", "theia"),
+    file.path("/tmp/proj", "cache", "layers", "fast_alert_mask_theia")
   )
-  expect_null(nemetonshiny:::.fast_alert_mask_cache_dir(NULL))
-  expect_null(nemetonshiny:::.fast_alert_mask_cache_dir(""))
+  expect_null(nemetonshiny:::.fast_alert_mask_cache_dir(NULL, "theia"))
+  expect_null(nemetonshiny:::.fast_alert_mask_cache_dir("", "theia"))
   # Distinct du chemin du raster continu (cache D6).
   expect_false(identical(
-    nemetonshiny:::.fast_alert_mask_cache_dir("/tmp/proj"),
-    nemetonshiny:::.fast_alert_cache_dir("/tmp/proj")
+    nemetonshiny:::.fast_alert_mask_cache_dir("/tmp/proj", "theia"),
+    nemetonshiny:::.fast_alert_cache_dir("/tmp/proj", "theia")
   ))
 })
 

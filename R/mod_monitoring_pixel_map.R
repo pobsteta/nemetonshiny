@@ -179,12 +179,9 @@ mod_monitoring_pixel_map_server <- function(id, app_state,
       if (is.null(proj)) return(NULL)
       ppath <- proj$path %||% proj$project_path
       if (is.null(ppath) || !nzchar(ppath)) return(NULL)
-      cd <- file.path(ppath, "cache", "layers", "sentinel2")
-      if (!dir.exists(cd)) return(NULL)
-      # Mission 099 : source THEIA -> cache frere `<cache>_theia` ; sans choix,
-      # ou en Sen2Cor, le cache d'avant.
-      .source_s2_dossier_lecture(cd, project_source_s2(proj$metadata),
-                                methode = "fast")
+      # Mission 109 : cache de bandes de la source declaree s'il porte des
+      # scenes, sinon celui de l'autre source (run replie). NULL sans bandes.
+      .source_s2_fast_bandes(ppath, project_source_s2(proj$metadata))$dossier
     })
 
     # v0.52.16 - `scenes_df_r` est desormais purement disk-driven : on

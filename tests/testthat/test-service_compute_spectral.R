@@ -127,7 +127,7 @@ test_that("build_spectral_diversity returns NULL when no S2 cache", {
 test_that("build_spectral_diversity runs compute_spectral_diversity once", {
   skip_if_not_installed("terra")
   proj <- withr::local_tempdir()
-  cd <- file.path(proj, "cache", "layers", "sentinel2", "S2A_MSIL2A_20240810_x")
+  cd <- file.path(proj, "cache", "layers", "sentinel2_sen2cor", "S2A_MSIL2A_20240810_x")
   dir.create(cd, recursive = TRUE)
   writeLines("", file.path(cd, "B04.tif"))
 
@@ -152,7 +152,7 @@ test_that("build_spectral_diversity runs compute_spectral_diversity once", {
 test_that("build_spectral_diversity degrades to NULL on core error", {
   skip_if_not_installed("terra")
   proj <- withr::local_tempdir()
-  cd <- file.path(proj, "cache", "layers", "sentinel2", "S2A_MSIL2A_20240810_x")
+  cd <- file.path(proj, "cache", "layers", "sentinel2_sen2cor", "S2A_MSIL2A_20240810_x")
   dir.create(cd, recursive = TRUE)
   writeLines("", file.path(cd, "B04.tif"))
 

@@ -10,12 +10,13 @@
 
 # --- Chemins ------------------------------------------------------------------
 
-# Racine des resultats ICD d'un projet : `<projet>/cache/layers/icd`. Le coeur y
-# range un dossier `zone_<id>/` par zone de suivi. NULL sans projet.
-.icd_result_dir <- function(project_path, creer = FALSE) {
-  if (is.null(project_path) || length(project_path) != 1L ||
-      is.na(project_path) || !nzchar(project_path)) return(NULL)
-  d <- file.path(project_path, "cache", "layers", "icd")
+# Racine des resultats ICD d'un projet pour une source : `<projet>/cache/layers/
+# icd_<source>`. Le coeur y range un dossier `zone_<id>/` par zone de suivi. NULL
+# sans projet. `creer` : cree le dossier (un lancement, jamais une lecture : un
+# dossier de source vide fausserait la lecture suivante).
+.icd_result_dir <- function(project_path, source_s2, creer = FALSE) {
+  d <- .source_s2_dossier_de(project_path, "icd", source_s2)
+  if (is.null(d)) return(NULL)
   if (isTRUE(creer) && !dir.exists(d)) {
     tryCatch(dir.create(d, recursive = TRUE, showWarnings = FALSE),
              error = function(e) NULL)
@@ -248,8 +249,9 @@ icd_poids_obsoletes <- function(result_dir, zone_id, poids) {
 # Niveau d'une annee, en raster. `NULL` quand l'annee n'a pas ete calculee.
 icd_lire_carte <- function(zone_id, annee, result_dir, a_date = FALSE) {
   tryCatch(
-    nemeton::read_icd_raster(as.integer(zone_id), as.integer(annee),
-                             result_dir, layer = "niveau", a_date = a_date),
+    .s2_avec_dossiers(nemeton::read_icd_raster(
+      as.integer(zone_id), as.integer(annee), result_dir, layer = "niveau",
+      a_date = a_date)),
     error = function(e) {
       cli::cli_alert_warning("read_icd_raster failed: {conditionMessage(e)}")
       NULL
@@ -259,9 +261,9 @@ icd_lire_carte <- function(zone_id, annee, result_dir, a_date = FALSE) {
 # Serie d'un pixel (clic). `NULL` hors de la grille ou sans resultat.
 icd_lire_pixel <- function(zone_id, lng, lat, result_dir, a_date = FALSE) {
   tryCatch(
-    nemeton::read_icd_pixel_series(as.integer(zone_id), xy = c(lng, lat),
-                                   crs = 4326, result_dir = result_dir,
-                                   a_date = a_date),
+    .s2_avec_dossiers(nemeton::read_icd_pixel_series(
+      as.integer(zone_id), xy = c(lng, lat), crs = 4326,
+      result_dir = result_dir, a_date = a_date)),
     error = function(e) {
       cli::cli_alert_warning("read_icd_pixel_series failed: {conditionMessage(e)}")
       NULL
@@ -273,9 +275,9 @@ icd_lire_pixel <- function(zone_id, lng, lat, result_dir, a_date = FALSE) {
 icd_comparer_fast <- function(zone_id, annee, result_dir, con = NULL,
                               cache_dir = NULL, a_date = FALSE) {
   tryCatch(
-    nemeton::comparer_fast_icd(as.integer(zone_id), as.integer(annee),
-                               result_dir, con = con, cache_dir = cache_dir,
-                               a_date = a_date),
+    .s2_avec_dossiers(nemeton::comparer_fast_icd(
+      as.integer(zone_id), as.integer(annee), result_dir, con = con,
+      cache_dir = cache_dir, a_date = a_date)),
     error = function(e) {
       cli::cli_alert_warning("comparer_fast_icd failed: {conditionMessage(e)}")
       list(statut = "icd_absent", annee = as.integer(annee), n_pixels = 0L,
@@ -284,13 +286,20 @@ icd_comparer_fast <- function(zone_id, annee, result_dir, con = NULL,
     })
 }
 
-# Dossier ou le coeur a effectivement range les resultats : `<result_dir>_theia`
-# pour un run THEIA, le dossier d'origine sinon (aussi apres un repli sur
-# Sen2Cor, que le retour du coeur dit par `source_s2`). Le temoin de l'app y est
-# ecrit, a cote de `meta.json`.
+# Le nom d'un dossier sans son suffixe de source (`icd_theia` -> `icd`).
+.source_s2_sans_suffixe <- function(dossier) {
+  sub("_(sen2cor|theia)/*$", "", sub("/+$", "", dossier))
+}
+
+# Dossier ou le coeur a effectivement range les resultats : celui de la source
+# EFFECTIVE du run (`res$source_s2`), qui n'est pas celle du dossier donne apres
+# un repli THEIA vers Sen2Cor. Le temoin de l'app y est ecrit, a cote de
+# `meta.json`.
 .icd_dossier_effectif <- function(result_dir, res, source_s2 = NULL) {
-  if (is.null(.source_s2_normaliser(source_s2))) return(result_dir)
-  .source_s2_dossier(result_dir, res$source_s2 %||% source_s2)
+  eff <- .source_s2_normaliser(res$source_s2) %||%
+    .source_s2_normaliser(source_s2) %||%
+    .source_s2_declaree("icd", NULL)
+  nemeton::s2_dossier_source(.source_s2_sans_suffixe(result_dir), eff)
 }
 
 # --- SUFOSAT (coupes rases) ---------------------------------------------------
@@ -350,14 +359,15 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
   }
   # `write_alerts` reste au defaut du coeur (TRUE) : les alertes de la derniere
   # annee vont dans la table `alert` (`alert_type = "icd_decoloration"`).
-  # Mission 099 : `source_s2` n'est passe que si le projet en a choisi un ; le
-  # coeur range alors le resultat dans `<result_dir>_theia` pour THEIA.
-  res <- do.call(nemeton::run_icd_decoloration, c(list(
+  # Mission 109 : `source_s2` est TOUJOURS passe ; `cache_dir` et `result_dir`
+  # sont deja ceux de cette source, et le coeur y range le resultat. L'option est
+  # allumee ici aussi : le repli direct (sans enfant plafonne) ne la recoit pas.
+  res <- .s2_avec_dossiers(do.call(nemeton::run_icd_decoloration, c(list(
     con = con, zone_id = as.integer(zone_id), cache_dir = cache_dir,
     result_dir = result_dir, poids = poids, bdforet = bd,
     sufosat_dates = sd, sufosat_proba = sp,
     progress_callback = progress_callback, cancel_path = cancel_path),
-    .source_s2_args(source_s2)))
+    .source_s2_args(source_s2, "icd"))))
   if (identical(res$status, "error")) {
     stop(res$message %||% "ICD run failed", call. = FALSE)
   }
@@ -389,7 +399,8 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
                poids = poids, bdforet_path = bdforet_path,
                sufosat_dates_path = sufosat$dates,
                sufosat_proba_path = sufosat$proba, cancel_path = cancel_path)
-  if (!is.null(.source_s2_normaliser(source_s2))) args$source_s2 <- source_s2
+  # Mission 109 : la source est TOUJOURS passee au coeur.
+  args$source_s2 <- .source_s2_declaree("icd", source_s2)
   if (isTRUE(plafonne)) {
     return(.run_capped(
       fun = ".icd_enfant", package = "nemetonshiny", args = args,

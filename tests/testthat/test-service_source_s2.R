@@ -19,16 +19,20 @@
 
 # --- Choix du projet ----------------------------------------------------------
 
-test_that("un projet sans reglage est 'par methode' et ne passe aucun argument", {
+test_that("sans reglage la source du projet est la methode, et elle est TOUJOURS passee au coeur", {
   expect_null(nemetonshiny:::project_source_s2(NULL))
   expect_null(nemetonshiny:::project_source_s2(list(name = "x")))
-  expect_identical(nemetonshiny:::.source_s2_args(NULL), list())
+  # Defaut de chaque methode (regle du coeur) : RECONFORT sur THEIA, le reste sur Sen2Cor.
+  expect_identical(nemetonshiny:::.source_s2_args(NULL, "fast"), list(source_s2 = "sen2cor"))
+  expect_identical(nemetonshiny:::.source_s2_args(NULL, "icd"), list(source_s2 = "sen2cor"))
+  expect_identical(nemetonshiny:::.source_s2_args(NULL, "reconfort"), list(source_s2 = "theia"))
   expect_identical(nemetonshiny:::.source_s2_vers_choix(NULL), "methode")
   # Une valeur inconnue ou 'methode' retombe sur le defaut.
   expect_null(nemetonshiny:::project_source_s2(list(source_s2 = "methode")))
   expect_null(nemetonshiny:::project_source_s2(list(source_s2 = "autre")))
-  expect_identical(nemetonshiny:::.source_s2_args("theia"),
-                   list(source_s2 = "theia"))
+  # Le choix du projet prime sur le defaut de la methode.
+  expect_identical(nemetonshiny:::.source_s2_args("theia", "fast"), list(source_s2 = "theia"))
+  expect_identical(nemetonshiny:::.source_s2_args("sen2cor", "reconfort"), list(source_s2 = "sen2cor"))
 })
 
 test_that("le choix se sauve, se relit, et 'par methode' retire la cle", {
@@ -62,108 +66,132 @@ test_that("le reglage propose trois valeurs, 'par methode' preselectionne", {
 
 # --- Appels du coeur ----------------------------------------------------------
 
-test_that("l'ICD garde exactement ses arguments 'par methode' et recoit source_s2 sinon", {
+test_that("l'ICD recoit TOUJOURS source_s2, l'option du coeur allumee, et le temoin suit la source effective", {
   rd <- withr::local_tempdir(); gpkg <- .bd_gpkg_s2()
   p <- nemetonshiny:::project_icd_poids(NULL)
   v <- nemetonshiny:::icd_poids_resume(p)$valide
-  vu <- NULL
+  vu <- NULL; opt <- NULL
   testthat::local_mocked_bindings(
     run_icd_decoloration = function(...) {
-      vu <<- list(...)
+      vu <<- list(...); opt <<- getOption("nemeton.dossiers_par_source")
       list(status = "success", poids = v, annees = 2020:2021)
     }, .package = "nemeton")
   nemetonshiny:::.icd_enfant(NULL, 5, "c", rd, p, gpkg)
   expect_identical(
     names(vu), c("con", "zone_id", "cache_dir", "result_dir", "poids", "bdforet",
                  "sufosat_dates", "sufosat_proba", "progress_callback",
-                 "cancel_path"))
-  expect_false("source_s2" %in% names(vu))
+                 "cancel_path", "source_s2"))
+  expect_identical(vu$source_s2, "sen2cor")
+  expect_true(opt)
+  # L'option n'est allumee que le temps de l'appel.
+  expect_false(isTRUE(getOption("nemeton.dossiers_par_source")))
+  expect_true(file.exists(file.path(paste0(rd, "_sen2cor"), "zone_5", "app_icd.json")))
 
   nemetonshiny:::.icd_enfant(NULL, 5, "c", rd, p, gpkg, source_s2 = "theia")
   expect_identical(vu$source_s2, "theia")
-  # Le temoin de l'app suit le dossier effectif (`_theia`).
   expect_true(file.exists(file.path(paste0(rd, "_theia"), "zone_5", "app_icd.json")))
 })
 
-test_that(".icd_executer transmet source_s2 a l'enfant seulement s'il est choisi", {
+test_that(".icd_executer transmet toujours source_s2 a l'enfant", {
   vu <- NULL
   testthat::local_mocked_bindings(
     .run_capped = function(...) { vu <<- list(...); list(status = "success") })
   base <- list(db_url = "db://x", zone_id = 5L, cache_dir = "c", result_dir = "r",
                poids = "P", bdforet_path = "bd.gpkg", plafonne = TRUE)
   do.call(nemetonshiny:::.icd_executer, base)
-  expect_false("source_s2" %in% names(vu$args))
-  do.call(nemetonshiny:::.icd_executer, c(base, list(source_s2 = "sen2cor")))
   expect_identical(vu$args$source_s2, "sen2cor")
+  do.call(nemetonshiny:::.icd_executer, c(base, list(source_s2 = "theia")))
+  expect_identical(vu$args$source_s2, "theia")
 })
 
-test_that("FAST : le coeur recoit exactement les memes arguments sans choix, source_s2 avec", {
+test_that(".run_capped transmet l'option du coeur a l'enfant sans perdre les options de l'appelant", {
   vu <- NULL
   testthat::local_mocked_bindings(
-    ingest_sentinel2_timeseries = function(...) { vu <<- list(...); list(ok = TRUE) },
-    .package = "nemeton")
+    run_memory_capped = function(...) { vu <<- list(...); NULL }, .package = "nemeton")
+  nemetonshiny:::.run_capped(fun = "f", args = list())
+  expect_true(vu$options$nemeton.dossiers_par_source)
+  nemetonshiny:::.run_capped(fun = "f", args = list(), options = list(a = 1))
+  expect_identical(vu$options$a, 1)
+  expect_true(vu$options$nemeton.dossiers_par_source)
+})
+
+test_that("FAST : source_s2 toujours passee en dernier, option allumee pendant l'appel", {
+  vu <- NULL; opt <- NULL
+  testthat::local_mocked_bindings(
+    ingest_sentinel2_timeseries = function(...) {
+      vu <<- list(...); opt <<- getOption("nemeton.dossiers_par_source"); list(ok = TRUE)
+    }, .package = "nemeton")
   base <- list(con = "C", zone_id = 3L, start = "2025-01-01", end = "2025-02-01",
                bands = c("NDVI", "NBR"), max_cloud = 20, skip_cached = FALSE,
                cache_dir = "cd", progress_callback = NULL, cancel_path = "flag",
                prewarm_alerts = TRUE, prewarm_mask_cache_dir = "pm")
+  noms <- c("con", "zone_id", "start", "end", "bands", "max_cloud", "skip_cached",
+            "cache_dir", "progress_callback", "cancel_path", "prewarm_alerts",
+            "prewarm_mask_cache_dir")
   do.call(nemetonshiny:::.fast_ingest_coeur, base)
-  expect_identical(names(vu), c("con", "zone_id", "start", "end", "bands",
-                                "max_cloud", "skip_cached", "cache_dir",
-                                "progress_callback", "cancel_path",
-                                "prewarm_alerts", "prewarm_mask_cache_dir"))
+  expect_identical(names(vu), c(noms, "source_s2"))
+  expect_identical(vu$source_s2, "sen2cor")
+  expect_true(opt)
   do.call(nemetonshiny:::.fast_ingest_coeur, c(base, list(source_s2 = "theia")))
   expect_identical(vu$source_s2, "theia")
-  expect_identical(names(vu)[-length(vu)], c("con", "zone_id", "start", "end", "bands",
-                                "max_cloud", "skip_cached", "cache_dir",
-                                "progress_callback", "cancel_path",
-                                "prewarm_alerts", "prewarm_mask_cache_dir"))
 })
 
-test_that("FORDEAD et RECONFORT : liste exacte des arguments, sans choix et avec THEIA", {
+test_that("FORDEAD et RECONFORT : source_s2 toujours dans la liste exacte des arguments", {
   f <- list(zone_id = 3L, cache_dir = "cd", dates_training = c("a", "b"),
             dates_monitoring = c("c", "d"), threshold_anomaly = 0.16,
             vegetation_index = "CRSWIR", output_dir = "out", keep_output = TRUE,
             cancel_path = "flag")
   sans <- do.call(nemetonshiny:::.fordead_args_coeur, f)
-  expect_identical(sans, f)
+  expect_identical(sans, c(f, list(source_s2 = "sen2cor")))
   expect_true(all(names(sans) %in% names(formals(nemeton::run_fordead_dieback))))
   avec <- do.call(nemetonshiny:::.fordead_args_coeur, c(f, list(source_s2 = "theia")))
   expect_identical(avec, c(f, list(source_s2 = "theia")))
-  expect_true(all(names(avec) %in% names(formals(nemeton::run_fordead_dieback))))
 
   r <- list(zone_id = 3L, cache_dir = "cd", s2_year = 2025L, output_dir = "out",
             cancel_path = "flag")
-  expect_identical(do.call(nemetonshiny:::.reconfort_args_coeur, r), r)
-  avec <- do.call(nemetonshiny:::.reconfort_args_coeur, c(r, list(source_s2 = "theia")))
-  expect_identical(avec, c(r, list(source_s2 = "theia")))
-  expect_true(all(names(avec) %in% names(formals(nemeton::run_reconfort_dieback))))
+  expect_identical(do.call(nemetonshiny:::.reconfort_args_coeur, r),
+                   c(r, list(source_s2 = "theia")))
+  avec <- do.call(nemetonshiny:::.reconfort_args_coeur, c(r, list(source_s2 = "sen2cor")))
+  expect_identical(avec, c(r, list(source_s2 = "sen2cor")))
+  # `skip_ingest` n'entre dans l'appel que s'il est vrai.
+  rs <- do.call(nemetonshiny:::.reconfort_args_coeur, c(r, list(skip_ingest = TRUE)))
+  expect_true(rs$skip_ingest)
+  expect_true(all(names(rs) %in% names(formals(nemeton::run_reconfort_dieback))))
 })
 
 # --- Dossiers de lecture ------------------------------------------------------
 
-test_that("les dossiers de lecture ne changent pas sans choix", {
-  d <- withr::local_tempdir()
-  dir.create(paste0(d, "_theia")); dir.create(file.path(paste0(d, "_theia"), "zone_3"))
-  expect_identical(nemetonshiny:::.source_s2_dossier_lecture(d, NULL, 3), d)
-  expect_identical(nemetonshiny:::.source_s2_dossier_lecture(d, "sen2cor", 3), d)
-  expect_identical(nemetonshiny:::.source_s2_dossier_lecture(d, "theia", 3),
-                   paste0(d, "_theia"))
-  # Run THEIA absent de la zone (repli sur Sen2Cor) : le dossier d'origine.
-  expect_identical(nemetonshiny:::.source_s2_dossier_lecture(d, "theia", 4), d)
+test_that("chaque methode a son dossier par source, par la regle du coeur, sans rien creer", {
+  p <- withr::local_tempdir()
+  L <- file.path(p, "cache", "layers")
+  expect_identical(nemetonshiny:::.source_s2_dossier_methode("fast", p, NULL),
+                   file.path(L, "sentinel2_sen2cor"))
+  expect_identical(nemetonshiny:::.source_s2_dossier_methode("fast", p, "theia"),
+                   file.path(L, "sentinel2_theia"))
+  expect_identical(nemetonshiny:::.source_s2_dossier_methode("fordead", p, "theia"),
+                   file.path(L, "fordead_theia"))
+  expect_identical(nemetonshiny:::.source_s2_dossier_methode("icd", p, NULL),
+                   file.path(L, "icd_sen2cor"))
+  expect_identical(nemetonshiny:::.source_s2_dossier_methode("reconfort", p, NULL),
+                   file.path(L, "reconfort_theia"))
+  expect_identical(nemetonshiny:::.source_s2_dossier_de(p, "fast_alert_mask", "theia"),
+                   file.path(L, "fast_alert_mask_theia"))
+  expect_identical(nemetonshiny:::.reconfort_cache_dir_coeur(p), file.path(L, "reconfort"))
+  # Lire ne fabrique aucun dossier.
+  expect_false(dir.exists(file.path(p, "cache")))
+  expect_null(nemetonshiny:::.source_s2_dossier_de(NULL, "fast", "theia"))
 })
 
-test_that("l'ICD est lu dans <result_dir>_theia avec THEIA, ailleurs inchange", {
-  p <- withr::local_tempdir()
-  rd <- file.path(p, "cache", "layers", "icd")
-  dir.create(file.path(paste0(rd, "_theia"), "zone_7"), recursive = TRUE)
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("icd", p, NULL, 7), rd)
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("icd", p, "theia", 7),
-                   paste0(rd, "_theia"))
-  fd <- file.path(p, "cache", "layers", "fordead")
-  dir.create(file.path(paste0(fd, "_theia"), "zone_7"), recursive = TRUE)
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("fordead", p, NULL, 7), fd)
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("fordead", p, "theia", 7),
-                   paste0(fd, "_theia"))
+test_that("l'option du coeur est allumee localement et rendue a son etat", {
+  expect_false(isTRUE(getOption("nemeton.dossiers_par_source")))
+  vu <- nemetonshiny:::.s2_avec_dossiers(getOption("nemeton.dossiers_par_source"))
+  expect_true(vu)
+  expect_false(isTRUE(getOption("nemeton.dossiers_par_source")))
+  options(nemeton.dossiers_par_source = FALSE)
+  withr::defer(options(nemeton.dossiers_par_source = NULL))
+  try(nemetonshiny:::.s2_avec_dossiers(stop("x")), silent = TRUE)
+  expect_false(getOption("nemeton.dossiers_par_source"))
+  expect_true(nemetonshiny:::.s2_options_coeur()$nemeton.dossiers_par_source)
 })
 
 # --- "indicatif" et repli -----------------------------------------------------
@@ -208,7 +236,7 @@ test_that("la ligne Source porte le badge d'avertissement et la mention en infob
 
 test_that("un repli est lu dans le meta.json de l'ICD et la cause s'affiche", {
   p <- withr::local_tempdir()
-  zd <- file.path(p, "cache", "layers", "icd", "zone_7")
+  zd <- file.path(p, "cache", "layers", "icd_sen2cor", "zone_7")
   dir.create(zd, recursive = TRUE)
   jsonlite::write_json(
     list(source_s2 = "sen2cor", source_s2_demandee = "theia",
@@ -288,45 +316,79 @@ test_that("les cles i18n de la mission 099 existent en FR et EN, 30 caracteres a
   f
 }
 
-test_that("le dossier le plus recent est lu : un repli recent masque un ancien _theia", {
+test_that("la source declaree est lue d'abord, puis l'autre ; la ligne dit la source lue", {
   p <- withr::local_tempdir()
   rd <- file.path(p, "cache", "layers", "icd")
-  .pose_meta(paste0(rd, "_theia"), 7, list(source_s2 = "theia"), Sys.time() - 7200)
-  .pose_meta(rd, 7, list(source_s2 = "sen2cor", source_s2_demandee = "theia",
-                         calee_sur = "sen2cor", repli_sen2cor = TRUE,
-                         cause_repli = "stac: HTTP 503"), Sys.time() - 60)
+  .pose_meta(paste0(rd, "_sen2cor"), 7, list(source_s2 = "sen2cor"), Sys.time())
   proj <- list(path = p, metadata = list(source_s2 = "theia"))
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("icd", p, "theia", 7), rd)
+  # Projet THEIA, resultat seulement en Sen2Cor : l'autre source est lue.
   info <- nemetonshiny:::.source_s2_info_projet("icd", proj, 7)
-  expect_true(info$repli)
-  expect_identical(info$source, "sen2cor")
-  # Inversement : un run THEIA plus recent que le dossier d'origine.
-  .pose_meta(paste0(rd, "_theia"), 7, list(source_s2 = "theia"), Sys.time())
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("icd", p, "theia", 7),
-                   paste0(rd, "_theia"))
+  expect_identical(info$lue, "sen2cor")
+  expect_identical(info$declaree, "theia")
+  expect_true(info$lecture_repli)
+  html <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr")))
+  expect_match(html, "Sen2Cor \u2014 repli : THEIA (MAJA) indisponible", fixed = TRUE)
+  html_en <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("en")))
+  expect_match(html_en, "Sen2Cor \u2014 fallback: THEIA (MAJA) unavailable", fixed = TRUE)
+  # La source declaree a aussi un resultat : elle prime, pas de repli.
+  .pose_meta(paste0(rd, "_theia"), 7, list(source_s2 = "theia"), Sys.time() - 7200)
+  info <- nemetonshiny:::.source_s2_info_projet("icd", proj, 7)
+  expect_identical(info$lue, "theia")
+  expect_false(info$lecture_repli)
 })
 
-test_that("FORDEAD : le run_meta.json le plus recent departage les deux dossiers", {
+test_that("FAST : l'etiquette du fichier qui contredit son dossier est dite, FR et EN", {
   p <- withr::local_tempdir()
-  fd <- file.path(p, "cache", "layers", "fordead")
-  mk <- function(d, quand) {
-    z <- file.path(d, "zone_4", "run1"); dir.create(z, recursive = TRUE)
-    f <- file.path(z, "run_meta.json"); writeLines("{}", f); Sys.setFileTime(f, quand)
-  }
-  mk(paste0(fd, "_theia"), Sys.time() - 5000); mk(fd, Sys.time() - 10)
-  expect_identical(nemetonshiny:::.source_s2_dossier_methode("fordead", p, "theia", 4), fd)
+  proj <- list(path = p, metadata = list(source_s2 = "sen2cor"))
+  info <- nemetonshiny:::.source_s2_info_projet(
+    "fast", proj, lecture = list(source = "theia", repli = TRUE))
+  fr <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr")))
+  expect_match(fr, "THEIA (MAJA) \u2014 source d\u00e9clar\u00e9e : Sen2Cor", fixed = TRUE)
+  en <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("en")))
+  expect_match(en, "THEIA (MAJA) \u2014 declared source: Sen2Cor", fixed = TRUE)
+  # L'inverse.
+  proj$metadata$source_s2 <- "theia"
+  info <- nemetonshiny:::.source_s2_info_projet(
+    "fast", proj, lecture = list(source = "sen2cor", repli = TRUE))
+  fr <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr")))
+  expect_match(fr, "Sen2Cor \u2014 source d\u00e9clar\u00e9e : THEIA (MAJA)", fixed = TRUE)
+  # Source lue inconnue (ancien emplacement) : pas de repli.
+  info <- nemetonshiny:::.source_s2_info_projet(
+    "fast", proj, lecture = list(source = NA_character_, repli = FALSE))
+  expect_false(info$lecture_repli)
 })
 
-test_that("FAST : le temoin dit quel cache lire, a defaut le plus recent", {
-  d <- withr::local_tempdir()
-  dir.create(paste0(d, "_theia"))
-  writeLines(jsonlite::toJSON(list(source_s2 = "sen2cor"), auto_unbox = TRUE),
-             file.path(d, "app_source_s2_fast.json"))
-  expect_identical(nemetonshiny:::.source_s2_dossier_lecture(d, "theia", methode = "fast"), d)
-  writeLines(jsonlite::toJSON(list(source_s2 = "theia"), auto_unbox = TRUE),
-             file.path(d, "app_source_s2_fast.json"))
-  expect_identical(nemetonshiny:::.source_s2_dossier_lecture(d, "theia", methode = "fast"),
-                   paste0(d, "_theia"))
+test_that("une carte et une serie servies par l'autre source portent l'etiquette du coeur", {
+  x <- structure(1, source_s2 = "sen2cor", source_s2_repli = TRUE)
+  expect_identical(nemetonshiny:::.source_s2_lecture(x), list(source = "sen2cor", repli = TRUE))
+  expect_null(nemetonshiny:::.source_s2_lecture(1))
+  expect_null(nemetonshiny:::.source_s2_lecture(NULL))
+  y <- structure(1, source_s2 = NA_character_, source_s2_repli = FALSE)
+  expect_identical(nemetonshiny:::.source_s2_lecture(y), list(source = NA_character_, repli = FALSE))
+})
+
+test_that("les bandes FAST : source declaree si elle a des scenes, sinon l'autre, sinon rien", {
+  p <- withr::local_tempdir()
+  L <- file.path(p, "cache", "layers")
+  expect_null(nemetonshiny:::.source_s2_fast_bandes(p, NULL))
+  # Dossier vide : ne compte pas (et rien n'est cree par la lecture).
+  dir.create(file.path(L, "sentinel2_sen2cor"), recursive = TRUE)
+  expect_null(nemetonshiny:::.source_s2_fast_bandes(p, NULL))
+  dir.create(file.path(L, "sentinel2_theia", "S2A_20250101"), recursive = TRUE)
+  b <- nemetonshiny:::.source_s2_fast_bandes(p, NULL)
+  expect_identical(b$source, "theia"); expect_true(b$repli); expect_identical(b$declaree, "sen2cor")
+  dir.create(file.path(L, "sentinel2_sen2cor", "S2A_20250102"))
+  b <- nemetonshiny:::.source_s2_fast_bandes(p, NULL)
+  expect_identical(b$source, "sen2cor"); expect_false(b$repli)
+  b <- nemetonshiny:::.source_s2_fast_bandes(p, "theia")
+  expect_identical(b$source, "theia"); expect_false(b$repli)
+})
+
+test_that("le choix de source se lit dans metadata.json pour les services qui n'ont que le chemin", {
+  p <- .projet_s2(list(source_s2 = "theia"))
+  expect_identical(nemetonshiny:::.source_s2_choix_projet(p), "theia")
+  expect_null(nemetonshiny:::.source_s2_choix_projet(.projet_s2(list())))
+  expect_null(nemetonshiny:::.source_s2_choix_projet(NULL))
 })
 
 test_that("un ancien meta.json sans source_s2 est lu sur le defaut, pas sur le choix", {
@@ -383,21 +445,23 @@ test_that("le temoin FAST est invalide au lancement, ecrit au succes, et trace s
   src <- chemin_source("R", "mod_monitoring.R")
   skip_sans_sources(src)
   txt <- paste(readLines(src, warn = FALSE), collapse = "\n")
-  expect_match(txt, "\\.source_s2_invalider_temoin_fast\\(cache_dir\\)\\s+fast_task\\$invoke")
+  expect_match(txt, "\\.source_s2_invalider_temoin_fast\\([^}]*\\}\\s+fast_task\\$invoke")
 })
 
-test_that("reconcile FORDEAD, dossier de sortie et validation lisent le dossier _theia", {
+test_that("reconcile FORDEAD, dossier de sortie et validation lisent le dossier de la source", {
   p <- withr::local_tempdir()
   fd <- file.path(p, "cache", "layers", "fordead")
   dir.create(file.path(paste0(fd, "_theia"), "zone_4"), recursive = TRUE)
   file.create(file.path(paste0(fd, "_theia"), "zone_4", "dieback_mask_20260101T000000.tif"))
   proj <- list(path = p, metadata = list(source_s2 = "theia"))
-  r <- nemetonshiny:::.reconcile_fordead_state(proj, 4)
-  expect_false(is.null(r))
-  expect_null(nemetonshiny:::.reconcile_fordead_state(list(path = p, metadata = list()), 4))
+  expect_false(is.null(nemetonshiny:::.reconcile_fordead_state(proj, 4)))
+  # Projet Sen2Cor (defaut) : le run n'existe que dans l'autre source -> lu quand meme.
+  expect_false(is.null(nemetonshiny:::.reconcile_fordead_state(list(path = p, metadata = list()), 4)))
+  expect_null(nemetonshiny:::.reconcile_fordead_state(list(path = p, metadata = list()), 9))
   out <- nemetonshiny:::.resolve_fordead_output_dir(proj, 4)
-  expect_identical(dirname(out), paste0(fd, "_theia"))
+  expect_identical(dirname(out), normalizePath(paste0(fd, "_theia"), winslash = "/"))
   out0 <- nemetonshiny:::.resolve_fordead_output_dir(list(path = p, metadata = list()), 4)
-  expect_identical(dirname(out0), fd)
+  expect_identical(dirname(out0), normalizePath(paste0(fd, "_sen2cor"), winslash = "/"))
   expect_match(nemetonshiny:::.extract_mask_run_id(proj, "FORDEAD", 4), "20260101", fixed = TRUE)
 })
+

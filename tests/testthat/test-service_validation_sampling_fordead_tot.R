@@ -22,9 +22,9 @@
 # Projet avec caches FORDEAD sous les zones demandees (fichier de provenance).
 .m19_project <- function(zones_with_cache, env = parent.frame()) {
   path <- withr::local_tempdir(.local_envir = env)
-  dir.create(file.path(path, "cache", "layers", "fordead"), recursive = TRUE)
+  dir.create(file.path(path, "cache", "layers", "fordead_sen2cor"), recursive = TRUE)
   for (z in zones_with_cache) {
-    d <- file.path(path, "cache", "layers", "fordead", sprintf("zone_%d", z))
+    d <- file.path(path, "cache", "layers", "fordead_sen2cor", sprintf("zone_%d", z))
     dir.create(d, recursive = TRUE)
     file.create(file.path(d, sprintf("dieback_mask_RUN%d.tif", z)))
   }
@@ -41,7 +41,7 @@
 
 # Mock du lecteur coeur : `available` = zones ayant un masque.
 .m19_reader <- function(seen, available) {
-  function(con, zone_id, run_id = NULL, cache_dir) {
+  function(con, zone_id, run_id = NULL, cache_dir, source_s2 = NULL) {
     seen$read <- c(seen$read, zone_id)
     if (zone_id %in% available) .m19_mask() else NULL
   }

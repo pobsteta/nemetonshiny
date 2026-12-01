@@ -23,9 +23,9 @@
 # Projet avec caches RECONFORT sous les zones demandees (fichier de provenance).
 .m21_project <- function(zones_with_cache, env = parent.frame()) {
   path <- withr::local_tempdir(.local_envir = env)
-  dir.create(file.path(path, "cache", "layers", "reconfort"), recursive = TRUE)
+  dir.create(file.path(path, "cache", "layers", "reconfort_theia"), recursive = TRUE)
   for (z in zones_with_cache) {
-    d <- file.path(path, "cache", "layers", "reconfort", sprintf("zone_%d", z))
+    d <- file.path(path, "cache", "layers", "reconfort_theia", sprintf("zone_%d", z))
     dir.create(d, recursive = TRUE)
     file.create(file.path(d, sprintf("reconfort_mask_RUN%d.tif", z)))
   }
@@ -42,7 +42,7 @@
 
 # Mock du lecteur coeur : `available` = zones ayant un masque.
 .m21_reader <- function(seen, available) {
-  function(con, zone_id, run_id = NULL, cache_dir) {
+  function(con, zone_id, run_id = NULL, cache_dir, source_s2 = NULL) {
     seen$read <- c(seen$read, zone_id)
     if (zone_id %in% available) .m21_mask() else NULL
   }
@@ -148,7 +148,7 @@ test_that("RECONFORT generation hands the full _tot mask to the core, not a clip
     find_zones_by_project = .m21_zones(TRUE),
     read_reconfort_alert_mask = .m21_reader(new.env(), available = available),
     reconfort_cache_manifest = function(cache_dir, zone_id, run_id = NULL,
-                                        include_range = FALSE) {
+                                        include_range = FALSE, source_s2 = NULL) {
       seen$manifest_zone <- c(seen$manifest_zone, zone_id)
       data.frame(id = c("score", "classification"),
                  type = c("raster", "raster"), stringsAsFactors = FALSE)
@@ -340,7 +340,7 @@ for (.src in names(.m21_guard_cases)) {
 .m21_fordead_project <- function(zones, env = parent.frame()) {
   p <- .m21_project(integer(0), env = env)
   for (z in zones) {
-    d <- file.path(p$path, "cache", "layers", "fordead", sprintf("zone_%d", z))
+    d <- file.path(p$path, "cache", "layers", "fordead_sen2cor", sprintf("zone_%d", z))
     dir.create(d, recursive = TRUE)
     file.create(file.path(d, sprintf("dieback_mask_RUN%d.tif", z)))
   }

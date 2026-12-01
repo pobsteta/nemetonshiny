@@ -227,9 +227,12 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return(NULL)
       z <- suppressWarnings(as.integer(zone_id_r()))
+      # Mission 109 : source LUE (repli) d'apres l'etiquette posee par le coeur
+      # sur le raster affiche, a defaut d'apres les metadonnees du run.
       .source_s2_ligne_ui(
         .source_s2_info_projet("fordead", proj,
-                               if (length(z) == 1L && !is.na(z)) z else NULL),
+                               if (length(z) == 1L && !is.na(z)) z else NULL,
+                               lecture = mask_pair_r()$lecture),
         i18n_r())
     })
 
@@ -267,8 +270,11 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       if (is.null(zone) || !isTRUE(nzchar(zone))) return(NULL)
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return(NULL)
-      cd <- .source_s2_dossier_methode("fordead", proj$path, project_source_s2(proj$metadata))
-      if (!dir.exists(cd)) return(NULL)
+      # Mission 109 : dossier de la source declaree + `source_s2` ; le coeur lit la
+      # source declaree, puis l'autre. Aucun `dir.exists` ici : il couperait le
+      # repli (et le coeur rend NULL quand rien n'existe).
+      src <- .source_s2_declaree("fordead", project_source_s2(proj$metadata))
+      cd <- .source_s2_dossier_de(proj$path, "fordead", src)
       # perf - reutilise la connexion RO du parent si fournie ; sinon
       # ouvre la sienne (back-compat / tests) et la ferme.
       own_con <- is.null(con_provider)
@@ -294,12 +300,13 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       r <- tryCatch(
         .perf_time(sprintf("fordead mask: read layer=%s", lyr),
           if (identical(lyr, "severity"))
-            nemeton::read_fordead_dieback_mask(
-              con, zone_id = read_zone, run_id = NULL, cache_dir = cd)
+            .s2_avec_dossiers(nemeton::read_fordead_dieback_mask(
+              con, zone_id = read_zone, run_id = NULL, cache_dir = cd,
+              source_s2 = src))
           else
-            nemeton::read_fordead_layer(
+            .s2_avec_dossiers(nemeton::read_fordead_layer(
               con, zone_id = read_zone, layer = lyr,
-              run_id = NULL, cache_dir = cd)),
+              run_id = NULL, cache_dir = cd, source_s2 = src))),
         error = function(e) {
           cli::cli_alert_warning(
             "read FORDEAD layer ({lyr}) failed: {e$message}")
@@ -307,6 +314,7 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
         }
       )
       if (is.null(r)) return(NULL)
+      lecture <- .source_s2_lecture(r)
       # Mission 022 - le masque `_tot` NON decoupe est conserve (lecture unique)
       # pour compter ses alertes quand la strate affichee n'en a aucune.
       r_tot <- r
@@ -337,7 +345,7 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
           )
         }
       }
-      list(tot = r_tot, strate = r, is_strate = is_strate)
+      list(tot = r_tot, strate = r, is_strate = is_strate, lecture = lecture)
     })
     # Vue DECOUPEE a la strate (affichage) et masque `_tot` complet (compte du
     # rappel " aucune alerte dans cette strate "). Une seule lecture disque.
@@ -357,8 +365,8 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       if (is.null(zone) || !isTRUE(nzchar(zone))) return(NULL)
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return(NULL)
-      cd <- .source_s2_dossier_methode("fordead", proj$path, project_source_s2(proj$metadata))
-      if (!dir.exists(cd)) return(NULL)
+      src <- .source_s2_declaree("fordead", project_source_s2(proj$metadata))
+      cd <- .source_s2_dossier_de(proj$path, "fordead", src)
       own_con <- is.null(con_provider)
       con <- if (own_con)
         get_monitoring_db_connection(project = proj, read_only = TRUE)
@@ -367,9 +375,9 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       if (own_con) on.exit(close_monitoring_db_connection(con), add = TRUE)
       id_tot <- .fordead_tot_id(con, proj, zone)
       tryCatch(
-        nemeton::read_fordead_layer(con, zone_id = id_tot,
-                                    layer = "first_anomaly",
-                                    run_id = NULL, cache_dir = cd),
+        .s2_avec_dossiers(nemeton::read_fordead_layer(
+          con, zone_id = id_tot, layer = "first_anomaly",
+          run_id = NULL, cache_dir = cd, source_s2 = src)),
         error = function(e) NULL)
     })
 
@@ -665,8 +673,8 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       if (is.null(zone) || !isTRUE(nzchar(zone))) return()
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return()
-      cd <- .source_s2_dossier_methode("fordead", proj$path, project_source_s2(proj$metadata))
-      if (!dir.exists(cd)) return()
+      src <- .source_s2_declaree("fordead", project_source_s2(proj$metadata))
+      cd <- .source_s2_dossier_de(proj$path, "fordead", src)
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
@@ -722,14 +730,15 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       }
 
       ts <- tryCatch(
-        nemeton::read_fordead_pixel_series(
+        .s2_avec_dossiers(nemeton::read_fordead_pixel_series(
           con       = NULL,  # spec : con reserved, NULL accepte
           zone_id   = zone_tot,
           xy        = c(lng, lat),
           crs       = 4326,
           run_id    = NULL,  # dernier run
-          cache_dir = cd
-        ),
+          cache_dir = cd,
+          source_s2 = src
+        )),
         error = function(e) {
           cli::cli_alert_warning(sprintf(
             "read_fordead_pixel_series failed: %s",
@@ -931,7 +940,12 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
           class = "pixel-ts-wrap",
           style = "height: 320px;",
           plotly::plotlyOutput(session$ns("pixel_ts_plot"), height = "100%")
-        )
+        ),
+        # Mission 109 : source de la serie (et repli), sous la serie.
+        .source_s2_ligne_ui(
+          .source_s2_info_projet("fordead", proj, as.integer(zone_tot),
+                                 lecture = .source_s2_lecture(ts)),
+          i18n)
       ))
       # `responsive = TRUE` pour que le graphe se redimensionne quand le
       # modal passe en plein ecran (le bouton dispatch un event `resize`).
