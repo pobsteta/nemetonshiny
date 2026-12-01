@@ -169,9 +169,14 @@ S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
 #   fordead   : `run_meta.json` du bundle de la zone, sous `<dossier>/zone_<id>`
 #   reconfort : `run_meta.json` du dernier run sous le cache RECONFORT
 #   fast      : temoin ecrit par l'app a la fin de l'ingestion
-.source_s2_meta_run <- function(methode, dossier, zone_id = NULL) {
+.source_s2_meta_run <- function(methode, dossier, zone_id = NULL, run_id = NULL) {
   if (is.null(dossier) || !nzchar(dossier)) return(NULL)
   zid <- if (is.null(zone_id)) NULL else as.character(zone_id)
+  # Mission 109 : un run PRECIS de RECONFORT (fenetre " Afficher l'existant ") :
+  # ses metadonnees, jamais celles du dernier run.
+  if (identical(methode, "reconfort") && !is.null(run_id)) {
+    return(.source_s2_meta_run_reconfort(dossier, zid, as.character(run_id)))
+  }
   switch(
     methode,
     icd = if (is.null(zid)) NULL else
@@ -185,6 +190,24 @@ S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
       motif = if (is.null(zid)) NULL else sprintf("(zone_?|z)%s([^0-9]|$)", zid))),
     fast = .source_s2_lire_json(file.path(dossier, "app_source_s2_fast.json")),
     NULL)
+}
+
+# Metadonnees du run `run_id` de RECONFORT : temoin `reconfort_run_<id>.json` ou
+# `run_meta.json` dont le `run_id` correspond ; le plus recent des deux. NULL si
+# aucun ne le dit.
+.source_s2_meta_run_reconfort <- function(dossier, zid, run_id) {
+  if (!dir.exists(dossier)) return(NULL)
+  f <- list.files(dossier, pattern = "^(run_meta|reconfort_run_.*)\\.json$",
+                  recursive = TRUE, full.names = TRUE)
+  if (!is.null(zid)) f <- f[grepl(sprintf("(zone_?|z)%s([^0-9]|$)", zid), f)]
+  ok <- vapply(f, function(x) {
+    m <- .source_s2_lire_json(x)
+    identical(as.character(m$run_id %||% ""), run_id) ||
+      identical(basename(x), sprintf("reconfort_run_%s.json", run_id))
+  }, logical(1))
+  f <- f[ok]
+  if (!length(f)) return(NULL)
+  .source_s2_lire_json(f[which.max(file.mtime(f))])
 }
 
 # Temoin FAST : l'ingestion rend `source_s2` et `repli_sen2cor` ; l'app les range
@@ -389,11 +412,11 @@ S2_CLASSES_CLES_THEIA <- c(
 # source declaree d'abord, puis celui de l'autre source (meme ordre que les
 # lecteurs du coeur). Rend `list(meta, lue)` : les metadonnees (ou NULL) et la
 # source du dossier ou elles ont ete lues (la source declaree sans run).
-.source_s2_meta_projet <- function(methode, project, zone_id = NULL) {
+.source_s2_meta_projet <- function(methode, project, zone_id = NULL, run_id = NULL) {
   declaree <- .source_s2_declaree(methode, project_source_s2(project$metadata))
   for (s in c(declaree, .source_s2_autre(declaree))) {
     d <- .source_s2_dossier_de(project$path, methode, s)
-    m <- .source_s2_meta_run(methode, d, zone_id)
+    m <- .source_s2_meta_run(methode, d, zone_id, run_id)
     if (!is.null(m)) return(list(meta = m, lue = s, declaree = declaree))
   }
   list(meta = NULL, lue = declaree, declaree = declaree)
@@ -405,8 +428,8 @@ S2_CLASSES_CLES_THEIA <- c(
 # (`.source_s2_lecture()`) ; elle prime sur le dossier ou les metadonnees ont ete
 # trouvees. Une source lue inconnue (ancien emplacement) ne fait pas un repli.
 .source_s2_info_projet <- function(methode, project, zone_id = NULL,
-                                   lecture = NULL) {
-  m <- .source_s2_meta_projet(methode, project, zone_id)
+                                   lecture = NULL, run_id = NULL) {
+  m <- .source_s2_meta_projet(methode, project, zone_id, run_id)
   info <- source_s2_info(methode, m$meta)
   lue <- m$lue
   repli <- !identical(m$lue, m$declaree)
@@ -596,9 +619,14 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
 .source_s2_observer_ouverture <- function(app_state, migrer = .source_s2_migrer_projet,
                                           vivants = .source_s2_moteurs_vivants) {
   derniere <- NULL
-  shiny::observe({
+  chemin_r <- shiny::reactive({
     proj <- app_state$current_project
-    chemin <- if (is.null(proj)) NULL else proj$path
+    if (is.null(proj)) NULL else proj$path
+  })
+  # Evenement : le CHEMIN du projet (pas tout `current_project`). Le memo `derniere`
+  # garde la regle " une fois par projet ouvert " meme si le chemin est relu.
+  shiny::observeEvent(chemin_r(), {
+    chemin <- chemin_r()
     if (is.null(chemin) || length(chemin) != 1L || is.na(chemin) || !nzchar(chemin)) {
       derniere <<- NULL
       shiny::isolate(app_state$source_s2_migration <- NULL)
@@ -625,7 +653,7 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
                                 type = "warning", duration = NULL)
       }
     })
-  })
+  }, ignoreNULL = FALSE)
 }
 
 # --- RECONFORT : un resultat existe-t-il deja ? ----------------------------------

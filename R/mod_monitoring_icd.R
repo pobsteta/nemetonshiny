@@ -366,9 +366,9 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         }, add = TRUE)
         shiny::isolate(
           cmp_r(icd_comparer_fast(z, annee, rd, con = con,
-                                  cache_dir = .source_s2_dossier_methode(
-                                    "fast", proj$path,
-                                    project_source_s2(proj$metadata)))))
+                                  cache_dir = .source_s2_fast_bandes(
+                                    proj$path,
+                                    project_source_s2(proj$metadata))$dossier)))
       }, once = TRUE)
     })
 

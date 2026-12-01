@@ -535,3 +535,64 @@ test_that(".reconfort_handle_progress_event surfaces reconfort:error", {
   expect_match(as.character(captured$ui), "conda missing", fixed = TRUE)
   expect_identical(captured$args$type, "error")
 })
+
+# ---- Mission 109 (reprise 1, M1) : la serie suit le run AFFICHE ------------
+
+test_that("la serie au pixel lit le run affiche, pas le dernier ; la ligne Source aussi", {
+  skip_if_not_installed("shiny"); skip_if_not_installed("plotly"); skip_if_not_installed("DT")
+  proj_dir <- withr::local_tempdir()
+  zd <- file.path(proj_dir, "cache", "layers", "reconfort_theia", "zone_1")
+  dir.create(zd, recursive = TRUE)
+  # Deux runs : 2024 (THEIA) puis 2025 (replie sur Sen2Cor), le plus recent en dernier.
+  jsonlite::write_json(list(run_id = "20240901T100000", s2_year = 2024, source_s2 = "theia"),
+                       file.path(zd, "reconfort_run_20240901T100000.json"), auto_unbox = TRUE)
+  dir.create(file.path(zd, "r24")); file.copy(file.path(zd, "reconfort_run_20240901T100000.json"), file.path(zd, "r24", "run_meta.json"))
+  Sys.sleep(1.1)
+  jsonlite::write_json(list(run_id = "20250901T100000", s2_year = 2025, source_s2 = "sen2cor",
+                            calee_sur = "theia", repli_sen2cor = TRUE, cause_repli = "panne"),
+                       file.path(zd, "reconfort_run_20250901T100000.json"), auto_unbox = TRUE)
+  dir.create(file.path(zd, "r25")); file.copy(file.path(zd, "reconfort_run_20250901T100000.json"), file.path(zd, "r25", "run_meta.json"))
+  proj <- list(id = "p", path = proj_dir, metadata = list())
+
+  # Ligne Source : celle du run 2024, pas du dernier.
+  i24 <- nemetonshiny:::.source_s2_info_projet("reconfort", proj, 1L, run_id = "20240901T100000")
+  i25 <- nemetonshiny:::.source_s2_info_projet("reconfort", proj, 1L)
+  expect_identical(i24$source, "theia"); expect_false(i24$repli)
+  expect_identical(i25$source, "sen2cor"); expect_true(i25$repli)
+  # Run inconnu : aucune metadonnee, pas celles du dernier.
+  expect_null(nemetonshiny:::.source_s2_meta_run("reconfort", dirname(zd), 1L, "20000101T000000"))
+
+  # Serie : le coeur recoit le run affiche.
+  vu <- new.env(); vu$run <- "pas appele"
+  series <- data.frame(obs_date = as.Date(c("2023-05-01", "2023-06-01")),
+                       crswir_obs = c(0.2, 0.3), crre_obs = c(0.5, 0.4))
+  testthat::local_mocked_bindings(
+    get_monitoring_db_connection = function(...) structure(list(), class = "fakecon"),
+    close_monitoring_db_connection = function(con) invisible(TRUE),
+    get_monitoring_zone_aoi = function(con, zone_id) .reconfort_fake_aoi())
+  testthat::local_mocked_bindings(
+    check_reconfort_validity = function(aoi, ...) list(geo_valid = TRUE, advisory = TRUE),
+    reconfort_cache_manifest = function(cache_dir, zone_id, run_id = NULL, ...) {
+      vu$manifest_run <- run_id; NULL
+    },
+    read_reconfort_pixel_series = function(con, zone_id, xy, crs = 4326, run_id = NULL,
+                                           cache_dir, source_s2 = NULL) {
+      vu$run <- run_id; series
+    },
+    prepare_pixel_dieback_series = function(df, ...) .reconfort_fake_prepared(),
+    .package = "nemeton")
+  app_state <- shiny::reactiveValues(language = "fr", current_project = proj)
+  shiny::testServer(
+    nemetonshiny:::mod_monitoring_reconfort_map_server,
+    args = list(id = "rc", app_state = app_state, zone_id_r = shiny::reactive("1"),
+                run_id_r = shiny::reactive("20240901T100000")),
+    {
+      session$flushReact()
+      session$setInputs(map_click = list(lat = 47.05, lng = 5.05))
+      session$flushReact()
+      html <- paste(as.character(output$source_s2), collapse = " ")
+      expect_match(html, "THEIA", fixed = TRUE)         # run 2024, pas le repli de 2025
+      expect_false(grepl("repli", html, fixed = TRUE))
+    })
+  expect_identical(vu$run, "20240901T100000")
+})

@@ -4087,11 +4087,28 @@ mod_monitoring_server <- function(id, app_state) {
       shiny::showNotification(i18n_r()$t("reconfort_existant_affiche"),
                               type = "message", duration = 6)
     })
+    # Garde commune de " Relancer " et " Lancer en <source> " : le clic peut venir
+    # longtemps apres l'ouverture de la fenetre ; on reverifie ce qu'un lancement
+    # normal verifie (tache en cours, moteur vivant, migration).
+    .peut_lancer_reconfort <- function() {
+      if (.lancement_bloque_migration()) return(FALSE)
+      if (identical(reconfort_task$status(), "running")) {
+        shiny::showNotification(i18n_r()$t("monitoring_run_precedent_actif"),
+                                type = "warning", duration = 8)
+        return(FALSE)
+      }
+      !.moteur_deja_vivant("reconfort")
+    }
+    # Annuler : la fenetre se ferme (bouton Bootstrap) ; le contexte en attente
+    # est vide.
+    shiny::observeEvent(input$reconfort_modal_annuler, {
+      reconfort_en_attente(NULL)
+    })
     shiny::observeEvent(input$reconfort_modal_relancer, {
       p <- reconfort_en_attente()
       shiny::removeModal()
       reconfort_en_attente(NULL)
-      if (is.null(p)) return()
+      if (is.null(p) || !.peut_lancer_reconfort()) return()
       proj <- app_state$current_project
       out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", p$source),
                        paste0("output_zone_", p$zid))
@@ -4102,7 +4119,7 @@ mod_monitoring_server <- function(id, app_state) {
       p <- reconfort_en_attente()
       shiny::removeModal()
       reconfort_en_attente(NULL)
-      if (is.null(p)) return()
+      if (is.null(p) || !.peut_lancer_reconfort()) return()
       .demarrer_reconfort(p$zid, p$s2_year, p$source, skip_ingest = FALSE)
     })
 
@@ -5557,7 +5574,8 @@ mod_monitoring_server <- function(id, app_state) {
 # `ex` : `.reconfort_existant()` ; `ns` : `session$ns`.
 .reconfort_modale_existant <- function(ex, s2_year, source, i18n, ns) {
   annuler <- htmltools::tags$button(
-    type = "button", class = "btn btn-secondary",
+    id = ns("reconfort_modal_annuler"), type = "button",
+    class = "btn btn-secondary action-button",
     `data-dismiss` = "modal", `data-bs-dismiss` = "modal",
     i18n$t("cancel"))
   if (!is.null(ex$meme)) {

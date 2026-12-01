@@ -902,8 +902,8 @@ run_fordead_async <- function() {
           fun = "run_fordead_dieback",
           log_path = child_log,
           marker_path = marker_path,
-          # Arguments construits par `.fordead_args_coeur()` (mission 099 :
-          # `source_s2` seulement si le projet en a choisi un).
+          # Arguments construits par `.fordead_args_coeur()` (missions 099 et 109 :
+          # `source_s2` est toujours passe).
           args = .fordead_args_coeur(
             zone_id = zone_id, cache_dir = cache_dir,
             dates_training = dates_training, dates_monitoring = dates_monitoring,

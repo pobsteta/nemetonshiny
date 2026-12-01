@@ -132,7 +132,8 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       .source_s2_ligne_ui(
         .source_s2_info_projet("reconfort", proj,
                                if (length(z) == 1L && !is.na(z)) z else NULL,
-                               lecture = .source_s2_lecture(manifest_r())),
+                               lecture = .source_s2_lecture(manifest_r()),
+                               run_id = run_id_r()),
         i18n_r())
     })
 
@@ -683,6 +684,9 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       if (is.null(proj) || is.null(proj$path)) return()
       cd <- .reconfort_cache_dir(proj)
       if (is.na(cd)) return()
+      # Run affiche (" Afficher l'existant "), NULL = le dernier : la serie doit
+      # etre celle de la carte.
+      rid <- run_id_r()
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
@@ -712,7 +716,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           zone_id   = as.integer(zone),
           xy        = c(lng, lat),
           crs       = 4326,
-          run_id    = NULL,   # dernier run
+          run_id    = rid,    # run affiche, NULL = dernier run
           cache_dir = cd,
           source_s2 = .source_s2_declaree(
             "reconfort", project_source_s2(proj$metadata))
@@ -844,7 +848,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
         # source) ; sous la serie, comme sous chaque carte.
         .source_s2_ligne_ui(
           .source_s2_info_projet("reconfort", proj, as.integer(zone),
-                                 lecture = .source_s2_lecture(s)),
+                                 lecture = .source_s2_lecture(s), run_id = rid),
           i18n),
         htmltools::tags$details(
           class = "mt-2",

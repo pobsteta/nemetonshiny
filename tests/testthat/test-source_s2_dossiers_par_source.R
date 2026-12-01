@@ -592,3 +592,71 @@ test_that("le nettoyage des caches de zones orphelines voit les dossiers par sou
   expect_identical(nemetonshiny:::.prune_zone_caches("con", list(path = "/p", id = "x")), "ok")
   expect_true(opt)
 })
+
+# --- Reprise 1 : gardes de la fenetre, Annuler, comparaison FAST/ICD ------------
+
+test_that("Relancer et Lancer en <source> reverifient migration, tache en cours et moteur vivant", {
+  a <- .arbre_s2()
+  .pose_run_reconfort(a$L, "theia")
+  proj <- list(id = "p", path = a$p, metadata = list(name = "P"))
+  # Migration devenue incomplete entre l'ouverture de la fenetre et le clic.
+  mig <- list(etat = "incomplet", n_renomme = 0L, n_fusionne = 0L,
+              problemes = c(conflit = 1L, occupe = 0L, lien = 0L, echec = 0L),
+              chemin_journal = NA_character_)
+  r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
+    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    get(".invoke_reconfort", envir = env)(zone_id = 1L)
+    app_state$source_s2_migration <- mig
+    session$setInputs(reconfort_modal_relancer = 1L)
+  })
+  expect_length(r$tache$.calls(), 0L)
+  # Une tache deja en cours.
+  occupee <- .fausse_tache_109(); occupee$status <- function() "running"
+  .pose_run_reconfort(a$L, "sen2cor")   # (autre source : sans effet ici)
+  r2 <- .lance_module_109(proj, reconfort = occupee, expr = function(session, input, app_state, env) {
+    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    e <- get("reconfort_en_attente", envir = env)
+    e(list(zid = 1L, s2_year = 2025L, source = "theia", existant = list()))
+    session$setInputs(reconfort_modal_relancer = 1L)
+  })
+  expect_length(occupee$.calls(), 0L)
+  expect_true(any(grepl("lancement|pr.c.dent|tourne|actif", r2$notes, ignore.case = TRUE)) ||
+                length(r2$notes) > 0L)
+  # Moteur deja vivant (marqueur du coeur).
+  vivant <- .fausse_tache_109()
+  testthat::local_mocked_bindings(.moteur_sante_vivant = function(...) list(pid = 1L))
+  r3 <- .lance_module_109(proj, reconfort = vivant, expr = function(session, input, app_state, env) {
+    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    e <- get("reconfort_en_attente", envir = env)
+    e(list(zid = 1L, s2_year = 2025L, source = "theia", existant = list()))
+    session$setInputs(reconfort_modal_lancer_autre = 1L)
+  })
+  expect_length(vivant$.calls(), 0L)
+})
+
+test_that("Annuler vide le contexte de la fenetre", {
+  a <- .arbre_s2()
+  .pose_run_reconfort(a$L, "theia")
+  proj <- list(id = "p", path = a$p, metadata = list(name = "P"))
+  etat <- NULL
+  .lance_module_109(proj, expr = function(session, input, app_state, env) {
+    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    get(".invoke_reconfort", envir = env)(zone_id = 1L)
+    expect_false(is.null(get("reconfort_en_attente", envir = env)()))
+    session$setInputs(reconfort_modal_annuler = 1L)
+    etat <<- get("reconfort_en_attente", envir = env)()
+  })
+  expect_null(etat)
+  h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(
+    list(meme = data.frame(run_id = "x", date = Sys.time(), source = "theia"), autre = NULL),
+    2025L, "theia", get_i18n("fr"), identity))
+  expect_match(h, "id=\"reconfort_modal_annuler\"", fixed = TRUE)
+})
+
+test_that("la comparaison FAST/ICD prend les bandes avec le meme repli que le reste de FAST", {
+  src <- chemin_source("R", "mod_monitoring_icd.R")
+  skip_sans_sources(src)
+  txt <- paste(readLines(src, warn = FALSE), collapse = "\n")
+  expect_match(txt, "cache_dir = \\.source_s2_fast_bandes\\(", perl = TRUE)
+  expect_false(grepl("\"fast\", proj\\$path", txt))
+})
