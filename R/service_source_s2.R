@@ -131,6 +131,19 @@ S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
   file.path(couches, "reconfort")
 }
 
+# Reprise de RECONFORT : le coeur decide si les scenes du dernier run (de cette
+# source, de cette annee) sont reutilisables ; l'app ne lit pas son dossier de
+# travail. Renvoie TRUE/FALSE ; la raison d'un refus va au journal (cli).
+.reconfort_reprise_possible <- function(output_dir, s2_year, source) {
+  reprise <- nemeton::reconfort_reprise_possible(
+    output_dir, s2_year, source_s2 = source)
+  if (!isTRUE(reprise)) {
+    raison <- as.character(attr(reprise, "reason") %||% NA_character_)[1L]
+    cli::cli_alert_info("reconfort_reprise_possible: {raison}")
+  }
+  isTRUE(reprise)
+}
+
 # Date lisible, heure de Paris : FR "1er septembre 2025 a 10 h 00", EN "1
 # September 2025 at 10:00". Les noms de mois passent par l'i18n.
 .date_paris_lisible <- function(x, i18n) {

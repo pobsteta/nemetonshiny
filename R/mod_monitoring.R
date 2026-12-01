@@ -4111,16 +4111,11 @@ mod_monitoring_server <- function(id, app_state) {
       proj <- app_state$current_project
       out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", p$source),
                        paste0("output_zone_", p$zid))
-      # Le coeur decide si les scenes du dernier run (de cette source, de cette
-      # annee) sont reutilisables ; l'app ne lit pas son dossier de travail.
-      reprise <- nemeton::reconfort_reprise_possible(
-        out, p$s2_year, source_s2 = p$source)
-      if (!isTRUE(reprise)) {
-        raison <- as.character(attr(reprise, "reason") %||% NA_character_)[1L]
-        cli::cli_alert_info("reconfort_reprise_possible: {raison}")
-      }
+      # Le coeur decide de la reprise (via le service) ; l'app ne lit pas son
+      # dossier de travail.
+      reprise <- .reconfort_reprise_possible(out, p$s2_year, p$source)
       .demarrer_reconfort(p$zid, p$s2_year, p$source,
-                          skip_ingest = isTRUE(reprise))
+                          skip_ingest = reprise)
     })
     shiny::observeEvent(input$reconfort_modal_lancer_autre, {
       p <- reconfort_en_attente()

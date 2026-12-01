@@ -507,10 +507,12 @@ test_that("RECONFORT : un resultat existe -> fenetre, pas de lancement ; Relance
 
 # --- Mission 133 : la reprise est decidee par le coeur -------------------------
 
-.relance_133 <- function(reponse, source = "theia") {
+.relance_133 <- function(reponse, source = "theia", choisie = TRUE) {
   a <- .arbre_s2()
   .pose_run_reconfort(a$L, source)
-  proj <- list(id = "p", path = a$p, metadata = list(name = "P", source_s2 = source))
+  meta <- list(name = "P")
+  if (isTRUE(choisie)) meta$source_s2 <- source
+  proj <- list(id = "p", path = a$p, metadata = meta)
   vus <- list()
   testthat::local_mocked_bindings(
     reconfort_reprise_possible = function(output_dir, s2_year, source_s2 = NULL, tiles = NULL) {
@@ -549,11 +551,27 @@ test_that("Relancer transmet la source du lancement et le dossier, jamais les tu
                    file.path(x$a$L, "reconfort_sen2cor", "output_zone_1"))
 })
 
+test_that("Relancer sans source choisie transmet la source par defaut resolue, jamais NULL", {
+  x <- .relance_133(TRUE, source = "theia", choisie = FALSE)
+  expect_null(project_source_s2(list(name = "P")))
+  expect_length(x$vus, 1L)
+  expect_identical(x$vus[[1]]$source_s2, .source_s2_declaree("reconfort", NULL))
+  expect_identical(x$vus[[1]]$source_s2, "theia")
+  expect_identical(x$vus[[1]]$output_dir,
+                   file.path(x$a$L, "reconfort_theia", "output_zone_1"))
+})
+
 test_that("l'app ne lit plus extracted/ ni run_meta.json pour decider de la reprise", {
-  src <- paste(readLines(testthat::test_path("..", "..", "R", "mod_monitoring.R"), warn = FALSE),
-               collapse = "\n")
+  lire <- function(f) paste(readLines(testthat::test_path("..", "..", "R", f), warn = FALSE),
+                            collapse = "\n")
+  src <- lire("mod_monitoring.R")
   expect_false(grepl("run_meta.json", src, fixed = TRUE))
-  expect_false(grepl("s2_download", src, fixed = TRUE))
+  # Aucune lecture de s2_download dans le module ni dans les services
+  # (`run_meta.json` reste lu legitimement par reconfort_resultat_existant).
+  for (f in c("mod_monitoring.R", list.files(testthat::test_path("..", "..", "R"),
+                                              pattern = "^service_.*[.]R$"))) {
+    expect_false(grepl("s2_download", lire(f), fixed = TRUE), info = f)
+  }
   expect_false(exists(".reconfort_peut_reprendre", envir = asNamespace("nemetonshiny")))
 })
 
