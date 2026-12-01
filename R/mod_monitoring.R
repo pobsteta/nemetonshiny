@@ -5509,11 +5509,13 @@ mod_monitoring_server <- function(id, app_state) {
 #' @noRd
 .prune_zone_caches <- function(con, project) {
   tryCatch(
-    nemeton::prune_orphan_zone_caches(
+    # Mission 109 : option du coeur allumee, pour qu'il nettoie aussi les dossiers
+    # `<dossier>_sen2cor` / `<dossier>_theia` (ses sous-dossiers par defaut).
+    .s2_avec_dossiers(nemeton::prune_orphan_zone_caches(
       con,
       cache_root = file.path(project$path, "cache", "layers"),
       project_uuid = project$id
-    ),
+    )),
     error = function(e) {
       cli::cli_alert_warning("prune_orphan_zone_caches failed: {e$message}")
       NULL

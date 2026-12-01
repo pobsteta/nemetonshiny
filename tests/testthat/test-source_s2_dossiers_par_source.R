@@ -582,3 +582,13 @@ test_that("une migration incomplete desactive les lancements RECONFORT, FAST, FO
   expect_length(r$tache$.calls(), 0L)
   expect_true(any(grepl("migration", r$notes, ignore.case = TRUE)))
 })
+
+test_that("le nettoyage des caches de zones orphelines voit les dossiers par source", {
+  opt <- NULL
+  testthat::local_mocked_bindings(
+    prune_orphan_zone_caches = function(con, cache_root, ...) {
+      opt <<- getOption("nemeton.dossiers_par_source"); "ok"
+    }, .package = "nemeton")
+  expect_identical(nemetonshiny:::.prune_zone_caches("con", list(path = "/p", id = "x")), "ok")
+  expect_true(opt)
+})
