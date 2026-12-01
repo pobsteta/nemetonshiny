@@ -327,9 +327,9 @@ test_that("la source declaree est lue d'abord, puis l'autre ; la ligne dit la so
   expect_identical(info$declaree, "theia")
   expect_true(info$lecture_repli)
   html <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr")))
-  expect_match(html, "Sen2Cor (repli : Theia indisponible)", fixed = TRUE)
+  expect_match(html, "Sen2Cor \u2014 repli : THEIA (MAJA) indisponible", fixed = TRUE)
   html_en <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("en")))
-  expect_match(html_en, "Sen2Cor (fallback: Theia unavailable)", fixed = TRUE)
+  expect_match(html_en, "Sen2Cor \u2014 fallback: THEIA (MAJA) unavailable", fixed = TRUE)
   # La source declaree a aussi un resultat : elle prime, pas de repli.
   .pose_meta(paste0(rd, "_theia"), 7, list(source_s2 = "theia"), Sys.time() - 7200)
   info <- nemetonshiny:::.source_s2_info_projet("icd", proj, 7)
@@ -343,15 +343,15 @@ test_that("FAST : l'etiquette du fichier qui contredit son dossier est dite, FR 
   info <- nemetonshiny:::.source_s2_info_projet(
     "fast", proj, lecture = list(source = "theia", repli = TRUE))
   fr <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr")))
-  expect_match(fr, "Theia (source d\u00e9clar\u00e9e : Sen2Cor)", fixed = TRUE)
+  expect_match(fr, "THEIA (MAJA) \u2014 source d\u00e9clar\u00e9e : Sen2Cor", fixed = TRUE)
   en <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("en")))
-  expect_match(en, "Theia (declared source: Sen2Cor)", fixed = TRUE)
+  expect_match(en, "THEIA (MAJA) \u2014 declared source: Sen2Cor", fixed = TRUE)
   # L'inverse.
   proj$metadata$source_s2 <- "theia"
   info <- nemetonshiny:::.source_s2_info_projet(
     "fast", proj, lecture = list(source = "sen2cor", repli = TRUE))
   fr <- .render_html_s2(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr")))
-  expect_match(fr, "Sen2Cor (source d\u00e9clar\u00e9e : Theia)", fixed = TRUE)
+  expect_match(fr, "Sen2Cor \u2014 source d\u00e9clar\u00e9e : THEIA (MAJA)", fixed = TRUE)
   # Source lue inconnue (ancien emplacement) : pas de repli.
   info <- nemetonshiny:::.source_s2_info_projet(
     "fast", proj, lecture = list(source = NA_character_, repli = FALSE))

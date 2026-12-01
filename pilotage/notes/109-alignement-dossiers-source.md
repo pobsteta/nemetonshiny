@@ -34,3 +34,10 @@ Lecture faite sur `main` 60ba50a (2026.11.6.9036) et sur le coeur `nemeton` v202
 4. **Comparaison FAST/ICD** : l'app passait le cache `fast_alert` comme `cache_dir` de `read_fast_alert_raster()` (qui attend les bandes) ; corrigé en passant le cache de bandes.
 5. `reconfort_resultat_existant()` rend la date lue dans l'identifiant de run, interprétée dans le fuseau de la machine ; l'app l'affiche en heure de Paris.
 6. Limite connue du coeur (prewarm sans source effective) : brief déjà déposé côté nemeton, hors mission.
+
+## Décisions de Pascal du 2026-12-01 (reprise 2)
+
+- Noms de source : ceux déjà affichés par l'app (`s2_src_theia` « THEIA (MAJA) », `s2_src_sen2cor`), dans tous les libellés de la 109 ; repli et étiquette FAST sans parenthèses en cascade (« THEIA (MAJA) — source déclarée : Sen2Cor »). Les clés `s2_nom_*` sont retirées.
+- « Lancer en <source> » reste `btn-primary`.
+- Migration remise à plus tard (`occupe`) : l'observateur d'ouverture surveille les marqueurs des moteurs plafonnés (5 s) tant que l'état est `occupe`, et retente une seule fois quand aucun ne vit ; s'il échoue, l'état d'échec s'applique. Limite : l'ingestion FAST n'a pas de marqueur de moteur plafonné ; elle n'est pas vue comme « méthode en cours » (comme à l'ouverture).
+- Lignes `inconnu` / `doublon` : nombre de dossiers et chemin du journal dans le résumé (toast d'avertissement), sans bloquer les lancements.

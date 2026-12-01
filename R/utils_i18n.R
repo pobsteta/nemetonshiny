@@ -3703,29 +3703,21 @@ TRANSLATIONS <- list(
     fr = "%s %s %d \u00e0 %s, heure de Paris",
     en = "%s %s %d at %s, Paris time"
   ),
-  s2_nom_theia = list(
-    fr = "Theia",
-    en = "Theia"
-  ),
-  s2_nom_sen2cor = list(
-    fr = "Sen2Cor",
-    en = "Sen2Cor"
-  ),
   s2_lue_repli = list(
-    fr = "%s (repli : %s indisponible)",
-    en = "%s (fallback: %s unavailable)"
+    fr = "%s \u2014 repli : %s indisponible",
+    en = "%s \u2014 fallback: %s unavailable"
   ),
   s2_lue_declaree = list(
-    fr = "%s (source d\u00e9clar\u00e9e : %s)",
-    en = "%s (declared source: %s)"
+    fr = "%s \u2014 source d\u00e9clar\u00e9e : %s",
+    en = "%s \u2014 declared source: %s"
   ),
   s2_mig_resume = list(
     fr = "Dossiers du suivi sanitaire rang\u00e9s par source : %d renomm\u00e9(s), %d fusionn\u00e9(s).",
     en = "Health-monitoring folders arranged by source: %d renamed, %d merged."
   ),
   s2_mig_occupe = list(
-    fr = "Une m\u00e9thode du suivi sanitaire tourne encore sur ce projet : la migration des dossiers par source est report\u00e9e \u00e0 la prochaine ouverture. Les lancements sont d\u00e9sactiv\u00e9s.",
-    en = "A health-monitoring method is still running on this project: the per-source folder migration is postponed to the next opening. Launches are disabled."
+    fr = "Une m\u00e9thode du suivi sanitaire tourne encore sur ce projet : la migration des dossiers par source sera relanc\u00e9e d\u00e8s qu'elle se termine. Les lancements sont d\u00e9sactiv\u00e9s jusque-l\u00e0.",
+    en = "A health-monitoring method is still running on this project: the per-source folder migration will be retried as soon as it ends. Launches are disabled until then."
   ),
   s2_mig_erreur = list(
     fr = "La migration des dossiers par source n'a pas pu s'ex\u00e9cuter (%s). Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rouvrir le projet pour r\u00e9essayer.",
@@ -3738,6 +3730,10 @@ TRANSLATIONS <- list(
   s2_mig_incomplete = list(
     fr = "Migration des dossiers par source incompl\u00e8te : %d conflit(s), %d dossier(s) occup\u00e9(s), %d lien(s), %d \u00e9chec(s). Journal : %s. Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rien n'a \u00e9t\u00e9 supprim\u00e9, rouvrir le projet apr\u00e8s correction.",
     en = "Per-source folder migration incomplete: %d conflict(s), %d busy folder(s), %d link(s), %d failure(s). Journal: %s. Health-monitoring launches are disabled; nothing was deleted, reopen the project after fixing."
+  ),
+  s2_mig_restes = list(
+    fr = "%d dossier(s) laiss\u00e9(s) en place (source illisible ou copie identique d\u00e9j\u00e0 rang\u00e9e), rien n'a \u00e9t\u00e9 supprim\u00e9. Journal : %s.",
+    en = "%d folder(s) left in place (unreadable source or identical copy already arranged); nothing was deleted. Journal: %s."
   ),
   s2_mig_lancements_bloques = list(
     fr = "Lancement refus\u00e9 : la migration des dossiers par source n'a pas abouti (voir l'avertissement du suivi sanitaire).",

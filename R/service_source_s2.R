@@ -335,11 +335,10 @@ source_s2_info <- function(methode, meta = NULL) {
     badge, repli)
 }
 
-# Nom court d'une source ("Theia", "Sen2Cor") pour les libelles de lecture.
-.source_s2_nom <- function(source, i18n) {
-  switch(source, theia = i18n$t("s2_nom_theia"),
-         sen2cor = i18n$t("s2_nom_sen2cor"), source)
-}
+# Nom d'une source dans les libelles de la mission 109 : le nom deja affiche par
+# l'app (`s2_src_theia` = " THEIA (MAJA) ", `s2_src_sen2cor`), decision de Pascal
+# du 2026-12-01.
+.source_s2_nom <- function(source, i18n) .source_s2_etiquette(source, i18n)
 
 # Libelle de la source d'une ligne. Quand la source LUE n'est pas la source
 # declaree : FAST dit les deux (l'etiquette du fichier contredit son dossier,
@@ -532,6 +531,9 @@ S2_JOURNAL_MIGRATION <- "cache/layers/migration_source_s2_journal.json"
 # Actions du journal qui empechent le coeur d'ecrire son marqueur.
 S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
 
+# Actions laissees en place sans bloquer le marqueur : a dire, pas a bloquer.
+S2_ACTIONS_RESTES <- c("inconnu", "doublon")
+
 # Source du dernier ingest FAST, lue dans le temoin de l'app (ancien emplacement
 # `sentinel2`, ou `sentinel2_theia` d'avant la mission 108) : le coeur ne peut
 # pas la deviner pour les caches FAST dont les fichiers ne la portent pas.
@@ -548,7 +550,7 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
 # chemin_journal, erreur)` ; `etat` : "ok" (marqueur du coeur present),
 # "incomplet" (au moins une ligne conflit / occupe / lien / echec) ou "erreur".
 .source_s2_migrer_projet <- function(project_path) {
-  res <- list(etat = "erreur", n_renomme = 0L, n_fusionne = 0L,
+  res <- list(etat = "erreur", n_renomme = 0L, n_fusionne = 0L, n_restes = 0L,
               problemes = stats::setNames(integer(length(S2_ACTIONS_PROBLEME)),
                                           S2_ACTIONS_PROBLEME),
               chemin_journal = NA_character_, erreur = NA_character_)
@@ -566,6 +568,9 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
     res$n_renomme <- sum(act == "renomme")
     res$n_fusionne <- sum(act == "fusionne")
     for (a in S2_ACTIONS_PROBLEME) res$problemes[[a]] <- sum(act == a)
+    # Lignes `inconnu` / `doublon` : laissees en place par le coeur, elles ne
+    # bloquent rien mais sont dites (decision de Pascal du 2026-12-01).
+    res$n_restes <- length(unique(as.character(j$de)[act %in% S2_ACTIONS_RESTES]))
     if (nrow(j) > 0L && !isTRUE(attr(j, "deja_fait"))) {
       f <- file.path(project_path, S2_JOURNAL_MIGRATION)
       ok <- tryCatch({
@@ -588,11 +593,27 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
   !is.null(migration) && migration$etat %in% c("incomplet", "erreur", "occupe")
 }
 
-# Toast de resume : dossiers renommes ou fusionnes. NULL s'il n'y a rien a dire.
+# Toast de resume : dossiers renommes ou fusionnes, et dossiers laisses en place
+# (`inconnu` / `doublon`) avec le chemin du journal. NULL s'il n'y a rien a dire.
 .source_s2_migration_resume <- function(res, i18n) {
-  if (is.null(res) || !res$etat %in% c("ok", "incomplet") ||
-      (res$n_renomme + res$n_fusionne) == 0L) return(NULL)
-  sprintf(i18n$t("s2_mig_resume"), res$n_renomme, res$n_fusionne)
+  if (is.null(res) || !res$etat %in% c("ok", "incomplet")) return(NULL)
+  restes <- as.integer(res$n_restes %||% 0L)
+  out <- character(0)
+  if ((res$n_renomme + res$n_fusionne) > 0L) {
+    out <- sprintf(i18n$t("s2_mig_resume"), res$n_renomme, res$n_fusionne)
+  }
+  if (restes > 0L) {
+    chemin <- if (is.na(res$chemin_journal %||% NA_character_)) {
+      i18n$t("s2_mig_sans_journal")
+    } else res$chemin_journal
+    out <- c(out, sprintf(i18n$t("s2_mig_restes"), restes, chemin))
+  }
+  if (!length(out)) NULL else paste(out, collapse = " ")
+}
+
+# Le resume merite-t-il un avertissement (dossiers laisses en place) ?
+.source_s2_migration_resume_avertit <- function(res) {
+  as.integer(res$n_restes %||% 0L) > 0L
 }
 
 # Avertissement (persistant) quand la migration n'a pas abouti : un resume et le
@@ -616,24 +637,25 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
 # `current_project` (rechargement des UGF, des indicateurs...) ne relance rien ;
 # fermer le projet puis le rouvrir relance (c'est le moyen de retenter une
 # migration incomplete).
+# Migration remise a plus tard (etat `occupe`, une methode tourne) : l'app
+# surveille les moteurs toutes les `intervalle_ms` et retente d'elle-meme, UNE
+# fois, des qu'aucun ne vit plus (decision de Pascal du 2026-12-01). Jamais deux
+# tentatives a la fois, jamais pendant qu'une methode tourne.
 .source_s2_observer_ouverture <- function(app_state, migrer = .source_s2_migrer_projet,
-                                          vivants = .source_s2_moteurs_vivants) {
+                                          vivants = .source_s2_moteurs_vivants,
+                                          intervalle_ms = 5000) {
   derniere <- NULL
+  en_cours <- FALSE
   chemin_r <- shiny::reactive({
     proj <- app_state$current_project
     if (is.null(proj)) NULL else proj$path
   })
-  # Evenement : le CHEMIN du projet (pas tout `current_project`). Le memo `derniere`
-  # garde la regle " une fois par projet ouvert " meme si le chemin est relu.
-  shiny::observeEvent(chemin_r(), {
-    chemin <- chemin_r()
-    if (is.null(chemin) || length(chemin) != 1L || is.na(chemin) || !nzchar(chemin)) {
-      derniere <<- NULL
-      shiny::isolate(app_state$source_s2_migration <- NULL)
-      return()
-    }
-    if (identical(derniere, chemin)) return()
-    derniere <<- chemin
+
+  # Une tentative : lecture seule, methode vivante (-> occupe) ou migration.
+  tenter <- function(chemin) {
+    if (en_cours) return(invisible(NULL))
+    en_cours <<- TRUE
+    on.exit(en_cours <<- FALSE, add = TRUE)
     shiny::isolate({
       i18n <- get_i18n(app_state$language %||% "fr")
       res <- if (isTRUE(app_state$readonly)) {
@@ -646,14 +668,51 @@ S2_ACTIONS_PROBLEME <- c("conflit", "occupe", "lien", "echec")
       res$path <- chemin
       app_state$source_s2_migration <- res
       m <- .source_s2_migration_resume(res, i18n)
-      if (!is.null(m)) shiny::showNotification(m, type = "message", duration = 10)
+      if (!is.null(m)) {
+        shiny::showNotification(
+          m, duration = 10,
+          type = if (.source_s2_migration_resume_avertit(res)) "warning" else "message")
+      }
       w <- .source_s2_migration_avertissement(res, i18n)
       if (!is.null(w)) {
         shiny::showNotification(w, id = "s2_migration_avertissement",
                                 type = "warning", duration = NULL)
+      } else {
+        shiny::removeNotification("s2_migration_avertissement")
       }
     })
+    invisible(NULL)
+  }
+
+  # Evenement : le CHEMIN du projet (pas tout `current_project`). Le memo `derniere`
+  # garde la regle " une fois par projet ouvert " meme si le chemin est relu.
+  shiny::observeEvent(chemin_r(), {
+    chemin <- chemin_r()
+    if (is.null(chemin) || length(chemin) != 1L || is.na(chemin) || !nzchar(chemin)) {
+      derniere <<- NULL
+      shiny::isolate(app_state$source_s2_migration <- NULL)
+      return()
+    }
+    if (identical(derniere, chemin)) return()
+    derniere <<- chemin
+    tenter(chemin)
   }, ignoreNULL = FALSE)
+
+  # Attente de la fin de la methode : le minuteur ne bat que tant que l'etat du
+  # projet ouvert est `occupe`.
+  attente_r <- shiny::reactive({
+    m <- app_state$source_s2_migration
+    if (!identical(m$etat, "occupe")) return(NULL)
+    shiny::invalidateLater(intervalle_ms)
+    Sys.time()
+  })
+  shiny::observeEvent(attente_r(), {
+    m <- shiny::isolate(app_state$source_s2_migration)
+    chemin <- m$path
+    if (!identical(m$etat, "occupe") || !identical(chemin, derniere)) return()
+    if (length(vivants(chemin))) return()      # la methode tourne encore
+    tenter(chemin)
+  })
 }
 
 # --- RECONFORT : un resultat existe-t-il deja ? ----------------------------------

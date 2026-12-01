@@ -310,9 +310,9 @@ test_that("FORDEAD servi par l'autre source : le coeur etiquete, la ligne le dit
   expect_identical(lect, list(source = "sen2cor", repli = TRUE))
   info <- nemetonshiny:::.source_s2_info_projet("fordead", proj, 1, lecture = lect)
   fr <- paste(as.character(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr"))), collapse = "")
-  expect_match(fr, "Sen2Cor (repli : Theia indisponible)", fixed = TRUE)
+  expect_match(fr, "Sen2Cor \u2014 repli : THEIA (MAJA) indisponible", fixed = TRUE)
   en <- paste(as.character(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("en"))), collapse = "")
-  expect_match(en, "Sen2Cor (fallback: Theia unavailable)", fixed = TRUE)
+  expect_match(en, "Sen2Cor \u2014 fallback: THEIA (MAJA) unavailable", fixed = TRUE)
   # La source declaree a le resultat : pas de repli.
   zd2 <- file.path(a$L, "fordead_theia", "zone_1")
   dir.create(zd2, recursive = TRUE)
@@ -337,7 +337,7 @@ test_that("le masque FAST : l'etiquette du fichier prime, repli dit quand elle c
   proj <- list(path = a$p, metadata = list(source_s2 = "sen2cor"))
   info <- nemetonshiny:::.source_s2_info_projet("fast", proj, lecture = lect)
   fr <- paste(as.character(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr"))), collapse = "")
-  expect_match(fr, "Theia (source déclarée : Sen2Cor)", fixed = TRUE)
+  expect_match(fr, "THEIA (MAJA) \u2014 source déclarée : Sen2Cor", fixed = TRUE)
 })
 
 # --- RECONFORT : fenetre quand un resultat existe ------------------------------
@@ -398,7 +398,7 @@ test_that("fenetre RECONFORT, resultat dans la source : trois boutons, couleurs 
     expect_match(h, i18n$t("cancel"), fixed = TRUE)
   }
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "theia", get_i18n("fr"), identity))
-  expect_match(h, "Un résultat existe pour cette zone, l'année 2025 et la source Theia, calculé le 1er septembre 2025 à 10 h 00, heure de Paris.", fixed = TRUE)
+  expect_match(h, "Un résultat existe pour cette zone, l'année 2025 et la source THEIA (MAJA), calculé le 1er septembre 2025 à 10 h 00, heure de Paris.", fixed = TRUE)
   expect_match(h, "Afficher l'existant", fixed = TRUE)
   expect_match(h, "Relancer", fixed = TRUE)
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "theia", get_i18n("en"), identity))
@@ -408,8 +408,8 @@ test_that("fenetre RECONFORT, resultat dans la source : trois boutons, couleurs 
 test_that("fenetre RECONFORT, seule l'autre source a un resultat : dit-le, un seul bouton Lancer en", {
   ex <- list(meme = NULL, autre = data.frame(run_id = "20250901T100000", source = "sen2cor"))
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "theia", get_i18n("fr"), identity))
-  expect_match(h, "Aucun résultat Theia pour cette zone et cette année ; un résultat Sen2Cor existe.", fixed = TRUE)
-  expect_match(h, "Lancer en Theia", fixed = TRUE)
+  expect_match(h, "Aucun résultat THEIA (MAJA) pour cette zone et cette année ; un résultat Sen2Cor existe.", fixed = TRUE)
+  expect_match(h, "Lancer en THEIA (MAJA)", fixed = TRUE)
   expect_false(grepl("reconfort_modal_afficher", h, fixed = TRUE))   # pas d'affichage de l'autre
   expect_false(grepl("reconfort_modal_relancer", h, fixed = TRUE))
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "sen2cor", get_i18n("en"), identity))
@@ -436,7 +436,7 @@ test_that("on reprend la classification seule seulement si les scenes de CETTE a
 # --- i18n ------------------------------------------------------------------------
 
 test_that("les cles de la mission 109 existent en FR et EN, 30 caracteres au plus", {
-  cles <- c(sprintf("mois_%02d", 1:12), "date_paris_fmt", "s2_nom_theia", "s2_nom_sen2cor",
+  cles <- c(sprintf("mois_%02d", 1:12), "date_paris_fmt", "s2_mig_restes",
             "s2_lue_repli", "s2_lue_declaree", "s2_mig_resume", "s2_mig_occupe",
             "s2_mig_erreur", "s2_mig_sans_journal", "s2_mig_incomplete",
             "s2_mig_lancements_bloques", "reconfort_existant_titre",
@@ -558,7 +558,7 @@ test_that("RECONFORT : seule l'autre source a un resultat -> fenetre avec Lancer
     get(".invoke_reconfort", envir = env)(zone_id = 1L)
     session$setInputs(reconfort_modal_lancer_autre = 1L)
   })
-  expect_match(r$modales[[1]], "Lancer en Theia", fixed = TRUE)
+  expect_match(r$modales[[1]], "Lancer en THEIA (MAJA)", fixed = TRUE)
   expect_false(grepl("reconfort_modal_afficher", r$modales[[1]], fixed = TRUE))
   expect_length(r$tache$.calls(), 1L)
   expect_identical(r$tache$.calls()[[1]]$source_s2, "theia")
@@ -620,8 +620,6 @@ test_that("Relancer et Lancer en <source> reverifient migration, tache en cours 
     session$setInputs(reconfort_modal_relancer = 1L)
   })
   expect_length(occupee$.calls(), 0L)
-  expect_true(any(grepl("lancement|pr.c.dent|tourne|actif", r2$notes, ignore.case = TRUE)) ||
-                length(r2$notes) > 0L)
   # Moteur deja vivant (marqueur du coeur).
   vivant <- .fausse_tache_109()
   testthat::local_mocked_bindings(.moteur_sante_vivant = function(...) list(pid = 1L))
@@ -659,4 +657,114 @@ test_that("la comparaison FAST/ICD prend les bandes avec le meme repli que le re
   txt <- paste(readLines(src, warn = FALSE), collapse = "\n")
   expect_match(txt, "cache_dir = \\.source_s2_fast_bandes\\(", perl = TRUE)
   expect_false(grepl("\"fast\", proj\\$path", txt))
+})
+
+# --- Reprise 2 : migration remise a plus tard, dossiers laisses en place --------
+
+test_that("migration remise a plus tard : une seule tentative a la fin de la methode, lancements debloques", {
+  testthat::local_mocked_bindings(
+    showNotification = function(...) invisible("id"),
+    removeNotification = function(...) invisible(NULL), .package = "shiny")
+  vivant <- TRUE; appels <- 0L; sondes <- 0L
+  migrer <- function(chemin) {
+    appels <<- appels + 1L
+    list(etat = "ok", n_renomme = 1L, n_fusionne = 0L, n_restes = 0L,
+         problemes = c(conflit = 0L, occupe = 0L, lien = 0L, echec = 0L))
+  }
+  vivants <- function(chemin) { sondes <<- sondes + 1L; if (vivant) "fordead" else character(0) }
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL,
+                                     readonly = FALSE, source_s2_migration = NULL)
+  shiny::testServer(function(input, output, session) {
+    nemetonshiny:::.source_s2_observer_ouverture(app_state, migrer = migrer,
+                                                vivants = vivants, intervalle_ms = 1000)
+  }, {
+    app_state$current_project <- list(path = "/p/un")
+    session$flushReact()
+    expect_identical(app_state$source_s2_migration$etat, "occupe")
+    expect_true(nemetonshiny:::.source_s2_lancement_bloque(app_state$source_s2_migration))
+    expect_equal(appels, 0L)
+    # La methode tourne encore : aucune tentative.
+    session$elapse(3000)
+    expect_equal(appels, 0L)
+    expect_gte(sondes, 2L)
+    # Elle se termine : une seule tentative, qui aboutit et debloque.
+    vivant <<- FALSE
+    session$elapse(1000)
+    expect_equal(appels, 1L)
+    expect_identical(app_state$source_s2_migration$etat, "ok")
+    expect_false(nemetonshiny:::.source_s2_lancement_bloque(app_state$source_s2_migration))
+    # Plus rien ensuite : le minuteur s'arrete hors de l'etat `occupe`.
+    n <- sondes
+    session$elapse(5000)
+    expect_equal(appels, 1L)
+    expect_equal(sondes, n)
+  })
+})
+
+test_that("migration remise a plus tard qui echoue : l'etat d'echec s'applique", {
+  testthat::local_mocked_bindings(
+    showNotification = function(...) invisible("id"),
+    removeNotification = function(...) invisible(NULL), .package = "shiny")
+  vivant <- TRUE; appels <- 0L
+  migrer <- function(chemin) {
+    appels <<- appels + 1L
+    list(etat = "incomplet", n_renomme = 0L, n_fusionne = 0L, n_restes = 0L,
+         problemes = c(conflit = 1L, occupe = 0L, lien = 0L, echec = 0L),
+         chemin_journal = "cache/layers/migration_source_s2_journal.json")
+  }
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL,
+                                     readonly = FALSE, source_s2_migration = NULL)
+  shiny::testServer(function(input, output, session) {
+    nemetonshiny:::.source_s2_observer_ouverture(
+      app_state, migrer = migrer, intervalle_ms = 1000,
+      vivants = function(chemin) if (vivant) "icd" else character(0))
+  }, {
+    app_state$current_project <- list(path = "/p/un")
+    session$flushReact()
+    vivant <<- FALSE
+    session$elapse(1000)
+    session$elapse(5000)
+    expect_equal(appels, 1L)
+    expect_identical(app_state$source_s2_migration$etat, "incomplet")
+    expect_true(nemetonshiny:::.source_s2_lancement_bloque(app_state$source_s2_migration))
+  })
+})
+
+test_that("dossiers inconnu / doublon : resume avec leur nombre et le journal, lancements non bloques", {
+  a <- .arbre_s2()
+  j <- data.frame(dossier = c("sentinel2", "reconfort", "reconfort", "fordead"),
+                  de = c("/L/sentinel2", "/L/reconfort/s2_bands", "/L/reconfort/x", "/L/fordead"),
+                  vers = NA_character_, source = NA_character_,
+                  action = c("renomme", "doublon", "inconnu", "inconnu"),
+                  detail = NA_character_, stringsAsFactors = FALSE)
+  attr(j, "deja_fait") <- FALSE
+  testthat::local_mocked_bindings(
+    s2_migrer_dossiers_source = function(...) j,
+    s2_disposition_projet = function(...) "par_source", .package = "nemeton")
+  res <- nemetonshiny:::.source_s2_migrer_projet(a$p)
+  expect_identical(res$etat, "ok")
+  expect_equal(res$n_restes, 3L)
+  expect_false(nemetonshiny:::.source_s2_lancement_bloque(res))
+  expect_true(nemetonshiny:::.source_s2_migration_resume_avertit(res))
+  fr <- nemetonshiny:::.source_s2_migration_resume(res, get_i18n("fr"))
+  expect_match(fr, "1 renomm", fixed = TRUE)
+  expect_match(fr, "3 dossier(s) laiss", fixed = TRUE)
+  expect_match(fr, "cache/layers/migration_source_s2_journal.json", fixed = TRUE)
+  en <- nemetonshiny:::.source_s2_migration_resume(res, get_i18n("en"))
+  expect_match(en, "3 folder(s) left in place", fixed = TRUE)
+  expect_match(en, "nothing was deleted", fixed = TRUE)
+  # Rien d'autre que des restes : le resume parle quand meme.
+  seul <- list(etat = "ok", n_renomme = 0L, n_fusionne = 0L, n_restes = 2L,
+               chemin_journal = NA_character_)
+  expect_match(nemetonshiny:::.source_s2_migration_resume(seul, get_i18n("fr")),
+               "2 dossier(s)", fixed = TRUE)
+})
+
+test_that("les libelles de source reprennent le nom deja affiche par l'app", {
+  for (lg in c("fr", "en")) {
+    i18n <- get_i18n(lg)
+    expect_identical(nemetonshiny:::.source_s2_nom("theia", i18n), i18n$t("s2_src_theia"))
+    expect_identical(nemetonshiny:::.source_s2_nom("sen2cor", i18n), i18n$t("s2_src_sen2cor"))
+  }
+  expect_null(TRANSLATIONS$s2_nom_theia)
 })

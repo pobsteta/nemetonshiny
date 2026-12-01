@@ -581,6 +581,10 @@ test_that("la serie au pixel lit le run affiche, pas le dernier ; la ligne Sourc
     },
     prepare_pixel_dieback_series = function(df, ...) .reconfort_fake_prepared(),
     .package = "nemeton")
+  modale <- NULL
+  testthat::local_mocked_bindings(
+    showModal = function(ui, ...) { modale <<- paste(as.character(ui), collapse = " ") },
+    .package = "shiny")
   app_state <- shiny::reactiveValues(language = "fr", current_project = proj)
   shiny::testServer(
     nemetonshiny:::mod_monitoring_reconfort_map_server,
@@ -595,4 +599,9 @@ test_that("la serie au pixel lit le run affiche, pas le dernier ; la ligne Sourc
       expect_false(grepl("repli", html, fixed = TRUE))
     })
   expect_identical(vu$run, "20240901T100000")
+  # Ligne Source sous la serie, rendue par le module : celle du run 2024.
+  expect_false(is.null(modale))
+  ligne <- regmatches(modale, regexpr("Source : [^<]*", modale))
+  expect_identical(ligne, "Source : THEIA (MAJA)")   # ni repli ni Sen2Cor (run 2025)
+  expect_false(grepl("repli : ", modale, fixed = TRUE))
 })
