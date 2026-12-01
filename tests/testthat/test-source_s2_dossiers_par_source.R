@@ -337,7 +337,7 @@ test_that("le masque FAST : l'etiquette du fichier prime, repli dit quand elle c
   proj <- list(path = a$p, metadata = list(source_s2 = "sen2cor"))
   info <- nemetonshiny:::.source_s2_info_projet("fast", proj, lecture = lect)
   fr <- paste(as.character(nemetonshiny:::.source_s2_ligne_ui(info, get_i18n("fr"))), collapse = "")
-  expect_match(fr, "THEIA (MAJA) \u2014 source déclarée : Sen2Cor", fixed = TRUE)
+  expect_match(fr, "THEIA (MAJA) \u2014 source d\u00e9clar\u00e9e : Sen2Cor", fixed = TRUE)
 })
 
 # --- RECONFORT : fenetre quand un resultat existe ------------------------------
@@ -370,16 +370,16 @@ test_that("reconfort_resultat_existant : la source demandee, puis seulement l'au
 test_that("la date de la fenetre : heure de Paris, 1er du mois, FR et EN", {
   t <- as.POSIXct("2025-09-01 10:00:00", tz = "Europe/Paris")
   expect_identical(nemetonshiny:::.date_paris_lisible(t, get_i18n("fr")),
-                   "1er septembre 2025 à 10 h 00, heure de Paris")
+                   "1er septembre 2025 \u00e0 10 h 00, heure de Paris")
   expect_identical(nemetonshiny:::.date_paris_lisible(t, get_i18n("en")),
                    "1 September 2025 at 10:00, Paris time")
   t2 <- as.POSIXct("2025-12-03 09:05:00", tz = "Europe/Paris")
   expect_identical(nemetonshiny:::.date_paris_lisible(t2, get_i18n("fr")),
-                   "3 décembre 2025 à 9 h 05, heure de Paris")
+                   "3 d\u00e9cembre 2025 \u00e0 9 h 05, heure de Paris")
   # Un instant UTC est converti a Paris (ete : +2 h).
   u <- as.POSIXct("2025-09-01 08:00:00", tz = "UTC")
   expect_identical(nemetonshiny:::.date_paris_lisible(u, get_i18n("fr")),
-                   "1er septembre 2025 à 10 h 00, heure de Paris")
+                   "1er septembre 2025 \u00e0 10 h 00, heure de Paris")
 })
 
 .html_modale <- function(m) paste(as.character(m), collapse = " ")
@@ -398,7 +398,7 @@ test_that("fenetre RECONFORT, resultat dans la source : trois boutons, couleurs 
     expect_match(h, i18n$t("cancel"), fixed = TRUE)
   }
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "theia", get_i18n("fr"), identity))
-  expect_match(h, "Un résultat existe pour cette zone, l'année 2025 et la source THEIA (MAJA), calculé le 1er septembre 2025 à 10 h 00, heure de Paris.", fixed = TRUE)
+  expect_match(h, "Un r\u00e9sultat existe pour cette zone, l'ann\u00e9e 2025 et la source THEIA (MAJA), calcul\u00e9 le 1er septembre 2025 \u00e0 10 h 00, heure de Paris.", fixed = TRUE)
   expect_match(h, "Afficher l'existant", fixed = TRUE)
   expect_match(h, "Relancer", fixed = TRUE)
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "theia", get_i18n("en"), identity))
@@ -408,7 +408,7 @@ test_that("fenetre RECONFORT, resultat dans la source : trois boutons, couleurs 
 test_that("fenetre RECONFORT, seule l'autre source a un resultat : dit-le, un seul bouton Lancer en", {
   ex <- list(meme = NULL, autre = data.frame(run_id = "20250901T100000", source = "sen2cor"))
   h <- .html_modale(nemetonshiny:::.reconfort_modale_existant(ex, 2025L, "theia", get_i18n("fr"), identity))
-  expect_match(h, "Aucun résultat THEIA (MAJA) pour cette zone et cette année ; un résultat Sen2Cor existe.", fixed = TRUE)
+  expect_match(h, "Aucun r\u00e9sultat THEIA (MAJA) pour cette zone et cette ann\u00e9e ; un r\u00e9sultat Sen2Cor existe.", fixed = TRUE)
   expect_match(h, "Lancer en THEIA (MAJA)", fixed = TRUE)
   expect_false(grepl("reconfort_modal_afficher", h, fixed = TRUE))   # pas d'affichage de l'autre
   expect_false(grepl("reconfort_modal_relancer", h, fixed = TRUE))
@@ -767,4 +767,54 @@ test_that("les libelles de source reprennent le nom deja affiche par l'app", {
     expect_identical(nemetonshiny:::.source_s2_nom("sen2cor", i18n), i18n$t("s2_src_sen2cor"))
   }
   expect_null(TRANSLATIONS$s2_nom_theia)
+})
+
+# --- Reprise 3 : surveillance de l'attente, fermeture et bascule de projet -------
+
+test_that("fermer le projet pendant l'attente arrete la surveillance ; basculer ne retente pas l'ancien projet", {
+  testthat::local_mocked_bindings(
+    showNotification = function(...) invisible("id"),
+    removeNotification = function(...) invisible(NULL), .package = "shiny")
+  vivant <- TRUE; appels <- 0L; sondes <- 0L
+  migres <- character(0)
+  migrer <- function(chemin) { appels <<- appels + 1L; migres <<- c(migres, chemin)
+    list(etat = "ok", n_renomme = 0L, n_fusionne = 0L, n_restes = 0L) }
+  vivants <- function(chemin) { sondes <<- sondes + 1L; if (vivant) "fordead" else character(0) }
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL,
+                                     readonly = FALSE, source_s2_migration = NULL)
+  shiny::testServer(function(input, output, session) {
+    nemetonshiny:::.source_s2_observer_ouverture(app_state, migrer = migrer,
+                                                vivants = vivants, intervalle_ms = 1000)
+  }, {
+    app_state$current_project <- list(path = "/p/un"); session$flushReact()
+    expect_identical(app_state$source_s2_migration$etat, "occupe")
+    # reaffectation du meme projet pendant l'attente : rien
+    app_state$current_project <- list(path = "/p/un", x = 1); session$flushReact()
+    app_state$current_project <- list(path = "/p/un", x = 2); session$flushReact()
+    expect_equal(appels, 0L)
+    n0 <- sondes
+    # fermeture : minuteur arrete
+    app_state$current_project <- NULL; session$flushReact()
+    expect_null(app_state$source_s2_migration)
+    n1 <- sondes
+    session$elapse(5000)
+    expect_equal(sondes, n1)
+    expect_equal(appels, 0L)
+    # reouverture, methode finie : une migration ; puis reaffectations : rien
+    vivant <<- FALSE
+    app_state$current_project <- list(path = "/p/un"); session$flushReact()
+    expect_equal(appels, 1L)
+    app_state$current_project <- list(path = "/p/un", y = 1); session$flushReact()
+    session$elapse(5000)
+    expect_equal(appels, 1L)
+    # autre projet occupe puis bascule vers un troisieme : le minuteur de l'ancien ne migre pas le nouveau
+    vivant <<- TRUE
+    app_state$current_project <- list(path = "/p/deux"); session$flushReact()
+    expect_identical(app_state$source_s2_migration$etat, "occupe")
+    vivant <<- FALSE
+    app_state$current_project <- list(path = "/p/trois"); session$flushReact()
+    session$elapse(5000)
+    expect_equal(appels, 2L)   # seulement /p/trois
+    expect_identical(migres, c("/p/un", "/p/trois"))
+  })
 })
