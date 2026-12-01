@@ -562,6 +562,10 @@ test_that("Relancer sans source choisie transmet la source par defaut resolue, j
 })
 
 test_that("l'app ne lit plus extracted/ ni run_meta.json pour decider de la reprise", {
+  # Sources absentes sous R CMD check (paquet installe) : meme garde que
+  # test-arret_moteurs_plafonnes.R.
+  skip_if_not(file.exists(testthat::test_path("..", "..", "R", "mod_monitoring.R")),
+              "sources R absentes (R CMD check)")
   lire <- function(f) paste(readLines(testthat::test_path("..", "..", "R", f), warn = FALSE),
                             collapse = "\n")
   src <- lire("mod_monitoring.R")
@@ -572,6 +576,9 @@ test_that("l'app ne lit plus extracted/ ni run_meta.json pour decider de la repr
                                               pattern = "^service_.*[.]R$"))) {
     expect_false(grepl("s2_download", lire(f), fixed = TRUE), info = f)
   }
+})
+
+test_that("le helper .reconfort_peut_reprendre n'existe plus", {
   expect_false(exists(".reconfort_peut_reprendre", envir = asNamespace("nemetonshiny")))
 })
 
