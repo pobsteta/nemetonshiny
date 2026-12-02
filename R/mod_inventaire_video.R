@@ -34,9 +34,36 @@ mod_inventaire_video_ui <- function(id) {
           shiny::checkboxInput(ns("lidar"), i18n$t("video_avec_lidar"), value = TRUE),
           shiny::uiOutput(ns("lidar_info")),
           shiny::uiOutput(ns("cvat_info")),
-          shiny::actionButton(ns("generer"), i18n$t("video_generer"),
-                              icon = bsicons::bs_icon("phone"),
-                              class = "btn-primary w-100 mb-2"),
+          shiny::checkboxInput(ns("calibration"), i18n$t("video_cal_case"),
+                               value = FALSE),
+          # Campagne de calibration du LiDAR : le plan est tire par le coeur
+          # (mission 141). Cochee, elle porte l'action principale de la vue.
+          shiny::conditionalPanel(
+            condition = "input.calibration", ns = ns,
+            shiny::fileInput(ns("cal_type"), i18n$t("video_cal_type"),
+                             accept = c(".tif", ".tiff", "image/tiff"),
+                             buttonLabel = i18n$t("field_ingest_browse"),
+                             placeholder = i18n$t("field_ingest_placeholder")),
+            shiny::fileInput(ns("cal_hauteur"), i18n$t("video_cal_hauteur"),
+                             accept = c(".tif", ".tiff", "image/tiff"),
+                             buttonLabel = i18n$t("field_ingest_browse"),
+                             placeholder = i18n$t("field_ingest_placeholder")),
+            shiny::uiOutput(ns("cal_hauteur_info")),
+            shiny::fileInput(ns("cal_h_pot"), i18n$t("video_cal_h_pot"),
+                             accept = c(".tif", ".tiff", "image/tiff"),
+                             buttonLabel = i18n$t("field_ingest_browse"),
+                             placeholder = i18n$t("field_ingest_placeholder")),
+            shiny::uiOutput(ns("calibration_champs")),
+            shiny::actionButton(ns("calibration_generer"), i18n$t("video_cal_generer"),
+                                icon = bsicons::bs_icon("phone"),
+                                class = "btn-primary w-100 mb-2")
+          ),
+          shiny::conditionalPanel(
+            condition = "!input.calibration", ns = ns,
+            shiny::actionButton(ns("generer"), i18n$t("video_generer"),
+                                icon = bsicons::bs_icon("phone"),
+                                class = "btn-primary w-100 mb-2")
+          ),
           shiny::uiOutput(ns("progression_info")),
           shiny::uiOutput(ns("telechargement")),
           # Liste des placettes sous le bouton (Pascal, 2026-11-25) : la
@@ -433,24 +460,32 @@ mod_inventaire_video_server <- function(id, app_state) {
       htmltools::p(class = paste("small", classe), texte)
     })
 
-    tache <- shiny::ExtendedTask$new(function(args, dev, app_opts) {
-      if (requireNamespace("future", quietly = TRUE)) {
-        plan_classes <- class(future::plan())
-        if (!any(c("multisession", "multicore", "cluster") %in% plan_classes)) {
-          .ensure_async_plan()
+    # Tache de fond : le worker execute `video_creer_projet` (generation
+    # ordinaire) ou, si `calibration`, `video_calibration_creer`.
+    nouvelle_tache <- function(calibration = FALSE) {
+      shiny::ExtendedTask$new(function(args, dev, app_opts) {
+        if (requireNamespace("future", quietly = TRUE)) {
+          plan_classes <- class(future::plan())
+          if (!any(c("multisession", "multicore", "cluster") %in% plan_classes)) {
+            .ensure_async_plan()
+          }
         }
-      }
-      promises::future_promise({
-        on.exit(utils::getFromNamespace(".release_worker_memory", "nemetonshiny")(), add = TRUE)
-        if (!is.null(dev) && requireNamespace("pkgload", quietly = TRUE)) {
-          pkgload::load_all(dev, quiet = TRUE)
-        } else {
-          loadNamespace("nemetonshiny")
-        }
-        options(nemeton.app_options = app_opts)
-        do.call(asNamespace("nemetonshiny")$video_creer_projet, args)
-      }, seed = TRUE)
-    })
+        promises::future_promise({
+          on.exit(utils::getFromNamespace(".release_worker_memory", "nemetonshiny")(), add = TRUE)
+          if (!is.null(dev) && requireNamespace("pkgload", quietly = TRUE)) {
+            pkgload::load_all(dev, quiet = TRUE)
+          } else {
+            loadNamespace("nemetonshiny")
+          }
+          options(nemeton.app_options = app_opts)
+          ns_app <- asNamespace("nemetonshiny")
+          f <- if (calibration) ns_app$video_calibration_creer else ns_app$video_creer_projet
+          do.call(f, args)
+        }, seed = TRUE)
+      })
+    }
+    tache <- nouvelle_tache()
+    tache_cal <- nouvelle_tache(calibration = TRUE)
 
     # Arguments of `creer_projet_inventaire_video()` from the inputs
     # (NULL with a notification when something is missing).
@@ -529,6 +564,97 @@ mod_inventaire_video_server <- function(id, app_state) {
       rv$qgz <- qgz[1]
       shiny::showNotification(tr$t("qfield_ready"), type = "message", duration = 6)
       .noter_cvat_refuse(qgz)
+    })
+
+    # --- Campagne de calibration du LiDAR (mission 141) -----------------
+    # Champs pre-remplis avec les defauts du coeur (lus dans `formals()`),
+    # marques provisoires : l'utilisateur les regle.
+    output$calibration_champs <- shiny::renderUI({
+      tr <- i18n()
+      d <- video_calibration_defauts()
+      htmltools::tagList(
+        shiny::numericInput(session$ns("cal_n"), tr$t("video_cal_n_strate"),
+                            value = d$n_par_strate %||% NA, min = 1, step = 1),
+        shiny::textInput(session$ns("cal_bornes"), tr$t("video_cal_bornes"),
+                         value = if (is.null(d)) "" else
+                           video_calibration_bornes_texte(d$bornes_hauteur_m)),
+        htmltools::p(class = "small text-warning",
+                     bsicons::bs_icon("exclamation-triangle"), " ",
+                     tr$t("video_cal_provisoire")))
+    })
+
+    output$cal_hauteur_info <- shiny::renderUI({
+      if (is.null(chm())) return(NULL)
+      htmltools::p(class = "small text-muted", i18n()$t("video_cal_hauteur_projet"))
+    })
+
+    shiny::observeEvent(input$calibration_generer, {
+      if (identical(tache_cal$status(), "running")) return()
+      tr <- i18n()
+      avertir <- function(cle) {
+        shiny::showNotification(tr$t(cle), type = "warning")
+        NULL
+      }
+      if (!video_calibration_disponible()) {
+        shiny::showNotification(tr$t("video_cal_coeur_absent"), type = "error")
+        return()
+      }
+      pp <- project_path()
+      if (is.null(pp)) return(avertir("field_ingest_no_project"))
+      zone <- video_calibration_zone(app_state$current_project$id)
+      if (is.null(zone)) return(avertir("video_cal_sans_zone"))
+      chemin_type <- input$cal_type$datapath
+      chemin_hauteur <- video_calibration_chemin_hauteur(input$cal_hauteur$datapath, chm())
+      if (is.null(chemin_type) || is.null(chemin_hauteur)) {
+        return(avertir("video_cal_sans_raster"))
+      }
+      bornes <- video_calibration_bornes(input$cal_bornes)
+      if (is.null(bornes)) return(avertir("video_cal_bornes_inv"))
+      n <- suppressWarnings(as.integer(input$cal_n))
+      if (length(n) != 1L || is.na(n) || n < 1L) return(avertir("video_cal_n_inv"))
+      rv$qgz <- NULL
+      shiny::showNotification(
+        htmltools::tagList(shiny::icon("spinner", class = "fa-spin me-2"),
+                           tr$t("video_cal_en_cours")),
+        type = "message", duration = NULL, closeButton = FALSE,
+        id = "video_cal_en_cours", session = session)
+      session$sendCustomMessage("nemetonSetDisabled",
+                                list(id = ns("calibration_generer"), disabled = TRUE))
+      video_lancer_calibration(tache_cal, list(
+        zone = zone, chemin_type = chemin_type, chemin_hauteur = chemin_hauteur,
+        chemin_h_pot = input$cal_h_pot$datapath,
+        bornes_hauteur_m = bornes, n_par_strate = n,
+        project_path = pp, lang = app_state$language %||% "fr",
+        metadata = app_state$current_project$metadata), dev_path)
+    })
+
+    shiny::observeEvent(tache_cal$status(), {
+      st <- tache_cal$status()
+      if (!st %in% c("success", "error")) return()
+      tr <- i18n()
+      shiny::removeNotification("video_cal_en_cours", session = session)
+      session$sendCustomMessage("nemetonSetDisabled",
+                                list(id = ns("calibration_generer"), disabled = FALSE))
+      res <- tryCatch(tache_cal$result(), error = function(e) e)
+      if (inherits(res, "error") || !is.list(res) || is.null(res$qgz) ||
+          !file.exists(res$qgz)) {
+        msg <- if (inherits(res, "error")) conditionMessage(res) else ""
+        shiny::showNotification(paste(tr$t("error"), msg), type = "error",
+                                duration = 15)
+        return()
+      }
+      rv$qgz <- res$qgz
+      # Les avertissements du coeur (strate trop petite...) sont montres tels quels.
+      for (a in res$avertissements) {
+        shiny::showNotification(a, type = "warning", duration = NULL)
+      }
+      if (length(res$defauts_provisoires)) {
+        shiny::showNotification(
+          sprintf(tr$t("video_cal_defauts_rappel"),
+                  paste(res$defauts_provisoires, collapse = ", ")),
+          type = "warning", duration = 15)
+      }
+      shiny::showNotification(tr$t("qfield_ready"), type = "message", duration = 6)
     })
 
     # Le coeur a refuse le CVAT et le projet est reparti sans relief : la ligne

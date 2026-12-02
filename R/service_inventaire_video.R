@@ -884,7 +884,9 @@ video_plots_a_recuperer <- function(etats) {
 VIDEO_MOTIFS_ALERTE <- c(
   terrain_serveur_prefere = "video_motif_serveur_pref",
   saisie_qfield_ignoree = "video_motif_saisie_ignoree",
-  centre_telephone = "video_motif_centre_tel"
+  centre_telephone = "video_motif_centre_tel",
+  calibration_non_close = "video_motif_cal_non_close",
+  calibration_coupe_recente = "video_motif_cal_coupe_rec"
 )
 
 #' Import alerts, with translated reasons
@@ -916,4 +918,147 @@ video_alertes_traduites <- function(alertes, i18n) {
   detail[is.na(detail)] <- ""
   data.frame(plot_id = col("plot_id"), motif = lib, detail = detail,
              stringsAsFactors = FALSE)
+}
+
+# --- Campagne de calibration du LiDAR (mission 141) ---------------------
+# Le plan (strates "type de peuplement x classe de hauteur", tirage) est le
+# metier du coeur : `nemeton::plan_calibration_lidar()` (nemeton >= 2026.12.3).
+# L'app televerse les rasters, passe les reglages et montre ce que le coeur dit.
+
+#' Does the installed core draw a LiDAR calibration plan?
+#'
+#' True when `plan_calibration_lidar()` is exported and
+#' `creer_projet_inventaire_video()` accepts `objet` and `h_pot_m`.
+#' @noRd
+video_calibration_disponible <- function() {
+  f <- .video_coeur("creer_projet_inventaire_video")
+  video_coeur_disponible() &&
+    !is.null(.video_coeur("plan_calibration_lidar")) &&
+    !is.null(f) && all(c("objet", "h_pot_m") %in% names(formals(f)))
+}
+
+#' Defaults of the core for the calibration plan (never copied here)
+#'
+#' Read from `formals(nemeton::plan_calibration_lidar)`.
+#' @return `list(n_par_strate, bornes_hauteur_m)`, or `NULL` when the core
+#'   does not provide the function.
+#' @noRd
+video_calibration_defauts <- function() {
+  f <- .video_coeur("plan_calibration_lidar")
+  if (is.null(f)) return(NULL)
+  fm <- formals(f)
+  list(n_par_strate = eval(fm$n_par_strate),
+       bornes_hauteur_m = eval(fm$bornes_hauteur_m))
+}
+
+#' Parse the class bounds typed as "a;b;c"
+#' @param txt Character, numbers separated by `;` (decimal comma accepted).
+#' @return Increasing numeric vector, or `NULL` when the text is not usable.
+#' @noRd
+video_calibration_bornes <- function(txt) {
+  if (is.null(txt) || length(txt) != 1L || is.na(txt) || !nzchar(trimws(txt))) {
+    return(NULL)
+  }
+  parts <- trimws(strsplit(txt, ";", fixed = TRUE)[[1]])
+  if (!length(parts) || any(!nzchar(parts))) return(NULL)
+  v <- suppressWarnings(as.numeric(sub(",", ".", parts, fixed = TRUE)))
+  if (anyNA(v) || any(!is.finite(v)) || any(v <= 0) || is.unsorted(v, strictly = TRUE)) {
+    return(NULL)
+  }
+  v
+}
+
+#' Class bounds as the text of the field ("a;b;c")
+#' @noRd
+video_calibration_bornes_texte <- function(x) paste(x, collapse = ";")
+
+#' Height raster of the calibration: the upload, else the project's one
+#' @param televerse Path of the uploaded file, or `NULL`.
+#' @param chm Project height model (`SpatRaster` or path), or `NULL`.
+#' @return A path, or `NULL`.
+#' @noRd
+video_calibration_chemin_hauteur <- function(televerse, chm = NULL) {
+  if (!is.null(televerse) && length(televerse) && !is.na(televerse[1]) &&
+      nzchar(televerse[1])) return(televerse[1])
+  if (is.null(chm)) return(NULL)
+  if (is.character(chm)) return(chm[1])
+  s <- tryCatch(terra::sources(chm), error = function(e) "")
+  if (length(s) && nzchar(s[1])) s[1] else NULL
+}
+
+#' Study area of the project for the calibration plan
+#'
+#' Union of the project parcels (`load_parcels()`), as an sf polygon.
+#' @param project_id Character.
+#' @return sf with one feature, or `NULL` when the project has no parcels.
+#' @noRd
+video_calibration_zone <- function(project_id) {
+  parcelles <- tryCatch(load_parcels(project_id), error = function(e) NULL)
+  if (is.null(parcelles) || !inherits(parcelles, "sf") || !nrow(parcelles)) {
+    return(NULL)
+  }
+  sf::st_sf(geometry = sf::st_union(sf::st_geometry(parcelles)))
+}
+
+#' Draw the calibration plan and build the QField project
+#'
+#' Calls `nemeton::plan_calibration_lidar()` then hands the plan to
+#' `creer_projet_inventaire_video()` with `objet = "calibration_lidar"` and
+#' `h_pot_m` named by `plot_id`. No stratification or draw here. The project is
+#' written in its own folder (`.../inventaire_video/calibration`) so that the
+#' regular video project is never overwritten. Warnings of the core (stratum
+#' too small...) are returned, not swallowed.
+#'
+#' @param zone sf polygon of the study area.
+#' @param chemin_type,chemin_hauteur,chemin_h_pot Paths of the GeoTIFF (stand
+#'   types, height, optional potential height).
+#' @param bornes_hauteur_m,n_par_strate Settings of the plan.
+#' @param project_path Project directory.
+#' @param lang Language code.
+#' @param metadata Project metadata (field settings), or `NULL`.
+#' @param progression_fichier Ignored (kept so that the task can share its
+#'   signature with the regular generation).
+#' @return `list(qgz, plan, avertissements, defauts_provisoires)`.
+#' @noRd
+video_calibration_creer <- function(zone, chemin_type, chemin_hauteur,
+                                    chemin_h_pot = NULL,
+                                    bornes_hauteur_m, n_par_strate,
+                                    project_path, lang = "fr", metadata = NULL,
+                                    progression_fichier = NULL) {
+  lire <- function(p) if (is.null(p)) NULL else terra::rast(p)
+  avertissements <- character(0)
+  dir.create(file.path(video_dossier(project_path), "calibration"),
+             recursive = TRUE, showWarnings = FALSE)
+  plan <- withCallingHandlers(
+    .video_appeler(
+      "plan_calibration_lidar",
+      zone = zone, raster_type = lire(chemin_type),
+      raster_hauteur = lire(chemin_hauteur),
+      bornes_hauteur_m = bornes_hauteur_m, n_par_strate = n_par_strate,
+      rayon_m = project_video_params(metadata)$rayon_m,
+      raster_h_pot = lire(chemin_h_pot)),
+    warning = function(w) {
+      avertissements <<- c(avertissements, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  defauts <- attr(plan, "defauts_provisoires")
+  args <- video_args_generation(
+    project_path = project_path, placettes = plan,
+    plot_ids = as.character(plan$plot_id), avec_lidar = FALSE,
+    lang = lang, metadata = metadata)
+  args$output_dir <- file.path(video_dossier(project_path), "calibration")
+  args$project_name <- "calibration_lidar"
+  args$objet <- "calibration_lidar"
+  args$h_pot_m <- stats::setNames(as.numeric(plan$h_pot_m), plan$plot_id)
+  qgz <- do.call(video_creer_projet, args)
+  list(qgz = as.character(qgz)[1], plan = plan,
+       avertissements = avertissements,
+       defauts_provisoires = as.character(defauts %||% character(0)))
+}
+
+#' Start the calibration build in the background
+#' @param tache The module's calibration `ExtendedTask`.
+#' @noRd
+video_lancer_calibration <- function(tache, args, dev_path = NULL) {
+  tache$invoke(args, dev_path, get_app_options())
 }
