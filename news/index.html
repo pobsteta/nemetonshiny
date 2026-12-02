@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9037</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9038</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,15 @@
       <small>Source: <a href="https://github.com/pobsteta/nemetonshiny/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2026.11.6.9038" id="nemetonshiny-20261169038-en-développement">nemetonshiny 2026.11.6.9038 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169038-en-d%C3%A9veloppement"></a></h2>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.12.2</strong> (<code>Imports</code> : <code>reconfort_reprise_possible()</code>). Mission 133.</p>
+<div class="section level3">
+<h3 id="changements-2026-11-6-9038">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9038"></a></h3>
+<ul><li>
+<strong>RECONFORT : « Relancer » demande au cœur s’il peut sauter l’ingestion.</strong> <code>skip_ingest</code> vient de <code><a href="https://pobsteta.github.io/nemeton/reference/reconfort_reprise_possible.html" class="external-link">nemeton::reconfort_reprise_possible()</a></code>, qui reçoit la source du lancement ; l’app ne lit plus <code>s2_download/extracted</code> ni <code>run_meta.json</code> pour cette décision (<code>.reconfort_peut_reprendre</code> retirée). <strong>Nouveau comportement</strong> : si le dernier run du dossier de travail vient de l’autre source, « Relancer » refait l’ingestion (auparavant, les scènes de l’autre source étaient réutilisées). Quand le cœur répond non, la raison est écrite dans le journal de la console, sans rien afficher de plus à l’écran.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.11.6.9037" id="nemetonshiny-20261169037-en-développement">nemetonshiny 2026.11.6.9037 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169037-en-d%C3%A9veloppement"></a></h2>
 <p>Demande le cœur <strong>nemeton &gt;= 2026.12.1</strong> (<code>Imports</code> : <code>s2_migrer_dossiers_source()</code>, <code>s2_disposition_projet()</code>, <code>s2_dossier_source()</code>, <code>reconfort_resultat_existant()</code>, repli étiqueté des lecteurs). Mission 109 ; à fusionner après la mission 111 (nemetonmcp).</p>

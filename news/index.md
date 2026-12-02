@@ -1,5 +1,24 @@
 # Changelog
 
+## nemetonshiny 2026.11.6.9038 (en développement)
+
+Demande le cœur **nemeton \>= 2026.12.2** (`Imports` :
+`reconfort_reprise_possible()`). Mission 133.
+
+### Changements
+
+- **RECONFORT : « Relancer » demande au cœur s’il peut sauter
+  l’ingestion.** `skip_ingest` vient de
+  [`nemeton::reconfort_reprise_possible()`](https://pobsteta.github.io/nemeton/reference/reconfort_reprise_possible.html),
+  qui reçoit la source du lancement ; l’app ne lit plus
+  `s2_download/extracted` ni `run_meta.json` pour cette décision
+  (`.reconfort_peut_reprendre` retirée). **Nouveau comportement** : si
+  le dernier run du dossier de travail vient de l’autre source, «
+  Relancer » refait l’ingestion (auparavant, les scènes de l’autre
+  source étaient réutilisées). Quand le cœur répond non, la raison est
+  écrite dans le journal de la console, sans rien afficher de plus à
+  l’écran.
+
 ## nemetonshiny 2026.11.6.9037 (en développement)
 
 Demande le cœur **nemeton \>= 2026.12.1** (`Imports` :
