@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.11.6.9038</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,10 +34,14 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.11.6.9038" id="nemetonshiny-20261169038-en-développement">nemetonshiny 2026.11.6.9038 (en développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261169038-en-d%C3%A9veloppement"></a></h2>
-<p>Demande le cœur <strong>nemeton &gt;= 2026.12.2</strong> (<code>Imports</code> : <code>reconfort_reprise_possible()</code>). Mission 133.</p>
+<h2 class="pkg-version" data-toc-text="2026.12.1" id="nemetonshiny-2026121-2026-12-02">nemetonshiny 2026.12.1 (2026-12-02)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026121-2026-12-02"></a></h2>
+<p>Résumé : cycle de développement <code>2026.11.6.9001</code> à <code>.9038</code>. Demande le cœur <strong>nemeton &gt;= 2026.12.2</strong>. <strong>Changement cassant</strong> : le suivi sanitaire range tout projet par source Sentinel-2 (mission 109, voir « Changements cassants » plus bas) ; une version antérieure de l’application ne lit plus un projet migré. Migrer ses projets avec le script <code>pilotage/outils/migrer-projets-source-s2.R</code> de nemetonplateforme, application fermée, après l’installation de cette version.</p>
 <div class="section level3">
-<h3 id="changements-2026-11-6-9038">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-11-6-9038"></a></h3>
+<h3 id="id_20261169038-2026-12-1">2026.11.6.9038<a class="anchor" aria-label="anchor" href="#id_20261169038-2026-12-1"></a></h3>
+<p>Demande le cœur <strong>nemeton &gt;= 2026.12.2</strong> (<code>Imports</code> : <code>reconfort_reprise_possible()</code>). Mission 133.</p>
+</div>
+<div class="section level3">
+<h3 id="changements-2026-12-1">Changements<a class="anchor" aria-label="anchor" href="#changements-2026-12-1"></a></h3>
 <ul><li>
 <strong>RECONFORT : « Relancer » demande au cœur s’il peut sauter l’ingestion.</strong> <code>skip_ingest</code> vient de <code><a href="https://pobsteta.github.io/nemeton/reference/reconfort_reprise_possible.html" class="external-link">nemeton::reconfort_reprise_possible()</a></code>, qui reçoit la source du lancement ; l’app ne lit plus <code>s2_download/extracted</code> ni <code>run_meta.json</code> pour cette décision (<code>.reconfort_peut_reprendre</code> retirée). <strong>Nouveau comportement</strong> : si le dernier run du dossier de travail vient de l’autre source, « Relancer » refait l’ingestion (auparavant, les scènes de l’autre source étaient réutilisées). Quand le cœur répond non, la raison est écrite dans le journal de la console, sans rien afficher de plus à l’écran.</li>
 </ul></div>

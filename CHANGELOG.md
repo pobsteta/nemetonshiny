@@ -12,6 +12,29 @@ For a narrative, per-feature description of each release, see
 [NEWS.md](https://pobsteta.github.io/nemetonshiny/NEWS.md). This file is
 the concise, categorised trail.
 
+## \[2026.12.1\] - 2026-12-02
+
+Groups the dev cycle `2026.11.6.9001` to `.9038`. See NEWS.md for
+details. Requires `nemeton (>= 2026.12.2)`.
+
+### Changed
+
+- **Breaking:** health monitoring (FAST, FORDEAD, ICD, RECONFORT) reads
+  and writes every project by Sentinel-2 source (`<folder>_sen2cor` /
+  `<folder>_theia`); projects are migrated once when opened, launches
+  are disabled if the migration fails, and an earlier app version cannot
+  read a migrated project.
+- RECONFORT “Relaunch” asks the core
+  ([`nemeton::reconfort_reprise_possible()`](https://pobsteta.github.io/nemeton/reference/reconfort_reprise_possible.html))
+  whether ingestion can be skipped, with the project’s source; a last
+  run from the other source now forces re-ingestion.
+
+### Added
+
+- Fallback source labelled under each health map and pixel series;
+  RECONFORT dialog (Cancel / Show existing / Relaunch) before re-running
+  an existing result.
+
 ## \[2026.11.6\] - 2026-11-23
 
 ### Changed

@@ -1,6 +1,17 @@
 # Changelog
 
-## nemetonshiny 2026.11.6.9038 (en développement)
+## nemetonshiny 2026.12.1 (2026-12-02)
+
+Résumé : cycle de développement `2026.11.6.9001` à `.9038`. Demande le
+cœur **nemeton \>= 2026.12.2**. **Changement cassant** : le suivi
+sanitaire range tout projet par source Sentinel-2 (mission 109, voir «
+Changements cassants » plus bas) ; une version antérieure de
+l’application ne lit plus un projet migré. Migrer ses projets avec le
+script `pilotage/outils/migrer-projets-source-s2.R` de
+nemetonplateforme, application fermée, après l’installation de cette
+version.
+
+### 2026.11.6.9038
 
 Demande le cœur **nemeton \>= 2026.12.2** (`Imports` :
 `reconfort_reprise_possible()`). Mission 133.
