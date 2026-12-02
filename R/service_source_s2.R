@@ -131,6 +131,19 @@ S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
   file.path(couches, "reconfort")
 }
 
+# Reprise de RECONFORT : le coeur decide si les scenes du dernier run (de cette
+# source, de cette annee) sont reutilisables ; l'app ne lit pas son dossier de
+# travail. Renvoie TRUE/FALSE ; la raison d'un refus va au journal (cli).
+.reconfort_reprise_possible <- function(output_dir, s2_year, source) {
+  reprise <- nemeton::reconfort_reprise_possible(
+    output_dir, s2_year, source_s2 = source)
+  if (!isTRUE(reprise)) {
+    raison <- as.character(attr(reprise, "reason") %||% NA_character_)[1L]
+    cli::cli_alert_info("reconfort_reprise_possible: {raison}")
+  }
+  isTRUE(reprise)
+}
+
 # Date lisible, heure de Paris : FR "1er septembre 2025 a 10 h 00", EN "1
 # September 2025 at 10:00". Les noms de mois passent par l'i18n.
 .date_paris_lisible <- function(x, i18n) {
@@ -734,26 +747,4 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
   meme <- lire(source)
   list(meme = meme,
        autre = if (is.null(meme)) lire(.source_s2_autre(source)) else NULL)
-}
-
-# Les scenes ingerees du dossier de travail sont-elles encore la, pour la bonne
-# annee ? Alors `skip_ingest = TRUE` refait la classification seule. Prudent :
-# chaque dossier de tuile extrait doit porter des fichiers, ET le dernier run du
-# dossier de travail (`final/run_meta.json`) doit etre de l'annee demandee (un
-# dossier de travail relance sur une autre annee a ecrase ses scenes).
-.reconfort_peut_reprendre <- function(output_dir, s2_year) {
-  if (is.null(output_dir) || !nzchar(output_dir)) return(FALSE)
-  ext <- file.path(output_dir, "s2_download", "extracted")
-  tuiles <- if (dir.exists(ext)) list.dirs(ext, recursive = FALSE) else character()
-  if (!length(tuiles) || any(lengths(lapply(tuiles, list.files)) == 0L)) {
-    return(FALSE)
-  }
-  metas <- Sys.glob(file.path(output_dir, "results", "*", "final", "run_meta.json"))
-  if (!length(metas)) return(FALSE)
-  lus <- lapply(metas, .source_s2_lire_json)
-  ids <- vapply(lus, function(m) as.character(m$run_id %||% ""), character(1))
-  if (all(!nzchar(ids))) return(FALSE)
-  dernier <- lus[[which(ids == max(ids))[1L]]]
-  identical(suppressWarnings(as.integer(dernier$s2_year %||% NA)),
-            suppressWarnings(as.integer(s2_year)))
 }

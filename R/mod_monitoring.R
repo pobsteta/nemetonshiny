@@ -4008,9 +4008,8 @@ mod_monitoring_server <- function(id, app_state) {
       .demarrer_reconfort(zid, s2_year, src, skip_ingest = FALSE)
     }
 
-    # Lance le run RECONFORT (apres les gardes et, au besoin, la fenetre).
     # `skip_ingest` : refaire la classification seule, scenes du dossier de
-    # travail gardees (le coeur lit alors `s2_download/extracted`).
+    # travail gardees (decision du coeur, cf. le bouton Relancer).
     .demarrer_reconfort <- function(zid, s2_year, src, skip_ingest = FALSE) {
       i18n <- i18n_r()
       proj <- app_state$current_project
@@ -4112,8 +4111,11 @@ mod_monitoring_server <- function(id, app_state) {
       proj <- app_state$current_project
       out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", p$source),
                        paste0("output_zone_", p$zid))
+      # Le coeur decide de la reprise (via le service) ; l'app ne lit pas son
+      # dossier de travail.
+      reprise <- .reconfort_reprise_possible(out, p$s2_year, p$source)
       .demarrer_reconfort(p$zid, p$s2_year, p$source,
-                          skip_ingest = .reconfort_peut_reprendre(out, p$s2_year))
+                          skip_ingest = reprise)
     })
     shiny::observeEvent(input$reconfort_modal_lancer_autre, {
       p <- reconfort_en_attente()

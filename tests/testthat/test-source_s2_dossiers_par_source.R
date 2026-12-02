@@ -417,22 +417,6 @@ test_that("fenetre RECONFORT, seule l'autre source a un resultat : dit-le, un se
   expect_match(h, "Run with Sen2Cor", fixed = TRUE)
 })
 
-test_that("on reprend la classification seule seulement si les scenes de CETTE annee sont la", {
-  d <- withr::local_tempdir()
-  expect_false(nemetonshiny:::.reconfort_peut_reprendre(d, 2025))
-  expect_false(nemetonshiny:::.reconfort_peut_reprendre(NULL, 2025))
-  dir.create(file.path(d, "s2_download", "extracted", "T31TFM"), recursive = TRUE)
-  expect_false(nemetonshiny:::.reconfort_peut_reprendre(d, 2025))   # tuile vide
-  writeLines("x", file.path(d, "s2_download", "extracted", "T31TFM", "scene.tif"))
-  expect_false(nemetonshiny:::.reconfort_peut_reprendre(d, 2025))   # pas de run_meta
-  fin <- file.path(d, "results", "iota2_results_classif_labels-z1-S2_2025", "final")
-  dir.create(fin, recursive = TRUE)
-  jsonlite::write_json(list(run_id = "20250901T100000", s2_year = 2025),
-                       file.path(fin, "run_meta.json"), auto_unbox = TRUE)
-  expect_true(nemetonshiny:::.reconfort_peut_reprendre(d, 2025))
-  expect_false(nemetonshiny:::.reconfort_peut_reprendre(d, 2024))   # autre annee
-})
-
 # --- i18n ------------------------------------------------------------------------
 
 test_that("les cles de la mission 109 existent en FR et EN, 30 caracteres au plus", {
@@ -514,11 +498,88 @@ test_that("RECONFORT : un resultat existe -> fenetre, pas de lancement ; Relance
   appels <- r$tache$.calls()
   expect_length(appels, 1L)
   expect_identical(appels[[1]]$source_s2, NULL)           # pas de choix : defaut de la methode
-  expect_false(appels[[1]]$skip_ingest)                   # pas de scenes gardees
+  expect_false(appels[[1]]$skip_ingest)                   # le coeur repond FALSE (rien a reprendre)
   expect_identical(appels[[1]]$cache_dir, file.path(a$L, "reconfort"))
   expect_identical(appels[[1]]$output_dir, file.path(a$L, "reconfort_theia", "output_zone_1"))
   expect_match(appels[[1]]$marker_path, "reconfort_theia/engine_run.json", fixed = TRUE)
   expect_false(dir.exists(file.path(a$L, "reconfort")))
+})
+
+# --- Mission 133 : la reprise est decidee par le coeur -------------------------
+
+.relance_133 <- function(reponse, source = "theia", choisie = TRUE) {
+  a <- .arbre_s2()
+  .pose_run_reconfort(a$L, source)
+  meta <- list(name = "P")
+  if (isTRUE(choisie)) meta$source_s2 <- source
+  proj <- list(id = "p", path = a$p, metadata = meta)
+  vus <- list()
+  testthat::local_mocked_bindings(
+    reconfort_reprise_possible = function(output_dir, s2_year, source_s2 = NULL, tiles = NULL) {
+      vus[[length(vus) + 1L]] <<- list(output_dir = output_dir, s2_year = s2_year,
+                                       source_s2 = source_s2, tiles = tiles)
+      reponse
+    },
+    .package = "nemeton")
+  r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
+    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    get(".invoke_reconfort", envir = env)(zone_id = 1L)
+    session$setInputs(reconfort_modal_relancer = 1L)
+  })
+  list(appels = r$tache$.calls(), vus = vus, a = a)
+}
+
+test_that("Relancer : skip_ingest suit la reponse du coeur, TRUE", {
+  x <- .relance_133(TRUE)
+  expect_length(x$appels, 1L)
+  expect_true(x$appels[[1]]$skip_ingest)
+})
+
+test_that("Relancer : skip_ingest suit la reponse du coeur, FALSE avec raison", {
+  x <- .relance_133(structure(FALSE, reason = "autre source"))
+  expect_length(x$appels, 1L)
+  expect_false(x$appels[[1]]$skip_ingest)
+})
+
+test_that("Relancer transmet la source du lancement et le dossier, jamais les tuiles", {
+  x <- .relance_133(TRUE, source = "sen2cor")
+  expect_length(x$vus, 1L)
+  expect_identical(x$vus[[1]]$source_s2, "sen2cor")
+  expect_identical(x$vus[[1]]$s2_year, 2025L)
+  expect_null(x$vus[[1]]$tiles)
+  expect_identical(x$vus[[1]]$output_dir,
+                   file.path(x$a$L, "reconfort_sen2cor", "output_zone_1"))
+})
+
+test_that("Relancer sans source choisie transmet la source par defaut resolue, jamais NULL", {
+  x <- .relance_133(TRUE, source = "theia", choisie = FALSE)
+  expect_null(project_source_s2(list(name = "P")))
+  expect_length(x$vus, 1L)
+  expect_identical(x$vus[[1]]$source_s2, .source_s2_declaree("reconfort", NULL))
+  expect_identical(x$vus[[1]]$source_s2, "theia")
+  expect_identical(x$vus[[1]]$output_dir,
+                   file.path(x$a$L, "reconfort_theia", "output_zone_1"))
+})
+
+test_that("l'app ne lit plus extracted/ ni run_meta.json pour decider de la reprise", {
+  # Sources absentes sous R CMD check (paquet installe) : meme garde que
+  # test-arret_moteurs_plafonnes.R.
+  skip_if_not(file.exists(testthat::test_path("..", "..", "R", "mod_monitoring.R")),
+              "sources R absentes (R CMD check)")
+  lire <- function(f) paste(readLines(testthat::test_path("..", "..", "R", f), warn = FALSE),
+                            collapse = "\n")
+  src <- lire("mod_monitoring.R")
+  expect_false(grepl("run_meta.json", src, fixed = TRUE))
+  # Aucune lecture de s2_download dans le module ni dans les services
+  # (`run_meta.json` reste lu legitimement par reconfort_resultat_existant).
+  for (f in c("mod_monitoring.R", list.files(testthat::test_path("..", "..", "R"),
+                                              pattern = "^service_.*[.]R$"))) {
+    expect_false(grepl("s2_download", lire(f), fixed = TRUE), info = f)
+  }
+})
+
+test_that("le helper .reconfort_peut_reprendre n'existe plus", {
+  expect_false(exists(".reconfort_peut_reprendre", envir = asNamespace("nemetonshiny")))
 })
 
 test_that("RECONFORT : Afficher l'existant ne lance rien et charge ce run", {
