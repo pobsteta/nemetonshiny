@@ -1106,6 +1106,78 @@ TRANSLATIONS <- list(
     fr = "Centre mesur\u00e9 au GNSS du t\u00e9l\u00e9phone : la placette peut \u00eatre d\u00e9cal\u00e9e de quelques m\u00e8tres",
     en = "Centre measured with the phone GNSS: the plot may be shifted by a few metres"
   ),
+  video_motif_cal_non_close = list(
+    fr = "Placette de calibration non clôturée dans Groma : exclue de la calibration",
+    en = "Calibration plot not closed in Groma: excluded from the calibration"
+  ),
+  video_motif_cal_coupe_rec = list(
+    fr = "Placette de calibration avec coupe récente : exclue de la calibration",
+    en = "Calibration plot with a recent cut: excluded from the calibration"
+  ),
+  video_cal_case = list(
+    fr = "Campagne de calibration du LiDAR",
+    en = "LiDAR calibration campaign"
+  ),
+  video_cal_type = list(
+    fr = "Types de peuplement (GeoTIFF)",
+    en = "Stand types (GeoTIFF)"
+  ),
+  video_cal_hauteur = list(
+    fr = "Hauteur, en m (GeoTIFF)",
+    en = "Height, in m (GeoTIFF)"
+  ),
+  video_cal_hauteur_projet = list(
+    fr = "Sans fichier, le modèle de hauteur du projet est utilisé.",
+    en = "Without a file, the project's height model is used."
+  ),
+  video_cal_h_pot = list(
+    fr = "Hauteur potentielle, en m (GeoTIFF, facultatif)",
+    en = "Potential height, in m (GeoTIFF, optional)"
+  ),
+  video_cal_n_strate = list(
+    fr = "Placettes par strate",
+    en = "Plots per stratum"
+  ),
+  video_cal_bornes = list(
+    fr = "Bornes des classes de hauteur, en m (a;b;c)",
+    en = "Height class bounds, in m (a;b;c)"
+  ),
+  video_cal_provisoire = list(
+    fr = "Valeurs provisoires : à régler selon votre campagne.",
+    en = "Provisional values: adjust them to your campaign."
+  ),
+  video_cal_generer = list(
+    fr = "Tirer le plan de calibration et créer le projet QField",
+    en = "Draw the calibration plan and build the QField project"
+  ),
+  video_cal_en_cours = list(
+    fr = "Tirage du plan de calibration en cours…",
+    en = "Drawing the calibration plan…"
+  ),
+  video_cal_defauts_rappel = list(
+    fr = "Réglages provisoires utilisés : %s. À confirmer.",
+    en = "Provisional settings used: %s. To be confirmed."
+  ),
+  video_cal_coeur_absent = list(
+    fr = "La version installée de nemeton ne fournit pas encore le plan de calibration du LiDAR.",
+    en = "The installed nemeton version does not provide the LiDAR calibration plan yet."
+  ),
+  video_cal_sans_zone = list(
+    fr = "Le projet n'a pas de parcelles : la zone d'étude est inconnue.",
+    en = "The project has no parcels: the study area is unknown."
+  ),
+  video_cal_sans_raster = list(
+    fr = "Il manque le raster des types de peuplement ou celui de la hauteur.",
+    en = "The stand type raster or the height raster is missing."
+  ),
+  video_cal_bornes_inv = list(
+    fr = "Bornes de hauteur illisibles : des nombres croissants séparés par des points-virgules (ex. 15;25).",
+    en = "Unreadable height bounds: increasing numbers separated by semicolons (e.g. 15;25)."
+  ),
+  video_cal_n_inv = list(
+    fr = "Le nombre de placettes par strate doit être un entier positif.",
+    en = "The number of plots per stratum must be a positive integer."
+  ),
   video_recuperer_resultats = list(
     fr = "R\u00e9cup\u00e9rer les r\u00e9sultats d\u00e9finitifs",
     en = "Fetch the final results"

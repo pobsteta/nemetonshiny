@@ -1,3 +1,12 @@
+# nemetonshiny 2026.12.1.9001 (développement)
+
+Demande le cœur **nemeton >= 2026.12.3** (`Imports` : `plan_calibration_lidar()`). Mission 141. La CI ne passera qu'après la publication du tag du cœur.
+
+## Nouveautés
+
+- **Inventaire vidéo : campagne de calibration du LiDAR.** Une case « Campagne de calibration du LiDAR » montre trois téléversements GeoTIFF (types de peuplement, hauteur, hauteur potentielle facultative ; sans fichier de hauteur, le modèle de hauteur du projet sert), l'effort par strate et les bornes des classes de hauteur (« a;b;c »). Les deux réglages sont pré-remplis avec les défauts de `nemeton::plan_calibration_lidar()` (lus dans `formals()`) et marqués provisoires. Le service `video_calibration_creer()` tire le plan par le cœur puis le passe à `creer_projet_inventaire_video()` avec `objet = "calibration_lidar"` et `h_pot_m`. Les avertissements du cœur (strate trop petite) sont affichés, ainsi que les réglages provisoires utilisés. Le projet QField est écrit dans `data/inventaire_video/calibration`, sans toucher au projet ordinaire.
+- Les motifs d'alerte `calibration_non_close` et `calibration_coupe_recente` sont traduits.
+
 # nemetonshiny 2026.12.1 (2026-12-02)
 
 Résumé : cycle de développement `2026.11.6.9001` à `.9038`. Demande le cœur **nemeton >= 2026.12.2**. **Changement cassant** : le suivi sanitaire range tout projet par source Sentinel-2 (mission 109, voir « Changements cassants » plus bas) ; une version antérieure de l'application ne lit plus un projet migré. Migrer ses projets avec le script `pilotage/outils/migrer-projets-source-s2.R` de nemetonplateforme, application fermée, après l'installation de cette version.

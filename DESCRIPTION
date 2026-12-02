@@ -1,7 +1,7 @@
 Package: nemetonshiny
 Type: Package
 Title: Nemeton Shiny Application for Systemic Forest Analysis
-Version: 2026.12.1.9000
+Version: 2026.12.1.9001
 Authors@R: c(
     person("Pascal", "Obstetar", email = "pascal.obstetar@gmail.com", role = c("aut", "cre"))
   )
@@ -12,7 +12,7 @@ URL: https://pobsteta.github.io/nemetonshiny/, https://github.com/pobsteta/nemet
 BugReports: https://github.com/pobsteta/nemetonshiny/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: nemeton (>= 2026.12.2), foretaccess (>= 2.6.3), shiny (>= 1.8.1),
+Imports: nemeton (>= 2026.12.3), foretaccess (>= 2.6.3), shiny (>= 1.8.1),
     bslib (>= 0.7.0),
     htmltools, leaflet, plotly, sf, lwgeom, terra, cli, rlang, glue,
     jsonlite, httr2, yaml, DT, promises, later, htmlwidgets, bsicons,
@@ -28,3 +28,4 @@ Remotes: pobsteta/nemeton@*release, pobsteta/foretaccess@*release, r-lidar/lasR,
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
+RoxygenNote: 7.3.1
