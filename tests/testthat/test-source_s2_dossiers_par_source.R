@@ -488,7 +488,7 @@ test_that("RECONFORT : un resultat existe -> fenetre, pas de lancement ; Relance
   .pose_run_reconfort(a$L, "theia")
   proj <- list(id = "p", path = a$p, metadata = list(name = "P"))
   r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     expect_false(get(".invoke_reconfort", envir = env)(zone_id = 1L))
     expect_length(get("reconfort_task", envir = env)$.calls(), 0L)
     session$setInputs(reconfort_modal_relancer = 1L)
@@ -522,7 +522,7 @@ test_that("RECONFORT : un resultat existe -> fenetre, pas de lancement ; Relance
     },
     .package = "nemeton")
   r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     get(".invoke_reconfort", envir = env)(zone_id = 1L)
     session$setInputs(reconfort_modal_relancer = 1L)
   })
@@ -588,7 +588,7 @@ test_that("RECONFORT : Afficher l'existant ne lance rien et charge ce run", {
   proj <- list(id = "p", path = a$p, metadata = list(name = "P"))
   vu <- NULL
   r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     get(".invoke_reconfort", envir = env)(zone_id = 1L)
     session$setInputs(reconfort_modal_afficher = 1L)
     vu <<- get("reconfort_run_id_affiche", envir = env)()
@@ -603,7 +603,7 @@ test_that("RECONFORT : le lancement enchaine (Tout calculer) ne demande pas et r
   .pose_run_reconfort(a$L, "theia")
   proj <- list(id = "p", path = a$p, metadata = list(name = "P"))
   r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     expect_true(get(".invoke_reconfort", envir = env)(zone_id = 1L, demander = FALSE))
   })
   expect_length(r$modales, 0L)
@@ -615,7 +615,7 @@ test_that("RECONFORT : seule l'autre source a un resultat -> fenetre avec Lancer
   .pose_run_reconfort(a$L, "sen2cor")
   proj <- list(id = "p", path = a$p, metadata = list(name = "P", source_s2 = "theia"))
   r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     get(".invoke_reconfort", envir = env)(zone_id = 1L)
     session$setInputs(reconfort_modal_lancer_autre = 1L)
   })
@@ -632,7 +632,7 @@ test_that("une migration incomplete desactive les lancements RECONFORT, FAST, FO
               problemes = c(conflit = 1L, occupe = 0L, lien = 0L, echec = 0L),
               chemin_journal = "cache/layers/migration_source_s2_journal.json")
   r <- .lance_module_109(proj, migration = mig, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     expect_false(get(".invoke_reconfort", envir = env)(zone_id = 1L))
     expect_false(get(".invoke_reconfort", envir = env)(zone_id = 1L, demander = FALSE))
     expect_false(get(".invoke_fordead", envir = env)(zone_id = 1L))
@@ -665,7 +665,7 @@ test_that("Relancer et Lancer en <source> reverifient migration, tache en cours 
               problemes = c(conflit = 1L, occupe = 0L, lien = 0L, echec = 0L),
               chemin_journal = NA_character_)
   r <- .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     get(".invoke_reconfort", envir = env)(zone_id = 1L)
     app_state$source_s2_migration <- mig
     session$setInputs(reconfort_modal_relancer = 1L)
@@ -675,7 +675,7 @@ test_that("Relancer et Lancer en <source> reverifient migration, tache en cours 
   occupee <- .fausse_tache_109(); occupee$status <- function() "running"
   .pose_run_reconfort(a$L, "sen2cor")   # (autre source : sans effet ici)
   r2 <- .lance_module_109(proj, reconfort = occupee, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     e <- get("reconfort_en_attente", envir = env)
     e(list(zid = 1L, s2_year = 2025L, source = "theia", existant = list()))
     session$setInputs(reconfort_modal_relancer = 1L)
@@ -685,7 +685,7 @@ test_that("Relancer et Lancer en <source> reverifient migration, tache en cours 
   vivant <- .fausse_tache_109()
   testthat::local_mocked_bindings(.moteur_sante_vivant = function(...) list(pid = 1L))
   r3 <- .lance_module_109(proj, reconfort = vivant, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     e <- get("reconfort_en_attente", envir = env)
     e(list(zid = 1L, s2_year = 2025L, source = "theia", existant = list()))
     session$setInputs(reconfort_modal_lancer_autre = 1L)
@@ -699,7 +699,7 @@ test_that("Annuler vide le contexte de la fenetre", {
   proj <- list(id = "p", path = a$p, metadata = list(name = "P"))
   etat <- NULL
   .lance_module_109(proj, expr = function(session, input, app_state, env) {
-    session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+    session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
     get(".invoke_reconfort", envir = env)(zone_id = 1L)
     expect_false(is.null(get("reconfort_en_attente", envir = env)()))
     session$setInputs(reconfort_modal_annuler = 1L)
