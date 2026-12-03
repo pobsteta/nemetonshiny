@@ -847,3 +847,20 @@ table.dataTable td.action-comment-trigger:hover {
 .nmt-doc-link:focus-visible {
   color: var(--nemeton-primary);
 }
+
+/* Mission 146 - bandeaux du suivi sanitaire dans la barre laterale :
+   le texte se replie sur plusieurs lignes, sans debordement horizontal. */
+.monitoring-bandeaux-sidebar {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.monitoring-bandeaux-sidebar .alert,
+.monitoring-bandeaux-sidebar .card {
+  max-width: 100%;
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.monitoring-bandeaux-sidebar table {
+  max-width: 100%;
+  table-layout: fixed;
+}

@@ -336,10 +336,22 @@ mod_monitoring_ui <- function(id) {
             )
           )
         )
+      ),
+
+      # Mission 146 - Les bandeaux (migration source S2, validite FORDEAD,
+      # domaine de calibration RECONFORT, surfaces FAST) vivent SOUS le
+      # contenu de la barre laterale ; seul `db_status` reste au-dessus des
+      # sous-onglets. Memes outputs, memes conditions d'affichage.
+      htmltools::tags$div(
+        class = "monitoring-bandeaux-sidebar",
+        shiny::uiOutput(ns("source_s2_migration_banner")),
+        shiny::uiOutput(ns("validity_banners")),
+        shiny::uiOutput(ns("reconfort_validity_banner")),
+        shiny::uiOutput(ns("fast_zone_surfaces"))
       )
     ),
 
-    # Main area: DB status + G3 banners + 3 sub-tabs (Alerts / Per-plot
+    # Main area: DB status + 3 sub-tabs (Alerts / Per-plot
     # time series / Pixel map). v0.28.0 wraps the previously single-
     # column layout into a navset_card_tab so the new spec-010 "Carte
     # pixel" view fits naturally without burying the existing alerts
@@ -347,20 +359,6 @@ mod_monitoring_ui <- function(id) {
     htmltools::tags$div(
       class = "p-2",
       shiny::uiOutput(ns("db_status")),
-      shiny::uiOutput(ns("source_s2_migration_banner")),
-      shiny::uiOutput(ns("validity_banners")),
-      # v0.94.x - Bandeau RECONFORT " hors domaine de calibration " remonte
-      # ici (mode reconfort), juste sous " Base de suivi connectee " et
-      # au-dessus des sous-onglets : meme emplacement et meme style que les
-      # bandeaux de validite FORDEAD (`validity_banners`). Rendu a partir du
-      # `validity` expose par mod_monitoring_reconfort_map.
-      shiny::uiOutput(ns("reconfort_validity_banner")),
-      # v0.77.0 - Bandeau " Surfaces des zones de suivi " : en mode FAST
-      # (quick), rappelle la surface (ha) + la part (%) des 4 strates
-      # projet `_tot/_feu/_res/_mix` au-dessus des sous-onglets. Symetrie
-      # visuelle avec les bandeaux de validite FORDEAD. Masque en mode
-      # health (FORDEAD) et quand aucune zone n'est encore generee.
-      shiny::uiOutput(ns("fast_zone_surfaces")),
       bslib::navset_card_tab(
         id = ns("subtab"),
         # ---------- FAST mode sub-tabs (visible en mode quick) -------

@@ -1,4 +1,8 @@
-# nemetonshiny 2026.12.1.9001 (développement)
+# nemetonshiny 2026.12.1.9002 (développement)
+
+## Mission 146
+
+- **Suivi sanitaire : bandeaux dans la barre latérale.** Au-dessus de la carte, seul le bandeau « Base de suivi connectée » reste ; les bandeaux de migration de source Sentinel-2, de validité FORDEAD, de domaine de calibration RECONFORT et de surfaces des zones FAST passent sous le contenu de la barre latérale gauche. Mêmes sorties, mêmes conditions, mêmes textes ; CSS pour le repli du texte.
 
 Demande le cœur **nemeton >= 2026.12.3** (`Imports` : `plan_calibration_lidar()`). Mission 141. La CI ne passera qu'après la publication du tag du cœur.
 
