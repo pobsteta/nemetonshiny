@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.1.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.1.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,15 +34,20 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.12.1.9002" id="nemetonshiny-20261219002-développement">nemetonshiny 2026.12.1.9002 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261219002-d%C3%A9veloppement"></a></h2>
+<h2 class="pkg-version" data-toc-text="2026.12.1.9003" id="nemetonshiny-20261219003-développement">nemetonshiny 2026.12.1.9003 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261219003-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9002">Mission 146<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9002"></a></h3>
+<h3 id="mission-2026-12-1-9003">Mission 147<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003"></a></h3>
+<ul><li>
+<strong>Suivi sanitaire : une liste de zones par onglet.</strong> La liste unique « Zone de suivi » est remplacée par une liste propre à FAST (strate du plan de validation ; le calcul reste sur <code>_tot</code>), FORDEAD, RECONFORT et ICD (zone <code>_tot</code> seule), visible uniquement dans son onglet, dans la barre latérale. Choisir une zone dans un onglet ne change pas celle des autres. Défaut : zone <code>_tot</code> du projet, comme avant ; la zone créée par « Enregistrer le projet comme zone » est sélectionnée partout. Nouvelles clés i18n <code>zone_liste_fast</code>, <code>zone_liste_fordead</code>, <code>zone_liste_reconfort</code>, <code>zone_liste_icd</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="mission-2026-12-1-9003-1">Mission 146<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-1"></a></h3>
 <ul><li>
 <strong>Suivi sanitaire : bandeaux dans la barre latérale.</strong> Au-dessus de la carte, seul le bandeau « Base de suivi connectée » reste ; les bandeaux de migration de source Sentinel-2, de validité FORDEAD, de domaine de calibration RECONFORT et de surfaces des zones FAST passent sous le contenu de la barre latérale gauche. Mêmes sorties, mêmes conditions, mêmes textes ; CSS pour le repli du texte.</li>
 </ul><p>Demande le cœur <strong>nemeton &gt;= 2026.12.3</strong> (<code>Imports</code> : <code>plan_calibration_lidar()</code>). Mission 141. La CI ne passera qu’après la publication du tag du cœur.</p>
 </div>
 <div class="section level3">
-<h3 id="nouveautés-2026-12-1-9002">Nouveautés<a class="anchor" aria-label="anchor" href="#nouveaut%C3%A9s-2026-12-1-9002"></a></h3>
+<h3 id="nouveautés-2026-12-1-9003">Nouveautés<a class="anchor" aria-label="anchor" href="#nouveaut%C3%A9s-2026-12-1-9003"></a></h3>
 <ul><li>
 <strong>Inventaire vidéo : campagne de calibration du LiDAR.</strong> Une case « Campagne de calibration du LiDAR » montre trois téléversements GeoTIFF (types de peuplement, hauteur, hauteur potentielle facultative ; sans fichier de hauteur, le modèle de hauteur du projet sert), l’effort par strate et les bornes des classes de hauteur (« a;b;c »). Les deux réglages sont pré-remplis avec les défauts de <code><a href="https://pobsteta.github.io/nemeton/reference/plan_calibration_lidar.html" class="external-link">nemeton::plan_calibration_lidar()</a></code> (lus dans <code><a href="https://rdrr.io/r/base/formals.html" class="external-link">formals()</a></code>) et marqués provisoires. Le service <code>video_calibration_creer()</code> tire le plan par le cœur puis le passe à <code>creer_projet_inventaire_video()</code> avec <code>objet = "calibration_lidar"</code> et <code>h_pot_m</code>. Les avertissements du cœur (strate trop petite) sont affichés, ainsi que les réglages provisoires utilisés. Le projet QField est écrit dans <code>data/inventaire_video/calibration</code>, sans toucher au projet ordinaire.</li>
 <li>Les motifs d’alerte <code>calibration_non_close</code> et <code>calibration_coupe_recente</code> sont traduits.</li>
