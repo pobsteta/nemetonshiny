@@ -74,8 +74,8 @@ mod_monitoring_reconfort_map_ui <- function(id) {
       ),
       # Carte STATIQUE + overlay empty-state. Le bandeau " hors domaine de
       # calibration " est desormais rendu au niveau PARENT (mod_monitoring,
-      # output$reconfort_validity_banner), juste sous " Base de suivi
-      # connectee " et au-dessus des sous-onglets - parite de placement et de
+      # output$reconfort_validity_banner), dans la barre laterale (conteneur
+      # `monitoring-bandeaux-sidebar`) - parite de placement et de
       # style avec le bandeau FORDEAD. Le module expose `validity` (voir le
       # `invisible(list(...))` de retour) que le parent consomme.
       htmltools::div(
@@ -322,7 +322,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
     # ----- Validity banner (G3 advisory) --------------------------------
     # v0.94.x - Le rendu du bandeau " hors domaine de calibration " a ete
     # deplace au niveau PARENT (mod_monitoring::output$reconfort_validity_banner)
-    # pour etre affiche sous " Base de suivi connectee ", au meme emplacement
+    # pour etre affiche dans la barre laterale (`monitoring-bandeaux-sidebar`), au meme emplacement
     # et dans le meme style (`.monitoring_validity_banner`) que le bandeau
     # FORDEAD. Le module se contente d'exposer `validity_r` dans son retour.
 
@@ -861,7 +861,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
     })
 
     # `validity` : expose pour que le PARENT (mod_monitoring) rende le bandeau
-    # " hors domaine de calibration " sous " Base de suivi connectee ", au meme
+    # " hors domaine de calibration " dans la barre laterale, au meme
     # emplacement/style que FORDEAD (parite). NULL si l'AOI est irresolue.
     invisible(list(validity = validity_r))
   })

@@ -5625,6 +5625,22 @@ TRANSLATIONS <- list(
     fr = "Zone de suivi",
     en = "Monitoring zone"
   ),
+  zone_liste_fast = list(
+    fr = "Strate (plan de validation)",
+    en = "Stratum (validation plan)"
+  ),
+  zone_liste_fordead = list(
+    fr = "Zone de suivi FORDEAD",
+    en = "FORDEAD monitoring zone"
+  ),
+  zone_liste_reconfort = list(
+    fr = "Zone de suivi RECONFORT",
+    en = "RECONFORT monitoring zone"
+  ),
+  zone_liste_icd = list(
+    fr = "Zone de suivi ICD",
+    en = "ICD monitoring zone"
+  ),
   monitoring_zone_none = list(
     fr = "Aucune zone enregistr\u00e9e dans la base de suivi.",
     en = "No monitoring zone registered yet."
@@ -5753,7 +5769,7 @@ TRANSLATIONS <- list(
   ),
   # v0.77.0 - Bandeau " Surfaces des zones de suivi " (mode FAST) :
   # rappelle la surface (ha) et la part (%) des 4 strates projet
-  # `_tot/_feu/_res/_mix` au-dessus des sous-onglets FAST.
+  # `_tot/_feu/_res/_mix` dans la barre laterale du Suivi sanitaire.
   monitoring_fast_surfaces_title = list(
     fr = "Surfaces des zones de suivi",
     en = "Monitoring zone surfaces"

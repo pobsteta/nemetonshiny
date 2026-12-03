@@ -16,7 +16,7 @@ test_that("seul db_status reste au-dessus des sous-onglets ; les autres bandeaux
         length(xml2::xml_find_all(doc, paste0(ancetre, xp(id)))) == 1L
       }
       sidebar <- "//*[@id='monitoring-sidebar']"
-      principal <- "//*[contains(@class,'main')]"
+      principal <- "//*[contains(concat(' ', normalize-space(@class), ' '), ' main ')]"
       autres <- c("source_s2_migration_banner", "validity_banners",
                   "reconfort_validity_banner", "fast_zone_surfaces")
       for (id in autres) {

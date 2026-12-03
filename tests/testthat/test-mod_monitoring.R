@@ -19,7 +19,7 @@ test_that("mod_monitoring_ui returns valid Shiny UI with expected controls", {
       html <- as.character(ui)
 
       # Sidebar inputs are namespaced as "<id>-<input>".
-      expect_true(grepl("monitoring-zone_id",        html))
+      expect_true(grepl("monitoring-zone_fast", html))
       expect_true(grepl("monitoring-date_range",     html))
       # v0.61.0 — input `bands` retiré (NDVI + NBR câblés en dur).
       expect_false(grepl("monitoring-bands",         html))
@@ -264,7 +264,7 @@ test_that("input$run with no zone selected fires a validation notification", {
           # Force zone_id empty (selectInput populated to "1" by the
           # server observer; we override explicitly).
           session$setInputs(
-            zone_id    = "",
+            zone_fast = "", zone_fordead = "", zone_reconfort = "", zone_icd = "",
             bands      = c("NDVI", "NBR"),
             date_range = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
             run        = 1L
@@ -298,7 +298,7 @@ test_that("v0.61.0 — input$run invokes the task with NDVI+NBR hard-wired (no `
         args = list(app_state = make_fake_app_state()),
         {
           session$setInputs(
-            zone_id    = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             # Pas de `bands =` ici — l'input n'existe plus dans la
             # sidebar. Le worker doit quand même recevoir c("NDVI",
             # "NBR", "NDMI") depuis le câblage en dur.
@@ -330,7 +330,7 @@ test_that("input$run with valid inputs invokes the ingest task", {
         args = list(app_state = make_fake_app_state()),
         {
           session$setInputs(
-            zone_id    = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             bands      = c("NDVI", "NBR"),
             date_range = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
             run        = 1L
@@ -371,7 +371,7 @@ test_that("input$run passes skip_cached = FALSE regardless of reprime_cache (v0.
           args = list(app_state = make_fake_app_state()),
           {
             session$setInputs(
-              zone_id       = "1",
+              zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
               bands         = c("NDVI", "NBR"),
               date_range    = c(as.Date("2025-06-01"),
                                 as.Date("2025-06-30")),
@@ -408,7 +408,7 @@ test_that("input$run with NA dates skips invocation", {
         args = list(app_state = make_fake_app_state()),
         {
           session$setInputs(
-            zone_id    = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             bands      = c("NDVI"),
             date_range = c(as.Date(NA), as.Date(NA)),
             run        = 1L
@@ -519,7 +519,7 @@ test_that("input$run is refused while a FORDEAD run is in flight", {
         args = list(app_state = make_fake_app_state()),
         {
           session$setInputs(
-            zone_id    = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             bands      = c("NDVI", "NBR"),
             date_range = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
             run        = 1L
@@ -556,7 +556,7 @@ test_that("input$run_health is refused while a FAST run is in flight", {
         {
           session$setInputs(
             mode              = "health",
-            zone_id           = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             date_range        = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
             dates_observation = c(as.Date("2019-01-01"), as.Date("2025-06-30")),
             dates_training    = c(as.Date("2016-01-01"), as.Date("2017-12-31")),
@@ -589,7 +589,7 @@ test_that("validity reactive is NULL outside health mode", {
         nemetonshiny:::mod_monitoring_server,
         args = list(app_state = make_fake_app_state()),
         {
-          session$setInputs(mode = "quick", zone_id = "1")
+          session$setInputs(mode = "quick", zone_fast = "1", zone_fordead = "1")
           expect_null(session$returned$validity())
         }
       )
@@ -622,7 +622,7 @@ test_that("validity_banners renders the geo + species warnings when invalid", {
         nemetonshiny:::mod_monitoring_server,
         args = list(app_state = make_fake_app_state()),
         {
-          session$setInputs(mode = "health", zone_id = "1")
+          session$setInputs(mode = "health", zone_fast = "1", zone_fordead = "1")
           html <- paste(as.character(output$validity_banners), collapse = "")
           expect_true(grepl("border-warning",     html))
           expect_true(grepl("monitoring_warning", html) ||
@@ -657,7 +657,7 @@ test_that("input$run_health blocks when overall_valid = FALSE (G3 modal path)", 
         {
           session$setInputs(
             mode              = "health",
-            zone_id           = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             date_range        = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
             dates_observation = c(as.Date("2019-01-01"), as.Date("2025-06-30")),
             dates_training    = c(as.Date("2016-01-01"), as.Date("2017-12-31")),
@@ -711,7 +711,7 @@ test_that("input$run_health invokes FORDEAD when validity is OK", {
             {
               session$setInputs(
                 mode              = "health",
-                zone_id           = "1",  # strate sélectionnée (ignorée)
+                zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",  # strate sélectionnée (ignorée)
                 date_range        = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
                 dates_observation = c(as.Date("2019-01-01"), as.Date("2025-06-30")),
                 dates_training    = c(as.Date("2016-01-01"), as.Date("2017-12-31")),
@@ -770,7 +770,7 @@ test_that("confirm_invalid_run invokes FORDEAD on modal accept (G3 force path)",
             {
               session$setInputs(
                 mode              = "health",
-                zone_id           = "1",
+                zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
                 date_range        = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
                 dates_observation = c(as.Date("2019-01-01"), as.Date("2025-06-30")),
                 dates_training    = c(as.Date("2016-01-01"), as.Date("2017-12-31")),
@@ -1174,7 +1174,7 @@ test_that("auto-select pre-selects the zone matching project metadata$monitoring
             testthat::with_mocked_bindings(
               updateSelectInput = function(session, inputId, ...,
                                            choices = NULL, selected = NULL) {
-                if (inputId == "zone_id") {
+                if (inputId == "zone_fordead") {
                   captured_selected <<- selected
                 }
                 invisible(NULL)
@@ -1454,7 +1454,7 @@ test_that("input$run_reconfort refuses an incomplete (future) Sentinel-2 year", 
         args = list(app_state = app_state),
         {
           session$setInputs(
-            zone_id           = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             reconfort_s2_year = 2026L,  # > max (2025) → saison non close
             run_reconfort     = 1L
           )
@@ -1499,7 +1499,7 @@ test_that("input$run_reconfort invokes the task for a complete Sentinel-2 year",
         args = list(app_state = app_state),
         {
           session$setInputs(
-            zone_id           = "1",
+            zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
             reconfort_s2_year = 2025L,  # == max → saison close, valide
             run_reconfort     = 1L
           )
@@ -1973,7 +1973,7 @@ make_fake_fordead_task_reactive <- function() {
             {
               session$setInputs(
                 mode              = "health",
-                zone_id           = "1",
+                zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",
                 date_range        = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
                 dates_observation = c(as.Date("2019-01-01"), as.Date("2025-06-30")),
                 dates_training    = c(as.Date("2016-01-01"), as.Date("2017-12-31")),
@@ -2147,4 +2147,97 @@ test_that("lancement manuel hors calibration : le drapeau d'une chaine precedent
       session$setInputs(run_health = 1L)
       expect_false(drapeau())
     })
+})
+
+
+# ---- Mission 147 : une liste de zones par onglet ----------------------
+
+# Joue `corps(zones_choisies)` dans un testServer dont `zones()` renvoie
+# `zones_df` ; renvoie les appels captures a `updateSelectInput`.
+.m147_serveur <- function(zones_df, corps) {
+  captures <- list()
+  withr::with_tempdir({
+    temp_root <- getwd()
+    with_mocked_bindings(
+      get_app_options = function() list(project_dir = temp_root),
+      {
+        proj <- nemetonshiny:::create_project(name = "Massif Central")
+        testthat::with_mocked_bindings(
+          get_monitoring_db_connection   = function(...) "fake-con",
+          close_monitoring_db_connection = function(con) invisible(TRUE),
+          run_ingestion_async            = function() make_fake_fast_task(),
+          run_fordead_async              = function() make_fake_fordead_task(),
+          {
+            testthat::with_mocked_bindings(
+              find_zones_by_project = function(con, project_uuid) zones_df,
+              .package = "nemeton",
+              {
+                testthat::with_mocked_bindings(
+                  updateSelectInput = function(session, inputId, ...,
+                                               choices = NULL, selected = NULL) {
+                    captures[[inputId]] <<- list(choices = choices,
+                                                 selected = selected)
+                    invisible(NULL)
+                  },
+                  .package = "shiny",
+                  {
+                    state <- make_fake_app_state_with_project(proj$id, proj$path)
+                    shiny::testServer(
+                      nemetonshiny:::mod_monitoring_server,
+                      args = list(app_state = state),
+                      {
+                        session$flushReact()
+                        invisible(session$returned$zones())
+                        corps(environment())
+                      }
+                    )
+                  }
+                )
+              }
+            )
+          }
+        )
+      }
+    )
+  })
+  captures
+}
+
+test_that("contenu des listes : strates pour FAST/FORDEAD/RECONFORT, _tot pour l'ICD", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("sf")
+  zones_df <- data.frame(id = c(1L, 2L), name = c("p_feu", "p_tot"),
+                         stringsAsFactors = FALSE)
+  cap <- .m147_serveur(zones_df, function(env) NULL)
+  for (id in c("zone_fast", "zone_fordead", "zone_reconfort")) {
+    expect_equal(unname(cap[[id]]$choices), c("1", "2"), info = id)
+    expect_equal(cap[[id]]$selected, "2", info = id)   # _tot par defaut
+  }
+  expect_equal(unname(cap$zone_icd$choices), "2")
+  expect_equal(cap$zone_icd$selected, "2")
+})
+
+test_that("changer la liste d'un onglet ne change pas la zone d'un autre", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("sf")
+  zones_df <- data.frame(id = c(1L, 2L), name = c("p_feu", "p_tot"),
+                         stringsAsFactors = FALSE)
+  .m147_serveur(zones_df, function(env) {
+    with(env, {
+      session$setInputs(mode = "quick", zone_fast = "1",
+                        zone_fordead = "2", zone_reconfort = "2",
+                        zone_icd = "2")
+      session$setInputs(zone_fast = "2")
+      session$setInputs(zone_fordead = "1")
+      expect_equal(input$zone_fast, "2")
+      expect_equal(input$zone_fordead, "1")
+      expect_equal(input$zone_reconfort, "2")
+      expect_equal(input$zone_icd, "2")
+      # Le calcul FAST / FORDEAD reste sur `_tot` quelle que soit la strate ;
+      # l'ICD suit SA liste.
+      expect_equal(fast_run_zone_id(), "2")
+      expect_equal(fordead_zone_id(), 2L)
+      expect_equal(icd_zone_id(), 2L)
+    })
+  })
 })

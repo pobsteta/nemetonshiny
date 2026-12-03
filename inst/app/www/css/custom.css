@@ -860,7 +860,3 @@ table.dataTable td.action-comment-trigger:hover {
   margin-bottom: 0.5rem;
   overflow-wrap: anywhere;
 }
-.monitoring-bandeaux-sidebar table {
-  max-width: 100%;
-  table-layout: fixed;
-}

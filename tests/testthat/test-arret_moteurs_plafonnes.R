@@ -197,7 +197,7 @@ test_that("RECONFORT : pas de second lancement tant qu'un moteur vit", {
     reconfort = rec, vivants = "reconfort",
     project = list(id = "p", path = p, metadata = list(name = "P")),
     expr = function(session, input, app_state, env)
-      session$setInputs(zone_id = "1", reconfort_s2_year = 2025L, run_reconfort = 1L))
+      session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L, run_reconfort = 1L))
   expect_length(rec$.calls(), 0L)
   expect_true(any(grepl(i18n$t("monitoring_reconfort_verrou"), r$notes, fixed = TRUE)))
   expect_true(any(grepl("arreter_moteur_reconfort", r$notes, fixed = TRUE)))  # l'option d'arreter
@@ -210,7 +210,7 @@ test_that("RECONFORT : le lancement transmet le marqueur du moteur", {
     reconfort = rec,
     project = list(id = "p", path = p, metadata = list(name = "P")),
     expr = function(session, input, app_state, env) {
-      session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+      session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
       get(".invoke_reconfort", envir = env)(zone_id = 1L)
     })
   expect_length(rec$.calls(), 1L)
@@ -227,7 +227,7 @@ test_that("FORDEAD : pas de second lancement tant qu'un moteur vit", {
     fordead = fd, vivants = "fordead",
     project = list(id = "p", path = p, metadata = list(name = "P")),
     expr = function(session, input, app_state, env) {
-      session$setInputs(zone_id = "1")
+      session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1")
       get(".invoke_fordead", envir = env)(zone_id = 1L)
     })
   expect_length(fd$.calls(), 0L)
@@ -341,7 +341,7 @@ for (cas in list(
         project = list(id = "p", path = p, metadata = list(name = "P")),
         vivants = cas$moteur,
         expr = function(session, input, app_state, env) {
-          session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+          session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
           do.call(session$setInputs, setNames(list(1L), cas$bouton))
           t$erreur(killed)
           session$flushReact()
@@ -373,7 +373,7 @@ test_that("apres l'arret dur le bouton est de nouveau lancable (RECONFORT, garde
     reconfort = rec, fordead = fd, vivants = c("reconfort", "fordead"),
     project = list(id = "p", path = p, metadata = list(name = "P")),
     expr = function(session, input, app_state, env) {
-      session$setInputs(zone_id = "1", reconfort_s2_year = 2025L)
+      session$setInputs(zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1", reconfort_s2_year = 2025L)
       session$setInputs(run_reconfort_cancel = 1L)
       session$setInputs(run_health_cancel = 1L)
       get(".invoke_reconfort", envir = env)(zone_id = 1L)

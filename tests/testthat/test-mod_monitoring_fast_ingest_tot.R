@@ -34,7 +34,7 @@
               language = "fr", current_project = list(id = "fake-project-id"))),
             {
               session$setInputs(
-                zone_id    = "1",   # strate choisie dans le menu
+                zone_fast = "1", zone_fordead = "1", zone_reconfort = "1", zone_icd = "1",   # strate choisie dans le menu
                 date_range = c(as.Date("2025-06-01"), as.Date("2025-06-30")),
                 run        = 1L
               )

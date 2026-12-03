@@ -120,10 +120,37 @@ mod_monitoring_ui <- function(id) {
             shiny::uiOutput(ns("mode_help")),
 
             # --- Common: zone + date range --------------------------
-            shiny::selectInput(
-              ns("zone_id"), i18n$t("monitoring_zone_label"),
-              choices = character(0),
-              selected = NULL
+            # Mission 147 - UNE liste de zones par onglet (plus de liste
+            # commune `zone_id`) : chacune n'est visible que dans son onglet
+            # et ne propose que les zones utiles a l'outil. Remplie par
+            # l'observer `zones()` du serveur.
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'quick'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_fast"), i18n$t("zone_liste_fast"),
+                choices = character(0), selected = NULL
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'health'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_fordead"), i18n$t("zone_liste_fordead"),
+                choices = character(0), selected = NULL
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'reconfort'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_reconfort"), i18n$t("zone_liste_reconfort"),
+                choices = character(0), selected = NULL
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'icd'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_icd"), i18n$t("zone_liste_icd"),
+                choices = character(0), selected = NULL
+              )
             ),
 
             # Bridge between the loaded project (Home tab) and the
@@ -1036,7 +1063,7 @@ mod_monitoring_server <- function(id, app_state) {
     }
     validity <- shiny::reactive({
       if (!identical(input$mode, "health")) return(NULL)
-      zone <- input$zone_id
+      zone <- input$zone_fordead
       if (!isTRUE(nzchar(zone))) return(NULL)
       .validity_compute(app_state$current_project, zone)
     })
@@ -1185,7 +1212,14 @@ mod_monitoring_server <- function(id, app_state) {
     # (nzchar(NA) vaut TRUE) et le coeur s'arreterait sur un NA.
     fast_run_zone_id <- shiny::reactive({
       id <- fordead_zone_id()
-      if (is.na(id)) input$zone_id else as.character(id)
+      if (is.na(id)) input$zone_fast else as.character(id)
+    })
+
+    # Mission 147 - zone de l'ICD : celle de SA liste (`_tot`), repli sur la
+    # zone `_tot` resolue en base. Calcul et cartes ICD pointent la meme zone.
+    icd_zone_id <- shiny::reactive({
+      sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
+      if (length(sel) == 1L && !is.na(sel)) sel else fordead_zone_id()
     })
 
     # Push zones into the selectInput. Empty list -> empty choices, the
@@ -1202,7 +1236,7 @@ mod_monitoring_server <- function(id, app_state) {
     # data thinking they were for the new project. An empty selection
     # propagates correctly through downstream reactives (`alerts`,
     # `validity`, `obs_pixel_data`, FAST/FORDEAD modules) which all
-    # bail on `!nzchar(input$zone_id)`. The user registers a zone via
+    # bail on `!nzchar(les listes de zones)`. The user registers a zone via
     # the dedicated button to bind it to this project.
     shiny::observe({
       z <- zones()
@@ -1239,9 +1273,24 @@ mod_monitoring_server <- function(id, app_state) {
       # " ne pas changer " par certaines combos Shiny).
       selected <- if (length(preferred)) preferred else ""
 
-      shiny::updateSelectInput(session, "zone_id",
-                               choices  = choices,
-                               selected = selected)
+      # Mission 147 - quatre listes, une par onglet. FAST / FORDEAD /
+      # RECONFORT proposent toutes les strates du projet (la strate decoupe
+      # l'affichage et borne le plan de validation ; le calcul reste sur
+      # `_tot`). L'ICD n'a de sens que sur `_tot`.
+      choices_tot <- if (nrow(z)) {
+        ok <- grepl("_tot$", as.character(z$name))
+        if (any(ok)) stats::setNames(as.character(z$id[ok]), z$name[ok])
+        else character(0)
+      } else character(0)
+      selected_tot <- if (length(choices_tot)) unname(choices_tot[1]) else ""
+      for (id in c("zone_fast", "zone_fordead", "zone_reconfort")) {
+        shiny::updateSelectInput(session, id,
+                                 choices  = choices,
+                                 selected = selected)
+      }
+      shiny::updateSelectInput(session, "zone_icd",
+                               choices  = choices_tot,
+                               selected = selected_tot)
     })
 
     # v0.87.2 - Re-aligne `metadata$monitoring_zone_id` du projet courant
@@ -1274,7 +1323,7 @@ mod_monitoring_server <- function(id, app_state) {
 
     # ----- FAST zone surfaces banner (v0.77.0) -----------------------
     # Surface (ha) + part (%) des 4 strates projet `_tot/_feu/_res/_mix`,
-    # affichee au-dessus des sous-onglets FAST. Depend de `zones()` (les
+    # affichee dans la barre laterale (bandeaux). Depend de `zones()` (les
     # zones du projet courant) ; calcule l'aire de chaque polygone via
     # `get_monitoring_zone_aoi()` (EPSG:2154) + `sf::st_area`. NULL hors
     # mode quick ou quand aucune zone n'existe -> le bandeau disparait.
@@ -2565,7 +2614,7 @@ mod_monitoring_server <- function(id, app_state) {
     # Click handler: validate state, build window dates, fire the task.
     # ORCHESTRATION - corps extrait : bouton de l'onglet ET lancement
     # enchaine (`mod_pipeline`) empruntent le meme chemin, gardes comprises.
-    # `zone_id` : le lancement enchaine l'impose. `input$zone_id` est alimente
+    # `zone_id` : le lancement enchaine l'impose. `la liste de l onglet` est alimente
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
@@ -2604,7 +2653,7 @@ mod_monitoring_server <- function(id, app_state) {
         tryCatch(unlink(.fast_cancel_flag, force = TRUE),
                  error = function(e) NULL)
       }
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_fast))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return()
@@ -2668,7 +2717,7 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
         return()
       }
-      # `fordead_zone_id()` (zones lues EN BASE) et non `input$zone_id` : ce
+      # `fordead_zone_id()` (zones lues EN BASE) et non `la liste de zones` : ce
       # selectInput est alimente par `updateSelectInput()`, qui ne remonte au
       # serveur qu'apres un aller-retour CLIENT. Juste apres l'etape de
       # creation des zones, il est encore vide - les trois moteurs se sautaient
@@ -3155,7 +3204,7 @@ mod_monitoring_server <- function(id, app_state) {
       # Un enfant plafonne du meme type vit encore (marqueur de run du coeur) :
       # le relancer ferait deux moteurs sur le meme dossier de travail.
       if (.moteur_deja_vivant("fordead")) return(invisible(FALSE))
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_fordead))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return(invisible(FALSE))
@@ -3267,7 +3316,7 @@ mod_monitoring_server <- function(id, app_state) {
     # invoking. The user can still proceed but knows the calibration
     # warranty doesn't apply.
     # ORCHESTRATION - corps extrait (meme motif que FAST).
-    # `zone_id` : le lancement enchaine l'impose. `input$zone_id` est alimente
+    # `zone_id` : le lancement enchaine l'impose. `la liste de l onglet` est alimente
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
@@ -3296,7 +3345,7 @@ mod_monitoring_server <- function(id, app_state) {
                                 type = "message", duration = 4)
         return()
       }
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_fordead))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return()
@@ -3314,7 +3363,7 @@ mod_monitoring_server <- function(id, app_state) {
         return()
       }
 
-      v <- .validity_for(zone_id %||% input$zone_id)
+      v <- .validity_for(zone_id %||% input$zone_fordead)
       if (!is.null(zone_id) && !is.null(v)) {
         # Chaine (zone imposee) : pas de modale a valider en l'absence de
         # l'utilisateur. Meme regle que R5 : seule une part de resineux
@@ -3352,7 +3401,7 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
         return()
       }
-      # `fordead_zone_id()` (zones lues EN BASE) et non `input$zone_id` : ce
+      # `fordead_zone_id()` (zones lues EN BASE) et non `la liste de zones` : ce
       # selectInput est alimente par `updateSelectInput()`, qui ne remonte au
       # serveur qu'apres un aller-retour CLIENT. Juste apres l'etape de
       # creation des zones, il est encore vide - les trois moteurs se sautaient
@@ -3528,7 +3577,7 @@ mod_monitoring_server <- function(id, app_state) {
     # the card's meta line (`monitoring_fordead_no_alerts_meta_date`).
     shiny::observe({
       proj <- app_state$current_project
-      zone <- input$zone_id
+      zone <- input$zone_fordead
       if (!identical(input$mode, "health")) return()
       if (!isTRUE(nzchar(zone))) return()
       if (identical(fordead_task$status(), "running")) return()
@@ -3580,7 +3629,7 @@ mod_monitoring_server <- function(id, app_state) {
     fast_alerts_ret <- mod_monitoring_fast_alerts_server(
       "fast_alerts",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_fast),
       date_range_r = shiny::reactive(input$date_range),
       # v0.52.14 - fast_alerts a son propre `input$index` (radio dans
       # son sidebar droit) ; le `thresholds_r` parent ne porte plus
@@ -3629,7 +3678,7 @@ mod_monitoring_server <- function(id, app_state) {
     fordead_map_ret <- mod_monitoring_fordead_map_server(
       "fordead_map",
       app_state = app_state,
-      zone_id_r = shiny::reactive(input$zone_id),
+      zone_id_r = shiny::reactive(input$zone_fordead),
       refresh_r = shiny::reactive(alerts_refresh()),
       # v0.90.x - opacite du raster pilotee par le slider de la sidebar
       # droite de l'onglet Carte FORDEAD (parite FAST).
@@ -3700,7 +3749,7 @@ mod_monitoring_server <- function(id, app_state) {
     reconfort_map_ret <- mod_monitoring_reconfort_map_server(
       "reconfort_map",
       app_state = app_state,
-      zone_id_r = shiny::reactive(input$zone_id),
+      zone_id_r = shiny::reactive(input$zone_reconfort),
       refresh_r = shiny::reactive(reconfort_refresh()),
       result_r  = shiny::reactive(reconfort_result()),
       # Run et cache sur la zone `_tot` (parite FORDEAD) ; la strate du menu
@@ -3711,7 +3760,7 @@ mod_monitoring_server <- function(id, app_state) {
     )
 
     # Bandeaux RECONFORT rendus au niveau parent (UI :
-    # output$reconfort_validity_banner, juste sous " Base de suivi connectee "),
+    # output$reconfort_validity_banner, dans la barre laterale, `monitoring-bandeaux-sidebar`),
     # meme emplacement/style que les bandeaux FORDEAD. Visibles uniquement en
     # mode reconfort. `validity` provient du sous-module carte, qui appelle
     # `nemeton::check_reconfort_validity()` - advisory, jamais bloquant.
@@ -3936,7 +3985,7 @@ mod_monitoring_server <- function(id, app_state) {
       app_state$cancel_computation <- Sys.time()
     })
 
-    # `zone_id` : le lancement enchaine l'impose. `input$zone_id` est alimente
+    # `zone_id` : le lancement enchaine l'impose. `la liste de l onglet` est alimente
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
@@ -3959,7 +4008,7 @@ mod_monitoring_server <- function(id, app_state) {
       # Un enfant plafonne RECONFORT vit encore (marqueur de run du coeur) :
       # il tient le verrou du dossier de travail.
       if (.moteur_deja_vivant("reconfort")) return(invisible(FALSE))
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_reconfort))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return(invisible(FALSE))
@@ -4136,7 +4185,7 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
         return()
       }
-      # `fordead_zone_id()` (zones lues EN BASE) et non `input$zone_id` : ce
+      # `fordead_zone_id()` (zones lues EN BASE) et non `la liste de zones` : ce
       # selectInput est alimente par `updateSelectInput()`, qui ne remonte au
       # serveur qu'apres un aller-retour CLIENT. Juste apres l'etape de
       # creation des zones, il est encore vide - les trois moteurs se sautaient
@@ -4249,7 +4298,7 @@ mod_monitoring_server <- function(id, app_state) {
     # ne sert qu'a l'affichage.
     icd_map_ret <- mod_monitoring_icd_server(
       "icd_map", app_state = app_state,
-      zone_id_r = shiny::reactive(fordead_zone_id()),
+      zone_id_r = shiny::reactive(icd_zone_id()),
       refresh_r = shiny::reactive(icd_refresh()))
 
     # Rappel des poids en vigueur et du chemin pour les changer.
@@ -4365,7 +4414,7 @@ mod_monitoring_server <- function(id, app_state) {
       # Un enfant plafonne ICD vit encore (marqueur de run du coeur).
       if (.moteur_deja_vivant("icd")) return(invisible(FALSE))
       proj <- app_state$current_project
-      zid <- suppressWarnings(as.integer(zone_id %||% fordead_zone_id()))
+      zid <- suppressWarnings(as.integer(zone_id %||% icd_zone_id()))
       if (is.null(proj) || is.null(proj$path) || length(zid) != 1L || is.na(zid)) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
@@ -4518,7 +4567,7 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_fast_ret <- mod_validation_sampling_server(
       "validation_sampling_fast",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_fast),
       # Zone du calcul FAST (`_tot`) ; `zone_id_r` reste la strate qui borne le tirage.
       run_zone_id_r = fast_run_zone_id,
       mode_r       = shiny::reactive(input$mode),
@@ -4540,7 +4589,7 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_fordead_ret <- mod_validation_sampling_server(
       "validation_sampling_fordead",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_fordead),
       mode_r       = shiny::reactive(input$mode),
       # v0.52.14 - FORDEAD validation_sampling n'utilise pas
       # `read_fast_alert_raster` (sa source de mask est FORDEAD sur
@@ -4559,7 +4608,7 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_reconfort_ret <- mod_validation_sampling_server(
       "validation_sampling_reconfort",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_reconfort),
       mode_r       = shiny::reactive(input$mode),
       thresholds_r = shiny::reactive(list(index = "NDVI")),
       # La periode d'observation RECONFORT est l'annee S2 (`reconfort_s2_year`,
@@ -4579,8 +4628,8 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_icd_ret <- mod_validation_sampling_server(
       "validation_sampling_icd",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
-      run_zone_id_r = shiny::reactive(fordead_zone_id()),
+      zone_id_r    = shiny::reactive(input$zone_icd),
+      run_zone_id_r = shiny::reactive(icd_zone_id()),
       mode_r       = shiny::reactive(input$mode),
       thresholds_r = shiny::reactive(list(index = "NDVI")),
       date_range_r = shiny::reactive(NULL),
