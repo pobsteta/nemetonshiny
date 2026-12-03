@@ -1,4 +1,8 @@
-# nemetonshiny 2026.12.1.9002 (développement)
+# nemetonshiny 2026.12.1.9003 (développement)
+
+## Mission 147
+
+- **Suivi sanitaire : une liste de zones par onglet.** La liste unique « Zone de suivi » est remplacée par une liste propre à FAST (strate du plan de validation ; le calcul reste sur `_tot`), FORDEAD, RECONFORT et ICD (zone `_tot` seule), visible uniquement dans son onglet, dans la barre latérale. Choisir une zone dans un onglet ne change pas celle des autres. Défaut : zone `_tot` du projet, comme avant ; la zone créée par « Enregistrer le projet comme zone » est sélectionnée partout. Nouvelles clés i18n `zone_liste_fast`, `zone_liste_fordead`, `zone_liste_reconfort`, `zone_liste_icd`.
 
 ## Mission 146
 

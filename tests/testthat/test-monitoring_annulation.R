@@ -62,7 +62,7 @@ test_that("RECONFORT cannot be relaunched while the previous run is alive", {
   notes <- .run_monitoring(
     reconfort = rec, project = list(id = "p", path = withr::local_tempdir()),
     expr = function(session, input) {
-      session$setInputs(zone_id = "1", reconfort_s2_year = 2025L, run_reconfort = 1L)
+      session$setInputs(zone_reconfort = "1", reconfort_s2_year = 2025L, run_reconfort = 1L)
     })
   expect_length(rec$.calls(), 0L)
   expect_true(any(grepl(i18n$t("monitoring_run_precedent_actif"), notes, fixed = TRUE)))
