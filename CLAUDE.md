@@ -414,12 +414,12 @@ Claude doit :
 
 ## Cycle dev vs release stable
 
-Le repo suit un cycle dev `AAAA.M.N.9000+` (`X.Y.Z.9000+` avant 2026-10) qui s'accumule entre les
-releases stables. Chaque commit fonctionnel pousse le quatrième
-segment (`.9001`, `.9002`, …) sans tag ; quand un chantier est complet
-(épaississement clos, hardening fini, etc.), on bumpe en `vX.Y.Z`
-stable et on crée le tag + release GitHub. Le PLAN.md indique pour
-chaque entrée le cycle dev concerné (ex. `0.21.0.9000` → `0.21.0.9001`).
+Le repo suit un cycle dev `AAAA.M.N.9000` entre les releases stables. **Le suffixe `.9000` est réservé au développement et ne bouge pas** : entre deux releases, `DESCRIPTION` porte `….9000` et y reste ; jamais `.9001`, `.9002`, etc. (règle de Pascal du 2026-12-05, commune à tous les projets). Quand un chantier est complet
+(épaississement clos, hardening fini, etc.), on bumpe en `vAAAA.M.N`
+stable et on crée le tag + release GitHub ; le cycle suivant repart à
+`.9000`. (Jusqu'au 2026-12-05, chaque commit fonctionnel poussait le
+quatrième segment, `.9001`, `.9002`… : c'est abandonné ; la version
+`.9003` en cours reste jusqu'à la prochaine release.)
 
 ## Règles de cohérence
 
