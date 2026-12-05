@@ -454,7 +454,7 @@ dans DESCRIPTION et, pour une version stable `X.Y.Z` dont le tag
 n’existe pas, crée le tag annoté + la release (`--generate-notes`). **Ne
 plus faire `git tag` / `git push origin vX.Y.Z` / `gh release create` à
 la main.** Le job CI `version-consistency` (r.yml) garantit en amont
-`DESCRIPTION = NEWS = CITATION` (sauté en cycle dev `.9000+`).
+`DESCRIPTION = NEWS = CITATION` (sauté en cycle dev `.9000`).
 
 À chaque push qui modifie le code fonctionnel (hors doc pure, hors CI),
 Claude doit :
@@ -464,11 +464,11 @@ Claude doit :
 > stable est `AAAA.M.N` : année et mois de la release, **mois sans zéro
 > en tête** (`2026.1.1`, jamais `2026.01.1`), `N` = numéro de la release
 > dans le mois, qui repart à 1 chaque mois. Le cycle dev reste en
-> `.900x` (`2026.10.1.9001`). Le numéro ne dit plus la nature du
-> changement : la table PATCH/MINOR/MAJOR ci-dessous ne sert plus qu’à
-> **qualifier** le changement dans NEWS ; toute rupture (retrait ou
-> changement de signature d’une fonction exportée, format de projet) va
-> dans une section « Changements cassants » de l’entrée NEWS.
+> `.9000` (`2026.10.1.9000`), jamais `.9001`. Le numéro ne dit plus la
+> nature du changement : la table PATCH/MINOR/MAJOR ci-dessous ne sert
+> plus qu’à **qualifier** le changement dans NEWS ; toute rupture
+> (retrait ou changement de signature d’une fonction exportée, format de
+> projet) va dans une section « Changements cassants » de l’entrée NEWS.
 > `version-consistency` vérifie la forme et que `AAAA.M` correspond à la
 > date de l’entrée NEWS. **Sans retour** : revenir en `2.x` serait une
 > baisse de version (dernière semver : 2.0.1).
@@ -538,13 +538,16 @@ Claude doit :
 
 ## Cycle dev vs release stable
 
-Le repo suit un cycle dev `AAAA.M.N.9000+` (`X.Y.Z.9000+` avant 2026-10)
-qui s’accumule entre les releases stables. Chaque commit fonctionnel
-pousse le quatrième segment (`.9001`, `.9002`, …) sans tag ; quand un
-chantier est complet (épaississement clos, hardening fini, etc.), on
-bumpe en `vX.Y.Z` stable et on crée le tag + release GitHub. Le PLAN.md
-indique pour chaque entrée le cycle dev concerné (ex. `0.21.0.9000` →
-`0.21.0.9001`).
+Le repo suit un cycle dev `AAAA.M.N.9000` entre les releases stables.
+**Le suffixe `.9000` est réservé au développement et ne bouge pas** :
+entre deux releases, `DESCRIPTION` porte `….9000` et y reste ; jamais
+`.9001`, `.9002`, etc. (règle de Pascal du 2026-12-05, commune à tous
+les projets). Quand un chantier est complet (épaississement clos,
+hardening fini, etc.), on bumpe en `vAAAA.M.N` stable et on crée le
+tag + release GitHub ; le cycle suivant repart à `.9000`. (Jusqu’au
+2026-12-05, chaque commit fonctionnel poussait le quatrième segment,
+`.9001`, `.9002`… : c’est abandonné ; la version `.9003` en cours reste
+jusqu’à la prochaine release.)
 
 ## Règles de cohérence
 
@@ -619,11 +622,11 @@ imposée par la session (ex. `claude/fix-action-plan-data-9wgpI`). Ce
 push **ne nécessite pas** de confirmation supplémentaire — c’est le
 fonctionnement nominal.
 
-Lors d’un commit fonctionnel sur la branche dev, Claude bumpe le **cycle
-dev** (`X.Y.Z.9000+` → `X.Y.Z.9001+`) conformément à la section *Cycle
-dev vs release stable*, met à jour `NEWS.md` et `DESCRIPTION`
-localement, commit, puis `git push -u origin <branche-dev>`. Pas de tag,
-pas de release GitHub à cette étape.
+Lors d’un commit fonctionnel sur la branche dev, Claude laisse la
+version en `.9000` (jamais `.9001`, `.9002`, etc.) conformément à la
+section *Cycle dev vs release stable*, met à jour `NEWS.md` localement,
+commit, puis `git push -u origin <branche-dev>`. Pas de tag, pas de
+release GitHub à cette étape.
 
 ### Temps 2 — Merge vers `main` + release (sur autorisation)
 
