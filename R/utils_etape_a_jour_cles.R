@@ -28,7 +28,11 @@ ETAPE_VERSION_LOGIQUE <- list(
   desserte = 1L,
   desserte_typage = 1L,
   accessibilite_correction = 1L,
-  accessibilite = 1L
+  accessibilite = 1L,
+  regen_annees = 1L,
+  regen_gel = 1L,
+  regeneration = 1L,
+  regen_climat = 1L
 )
 
 #' @noRd
