@@ -2,6 +2,73 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 165
+
+- **« Tout calculer » saute aussi les étapes déjà à jour :
+  `indicateurs`, `sante_fast`, `sante_fordead`, `sante_reconfort`,
+  `sante_icd`, `ia_synthese`, `ia_plan`.** Même mécanisme que les
+  missions 163 et 164 (`R/utils_etape_a_jour_sante_ia.R`, clés dans
+  `<projet>/cache/etapes/`) : clé effacée à chaque lancement (bouton
+  compris), écrite après un succès sans dégradation seulement, bouton
+  qui recalcule toujours, case « Forcer » respectée, pas de durée de
+  validité. Aucune clé d’API dans aucune clé.
+  - `indicateurs` : parcelles/UGF de `data/` (liste blanche, les sorties
+    d’autres étapes comme `comments.json` n’y sont pas), couches de
+    premier niveau de `cache/layers/` + nuage LiDAR (taille ; les
+    dossiers des moteurs santé sont exclus), métadonnées lues par le
+    calcul (SUFOSAT, LST, forêt ancienne, production IFN, ONF),
+    interrupteurs CHM, versions des moteurs. Clé posée **après** le run
+    (les couches ont pu être téléchargées pendant) et seulement si
+    `indicators_failed == 0`. Le cache du cœur (`skip_cached`) évite
+    déjà les re-téléchargements ; la clé évite en plus le recalcul.
+  - Santé (dépend du temps) : la clé porte la **fin effective** de la
+    période (`min(fin, dernière scène Sentinel-2 de l'emprise)`), pas la
+    date du jour, et la date de cette dernière scène. Elle est obtenue
+    par **une seule requête STAC**
+    ([`nemeton::stac_search_s2`](https://pobsteta.github.io/nemeton/reference/stac_search_s2.html)
+    sur les 60 derniers jours, 30 s maximum) : légère, donc faite.
+    Réseau coupé, aucune scène ou erreur : pas de clé, l’étape
+    recalcule.
+  - `sante_fast` : zone, période effective, source S2, calibrages FAST.
+    `sante_fordead` : zone, périodes d’apprentissage et de suivi, seuil
+    d’anomalie, source S2. `sante_reconfort` : zone, année S2 (saison
+    close : pas de nouvelle scène à attendre, donc pas de STAC), source
+    S2. `sante_icd` : zone, poids, BD Forêt, couches SUFOSAT, source S2,
+    dernière scène, **chaînée sur l’identité du calcul de `sante_fast`**
+    (l’ICD lit le cache S2 de FAST). `sante_zone` n’est pas touchée.
+  - `ia_synthese` / `ia_plan` : clé = empreinte des invites **réellement
+    envoyées** (système + utilisateur : scores, contexte RAG, profil,
+    langue, commentaires de la synthèse pour le plan), fournisseur et
+    modèle. Invites identiques : aucun appel payant. Pas de clé si une
+    famille a échoué ou a été sautée (synthèse) ou si la réponse du plan
+    est partiellement illisible. Le plan est chaîné sur la synthèse par
+    construction (il lit ses commentaires). Une synthèse regénérée à
+    scores égaux mais texte différent invalide le plan.
+  - Règle d’arrêt : une étape dont la clé n’est pas calculable (pas de
+    scène STAC, amont sans clé) recalcule. `sante_fordead` en « hors
+    calibration » ne pose pas de clé.
+  - **Reprise de relecture** : (B1) pas de clé santé sur un run dégradé
+    (`repli_sen2cor`, `causes_repli`, avertissements, aucune scène) ;
+    (B2) pas de clé `indicateurs` si une couche n’a pas pu être
+    téléchargée (témoin posé par `start_computation`), si une erreur/un
+    indicateur en échec est signalé, ou si une colonne d’indicateur est
+    entièrement NA ; l’étape relancée par « Forcer » **ou parce que sa
+    clé a changé** recalcule **tous** les indicateurs (`recalculer` →
+    `compute_all_indicators(reprendre = FALSE)`, côté app, cœur intact)
+    ; la reprise ne sert qu’à une relance sans clé (après échec) ; (B3)
+    dernière scène cherchée dans le catalogue de la source du projet
+    (THEIA → `muscate`, Sen2Cor → `cdse`, `pc`) ; (m1) recherche STAC
+    limitée à 8 s, dépassement = pas de clé ; (m2) clé des indicateurs
+    écrite avec les métadonnées du projet calculé ; (m3) fin de période
+    antérieure à la dernière scène : la scène n’entre pas dans la clé ;
+    (m4) une famille sans colonne d’indicateur n’empêche plus la clé de
+    la synthèse (seuls les échecs l’empêchent).
+  - Tests : `test-utils_etape_a_jour_sante_ia.R`. Le branchement dans
+    les modules (`mod_home`, `mod_monitoring`, `mod_synthesis`,
+    `mod_action_plan`) n’a pas de test de session propre (modules
+    lourds) : verrouillé par des tests de présence, à confirmer par un «
+    Tout calculer » réel deux fois de suite.
+
 ### Mission 164
 
 - **« Tout calculer » saute aussi les étapes reGénération déjà à jour :
