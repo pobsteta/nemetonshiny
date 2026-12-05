@@ -601,7 +601,8 @@ mod_synthesis_server <- function(id, app_state) {
     # lancement enchaine annonce pourtant " synthese + 12 familles " : il doit
     # donc l'imposer, sinon l'etape ne fait pas ce que son libelle promet.
     # NULL = on suit la case, comportement inchange pour le bouton.
-    .generer_ia_synthese <- function(profil = NULL, remplir_familles = NULL) {
+    .generer_ia_synthese <- function(profil = NULL, remplir_familles = NULL,
+                                     pipeline_req = NULL) {
       i18n <- get_i18n(app_state$language)
       if (deny_if_readonly(app_state, i18n)) return(i18n$t("lock_readonly_action"))
 
@@ -723,6 +724,32 @@ mod_synthesis_server <- function(id, app_state) {
             fam_names[[fc]] <- fam_name
           }
         }
+      }
+      # Mission 165 : cle = empreinte des invites REELLEMENT envoyees (scores,
+      # contexte RAG, profil, langue), fournisseur et modele ; jamais de cle d'API.
+      # Lancement enchaine : memes invites que la derniere generation complete =
+      # a jour, aucun appel payant. Le bouton, lui, regenere toujours.
+      pp_ia <- app_state$current_project$path
+      ia_ctx$cle <- NULL
+      if (!is.null(pp_ia)) {
+        llm <- .etape_llm_identite()
+        cle_ia <- .cle_etape_ia("ia_synthese", system_prompt, prompts,
+                                llm$provider, llm$modele)
+        date_ok <- if (!is.null(pipeline_req)) {
+          com <- tryCatch(load_comments(app_state$project_id), error = function(e) NULL)
+          .etape_a_jour(.etape_cache_dir(pp_ia), "ia_synthese", cle_ia,
+                        resultat_present = nzchar(com$synthesis %||% ""),
+                        forcer = pipeline_req$forcer)
+        }
+        if (!is.null(date_ok)) {
+          shiny::removeNotification(notif_id)
+          shiny::updateActionButton(session, "ai_generate",
+                                    label = i18n$t("ai_generate"),
+                                    icon = bsicons::bs_icon("stars"))
+          return(paste0("a_jour|", date_ok))
+        }
+        .etape_effacer_cle(.etape_cache_dir(pp_ia), "ia_synthese")
+        ia_ctx$cle <- list(cle = cle_ia, pp = pp_ia)
       }
       ia_ctx$notif <- notif_id
       # Progression (i/n) : le worker l'ecrit dans ce fichier avant chaque
@@ -847,6 +874,15 @@ mod_synthesis_server <- function(id, app_state) {
                       ))
         # v0.52.9 - signal aux autres modules (mod_action_plan).
         app_state$comments_refresh <- (app_state$comments_refresh %||% 0L) + 1L
+        # Mission 165 : cle ecrite seulement si TOUT est passe (aucune famille en
+        # echec ni sautee) : un resultat partiel recalcule au prochain passage.
+        # Une famille SANS colonne d'indicateur (absence structurelle de donnees,
+        # `ia_ctx$skipped`) n'est pas un echec : elle n'empeche pas la cle.
+        incomplet <- length(setdiff(names(res$errors), ".synthese")) > 0L
+        if (!incomplet && !is.null(ia_ctx$cle)) {
+          .etape_ecrire_cle(.etape_cache_dir(ia_ctx$cle$pp), "ia_synthese",
+                            ia_ctx$cle$cle)
+        }
       } else {
         cli::cli_warn("Cannot save comments: project_id is NULL")
       }
@@ -884,12 +920,19 @@ mod_synthesis_server <- function(id, app_state) {
       # renvoie donc la raison PAR LA VALEUR.
       ok <- tryCatch({
         res <- .generer_ia_synthese(profil = pipeline_profil(req),
-                                    remplir_familles = TRUE)
+                                    remplir_familles = TRUE,
+                                    pipeline_req = req)
         if (isTRUE(res)) TRUE else as.character(res)[1]
       }, error = function(e) {
         cli::cli_warn("pipeline ia_synthese: {conditionMessage(e)}")
         conditionMessage(e)
       })
+      if (is.character(ok) && startsWith(ok, "a_jour|")) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"),
+                                sub("^a_jour\\|", "", ok)))
+        return()
+      }
       # Generation lancee en worker : l'etape repondra a son arrivee
       # (observateur de `ia_task`), pas maintenant.
       if (identical(ok, "en_cours")) {

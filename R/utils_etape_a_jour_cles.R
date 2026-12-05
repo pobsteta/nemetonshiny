@@ -32,7 +32,14 @@ ETAPE_VERSION_LOGIQUE <- list(
   regen_annees = 1L,
   regen_gel = 1L,
   regeneration = 1L,
-  regen_climat = 1L
+  regen_climat = 1L,
+  indicateurs = 1L,
+  sante_fast = 1L,
+  sante_fordead = 1L,
+  sante_reconfort = 1L,
+  sante_icd = 1L,
+  ia_synthese = 1L,
+  ia_plan = 1L
 )
 
 #' @noRd

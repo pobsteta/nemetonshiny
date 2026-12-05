@@ -777,7 +777,8 @@ start_computation <- function(project_id,
                               indicators = "all",
                               progress_callback = NULL,
                               use_file_progress = FALSE,
-                              project_path = NULL) {
+                              project_path = NULL,
+                              recalculer = FALSE) {
 
   # Get project path (use provided or look up)
   if (is.null(project_path)) {
@@ -786,6 +787,9 @@ start_computation <- function(project_id,
   if (is.null(project_path) || !dir.exists(project_path)) {
     stop("Project not found: ", project_id)
   }
+  # Mission 165 : temoin " une couche n'a pas pu etre telechargee " de CE run
+  # (lu par l'etape " a jour " : pas de cle sur un calcul degrade).
+  unlink(.indicateurs_temoin_couches(project_path))
 
   # Clear any previous cancellation signal
   clear_cancel(project_id)
@@ -939,6 +943,7 @@ start_computation <- function(project_id,
 
     # Propagate download warnings to state errors (for UI display)
     if (length(layers$warnings) > 0) {
+      .indicateurs_ecrire_temoin_couches(project_path)
       state$errors <- c(state$errors, layers$warnings)
       report_progress(state)
     }
@@ -1203,7 +1208,8 @@ start_computation <- function(project_id,
         }
         report_progress(state)
       },
-      project_id = project_id  # Enable incremental saving
+      project_id = project_id,  # Enable incremental saving
+      reprendre = !isTRUE(recalculer)
     )
 
     # Check cancellation after compute phase
@@ -5017,13 +5023,17 @@ compute_all_indicators <- function(parcels,
                                    layers,
                                    indicators,
                                    progress_callback = NULL,
-                                   project_id = NULL) {
+                                   project_id = NULL,
+                                   reprendre = TRUE) {
 
   # Load existing results if available (for resume)
   existing_results <- NULL
   computed_indicators <- character(0)
 
-  if (!is.null(project_id)) {
+  # `reprendre = FALSE` (mission 165, " Forcer " ou entrees changees) : tous
+  # les indicateurs sont recalcules, y compris ceux deja remplis ; la reprise
+  # ne sert qu'a une relance sans changement d'entrees (apres un echec).
+  if (!is.null(project_id) && isTRUE(reprendre)) {
     existing_results <- load_indicators(project_id)
     if (!is.null(existing_results)) {
       # Find which indicators are already computed
@@ -6217,10 +6227,11 @@ get_computation_progress <- function(project_id) {
 #' @param app_opts App options to restore in the child.
 #' @return Whatever `start_computation()` returns.
 #' @noRd
-.compute_run_capped <- function(project_id, app_opts) {
+.compute_run_capped <- function(project_id, app_opts, recalculer = FALSE) {
   options(nemeton.app_options = app_opts)
   args <- list(project_id = project_id, indicators = "all",
-               progress_callback = NULL, use_file_progress = TRUE)
+               progress_callback = NULL, use_file_progress = TRUE,
+               recalculer = isTRUE(recalculer))
   rmc <- if (requireNamespace("nemeton", quietly = TRUE)) {
     nemeton::run_memory_capped
   } else NULL
