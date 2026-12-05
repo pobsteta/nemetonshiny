@@ -333,7 +333,7 @@ dans DESCRIPTION et, pour une version stable `X.Y.Z` dont le tag n'existe
 pas, crée le tag annoté + la release (`--generate-notes`). **Ne plus faire
 `git tag` / `git push origin vX.Y.Z` / `gh release create` à la main.** Le
 job CI `version-consistency` (r.yml) garantit en amont
-`DESCRIPTION = NEWS = CITATION` (sauté en cycle dev `.9000+`).
+`DESCRIPTION = NEWS = CITATION` (sauté en cycle dev `.9000`).
 
 À chaque push qui modifie le code fonctionnel (hors doc pure, hors CI),
 Claude doit :
@@ -342,8 +342,8 @@ Claude doit :
 > Pascal, alignée sur le cœur, spec 057 § 8 de `nemeton`). La version stable
 > est `AAAA.M.N` : année et mois de la release, **mois sans zéro en tête**
 > (`2026.1.1`, jamais `2026.01.1`), `N` = numéro de la release dans le mois,
-> qui repart à 1 chaque mois. Le cycle dev reste en `.900x`
-> (`2026.10.1.9001`). Le numéro ne dit plus la nature du changement : la
+> qui repart à 1 chaque mois. Le cycle dev reste en `.9000`
+> (`2026.10.1.9000`), jamais `.9001`. Le numéro ne dit plus la nature du changement : la
 > table PATCH/MINOR/MAJOR ci-dessous ne sert plus qu'à **qualifier** le
 > changement dans NEWS ; toute rupture (retrait ou changement de signature
 > d'une fonction exportée, format de projet) va dans une section
@@ -488,10 +488,10 @@ développement imposée par la session (ex.
 pas** de confirmation supplémentaire — c'est le fonctionnement
 nominal.
 
-Lors d'un commit fonctionnel sur la branche dev, Claude bumpe
-le **cycle dev** (`X.Y.Z.9000+` → `X.Y.Z.9001+`) conformément à
+Lors d'un commit fonctionnel sur la branche dev, Claude laisse
+la version en `.9000` (jamais `.9001`, `.9002`, etc.) conformément à
 la section *Cycle dev vs release stable*, met à jour `NEWS.md`
-et `DESCRIPTION` localement, commit, puis `git push -u origin
+localement, commit, puis `git push -u origin
 <branche-dev>`. Pas de tag, pas de release GitHub à cette étape.
 
 ### Temps 2 — Merge vers `main` + release (sur autorisation)
