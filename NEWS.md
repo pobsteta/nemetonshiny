@@ -1,5 +1,9 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 163
+
+- **« Tout calculer » saute les étapes déjà à jour : desserte, typage, correction LiDAR, accessibilité.** Mécanisme commun (`R/utils_etape_a_jour.R`, `R/utils_etape_a_jour_cles.R`) : une étape est sautée (« Déjà à jour (calcul du … ») quand son résultat sur disque vient des mêmes entrées — emprise (empreinte de la géométrie), paramètres, versions de `foretaccess` et `nemeton`, et clé de l'étape amont (une desserte recalculée rend le typage périmé ; une correction recalculée rend l'analyse périmée quand elle utilise le réseau corrigé). La clé est un petit JSON `etape_cle_<étape>.json` écrit à côté du résultat, seulement après un succès. Le bouton de l'onglet recalcule toujours. Nouvelle case « Forcer le recalcul de toutes les étapes » (décochée) dans le panneau. Une étape qui ne peut pas calculer sa clé recalcule. Nouvelles clés i18n `pipeline_skip_etape_a_jour`, `pipeline_forcer`. Les contrôles `.integrite_a_jour()` et `.zones_a_jour()` sont inchangés.
+
 ## Mission 147
 
 - **Suivi sanitaire : une liste de zones par onglet.** La liste unique « Zone de suivi » est remplacée par une liste propre à FAST (strate du plan de validation ; le calcul reste sur `_tot`), FORDEAD, RECONFORT et ICD (zone `_tot` seule), visible uniquement dans son onglet, dans la barre latérale. Choisir une zone dans un onglet ne change pas celle des autres. Défaut : zone `_tot` du projet, comme avant ; la zone créée par « Enregistrer le projet comme zone » est sélectionnée partout. Nouvelles clés i18n `zone_liste_fast`, `zone_liste_fordead`, `zone_liste_reconfort`, `zone_liste_icd`.

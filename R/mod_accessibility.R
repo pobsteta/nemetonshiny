@@ -804,6 +804,8 @@ mod_accessibility_server <- function(id, app_state) {
     })
 
     rv_correct <- shiny::reactiveVal(NULL)   # dernier resume de correction
+    cle_correction_run <- shiny::reactiveVal(NULL)  # cle des entrees du lancement
+    cle_acc_run <- shiny::reactiveVal(NULL)         # idem, analyse
     correct_start <- shiny::reactiveVal(NULL)   # horodatage de depart (chrono)
     # ORCHESTRATION - correction LiDAR du reseau (~2-3 h). Preaable de
     # l'analyse d'accessibilite : le moteur consomme le reseau corrige quand
@@ -847,6 +849,7 @@ mod_accessibility_server <- function(id, app_state) {
         .running_notif_content(i18n$t("acc_correct_running"), correct_start()),
         id = session$ns("correct_notif"), type = "message", duration = NULL)
       buffer_m <- buffer_m_r()
+      cle_correction_run(.cle_etape_correction(aoi, buffer_m))
       tryCatch(
         correct_task$invoke(aoi_path, cache_dir, buffer_m, .dev_pkg_path,
                             get_app_options(), project_path),
@@ -873,6 +876,19 @@ mod_accessibility_server <- function(id, app_state) {
       }
       if (identical(correct_task$status(), "running") || isTRUE(rv$running)) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
+        return()
+      }
+      # Etape a jour : memes entrees que la derniere correction reussie. Le
+      # bouton de l'onglet, lui, relance toujours.
+      cache_dir <- .accessibility_cache_dir(app_state$current_project$path)
+      date_ok <- .etape_a_jour(
+        cache_dir, "accessibilite_correction",
+        .cle_etape_correction(units_sf(), buffer_m_r()),
+        resultat_present = file.exists(.corrected_desserte_path(cache_dir)),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
         return()
       }
       correction_pipeline_req(req)
@@ -918,6 +934,16 @@ mod_accessibility_server <- function(id, app_state) {
         res <- list(status = "error", reason = "acc_correct_failed")
       }
       rv_correct(res)
+      # Cle posee APRES un succes seulement (bouton compris : l'analyse, en
+      # aval, la lit pour savoir que le reseau corrige a change).
+      if (identical(res$status, "success")) {
+        pp <- tryCatch(shiny::isolate(app_state$current_project$path),
+                       error = function(e) NULL)
+        if (!is.null(pp)) {
+          .etape_ecrire_cle(.accessibility_cache_dir(pp), "accessibilite_correction",
+                            shiny::isolate(cle_correction_run()))
+        }
+      }
       if (identical(res$status, "success")) {
         alerte <- pipeline_alertes_message(res$avertissements, i18n)
         if (!is.null(alerte)) {
@@ -1045,6 +1071,8 @@ mod_accessibility_server <- function(id, app_state) {
       # doit pas laisser le bouton fige " busy " ni la notif collee.
       buffer_m <- buffer_m_r()
       use_corrected <- use_corrected_force %||% isTRUE(input$use_corrected)
+      cle_acc_run(.cle_etape_accessibilite(cache_dir, aoi, engines, buffer_m,
+                                           use_corrected))
       tryCatch(
         acc_task$invoke(aoi_path, engines, cache_dir, buffer_m,
                         .dev_pkg_path, get_app_options(),
@@ -1090,6 +1118,22 @@ mod_accessibility_server <- function(id, app_state) {
       }
       if (isTRUE(rv$running) || identical(correct_task$status(), "running")) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
+        return()
+      }
+      # Etape a jour : memes entrees et meme reseau corrige amont que la
+      # derniere analyse reussie. Le bouton de l'onglet relance toujours.
+      cache_dir <- .accessibility_cache_dir(app_state$current_project$path)
+      moteurs <- intersect(input$engines %||% character(0), ACCESSIBILITY_ENGINES)
+      date_ok <- .etape_a_jour(
+        cache_dir, "accessibilite",
+        .cle_etape_accessibilite(cache_dir, units_sf(), moteurs, buffer_m_r(),
+                                 isTRUE(corrected_available())),
+        resultat_present = file.exists(.accessibility_gpkg_path(
+          app_state$current_project$path)),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
         return()
       }
       pipeline_req(req)
@@ -1140,6 +1184,14 @@ mod_accessibility_server <- function(id, app_state) {
              detail = conditionMessage(e))
       })
       ok_moteur <- is.list(res) && identical(res$status, "success")
+      if (ok_moteur) {
+        pp <- tryCatch(shiny::isolate(app_state$current_project$path),
+                       error = function(e) NULL)
+        if (!is.null(pp)) {
+          .etape_ecrire_cle(.accessibility_cache_dir(pp), "accessibilite",
+                            shiny::isolate(cle_acc_run()))
+        }
+      }
       req_pipeline <- shiny::isolate(pipeline_req())
       issue <- pipeline_engine_outcome(res, i18n, "accessibility_engine_failed")
       if (!is.null(req_pipeline)) {

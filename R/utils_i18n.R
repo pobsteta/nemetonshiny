@@ -8466,6 +8466,14 @@ TRANSLATIONS <- list(
     fr = "D\u00e9j\u00e0 \u00e0 jour : le r\u00e9seau n'a pas chang\u00e9 depuis le dernier contr\u00f4le.",
     en = "Already up to date: the network has not changed since the last check."
   ),
+  pipeline_skip_etape_a_jour = list(
+    fr = "D\u00e9j\u00e0 \u00e0 jour (calcul du %s) : m\u00eames entr\u00e9es, r\u00e9sultat conserv\u00e9.",
+    en = "Already up to date (computed %s): same inputs, result kept."
+  ),
+  pipeline_forcer = list(
+    fr = "Forcer le recalcul de toutes les \u00e9tapes",
+    en = "Force recomputing every step"
+  ),
   desserte_typage_rien_a_typer = list(
     fr = "Aucune route nouvelle \u00e0 typer : le r\u00e9seau existant dessert d\u00e9j\u00e0 toutes les parcelles.",
     en = "No new road to type: the existing network already serves every parcel."

@@ -601,6 +601,7 @@ mod_desserte_server <- function(id, app_state) {
     # ORCHESTRATION - meme motif que mod_accessibility : corps extrait pour
     # que le bouton de l'onglet et le lancement enchaine partagent le meme
     # chemin, gardes comprises.
+    cle_desserte_run <- shiny::reactiveVal(NULL)
     .lancer_desserte <- function() {
       if (isTRUE(rv$running)) {
         shiny::showNotification(i18n$t("dess_busy_already"), type = "warning",
@@ -649,6 +650,9 @@ mod_desserte_server <- function(id, app_state) {
       buffer_m <- dp$buffer_km * 1000
       params <- .desserte_params_projet(dp)
       skidding_m <- params$skidding_m
+      # Cle des entrees de CE lancement, posee sur disque apres un succes
+      # seulement (cf. utils_etape_a_jour.R).
+      cle_desserte_run(.cle_etape_desserte(aoi, engine, dp$buffer_km, params))
       tryCatch(
         dess_task$invoke(aoi_path, engine, cache_dir, buffer_m, skidding_m,
                          params$methode_pente, params$largeur_m,
@@ -685,6 +689,22 @@ mod_desserte_server <- function(id, app_state) {
       }
       if (isTRUE(rv$running)) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
+        return()
+      }
+      # Etape a jour : memes entrees que le dernier calcul reussi. Le bouton
+      # de l'onglet, lui, relance toujours.
+      cache_dir <- .desserte_cache_dir(app_state$current_project$path)
+      engine <- intersect(input$engine %||% character(0), DESSERTE_ENGINES)[1]
+      dp <- dess_params_r()
+      date_ok <- if (is.na(engine)) NULL else .etape_a_jour(
+        cache_dir, "desserte",
+        .cle_etape_desserte(units_sf(), engine, dp$buffer_km,
+                            .desserte_params_projet(dp)),
+        resultat_present = file.exists(.desserte_gpkg_courant(cache_dir)),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
         return()
       }
       pipeline_req(req)
@@ -749,6 +769,17 @@ mod_desserte_server <- function(id, app_state) {
              detail = conditionMessage(e))
       })
       ok_moteur <- is.list(res) && identical(res$status, "success")
+      # Cle posee APRES un succes seulement : un echec ou une annulation n'en
+      # pose pas. Posee aussi par le bouton, pour que le typage (aval) voie
+      # que la desserte a change.
+      if (ok_moteur) {
+        pp <- tryCatch(shiny::isolate(app_state$current_project$path),
+                       error = function(e) NULL)
+        if (!is.null(pp)) {
+          .etape_ecrire_cle(.desserte_cache_dir(pp), "desserte",
+                            shiny::isolate(cle_desserte_run()))
+        }
+      }
       req_pipeline <- shiny::isolate(pipeline_req())
       # Un seul calcul du message, pour le rapport du pipeline ET la notification.
       issue <- pipeline_engine_outcome(
@@ -1474,6 +1505,13 @@ mod_desserte_server <- function(id, app_state) {
         error = function(e) list(status = "error", reason = "desserte_typage_failed",
                                  detail = conditionMessage(e)))
       rv_typage(res)
+      # Cle posee APRES un succes seulement (bouton compris : l'aval la lit).
+      if (identical(res$status, "success")) {
+        .etape_ecrire_cle(cache_dir, "desserte_typage",
+                          .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
+                                            input$typage_horizon,
+                                            input$typage_voie %||% "saisi"))
+      }
       # " empty " = rien a typer parce que rien a creer : information, pas
       # erreur. Un toast rouge sur le meilleur resultat possible (reseau
       # existant suffisant) envoie chercher une panne qui n'existe pas.
@@ -1502,6 +1540,20 @@ mod_desserte_server <- function(id, app_state) {
       # Cascade : la desserte du MEME run a echoue, le typage n'a rien a typer.
       if (!is.null(req$run_id) && identical(dess_ko_run(), req$run_id)) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_desserte_ko"))
+        return()
+      }
+      # Etape a jour : memes entrees ET meme desserte amont que le dernier
+      # typage reussi. Le bouton de l'onglet, lui, relance toujours.
+      cache_dir <- .desserte_cache_dir(app_state$current_project$path)
+      date_ok <- .etape_a_jour(
+        cache_dir, "desserte_typage",
+        .cle_etape_typage(cache_dir, units_sf(), input$typage_taux,
+                          input$typage_horizon, input$typage_voie %||% "saisi"),
+        resultat_present = !is.null(.load_cached_typage(cache_dir)),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
         return()
       }
       ok <- .lancer_typage()
