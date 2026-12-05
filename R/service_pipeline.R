@@ -201,7 +201,7 @@ pipeline_step_label <- function(i18n, label, compte = NULL) {
 #' @return A run state (plain list).
 #' @noRd
 pipeline_new_run <- function(step_ids = pipeline_all_step_ids(), profil = NULL,
-                             project = NULL) {
+                             project = NULL, forcer = FALSE) {
   connus <- pipeline_all_step_ids()
   step_ids <- intersect(connus, step_ids)   # intersect() impose l'ordre du registre
   list(
@@ -213,6 +213,8 @@ pipeline_new_run <- function(step_ids = pipeline_all_step_ids(), profil = NULL,
     project_id   = project$id %||% NULL,
     project_path = project$path %||% NULL,
     profil  = profil,
+    # Case " Forcer le recalcul " : les etapes ignorent leur cle " a jour ".
+    forcer  = isTRUE(forcer),
     steps   = step_ids,
     index   = 1L,
     results = stats::setNames(vector("list", length(step_ids)), step_ids),

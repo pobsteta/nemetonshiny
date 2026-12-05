@@ -170,6 +170,9 @@ mod_pipeline_server <- function(id, app_state) {
           choices = get_expert_choices(i18n$language),
           selected = "generalist"
         ),
+        shiny::checkboxInput(
+          ns("forcer"), i18n$t("pipeline_forcer"), value = FALSE
+        ),
         footer = htmltools::tagList(
           shiny::modalButton(i18n$t("cancel")),
           shiny::actionButton(ns("start"), i18n$t("pipeline_run"),
@@ -192,7 +195,8 @@ mod_pipeline_server <- function(id, app_state) {
       }
       shiny::removeModal()
       .poser_etat(pipeline_new_run(etapes, profil = input$profil,
-                                    project = app_state$current_project))
+                                    project = app_state$current_project,
+                                    forcer = isTRUE(input$forcer)))
       # Retour immediat (regle stricte #9) : bouton grise + toast, le temps de
       # l'operation. Les deux sont pilotes par l'ETAT DU RUN et non par le clic
       # sur "Tout calculer" : ce clic-la n'ouvre que la modale, et l'annuler
@@ -260,6 +264,7 @@ mod_pipeline_server <- function(id, app_state) {
         run_id  = etat$run_id,
         step_id = cur,
         profil  = etat$profil,
+        forcer  = isTRUE(etat$forcer),
         ts      = Sys.time()
       )
       invisible(NULL)
