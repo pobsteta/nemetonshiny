@@ -389,6 +389,8 @@ platform_nemeton       → Documentation plateforme, ADR, glossaire.</code></pre
 <code>R/service_monitoring.R</code> / <code>service_monitoring_db.R</code> : adaptateurs pour le contexte santé (E6).</li>
 <li>
 <code>R/service_db.R</code> : connexion PostGIS, résolution <code>NEMETON_DB_URL &gt; POSTGRESQL_ADDON_* &gt; NEMETON_DB_HOST/...</code>.</li>
+<li>
+<strong>Pipeline « Tout calculer » — étapes « à jour »</strong> (<code>R/utils_etape_a_jour*.R</code>) : une étape est sautée si sa clé (entrées + identité du calcul amont) est inchangée ; toute correction qui change un RÉSULTAT d’étape doit incrémenter sa constante dans <code>ETAPE_VERSION_LOGIQUE</code> (la version de l’app, figée en <code>.9000</code>, ne le fait plus).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="fonctions-r">Fonctions R<a class="anchor" aria-label="anchor" href="#fonctions-r"></a></h3>

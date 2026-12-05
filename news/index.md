@@ -2,6 +2,41 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 163
+
+- **« Tout calculer » saute les étapes déjà à jour : desserte, typage,
+  correction LiDAR, accessibilité.** Mécanisme commun
+  (`R/utils_etape_a_jour.R`, `R/utils_etape_a_jour_cles.R`) : une étape
+  est sautée (« Déjà à jour (calcul du … ») quand son résultat sur
+  disque vient des mêmes entrées — emprise (empreinte de la géométrie),
+  paramètres, versions de `foretaccess` et `nemeton`, et clé de l’étape
+  amont (une desserte recalculée rend le typage périmé ; une correction
+  recalculée rend l’analyse périmée quand elle utilise le réseau
+  corrigé). La clé est un petit JSON `etape_cle_<étape>.json` écrit à
+  côté du résultat, seulement après un succès. Le bouton de l’onglet
+  recalcule toujours. Nouvelle case « Forcer le recalcul de toutes les
+  étapes » (décochée) dans le panneau. Une étape qui ne peut pas
+  calculer sa clé recalcule. Nouvelles clés i18n
+  `pipeline_skip_etape_a_jour`, `pipeline_forcer`. Les contrôles
+  `.integrite_a_jour()` et `.zones_a_jour()` sont inchangés.
+- **Reprise (relecture)** : l’aval est chaîné sur l’**identité du calcul
+  amont** (identifiant écrit à chaque succès + taille/mtime du fichier
+  résultat), pas sur ses entrées : une desserte ou une correction
+  relancée à entrées égales invalide typage et analyse. La clé du typage
+  inclut les attributs lus (`P1`/`indicateur_p1_volume`, `species`,
+  `ug_id`) et ignore le taux en voie « ifn » ; celle de la correction
+  inclut la mosaïque LiDAR MNT et la liste (nom, taille) des dalles LAZ.
+  Aucune clé n’est posée sur un résultat dégradé (avertissements de
+  tuiles, `osm_statut` ≠ `ok`) ; la clé est effacée au lancement d’un
+  calcul. Chaque clé embarque une **version de la logique de calcul**
+  (`ETAPE_VERSION_LOGIQUE`, à incrémenter par tout correctif qui change
+  un résultat ; consigne ajoutée au `CLAUDE.md`). La clé peut recevoir
+  une date limite de validité (`valide_jusqu`), non utilisée pour
+  l’instant. La chaîne compte **19** étapes. Seuls les statuts OSM
+  d’échec (`osm_indisponible`, `osm_injoignable`, `osm_fusion_echouee`)
+  empêchent la clé ; `osm_vide` et `osm_rien_a_ajouter` sont normaux. La
+  clé du typage inclut l’identité de `bdforet.gpkg`.
+
 ### Mission 159
 
 - **RECONFORT et FORDEAD : moteur natif par défaut.** Demande le cœur
