@@ -138,9 +138,13 @@ NULL
 #'
 #' @param valide_jusqu `POSIXct` ou NULL : date limite de validite (reserve a
 #'   la peremption des donnees externes, pas encore utilisee par les etapes).
+#' @param extra Liste nommee de petites valeurs gardees avec la cle (ex. les
+#'   annees detectees par `regen_annees`, que l'etape sautee doit rendre a
+#'   l'aval). Relue par [.etape_lire_cle()] sous `$extra`.
 #' @return Invisiblement TRUE/FALSE.
 #' @noRd
-.etape_ecrire_cle <- function(cache_dir, etape, cle, valide_jusqu = NULL) {
+.etape_ecrire_cle <- function(cache_dir, etape, cle, valide_jusqu = NULL,
+                              extra = NULL) {
   if (is.null(cle)) {
     # Pas de cle calculable : l'ancienne ne dit plus rien de vrai.
     unlink(.etape_cle_fichier(cache_dir, etape))
@@ -153,6 +157,7 @@ NULL
       # Nouveau a chaque succes : c'est l'identite du calcul, lue par l'aval.
       calcul_id = rlang::hash(list(cle, Sys.time(), stats::runif(1))),
       date = format(Sys.time(), "%Y-%m-%d %H:%M"))
+    if (length(extra)) contenu$extra <- extra
     if (!is.null(valide_jusqu)) {
       contenu$valide_jusqu <- format(as.POSIXct(valide_jusqu), "%Y-%m-%d %H:%M:%S")
     }

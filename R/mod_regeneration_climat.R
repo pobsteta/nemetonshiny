@@ -330,6 +330,14 @@
       return(invisible(FALSE))
     }
     unlink(file.path(.regen_climat_dir(pp), "climat_status.json"))
+    # Cle d'etape de la carte (cf. utils_etape_a_jour_regen.R) : effacee au
+    # lancement, ecrite au succes seulement (carte `ok`). Posee aussi par le
+    # bouton, pour que la chaine sache que la carte a ete recalculee.
+    if (identical(d$type, "carte")) {
+      .etape_effacer_cle(.regen_etape_cache_dir(pp), .etape_regen_climat_nom(d$source))
+      d$cle_etape <- .cle_etape_regen_climat(units, pp, d$source, rayon(), d$choix)
+      d$pp_etape <- pp
+    }
     cl$running <- TRUE; cl$start <- Sys.time(); cl$job <- d
     cl$pid <- shiny::isolate(app_state$project_id %||% app_state$current_project$id)
     shiny::showNotification(
@@ -363,6 +371,13 @@
       paste0(lib[[s]], " : ", etat)
     }, character(1))
     reussies <- vapply(p$bilan, function(b) b$statut %in% c("ok", "cache"), logical(1))
+    # Les trois cartes etaient a jour : l'etape est sautee, avec la date du
+    # plus ancien calcul garde.
+    if (all(vapply(p$bilan, function(b) identical(b$statut, "cache"), logical(1)))) {
+      dates <- vapply(p$bilan, function(b) as.character(b$date %||% "?"), character(1))
+      return(pipeline_answer(app_state, p$req, "skipped",
+                             sprintf(i18n$t("pipeline_skip_etape_a_jour"), min(dates))))
+    }
     pipeline_answer(app_state, p$req, if (any(reussies)) "ok" else "error",
                     paste(msg, collapse = " \u00b7 "))
   }
@@ -371,8 +386,24 @@
     p <- pl(); if (is.null(p)) return(invisible(NULL))
     while (length(p$reste)) {
       s <- p$reste[1]; p$reste <- p$reste[-1]
-      if (!is.null(regeneration_climat_cached(projet(), s, rayon(), periode()))) {
-        p$bilan[[s]] <- list(statut = "cache"); next
+      # Une carte en cache n'est sautee que si sa cle d'etape dit qu'elle a ete
+      # produite avec les memes entrees (rayon, periode, emprise, fichiers
+      # E-OBS, versions). Une carte en cache SANS cle valide (ancienne, ou
+      # entrees changees) est purgee puis recalculee : la presence d'un fichier
+      # ne dit pas qu'il est a jour. Les series du cercle et le cache machine
+      # E-OBS ne sont jamais purges (cf. `climat_recalculer`).
+      pp <- projet()
+      cache_ok <- regeneration_climat_cached(pp, s, rayon(), periode())
+      date_ok <- .etape_a_jour(
+        .regen_etape_cache_dir(pp), .etape_regen_climat_nom(s),
+        .cle_etape_regen_climat(units_sf(), pp, s, rayon(), periode()),
+        resultat_present = !is.null(cache_ok), forcer = p$req$forcer)
+      if (!is.null(date_ok)) {
+        p$bilan[[s]] <- list(statut = "cache", date = date_ok); next
+      }
+      if (!is.null(cache_ok)) {
+        regeneration_climat_purge(pp, s, rayon(), periode())
+        cl[[s]] <- NULL
       }
       pl(p)
       d <- demande_carte(s); d$pipeline <- TRUE
@@ -474,6 +505,11 @@
     }
     if (identical(cl[[d$etat]]$status, "ok")) {
       shiny::showNotification(i18n$t("regen_climat_termine"), type = "message", duration = 4)
+      # Carte lue avec succes sur le disque : l'etape est a jour pour cette cle.
+      if (identical(d$type, "carte") && !is.null(d$pp_etape)) {
+        .etape_ecrire_cle(.regen_etape_cache_dir(d$pp_etape),
+                          .etape_regen_climat_nom(d$source), d$cle_etape)
+      }
     }
     .pipeline_note(d, cl[[d$etat]]$status %||% "indisponible")
   })
