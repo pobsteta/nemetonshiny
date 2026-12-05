@@ -876,8 +876,9 @@ mod_synthesis_server <- function(id, app_state) {
         app_state$comments_refresh <- (app_state$comments_refresh %||% 0L) + 1L
         # Mission 165 : cle ecrite seulement si TOUT est passe (aucune famille en
         # echec ni sautee) : un resultat partiel recalcule au prochain passage.
-        incomplet <- length(setdiff(names(res$errors), ".synthese")) > 0L ||
-          length(ia_ctx$skipped %||% character(0)) > 0L
+        # Une famille SANS colonne d'indicateur (absence structurelle de donnees,
+        # `ia_ctx$skipped`) n'est pas un echec : elle n'empeche pas la cle.
+        incomplet <- length(setdiff(names(res$errors), ".synthese")) > 0L
         if (!incomplet && !is.null(ia_ctx$cle)) {
           .etape_ecrire_cle(.etape_cache_dir(ia_ctx$cle$pp), "ia_synthese",
                             ia_ctx$cle$cle)

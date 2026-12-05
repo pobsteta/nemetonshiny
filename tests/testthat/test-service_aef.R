@@ -278,7 +278,7 @@ test_that("les cles i18n AlphaEarth existent en FR et EN et tiennent en 30 carac
                 class = "nemeton_layers")
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       vu$attr <- attr(parcels, "embedding_source")
       vu$emb <- layers$rasters$aef_embedding
       vu$indic <- indicators

@@ -10,12 +10,12 @@
 
 test_that("derniere scene : max des obs_date, NULL si vide / erreur / sans emprise", {
   aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
-  ok <- function(zone, start, end, max_cloud) {
+  ok <- function(zone, start, end, max_cloud, source = NULL) {
     data.frame(obs_date = as.Date(c("2026-11-20", "2026-12-01", "2026-11-25")))
   }
   expect_equal(.etape_derniere_scene(aoi, fin = "2026-12-05", chercher = ok),
                as.Date("2026-12-01"))
-  vide <- function(zone, start, end, max_cloud) data.frame(obs_date = as.Date(character()))
+  vide <- function(zone, start, end, max_cloud, source = NULL) data.frame(obs_date = as.Date(character()))
   expect_null(.etape_derniere_scene(aoi, chercher = vide))
   boum <- function(...) stop("reseau coupe")
   expect_null(.etape_derniere_scene(aoi, chercher = boum))
@@ -25,7 +25,7 @@ test_that("derniere scene : max des obs_date, NULL si vide / erreur / sans empri
 test_that("derniere scene : UNE seule requete, fenetre courte avant la fin", {
   aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
   appels <- list()
-  espion <- function(zone, start, end, max_cloud) {
+  espion <- function(zone, start, end, max_cloud, source = NULL) {
     appels[[length(appels) + 1L]] <<- list(start = start, end = end)
     data.frame(obs_date = as.Date("2026-12-01"))
   }
@@ -194,4 +194,94 @@ test_that("cablage : effacement au lancement, ecriture au succes, Forcer lu", {
   }
   expect_match(src("mod_synthesis.R"), '"ia_synthese"')
   expect_match(src("mod_action_plan.R"), '"ia_plan"')
+  expect_match(src("mod_monitoring.R"), "\\.sante_resultat_degrade")
+  expect_match(src("mod_home.R"), "recalculer_ind")
+  expect_match(src("mod_home.R"), "\\.indicateurs_run_degrade")
+})
+
+test_that("B3 : la derniere scene est cherchee dans le catalogue de la source du projet", {
+  aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
+  vu <- NULL
+  espion <- function(zone, start, end, max_cloud, source = NULL) {
+    vu <<- source
+    data.frame(obs_date = as.Date("2026-12-01"))
+  }
+  .etape_derniere_scene(aoi, chercher = espion, source_s2 = "theia")
+  expect_identical(vu, "muscate")
+  .etape_derniere_scene(aoi, chercher = espion, source_s2 = "sen2cor")
+  expect_identical(vu, c("cdse", "pc"))
+})
+
+test_that("m1 : une recherche STAC trop lente donne NULL (cle nulle, recalcul)", {
+  aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
+  lente <- function(zone, start, end, max_cloud, source = NULL) {
+    Sys.sleep(0.6)
+    data.frame(obs_date = as.Date("2026-12-01"))
+  }
+  expect_null(.etape_derniere_scene(aoi, chercher = lente, source_s2 = "sen2cor",
+                                    delai = 0.2))
+})
+
+test_that("m3 : fin passee (avant la derniere scene) -> la derniere scene ne casse pas la cle", {
+  aoi <- sf::st_sf(geometry = sf::st_sfc(sf::st_point(c(900000, 6500000)), crs = 2154))
+  per <- list(debut = "2017-01-01", fin = "2025-06-30")
+  k <- function(der) .cle_etape_sante_fast(aoi, 1L, per, der, "theia", NULL)
+  expect_true(is.character(k(NULL)))
+  # Cle ICD : sans derniere scene, pas de cle.
+  expect_null(.cle_etape_sante_icd(tempdir(), aoi, 1L, list(a = 1), NULL, NULL,
+                                   NULL, "theia"))
+})
+
+test_that("B1 : un run sante degrade ne pose pas de cle", {
+  ok <- list(status = "completed", summary = list(n_scenes = 12L), warnings = character(0))
+  expect_false(.sante_resultat_degrade("sante_fast", ok))
+  d <- function(...) .sante_resultat_degrade("sante_fast", modifyList(ok, list(...)))
+  expect_true(d(summary = list(n_scenes = 12L, repli_sen2cor = TRUE)))
+  expect_true(d(summary = list(n_scenes = 0L)))
+  expect_true(d(warnings = "tuile perdue"))
+  expect_true(.sante_resultat_degrade("sante_fast", list(summary = list())))  # 0 scene
+  expect_true(.sante_resultat_degrade("sante_fast", NULL))
+  # RECONFORT : causes de repli.
+  rc <- list(summary = list(causes_repli = list("geodes_indisponible")))
+  expect_true(.sante_resultat_degrade("sante_reconfort", rc))
+  expect_false(.sante_resultat_degrade("sante_reconfort", list(summary = list())))
+  # FORDEAD/ICD : n_scenes seulement s'il est renseigne.
+  expect_false(.sante_resultat_degrade("sante_icd", list(summary = list())))
+  expect_true(.sante_resultat_degrade("sante_icd", list(summary = list(n_scenes = 0L))))
+})
+
+test_that("B2 : indicateurs degrades (couche, NA entier, erreur) = pas de cle", {
+  ok <- data.frame(indicateur_b1_protection = c(1, 2), indicateur_b1_protection_norm = c(0.1, 0.2))
+  expect_false(.indicateurs_colonne_vide(ok))
+  expect_true(.indicateurs_colonne_vide(data.frame(indicateur_b1_protection = c(NA_real_, NA))))
+  expect_true(.indicateurs_colonne_vide(NULL))
+  # Une colonne _norm vide seule n'est pas un indicateur.
+  expect_false(.indicateurs_colonne_vide(data.frame(
+    indicateur_b1_protection = 1, indicateur_b1_protection_norm = NA_real_)))
+  withr::with_tempdir({
+    pp <- getwd()
+    expect_false(.indicateurs_run_degrade(pp, list(indicators_failed = 0L), ok))
+    expect_true(.indicateurs_run_degrade(pp, list(indicators_failed = 2L), ok))
+    expect_true(.indicateurs_run_degrade(pp, list(errors = list("x")), ok))
+    expect_true(.indicateurs_run_degrade(pp, list(), data.frame(indicateur_c1_x = NA_real_)))
+    .indicateurs_ecrire_temoin_couches(pp)
+    expect_true(.indicateurs_run_degrade(pp, list(), ok))
+    unlink(.indicateurs_temoin_couches(pp))
+    expect_false(.indicateurs_run_degrade(pp, list(), ok))
+  })
+})
+
+test_that("recalcul total : reprendre = FALSE ne relit pas les resultats existants", {
+  parcels <- sf::st_sf(id = 1, geometry = sf::st_sfc(sf::st_point(c(900000, 6500000)), crs = 2154))
+  appels <- 0L
+  testthat::local_mocked_bindings(
+    load_indicators = function(project_id) { appels <<- appels + 1L; NULL })
+  try(compute_all_indicators(parcels, list(), character(0), project_id = "p",
+                             reprendre = FALSE), silent = TRUE)
+  expect_equal(appels, 0L)
+  try(compute_all_indicators(parcels, list(), character(0), project_id = "p",
+                             reprendre = TRUE), silent = TRUE)
+  expect_equal(appels, 1L)
+  expect_true("recalculer" %in% names(formals(start_computation)))
+  expect_true("recalculer" %in% names(formals(.compute_run_capped)))
 })

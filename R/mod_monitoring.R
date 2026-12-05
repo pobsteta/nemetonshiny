@@ -646,11 +646,20 @@ mod_monitoring_server <- function(id, app_state) {
       TRUE
     }
     # Fenetre de suivi effective + derniere scene S2 de l'emprise (une requete STAC).
-    .sante_fenetre <- function(debut, fin) {
+    # Catalogue de la source du projet (comme les appels des moteurs). Si la fin
+    # choisie est ANTERIEURE a la derniere scene, celle-ci n'entre pas dans la
+    # cle (une scene plus recente n'est pas une entree de cette periode).
+    .sante_fenetre <- function(debut, fin, methode = "fast") {
       aoi <- app_state$current_project$parcels
-      derniere <- .etape_derniere_scene(aoi, fin = Sys.Date())
-      list(aoi = aoi, derniere = derniere,
-           periode = .etape_periode_effective(debut, fin, derniere))
+      derniere <- .etape_derniere_scene(
+        aoi, fin = Sys.Date(),
+        source_s2 = project_source_s2(app_state$current_project$metadata),
+        methode = methode)
+      periode <- .etape_periode_effective(debut, fin, derniere)
+      passee <- !is.null(periode) &&
+        as.Date(fin) < as.Date(derniere)
+      list(aoi = aoi, derniere = if (passee) NULL else derniere,
+           periode = periode)
     }
 
     # Repond au lancement enchaine des qu'un moteur sante est tranche.
@@ -703,7 +712,16 @@ mod_monitoring_server <- function(id, app_state) {
         # (ni annulation, ni erreur, ni avertissement " hors calibration ").
         run_cle <- cles_sante_run[[item$etape]]
         cles_sante_run[[item$etape]] <- NULL
-        if (identical(statut, "ok") && !avert && !is.null(run_cle)) {
+        # Run degrade (repli Sen2Cor, causes de repli, avertissements, aucune
+        # scene) : pas de cle, l'etape recalcule au prochain passage.
+        degrade <- identical(statut, "ok") && !is.null(run_cle) &&
+          .sante_resultat_degrade(
+            item$etape,
+            tryCatch(item$tk$result(), error = function(e) {
+              if (inherits(e, "shiny.silent.error")) stop(e)
+              NULL
+            }))
+        if (identical(statut, "ok") && !avert && !degrade && !is.null(run_cle)) {
           .etape_ecrire_cle(.etape_cache_dir(run_cle$pp), item$etape, run_cle$cle)
         }
         pipeline_answer(
@@ -3485,7 +3503,7 @@ mod_monitoring_server <- function(id, app_state) {
       # S2), seuil et source que le dernier succes.
       dobs_cle <- input$dates_observation
       if (length(dobs_cle) == 2L) {
-        fen <- .sante_fenetre(dobs_cle[1], dobs_cle[2])
+        fen <- .sante_fenetre(dobs_cle[1], dobs_cle[2], "fordead")
         proj_cle <- app_state$current_project
         if (.sante_sauter(
           req, "sante_fordead",
@@ -4607,7 +4625,8 @@ mod_monitoring_server <- function(id, app_state) {
           project_icd_poids(proj_cle$metadata),
           .icd_bdforet_path(proj_cle$path),
           .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
-          .etape_derniere_scene(proj_cle$parcels), src_cle),
+          .etape_derniere_scene(proj_cle$parcels, source_s2 = src_cle,
+                                methode = "icd"), src_cle),
         .etape_dossier_non_vide(.icd_result_dir(
           proj_cle$path, .source_s2_declaree("icd", src_cle))))) {
         return()

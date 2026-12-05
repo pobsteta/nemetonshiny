@@ -61,21 +61,76 @@
 #' @return `Date` ou NULL.
 #' @noRd
 .etape_derniere_scene <- function(aoi, fin = Sys.Date(), jours = 60L,
-                                  max_cloud = 20, chercher = NULL) {
+                                  max_cloud = 20, chercher = NULL,
+                                  source_s2 = NULL, methode = "fast",
+                                  delai = 8) {
   if (is.null(aoi)) return(NULL)
   if (is.null(chercher)) {
     if (!requireNamespace("nemeton", quietly = TRUE)) return(NULL)
     chercher <- nemeton::stac_search_s2
   }
   fin <- as.Date(fin)
+  debut_run <- Sys.time()
+  old <- options(timeout = delai)
+  on.exit(options(old), add = TRUE)
   tryCatch({
-    setTimeLimit(elapsed = 30, transient = TRUE)
+    setTimeLimit(elapsed = delai, transient = TRUE)
     on.exit(setTimeLimit(elapsed = Inf, transient = TRUE), add = TRUE)
-    r <- chercher(aoi, start = fin - jours, end = fin, max_cloud = max_cloud)
+    r <- chercher(aoi, start = fin - jours, end = fin, max_cloud = max_cloud,
+                  source = .etape_sources_stac(source_s2, methode))
+    # Reponse arrivee apres le delai : on ne s'y fie pas (cle nulle, recalcul).
+    if (as.numeric(difftime(Sys.time(), debut_run, units = "secs")) > delai) {
+      return(NULL)
+    }
     d <- suppressWarnings(as.Date(r$obs_date))
     d <- d[!is.na(d)]
     if (!length(d)) NULL else max(d)
   }, error = function(e) NULL)
+}
+
+#' Catalogues STAC de la source S2 d'un projet (comme les appels des moteurs)
+#'
+#' THEIA -> `"muscate"` ; Sen2Cor -> `c("cdse", "pc")`. La source declaree est le
+#' choix du projet, sinon le defaut de la methode (`.source_s2_declaree`).
+#' @noRd
+.etape_sources_stac <- function(source_s2, methode = "fast") {
+  s <- tryCatch(.source_s2_declaree(methode, source_s2),
+                error = function(e) .source_s2_normaliser(source_s2))
+  if (identical(s, "theia")) "muscate" else c("cdse", "pc")
+}
+
+#' Un resultat de moteur sante est-il degrade (a ne pas declarer " a jour ") ?
+#'
+#' Repli Sen2Cor (`repli_sen2cor`), causes de repli (`causes_repli`),
+#' avertissements, ou aucune scene (FAST : `n_scenes` absent = 0 ; les autres
+#' moteurs seulement si `n_scenes` est renseigne et nul). Resultat illisible :
+#' degrade.
+#' @noRd
+.sante_resultat_degrade <- function(etape, result) {
+  if (!is.list(result)) return(TRUE)
+  cibles <- Filter(is.list, list(result, result$summary, result$metadata, result$meta))
+  champ <- function(nom) lapply(cibles, function(x) x[[nom]])
+  if (any(vapply(champ("repli_sen2cor"), isTRUE, logical(1)))) return(TRUE)
+  if (length(unlist(champ("causes_repli"))) > 0L) return(TRUE)
+  if (length(unlist(result$warnings)) > 0L) return(TRUE)
+  n <- suppressWarnings(as.integer(unlist(result$summary$n_scenes)))[1]
+  if (identical(etape, "sante_fast")) {
+    if (is.na(n) || n == 0L) return(TRUE)
+  } else if (!is.na(n) && n == 0L) return(TRUE)
+  FALSE
+}
+
+#' Un tableau d'indicateurs a-t-il une colonne d'indicateur entierement NA ?
+#'
+#' Ces colonnes sont reprises (recalculees) par la reprise de
+#' `compute_all_indicators()` : une cle posee dessus la rendrait inoperante.
+#' @noRd
+.indicateurs_colonne_vide <- function(x) {
+  if (is.null(x)) return(TRUE)
+  d <- if (inherits(x, "sf")) sf::st_drop_geometry(x) else as.data.frame(x)
+  cols <- grep("^indicateur_[a-z][0-9]+_", names(d), value = TRUE)
+  cols <- cols[!grepl("_norm$", cols)]
+  any(vapply(cols, function(cl) all(is.na(d[[cl]])), logical(1)))
 }
 
 #' Periode de suivi effective : la fin est bornee par la derniere scene
@@ -142,7 +197,7 @@
                                   params_fast = NULL) {
   if (is.null(periode)) return(NULL)
   .etape_cle(list(emprise = .etape_empreinte_emprise(aoi), zone = zone_id,
-                  periode = periode, derniere_scene = format(derniere),
+                  periode = periode, derniere_scene = if (is.null(derniere)) "sans" else format(derniere),
                   source_s2 = source_s2 %||% "defaut",
                   params = params_fast %||% "aucun",
                   versions = .etape_versions_moteurs(),
@@ -155,7 +210,7 @@
   if (is.null(periode)) return(NULL)
   .etape_cle(list(emprise = .etape_empreinte_emprise(aoi), zone = zone_id,
                   apprentissage = as.character(dates_training),
-                  suivi = periode, derniere_scene = format(derniere),
+                  suivi = periode, derniere_scene = if (is.null(derniere)) "sans" else format(derniere),
                   seuil = seuil, source_s2 = source_s2 %||% "defaut",
                   versions = .etape_versions_moteurs(),
                   logique = .etape_version_logique("sante_fordead")))
@@ -173,13 +228,15 @@
 #' @noRd
 .cle_etape_sante_icd <- function(cache_dir, aoi, zone_id, poids, bdforet_path,
                                  sufosat, derniere, source_s2) {
+  # Pas de periode a borner : derniere scene inconnue = cle non calculable.
+  if (is.null(derniere)) return(NULL)
   .etape_cle(list(emprise = .etape_empreinte_emprise(aoi), zone = zone_id,
                   poids = poids,
                   bdforet = .etape_identite_fichier(bdforet_path) %||% "absent",
                   sufosat = if (length(sufosat)) lapply(sufosat, function(p)
                     if (is.character(p)) .etape_identite_fichier(p) %||% "absent" else p)
                   else "aucun",
-                  derniere_scene = format(derniere),
+                  derniere_scene = if (is.null(derniere)) "sans" else format(derniere),
                   source_s2 = source_s2 %||% "defaut",
                   versions = .etape_versions_moteurs(),
                   logique = .etape_version_logique("sante_icd")),
@@ -197,6 +254,38 @@
                   invites = rlang::hash(prompts),
                   fournisseur = provider, modele = modele %||% "defaut",
                   logique = .etape_version_logique(etape)))
+}
+
+# --- temoin de couche degradee (indicateurs) ------------------------------------
+
+#' Temoin " une couche n'a pas pu etre telechargee pendant ce run "
+#' @noRd
+.indicateurs_temoin_couches <- function(project_path) {
+  file.path(.etape_cache_dir(project_path), "indicateurs_couches_degradees")
+}
+
+#' @noRd
+.indicateurs_ecrire_temoin_couches <- function(project_path) {
+  f <- .indicateurs_temoin_couches(project_path)
+  tryCatch({
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    file.create(f)
+  }, error = function(e) FALSE)
+  invisible(f)
+}
+
+#' Le run des indicateurs est-il degrade (pas de cle) ?
+#'
+#' Couche non telechargee (temoin), erreurs d'etat, indicateur en echec, ou
+#' colonne d'indicateur entierement NA (la reprise la recalculerait).
+#' @param etat Etat de progression relu (liste) ou NULL.
+#' @param resultats Tableau d'indicateurs calcule (ou NULL).
+#' @noRd
+.indicateurs_run_degrade <- function(project_path, etat, resultats) {
+  file.exists(.indicateurs_temoin_couches(project_path)) ||
+    length(etat$errors) > 0L ||
+    as.integer(etat$indicators_failed %||% 0L) > 0L ||
+    .indicateurs_colonne_vide(resultats)
 }
 
 #' Fournisseur et modele LLM courants (jamais la cle d'API)

@@ -989,7 +989,7 @@ mod_home_server <- function(id, app_state) {
     # code loaded - it is reloaded with the same provenance as the main
     # session via the shared `.dev_pkg_path` defined above (Cadastre
     # Parcels section).
-    compute_task <- shiny::ExtendedTask$new(function(project_id, app_opts) {
+    compute_task <- shiny::ExtendedTask$new(function(project_id, app_opts, recalculer = FALSE) {
       # Ensure multisession plan is active before creating the future.
       # Without this, the future runs sequentially in the main process,
       # blocking the Shiny event loop (no UI updates, no progress polling).
@@ -1030,7 +1030,7 @@ mod_home_server <- function(id, app_state) {
         # d'ou la restauration des options ci-dessus - et leur retransmission
         # a l'enfant par `.compute_run_capped()`.
         utils::getFromNamespace(".compute_run_capped", "nemetonshiny")(
-          project_id, app_opts)
+          project_id, app_opts, recalculer)
       }, seed = TRUE)
     })
 
@@ -1148,7 +1148,7 @@ mod_home_server <- function(id, app_state) {
     # confirmation) et le lancement enchaine (`mod_pipeline`), qui ne doit pas
     # rouvrir une modale que l'utilisateur vient deja de valider. Dupliquer le
     # bloc aurait fait diverger les deux chemins des la premiere evolution.
-    .lancer_calcul_indicateurs <- function() {
+    .lancer_calcul_indicateurs <- function(recalculer = FALSE) {
       if (deny_if_readonly(app_state)) return()
 
       project <- app_state$current_project
@@ -1213,7 +1213,7 @@ mod_home_server <- function(id, app_state) {
       # Start the async computation with project_id and app options
       # App options are passed explicitly because future runs in a separate R process
       cli::cli_alert_info("Starting computation for project {project$id}")
-      compute_task$invoke(project$id, get_app_options())
+      compute_task$invoke(project$id, get_app_options(), isTRUE(recalculer))
       invisible(TRUE)
     }
 
@@ -1264,12 +1264,22 @@ mod_home_server <- function(id, app_state) {
           return()
         }
       }
+      # Decision de l'orchestrateur : relance par " Forcer " OU parce que la cle
+      # a CHANGE (entrees modifiees) => tous les indicateurs sont recalcules, y
+      # compris ceux deja remplis. La reprise ne garde les colonnes remplies que
+      # pour une relance sans changement d'entrees (apres un echec : pas de cle).
+      recalculer_ind <- isTRUE(req$forcer)
+      if (!is.null(pp) && !recalculer_ind) {
+        ancienne <- .etape_lire_cle(.etape_cache_dir(pp), "indicateurs")
+        cle_now <- .cle_etape_indicateurs(pp, app_state$current_project$metadata)
+        recalculer_ind <- !is.null(ancienne) && !identical(ancienne$cle, cle_now)
+      }
       pipeline_req(req)
       # Une garde interne peut refuser le lancement (lecture seule, projet
       # incomplet) : la fonction rend alors NULL et aucune tache ne demarre.
       # Sans ce test, plus personne ne repondrait et la chaine resterait
       # bloquee sur cette etape, sans rien afficher.
-      if (!isTRUE(.lancer_calcul_indicateurs())) {
+      if (!isTRUE(.lancer_calcul_indicateurs(recalculer = recalculer_ind))) {
         pipeline_req(NULL)
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
@@ -1469,12 +1479,16 @@ mod_home_server <- function(id, app_state) {
           tryCatch({
             pid_cle <- shiny::isolate(computing_project_id())
             pp_cle <- if (!is.null(pid_cle)) get_project_path(pid_cle)
+            # Pas de cle si une couche n'a pas pu etre telechargee, si une erreur
+            # ou un indicateur en echec est signale, ou si une colonne
+            # d'indicateur est entierement NA (la reprise la recalculerait).
+            # Metadonnees du projet CALCULE (pas du projet ouvert).
             if (!is.null(pp_cle) &&
-                as.integer(progress_state$indicators_failed %||% 0L) == 0L) {
+                !.indicateurs_run_degrade(pp_cle, progress_state,
+                                          load_indicators(pid_cle))) {
               .etape_ecrire_cle(
                 .etape_cache_dir(pp_cle), "indicateurs",
-                .cle_etape_indicateurs(
-                  pp_cle, shiny::isolate(app_state$current_project)$metadata))
+                .cle_etape_indicateurs(pp_cle, load_project_metadata(pid_cle)))
             }
           }, error = function(e) NULL)
 

@@ -227,7 +227,7 @@ test_that("les libelles de methode nomment AlphaEarth", {
       structure(l, class = "nemeton_layers")
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       vu$attr <- attr(parcels, "embedding_source")
       parcels$indicateur_c1_biomasse <- 75.5
       parcels
