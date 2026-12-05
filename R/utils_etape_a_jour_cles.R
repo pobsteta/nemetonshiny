@@ -48,11 +48,15 @@ ETAPE_VERSION_LOGIQUE <- list(
 
 #' @noRd
 .cle_etape_typage <- function(cache_dir, aoi, taux, horizon, voie,
-                              engine = "glouton") {
+                              engine = "glouton", project_path = NULL) {
   voie <- as.character(voie)[1]
   .etape_cle(list(emprise = .etape_empreinte_emprise(aoi),
                   attributs = .etape_empreinte_attributs(aoi, .TYPAGE_COLONNES_LUES),
                   # La voie « ifn » n'utilise pas le taux saisi.
+                  # `.typage_preparer_ifn` lit la BD Foret quand `species` est vide.
+                  bdforet = .etape_identite_fichier(
+                    if (is.null(project_path)) NULL else
+                      file.path(project_path, "cache", "layers", "bdforet.gpkg")) %||% "absent",
                   taux = if (identical(voie, "ifn")) "sans" else taux,
                   horizon = horizon, voie = voie,
                   versions = .etape_versions_moteurs(),

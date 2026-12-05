@@ -1498,7 +1498,8 @@ mod_desserte_server <- function(id, app_state) {
       rv_typage(list(status = "running"))
       voie_typage <- input$typage_voie %||% "saisi"
       cle_typage <- .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
-                                      input$typage_horizon, voie_typage)
+                                      input$typage_horizon, voie_typage,
+                                      project_path = project_path)
       .etape_effacer_cle(cache_dir, "desserte_typage")
       nid <- shiny::showNotification(i18n$t("dess_typage_running"), duration = NULL,
                                      type = "message")
@@ -1552,7 +1553,8 @@ mod_desserte_server <- function(id, app_state) {
       date_ok <- .etape_a_jour(
         cache_dir, "desserte_typage",
         .cle_etape_typage(cache_dir, units_sf(), input$typage_taux,
-                          input$typage_horizon, input$typage_voie %||% "saisi"),
+                          input$typage_horizon, input$typage_voie %||% "saisi",
+                          project_path = app_state$current_project$path),
         resultat_present = !is.null(.load_cached_typage(cache_dir)),
         forcer = req$forcer)
       if (!is.null(date_ok)) {

@@ -118,15 +118,20 @@ NULL
 
 #' Un resultat de moteur est-il degrade (a ne pas declarer " a jour ") ?
 #'
-#' Avertissements (tuiles WFS perdues, couche incomplete) ou statut OSM autre
-#' que `ok`. L'etape recalcule alors au prochain " Tout calculer ".
+#' Avertissements (tuiles WFS perdues, couche incomplete) ou statut OSM d'echec.
+#' `osm_vide` et `osm_rien_a_ajouter` sont des issues NORMALES (foret bien
+#' couverte par la BD TOPO) : elles ne sont pas degradees. L'etape recalcule
+#' au prochain " Tout calculer " seulement pour les statuts de
+#' `.OSM_STATUTS_DEGRADES` (cf. `.desserte_complement_osm`).
 #' @noRd
+.OSM_STATUTS_DEGRADES <- c("osm_indisponible", "osm_injoignable", "osm_fusion_echouee")
+
 .etape_resultat_degrade <- function(res) {
   if (!is.list(res)) return(TRUE)
   av <- tryCatch(res$avertissements, error = function(e) NULL)
   if (length(av) > 0L) return(TRUE)
   osm <- tryCatch(res$osm_statut, error = function(e) NULL)
-  !is.null(osm) && !identical(as.character(osm)[1], "ok")
+  !is.null(osm) && as.character(osm)[1] %in% .OSM_STATUTS_DEGRADES
 }
 
 #' Ecrit la cle d'une etape (a appeler APRES un succes SANS degradation)

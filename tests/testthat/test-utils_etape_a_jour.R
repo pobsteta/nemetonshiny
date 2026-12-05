@@ -115,7 +115,7 @@ test_that("B3 : un resultat degrade ne pose pas de cle", {
   expect_true(nemetonshiny:::.etape_resultat_degrade(
     list(status = "success", avertissements = "tuiles WFS perdues")))
   expect_true(nemetonshiny:::.etape_resultat_degrade(
-    list(status = "success", osm_statut = "indisponible")))
+    list(status = "success", osm_statut = "osm_injoignable")))
   expect_true(nemetonshiny:::.etape_resultat_degrade(NULL))
 })
 
@@ -180,4 +180,34 @@ test_that("le bouton de l'onglet ne consulte jamais la cle ; la chaine, si", {
       expect_false(any(grepl("\\.etape_a_jour\\(", txt[i:fin])), info = txt[i])
     }
   }
+})
+
+test_that("N1 : osm_vide et osm_rien_a_ajouter sont normaux (cle posee), les echecs OSM degradent", {
+  for (st in c("ok", "osm_vide", "osm_rien_a_ajouter")) {
+    expect_false(nemetonshiny:::.etape_resultat_degrade(
+      list(status = "success", osm_statut = st)), info = st)
+  }
+  for (st in c("osm_injoignable", "osm_indisponible", "osm_fusion_echouee")) {
+    expect_true(nemetonshiny:::.etape_resultat_degrade(
+      list(status = "success", osm_statut = st)), info = st)
+  }
+})
+
+test_that("m1 : la BD Foret (taille, date) entre dans la cle du typage", {
+  d <- withr::local_tempdir()
+  p <- withr::local_tempdir()
+  .poser_reseau(d)
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
+  aoi <- .parcelles_test()
+  cle <- function() nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi",
+                                                     project_path = p)
+  c0 <- cle()
+  expect_identical(c0, cle())
+  dir.create(file.path(p, "cache", "layers"), recursive = TRUE)
+  bd <- file.path(p, "cache", "layers", "bdforet.gpkg")
+  writeLines("bd v1", bd)
+  c1 <- cle()
+  expect_false(identical(c0, c1))
+  writeLines("bd v2 plus longue", bd)
+  expect_false(identical(c1, cle()))
 })
