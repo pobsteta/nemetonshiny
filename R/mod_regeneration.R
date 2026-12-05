@@ -1139,8 +1139,10 @@ mod_regeneration_server <- function(id, app_state) {
       # le bouton : l'aval voit ainsi que les annees ont ete recalculees.
       if (!is.null(project_path)) {
         .etape_effacer_cle(.regen_etape_cache_dir(project_path), "regen_annees")
-        cle_annees_run(list(cle = .cle_etape_regen_annees(units, project_path),
-                            pp = project_path))
+        # La cle est calculee APRES le run (le fichier E-OBS `tx` a pu etre
+        # telecharge pendant : une cle d'avant le run ne le verrait pas et
+        # relancerait l'etape une fois de trop).
+        cle_annees_run(list(aoi = units, pp = project_path))
       }
       rv$eobs_running <- TRUE
       rv$eobs_start <- Sys.time()
@@ -1167,7 +1169,8 @@ mod_regeneration_server <- function(id, app_state) {
         run <- shiny::isolate(cle_annees_run())
         if (!is.null(run) && !is.null(yrs) && !is.null(yrs$year_moyenne)) {
           # Les annees vont avec la cle : l'etape sautee doit les rendre a l'aval.
-          .etape_ecrire_cle(.regen_etape_cache_dir(run$pp), "regen_annees", run$cle,
+          .etape_ecrire_cle(.regen_etape_cache_dir(run$pp), "regen_annees",
+                            .cle_etape_regen_annees(run$aoi, run$pp),
                             extra = list(moyenne = yrs$year_moyenne,
                                          canicule = yrs$year_canicule))
         }
@@ -1819,7 +1822,7 @@ mod_regeneration_server <- function(id, app_state) {
       .etape_effacer_cle(.regen_etape_cache_dir(project_path), "regen_gel")
       cle_gel_run(list(pp = project_path,
                        cle = .cle_etape_regen_gel(
-                         .regen_etape_cache_dir(project_path), units, project_path,
+                         units, project_path,
                          list(moyenne = cfg$year_moyenne, canicule = cfg$year_canicule),
                          cfg$buffer_m)))
       rv$frost_running <- TRUE
@@ -1994,9 +1997,7 @@ mod_regeneration_server <- function(id, app_state) {
       # Cle de l'etape : calculee sur la MEME cfg que celle qui part au moteur.
       .etape_effacer_cle(.regen_etape_cache_dir(project_path), "regeneration")
       cle_moteur_run(list(pp = project_path,
-                          cle = .cle_etape_regeneration(
-                            .regen_etape_cache_dir(project_path), units,
-                            project_path, cfg)))
+                          cle = .cle_etape_regeneration(units, project_path, cfg)))
       # Supprimer un engine_status.json perime d'un run precedent : sans ca, le
       # poll afficherait une phase fantome du run anterieur au demarrage.
       # Un moteur encore vivant sur ce projet (autre session, onglet recharge) est
@@ -2194,7 +2195,7 @@ mod_regeneration_server <- function(id, app_state) {
       a <- annees_rapport()
       date_ok <- .etape_a_jour(
         cache_dir, "regen_gel",
-        .cle_etape_regen_gel(cache_dir, units_sf(), pp,
+        .cle_etape_regen_gel(units_sf(), pp,
                              list(moyenne = a$moyenne, canicule = a$canicule),
                              (input$climat_rayon_km %||% 25) * 1000),
         resultat_present = file.exists(r7_gpkg), forcer = req$forcer)
@@ -2231,7 +2232,7 @@ mod_regeneration_server <- function(id, app_state) {
       cache_dir <- .regen_etape_cache_dir(pp)
       date_ok <- .etape_a_jour(
         cache_dir, "regeneration",
-        .cle_etape_regeneration(cache_dir, units_sf(), pp,
+        .cle_etape_regeneration(units_sf(), pp,
                                 .cfg_moteur_regen(annees_pipeline())),
         resultat_present = any(file.exists(file.path(cache_dir,
                                  c("sensibilite.gpkg", "biljou.gpkg")))),

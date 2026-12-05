@@ -389,9 +389,10 @@
       # Une carte en cache n'est sautee que si sa cle d'etape dit qu'elle a ete
       # produite avec les memes entrees (rayon, periode, emprise, fichiers
       # E-OBS, versions). Une carte en cache SANS cle valide (ancienne, ou
-      # entrees changees) est purgee puis recalculee : la presence d'un fichier
-      # ne dit pas qu'il est a jour. Les series du cercle et le cache machine
-      # E-OBS ne sont jamais purges (cf. `climat_recalculer`).
+      # entrees changees) est recalculee : la presence d'un fichier ne dit pas
+      # qu'il est a jour. Elle n'est PAS purgee avant : le recalcul l'ecrase
+      # (`climat_tendance_bivariee(cache_path=)` ecrit, ne relit pas) et
+      # l'ancienne reste en place si le recalcul echoue.
       pp <- projet()
       cache_ok <- regeneration_climat_cached(pp, s, rayon(), periode())
       date_ok <- .etape_a_jour(
@@ -400,10 +401,6 @@
         resultat_present = !is.null(cache_ok), forcer = p$req$forcer)
       if (!is.null(date_ok)) {
         p$bilan[[s]] <- list(statut = "cache", date = date_ok); next
-      }
-      if (!is.null(cache_ok)) {
-        regeneration_climat_purge(pp, s, rayon(), periode())
-        cl[[s]] <- NULL
       }
       pl(p)
       d <- demande_carte(s); d$pipeline <- TRUE
