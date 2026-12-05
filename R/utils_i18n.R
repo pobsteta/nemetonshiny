@@ -6706,11 +6706,11 @@ TRANSLATIONS <- list(
   # durer des heures, voire des jours (l'emprise et le nombre de dates S2
   # gouvernent tout). Ne plus annoncer AUCUNE duree : le chrono sous le bouton
   # dit la verite pendant le run, une promesse figee dans l'aide ne peut que
-  # mentir. La dependance conda (opt-in) RESTE : sans ce bundle, le run echoue -
-  # c'est une condition d'execution, pas une estimation.
+  # mentir. Depuis nemeton 2026.12.4 le moteur NATIF R est le defaut (aucun
+  # Python) ; la voie conda IOTA2/GEODES reste une option du coeur.
   monitoring_mode_reconfort_help = list(
-    fr = "D\u00e9tection du d\u00e9p\u00e9rissement des feuillus (ch\u00eane, ch\u00e2taignier) via RECONFORT (CRSWIR + CRre). Opt-in : n\u00e9cessite le bundle conda IOTA\u00b2/GEODES.",
-    en = "Detect broadleaf dieback (oak, chestnut) using RECONFORT (CRSWIR + CRre). Opt-in: requires the conda IOTA\u00b2/GEODES bundle."
+    fr = "D\u00e9tection du d\u00e9p\u00e9rissement des feuillus (ch\u00eane, ch\u00e2taignier) via RECONFORT (CRSWIR + CRre). Moteur natif R par d\u00e9faut (aucun environnement Python requis) ; la voie IOTA\u00b2 reste disponible en option.",
+    en = "Detect broadleaf dieback (oak, chestnut) using RECONFORT (CRSWIR + CRre). Native R engine by default (no Python environment required); the IOTA\u00b2 route remains available as an option."
   ),
   # " Carte RECONFORT " : l'onglet affiche les RASTERS du run (score, classes de
   # sante, probabilite) + le clic-pixel. La couche vectorielle d'alertes a ete
@@ -6858,8 +6858,8 @@ TRANSLATIONS <- list(
     en = "Run RECONFORT diagnosis"
   ),
   monitoring_reconfort_run_unavailable = list(
-    fr = "Lancement RECONFORT indisponible : environnement conda (IOTA\u00b2/GEODES) requis. La carte et le diagnostic restent accessibles sur les runs d\u00e9j\u00e0 produits.",
-    en = "RECONFORT run unavailable: conda environment (IOTA\u00b2/GEODES) required. The map and pixel diagnosis remain available on existing runs."
+    fr = "Lancement RECONFORT indisponible. Le moteur natif n\u2019a pas besoin de Python ; seule la voie IOTA\u00b2 (option) exige l\u2019environnement conda IOTA\u00b2/GEODES. La carte et le diagnostic restent accessibles sur les runs d\u00e9j\u00e0 produits.",
+    en = "RECONFORT run unavailable. The native engine needs no Python; only the IOTA\u00b2 route (optional) requires the IOTA\u00b2/GEODES conda environment. The map and pixel diagnosis remain available on existing runs."
   ),
   monitoring_reconfort_starting = list(
     fr = "Diagnostic RECONFORT lanc\u00e9. Premier calcul \u00e0 froid : plusieurs heures ; nettement plus rapide ensuite.",
@@ -8403,8 +8403,8 @@ TRANSLATIONS <- list(
   # a l'arrivee de l'evenement ou du resultat. Les confondre reproduirait en
   # plus discret le bouton menteur que ce correctif supprime.
   monitoring_reconfort_run_cancel_requested = list(
-    fr = "Arr\u00eat demand\u00e9. RECONFORT termine l'\u00e9tape en cours puis s'arr\u00eate \u2014 IOTA2 d\u00e9coupe c\u00f4t\u00e9 Python, il n'y a pas de point d'arr\u00eat plus fin, et une classification peut demander plusieurs dizaines de minutes. Ce qui a d\u00e9j\u00e0 \u00e9t\u00e9 produit (sc\u00e8nes ing\u00e9r\u00e9es, sorties IOTA2) est conserv\u00e9 et relu par une relance.",
-    en = "Stop requested. RECONFORT finishes the current step then exits \u2014 IOTA2 chunks on the Python side, there is no finer checkpoint, and a classification can take tens of minutes. Whatever was already produced (ingested scenes, IOTA2 outputs) is kept and re-read on a relaunch."
+    fr = "Arr\u00eat demand\u00e9. RECONFORT termine l'\u00e9tape en cours puis s'arr\u00eate : l'arr\u00eat est pris en compte aux fronti\u00e8res d'\u00e9tape (avec le moteur natif, entre deux blocs de la carte ; avec IOTA\u00b2, apr\u00e8s la classification en cours, qui peut durer plusieurs dizaines de minutes). Ce qui a d\u00e9j\u00e0 \u00e9t\u00e9 produit (sc\u00e8nes ing\u00e9r\u00e9es, sorties) est conserv\u00e9 et relu par une relance.",
+    en = "Stop requested. RECONFORT finishes the current step then exits: the stop is honoured at step boundaries (native engine: between map blocks; IOTA\u00b2: after the running classification, which can take tens of minutes). Whatever was already produced (ingested scenes, outputs) is kept and re-read on a relaunch."
   ),
   erreur_journal_prefixe = list(
     fr = "Journal\u00a0:",

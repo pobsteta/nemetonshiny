@@ -1,5 +1,9 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 159
+
+- **RECONFORT et FORDEAD : moteur natif par défaut.** Demande le cœur **nemeton >= 2026.12.4** (`Imports`). Les textes RECONFORT (aide du mode, message d'indisponibilité, message d'arrêt demandé) ne présentent plus le bundle conda IOTA²/GEODES comme prérequis : le moteur natif R du cœur est le défaut, la voie IOTA² reste une option du cœur. Le message d'arrêt décrit la granularité réelle (natif : entre deux blocs de la carte ; IOTA² : après la classification en cours). Commentaires et roxygen alignés. Aucun contrôle de venv/Python n'existe avant un lancement FORDEAD ou RECONFORT (vérifié) : rien à retirer. Aucun choix de moteur ajouté dans l'interface (hors mission). Test `test-reconfort_moteur_natif.R`.
+
 ## Mission 147
 
 - **Suivi sanitaire : une liste de zones par onglet.** La liste unique « Zone de suivi » est remplacée par une liste propre à FAST (strate du plan de validation ; le calcul reste sur `_tot`), FORDEAD, RECONFORT et ICD (zone `_tot` seule), visible uniquement dans son onglet, dans la barre latérale. Choisir une zone dans un onglet ne change pas celle des autres. Défaut : zone `_tot` du projet, comme avant ; la zone créée par « Enregistrer le projet comme zone » est sélectionnée partout. Nouvelles clés i18n `zone_liste_fast`, `zone_liste_fordead`, `zone_liste_reconfort`, `zone_liste_icd`.

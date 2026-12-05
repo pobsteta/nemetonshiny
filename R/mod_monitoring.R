@@ -309,10 +309,10 @@ mod_monitoring_ui <- function(id) {
             ),
             # ----- RECONFORT params (spec 021, L6) ---------------------
             # Mode "reconfort" : deperissement feuillus. Le run lourd
-            # (conda IOTA2/GEODES) est opt-in ; sur un deploiement sans
-            # ce bundle, le bouton signale l'indisponibilite (la carte +
-            # le diagnostic pixel restent utilisables sur les runs deja
-            # produits - cf. Limite #1 spec 021).
+            # utilise par defaut le moteur NATIF R du coeur (nemeton >=
+            # 2026.12.4, aucun Python requis) ; la voie IOTA2/GEODES (conda)
+            # reste une option du coeur. La carte + le diagnostic pixel
+            # restent utilisables sur les runs deja produits.
             shiny::conditionalPanel(
               condition = sprintf("input['%s'] == 'reconfort'", ns("mode")),
               # Bornes du selecteur d'annee Sentinel-2 deleguees au coeur
@@ -3806,9 +3806,10 @@ mod_monitoring_server <- function(id, app_state) {
     #
     # Miroir de la machinerie FORDEAD (task + reactivePoll progress +
     # dispatcher + result observer + force-unlock). Le run coeur
-    # `nemeton::run_reconfort_dieback()` est LOURD/opt-in (conda IOTA2 +
-    # GEODES + OTB/Shark) : sur un deploiement sans ce bundle, le worker
-    # echoue et l'erreur est surfacee via le toast d'erreur - la carte et
+    # `nemeton::run_reconfort_dieback()` tourne par defaut sur le moteur
+    # NATIF R (nemeton >= 2026.12.4 ; `moteur = "iota2"` = voie conda
+    # IOTA2 + GEODES + OTB/Shark, optionnelle, non exposee ici) : si le
+    # moteur echoue, le worker echoue et l'erreur est surfacee via le toast d'erreur - la carte et
     # le diagnostic restent fonctionnels sur les runs deja produits
     # (Limite #1 spec 021). Pas de cancel cooperatif cote coeur (pas de
     # `cancel_path`) : seul le force-unlock rearme le bouton.
@@ -3943,8 +3944,8 @@ mod_monitoring_server <- function(id, app_state) {
     .reset_reconfort_run <- function() {
       # Vrai cancel cooperatif, symetrique a FAST et FORDEAD depuis
       # nemeton 0.196.0 : on ecrit le flag AVANT le force-unlock. Le worker
-      # le scrute aux FRONTIERES DE PHASE (IOTA2 decoupe cote Python, il n'y
-      # a pas de point d'arret plus fin), termine l'etape en cours, puis sort
+      # le scrute aux FRONTIERES DE PHASE (moteur natif : entre deux blocs de
+      # la carte ; IOTA2 : pas de point d'arret plus fin que la phase), termine l'etape en cours, puis sort
       # avec `status = "cancelled"` en conservant son workdir.
       cancel_path <- .resolve_progress_path(
         app_state$current_project, "reconfort_cancel.flag")
