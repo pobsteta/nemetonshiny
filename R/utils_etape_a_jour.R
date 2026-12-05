@@ -74,17 +74,68 @@ NULL
   x
 }
 
-#' Cle amont (chaine) d'une etape deja calculee, ou NULL
+#' Identite du calcul amont (chaine), ou NULL
+#'
+#' @description
+#' Ce n'est PAS la cle de l'amont (un hash de ses entrees, identique si on
+#' relance le calcul a entrees egales) mais l'identifiant ecrit a CHAQUE succes :
+#' un amont recalcule, meme a entrees egales, invalide donc l'aval.
 #' @noRd
 .etape_cle_amont <- function(cache_dir, etape) {
   x <- .etape_lire_cle(cache_dir, etape)
-  if (is.null(x)) NULL else x$cle
+  if (is.null(x) || is.null(x$calcul_id) || !nzchar(x$calcul_id)) NULL else x$calcul_id
 }
 
-#' Ecrit la cle d'une etape (a appeler APRES un succes seulement)
+#' Identite d'un fichier resultat (taille + mtime), ou NULL s'il est absent
+#' @noRd
+.etape_identite_fichier <- function(path) {
+  if (is.null(path) || !file.exists(path)) return(NULL)
+  info <- file.info(path)
+  paste(info$size, format(as.numeric(info$mtime), digits = 15), sep = "|")
+}
+
+#' Empreinte des colonnes d'attributs lues par une etape (geometrie exclue)
+#' @param x data.frame / sf.
+#' @param colonnes Noms de colonnes ; seules celles presentes sont hachees.
+#' @noRd
+.etape_empreinte_attributs <- function(x, colonnes) {
+  if (!is.data.frame(x)) return(NULL)
+  d <- if (inherits(x, "sf")) sf::st_drop_geometry(x) else x
+  cols <- intersect(colonnes, names(d))
+  rlang::hash(list(cols, as.list(d[, cols, drop = FALSE])))
+}
+
+#' Efface la cle d'une etape (au LANCEMENT d'un calcul)
+#'
+#' Un calcul lance puis interrompu ou en echec laisse un resultat sur disque
+#' qui n'est plus celui de l'ancienne cle : sans cet effacement, un echec ou une
+#' annulation laisserait l'etape " a jour " sur un resultat partiel.
+#' @noRd
+.etape_effacer_cle <- function(cache_dir, etape) {
+  unlink(.etape_cle_fichier(cache_dir, etape))
+  invisible(TRUE)
+}
+
+#' Un resultat de moteur est-il degrade (a ne pas declarer " a jour ") ?
+#'
+#' Avertissements (tuiles WFS perdues, couche incomplete) ou statut OSM autre
+#' que `ok`. L'etape recalcule alors au prochain " Tout calculer ".
+#' @noRd
+.etape_resultat_degrade <- function(res) {
+  if (!is.list(res)) return(TRUE)
+  av <- tryCatch(res$avertissements, error = function(e) NULL)
+  if (length(av) > 0L) return(TRUE)
+  osm <- tryCatch(res$osm_statut, error = function(e) NULL)
+  !is.null(osm) && !identical(as.character(osm)[1], "ok")
+}
+
+#' Ecrit la cle d'une etape (a appeler APRES un succes SANS degradation)
+#'
+#' @param valide_jusqu `POSIXct` ou NULL : date limite de validite (reserve a
+#'   la peremption des donnees externes, pas encore utilisee par les etapes).
 #' @return Invisiblement TRUE/FALSE.
 #' @noRd
-.etape_ecrire_cle <- function(cache_dir, etape, cle) {
+.etape_ecrire_cle <- function(cache_dir, etape, cle, valide_jusqu = NULL) {
   if (is.null(cle)) {
     # Pas de cle calculable : l'ancienne ne dit plus rien de vrai.
     unlink(.etape_cle_fichier(cache_dir, etape))
@@ -92,9 +143,16 @@ NULL
   }
   ok <- tryCatch({
     dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    jsonlite::write_json(
-      list(etape = etape, cle = cle, date = format(Sys.time(), "%Y-%m-%d %H:%M")),
-      .etape_cle_fichier(cache_dir, etape), auto_unbox = TRUE)
+    contenu <- list(
+      etape = etape, cle = cle,
+      # Nouveau a chaque succes : c'est l'identite du calcul, lue par l'aval.
+      calcul_id = rlang::hash(list(cle, Sys.time(), stats::runif(1))),
+      date = format(Sys.time(), "%Y-%m-%d %H:%M"))
+    if (!is.null(valide_jusqu)) {
+      contenu$valide_jusqu <- format(as.POSIXct(valide_jusqu), "%Y-%m-%d %H:%M:%S")
+    }
+    jsonlite::write_json(contenu, .etape_cle_fichier(cache_dir, etape),
+                         auto_unbox = TRUE)
     TRUE
   }, error = function(e) FALSE)
   invisible(ok)
@@ -114,5 +172,9 @@ NULL
   if (isTRUE(forcer) || is.null(cle) || !isTRUE(resultat_present)) return(NULL)
   x <- .etape_lire_cle(cache_dir, etape)
   if (is.null(x) || !identical(x$cle, cle)) return(NULL)
+  if (!is.null(x$valide_jusqu)) {
+    limite <- tryCatch(as.POSIXct(x$valide_jusqu), error = function(e) NA)
+    if (is.na(limite) || limite < Sys.time()) return(NULL)
+  }
   as.character(x$date %||% "?")
 }

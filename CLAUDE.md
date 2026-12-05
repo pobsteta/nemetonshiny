@@ -246,6 +246,7 @@ pour des raisons esthétiques :
 - `R/service_compute.R` : `ExtendedTask` + `future_promise` pour les calculs longs (calcul indicateurs, ingestion, export).
 - `R/service_monitoring.R` / `service_monitoring_db.R` : adaptateurs pour le contexte santé (E6).
 - `R/service_db.R` : connexion PostGIS, résolution `NEMETON_DB_URL > POSTGRESQL_ADDON_* > NEMETON_DB_HOST/...`.
+- **Pipeline « Tout calculer » — étapes « à jour »** (`R/utils_etape_a_jour*.R`) : une étape est sautée si sa clé (entrées + identité du calcul amont) est inchangée ; toute correction qui change un RÉSULTAT d'étape doit incrémenter sa constante dans `ETAPE_VERSION_LOGIQUE` (la version de l'app, figée en `.9000`, ne le fait plus).
 
 ### Fonctions R
 

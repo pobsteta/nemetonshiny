@@ -849,7 +849,9 @@ mod_accessibility_server <- function(id, app_state) {
         .running_notif_content(i18n$t("acc_correct_running"), correct_start()),
         id = session$ns("correct_notif"), type = "message", duration = NULL)
       buffer_m <- buffer_m_r()
-      cle_correction_run(.cle_etape_correction(aoi, buffer_m))
+      cle_correction_run(.cle_etape_correction(aoi, buffer_m, project_path))
+      # Efface au LANCEMENT (cf. desserte) : l'analyse, en aval, voit l'amont perime.
+      .etape_effacer_cle(cache_dir, "accessibilite_correction")
       tryCatch(
         correct_task$invoke(aoi_path, cache_dir, buffer_m, .dev_pkg_path,
                             get_app_options(), project_path),
@@ -883,7 +885,8 @@ mod_accessibility_server <- function(id, app_state) {
       cache_dir <- .accessibility_cache_dir(app_state$current_project$path)
       date_ok <- .etape_a_jour(
         cache_dir, "accessibilite_correction",
-        .cle_etape_correction(units_sf(), buffer_m_r()),
+        .cle_etape_correction(units_sf(), buffer_m_r(),
+                              app_state$current_project$path),
         resultat_present = file.exists(.corrected_desserte_path(cache_dir)),
         forcer = req$forcer)
       if (!is.null(date_ok)) {
@@ -936,7 +939,7 @@ mod_accessibility_server <- function(id, app_state) {
       rv_correct(res)
       # Cle posee APRES un succes seulement (bouton compris : l'analyse, en
       # aval, la lit pour savoir que le reseau corrige a change).
-      if (identical(res$status, "success")) {
+      if (identical(res$status, "success") && !.etape_resultat_degrade(res)) {
         pp <- tryCatch(shiny::isolate(app_state$current_project$path),
                        error = function(e) NULL)
         if (!is.null(pp)) {
@@ -1073,6 +1076,7 @@ mod_accessibility_server <- function(id, app_state) {
       use_corrected <- use_corrected_force %||% isTRUE(input$use_corrected)
       cle_acc_run(.cle_etape_accessibilite(cache_dir, aoi, engines, buffer_m,
                                            use_corrected))
+      .etape_effacer_cle(cache_dir, "accessibilite")
       tryCatch(
         acc_task$invoke(aoi_path, engines, cache_dir, buffer_m,
                         .dev_pkg_path, get_app_options(),
@@ -1184,7 +1188,7 @@ mod_accessibility_server <- function(id, app_state) {
              detail = conditionMessage(e))
       })
       ok_moteur <- is.list(res) && identical(res$status, "success")
-      if (ok_moteur) {
+      if (ok_moteur && !.etape_resultat_degrade(res)) {
         pp <- tryCatch(shiny::isolate(app_state$current_project$path),
                        error = function(e) NULL)
         if (!is.null(pp)) {

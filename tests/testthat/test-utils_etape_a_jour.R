@@ -29,29 +29,112 @@ test_that("emprise, parametre ou version changes -> relance", {
     d, "desserte", nemetonshiny:::.cle_etape_desserte(aoi, "glouton", 1, list(a = 1))))
 })
 
+.parcelles_test <- function(p1 = 100, species = "chene") {
+  sf::st_sf(P1 = p1, species = species, ug_id = "u1",
+            geometry = sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326))
+}
+
+.poser_reseau <- function(d, contenu = "a") {
+  writeLines(contenu, file.path(d, "reseau_obj_glouton.rds"))
+}
+
 test_that("amont recalcule -> aval relance (typage apres desserte)", {
   d <- withr::local_tempdir()
-  aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
-  # Sans cle amont, la cle du typage n'est pas calculable : il recalcule.
+  aoi <- .parcelles_test()
+  # Sans cle amont ni reseau, la cle du typage n'est pas calculable : il recalcule.
   expect_null(nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi"))
+  .poser_reseau(d)
   nemetonshiny:::.etape_ecrire_cle(d, "desserte", "cle-desserte-1")
   cle_t <- nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi")
   nemetonshiny:::.etape_ecrire_cle(d, "desserte_typage", cle_t)
   expect_false(is.null(nemetonshiny:::.etape_a_jour(d, "desserte_typage", cle_t)))
-  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "cle-desserte-2")
+  # B1 : la desserte est RECALCULEE A ENTREES EGALES (meme cle reecrite par un
+  # nouveau calcul) : le typage doit etre relance.
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "cle-desserte-1")
   expect_null(nemetonshiny:::.etape_a_jour(
     d, "desserte_typage", nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi")))
 })
 
-test_that("amont recalcule -> analyse d'accessibilite relancee seulement si reseau corrige utilise", {
+test_that("B1 : le reseau amont reecrit (fichier change) relance le typage", {
+  d <- withr::local_tempdir()
+  aoi <- .parcelles_test()
+  .poser_reseau(d, "a")
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
+  cle1 <- nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi")
+  .poser_reseau(d, "un reseau plus long")
+  expect_false(identical(cle1, nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi")))
+})
+
+test_that("B2 : attributs lus par le typage dans la cle ; M4 : taux ignore en voie ifn", {
+  d <- withr::local_tempdir()
+  .poser_reseau(d)
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
+  cle <- function(aoi, taux, voie) {
+    nemetonshiny:::.cle_etape_typage(d, aoi, taux, 20, voie)
+  }
+  base <- cle(.parcelles_test(100), 0.3, "saisi")
+  expect_identical(base, cle(.parcelles_test(100), 0.3, "saisi"))
+  expect_false(identical(base, cle(.parcelles_test(250), 0.3, "saisi")))
+  expect_false(identical(base, cle(.parcelles_test(100, "hetre"), 0.3, "saisi")))
+  expect_identical(cle(.parcelles_test(), 0.3, "ifn"), cle(.parcelles_test(), 0.9, "ifn"))
+})
+
+test_that("B1 : correction recalculee -> analyse relancee seulement si reseau corrige utilise", {
   d <- withr::local_tempdir()
   aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
+  writeLines("x", nemetonshiny:::.corrected_desserte_path(d))
   nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", "c1")
   cle <- nemetonshiny:::.cle_etape_accessibilite(d, aoi, c("b", "a"), 1000, TRUE)
   cle_brut <- nemetonshiny:::.cle_etape_accessibilite(d, aoi, c("a", "b"), 1000, FALSE)
-  nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", "c2")
+  # Meme cle reecrite par un nouveau calcul : l'analyse sur reseau corrige change.
+  nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", "c1")
   expect_false(identical(cle, nemetonshiny:::.cle_etape_accessibilite(d, aoi, c("a", "b"), 1000, TRUE)))
   expect_identical(cle_brut, nemetonshiny:::.cle_etape_accessibilite(d, aoi, c("b", "a"), 1000, FALSE))
+})
+
+test_that("B3 : cle de la correction = mosaique LiDAR + dalles LAZ", {
+  p <- withr::local_tempdir()
+  aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
+  laz <- file.path(p, "cache", "layers", "lidar_nuage")
+  dir.create(laz, recursive = TRUE)
+  c0 <- nemetonshiny:::.cle_etape_correction(aoi, 1000, p)
+  writeLines("nuage", file.path(laz, "d1.laz"))
+  c1 <- nemetonshiny:::.cle_etape_correction(aoi, 1000, p)
+  expect_false(identical(c0, c1))
+  writeLines("nuage plus gros", file.path(laz, "d1.laz"))
+  expect_false(identical(c1, nemetonshiny:::.cle_etape_correction(aoi, 1000, p)))
+  c2 <- nemetonshiny:::.cle_etape_correction(aoi, 1000, p)
+  writeLines("autre dalle", file.path(laz, "d2.laz"))
+  expect_false(identical(c2, nemetonshiny:::.cle_etape_correction(aoi, 1000, p)))
+})
+
+test_that("B3 : un resultat degrade ne pose pas de cle", {
+  expect_false(nemetonshiny:::.etape_resultat_degrade(list(status = "success")))
+  expect_false(nemetonshiny:::.etape_resultat_degrade(
+    list(status = "success", avertissements = character(0), osm_statut = "ok")))
+  expect_true(nemetonshiny:::.etape_resultat_degrade(
+    list(status = "success", avertissements = "tuiles WFS perdues")))
+  expect_true(nemetonshiny:::.etape_resultat_degrade(
+    list(status = "success", osm_statut = "indisponible")))
+  expect_true(nemetonshiny:::.etape_resultat_degrade(NULL))
+})
+
+test_that("M2 : cle effacee au lancement ; version de logique et date limite", {
+  d <- withr::local_tempdir()
+  nemetonshiny:::.etape_ecrire_cle(d, "x", "k")
+  nemetonshiny:::.etape_effacer_cle(d, "x")
+  expect_null(nemetonshiny:::.etape_a_jour(d, "x", "k"))
+  # La version de logique entre dans la cle.
+  aoi <- sf::st_sfc(sf::st_point(c(6, 46)), crs = 4326)
+  c1 <- nemetonshiny:::.cle_etape_desserte(aoi, "glouton", 1, list(a = 1))
+  testthat::local_mocked_bindings(
+    .etape_version_logique = function(etape) 99L, .package = "nemetonshiny")
+  expect_false(identical(c1, nemetonshiny:::.cle_etape_desserte(aoi, "glouton", 1, list(a = 1))))
+  # Date limite de validite (prevue pour la peremption des donnees externes).
+  nemetonshiny:::.etape_ecrire_cle(d, "y", "k", valide_jusqu = Sys.time() + 3600)
+  expect_false(is.null(nemetonshiny:::.etape_a_jour(d, "y", "k")))
+  nemetonshiny:::.etape_ecrire_cle(d, "z", "k", valide_jusqu = Sys.time() - 3600)
+  expect_null(nemetonshiny:::.etape_a_jour(d, "z", "k"))
 })
 
 test_that("Forcer, resultat absent ou cle non calculable -> relance ; echec -> pas de cle", {

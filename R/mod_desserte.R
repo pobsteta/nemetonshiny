@@ -653,6 +653,9 @@ mod_desserte_server <- function(id, app_state) {
       # Cle des entrees de CE lancement, posee sur disque apres un succes
       # seulement (cf. utils_etape_a_jour.R).
       cle_desserte_run(.cle_etape_desserte(aoi, engine, dp$buffer_km, params))
+      # Efface au LANCEMENT : un echec ou une annulation ne laisse pas l'ancienne
+      # cle (donc l'etape « a jour ») sur un resultat a moitie ecrase.
+      .etape_effacer_cle(cache_dir, "desserte")
       tryCatch(
         dess_task$invoke(aoi_path, engine, cache_dir, buffer_m, skidding_m,
                          params$methode_pente, params$largeur_m,
@@ -700,7 +703,7 @@ mod_desserte_server <- function(id, app_state) {
         cache_dir, "desserte",
         .cle_etape_desserte(units_sf(), engine, dp$buffer_km,
                             .desserte_params_projet(dp)),
-        resultat_present = file.exists(.desserte_gpkg_courant(cache_dir)),
+        resultat_present = file.exists(.desserte_gpkg_path(cache_dir, engine)),
         forcer = req$forcer)
       if (!is.null(date_ok)) {
         pipeline_answer(app_state, req, "skipped",
@@ -772,7 +775,7 @@ mod_desserte_server <- function(id, app_state) {
       # Cle posee APRES un succes seulement : un echec ou une annulation n'en
       # pose pas. Posee aussi par le bouton, pour que le typage (aval) voie
       # que la desserte a change.
-      if (ok_moteur) {
+      if (ok_moteur && !.etape_resultat_degrade(res)) {
         pp <- tryCatch(shiny::isolate(app_state$current_project$path),
                        error = function(e) NULL)
         if (!is.null(pp)) {
@@ -1493,6 +1496,10 @@ mod_desserte_server <- function(id, app_state) {
       }
       cache_dir <- .desserte_cache_dir(project_path)
       rv_typage(list(status = "running"))
+      voie_typage <- input$typage_voie %||% "saisi"
+      cle_typage <- .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
+                                      input$typage_horizon, voie_typage)
+      .etape_effacer_cle(cache_dir, "desserte_typage")
       nid <- shiny::showNotification(i18n$t("dess_typage_running"), duration = NULL,
                                      type = "message")
       on.exit(shiny::removeNotification(nid), add = TRUE)
@@ -1506,11 +1513,8 @@ mod_desserte_server <- function(id, app_state) {
                                  detail = conditionMessage(e)))
       rv_typage(res)
       # Cle posee APRES un succes seulement (bouton compris : l'aval la lit).
-      if (identical(res$status, "success")) {
-        .etape_ecrire_cle(cache_dir, "desserte_typage",
-                          .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
-                                            input$typage_horizon,
-                                            input$typage_voie %||% "saisi"))
+      if (identical(res$status, "success") && !.etape_resultat_degrade(res)) {
+        .etape_ecrire_cle(cache_dir, "desserte_typage", cle_typage)
       }
       # " empty " = rien a typer parce que rien a creer : information, pas
       # erreur. Un toast rouge sur le meilleur resultat possible (reseau
