@@ -453,7 +453,7 @@ test_that("start_computation calls progress_callback", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       if (!is.null(progress_callback)) {
         progress_callback(list(completed = 1, failed = 0, current = "test_compute",
                                status = c(indicateur_c1_biomasse = "completed"), errors = list()))
@@ -4395,7 +4395,7 @@ test_that("start_computation succeeds with all mocked functions", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 75.5
       parcels
     },
@@ -4453,7 +4453,7 @@ test_that("start_computation uses provided project_path", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 80
       parcels
     },
@@ -4513,7 +4513,7 @@ test_that("start_computation propagates download warnings", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 60
       parcels
     },
@@ -4573,7 +4573,7 @@ test_that("start_computation handles cancellation after compute phase", {
       # Allow download phase, cancel after compute phase
       cancel_count > 1
     },
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 60
       parcels
     },
@@ -4624,7 +4624,7 @@ test_that("start_computation with use_file_progress writes progress file", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 55
       parcels
     },
