@@ -956,7 +956,8 @@ run_fordead_async <- function() {
 #'
 #' Wraps `nemeton::run_reconfort_dieback()` in a `shiny::ExtendedTask`,
 #' mirroring [run_fordead_async()] with the RECONFORT parameter set.
-#' The run is heavy / opt-in (conda IOTA2 + GEODES + OTB/Shark) and
+#' The run uses the core's native R engine by default (nemeton >= 2026.12.4,
+#' no Python); the IOTA2 conda route stays an optional core engine. It
 #' takes minutes to hours, so it runs in a `future` worker that re-loads
 #' `nemetonshiny` and opens a fresh DB connection.
 #'
@@ -972,9 +973,9 @@ run_fordead_async <- function() {
 #'                     default tempfile)
 #'
 #' * `cancel_path`   - cooperative cancel flag, polled by the core AT PHASE
-#'                     BOUNDARIES (nemeton >= 0.196.0). IOTA2 chunks on the
-#'                     Python side, so there is no finer checkpoint: the
-#'                     current phase always runs to completion, then the run
+#'                     BOUNDARIES (nemeton >= 0.196.0). Native engine: between
+#'                     map blocks; IOTA2 has no finer checkpoint than the
+#'                     phase. The current step always runs to completion, then the run
 #'                     exits with `status = "cancelled"`, workdir kept.
 #'
 #' On success, `$result()` returns the list produced by the core (carrying
