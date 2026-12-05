@@ -617,6 +617,42 @@ mod_monitoring_server <- function(id, app_state) {
     sante_reconfort_pipeline_req <- shiny::reactiveVal(NULL)
     sante_icd_pipeline_req       <- shiny::reactiveVal(NULL)
 
+    # Mission 165 : cles d'etape des lancements ENCHAINES en cours
+    # (etape -> list(cle, pp)), calculees AVANT le lancement et ecrites au succes
+    # seulement (cf. utils_etape_a_jour_sante_ia.R). Les clics bouton n'y posent
+    # rien : le lancement efface la cle (`.sante_cle_effacer`).
+    cles_sante_run <- new.env(parent = emptyenv())
+    .sante_cle_effacer <- function(etape) {
+      pp <- app_state$current_project$path
+      if (!is.null(pp)) .etape_effacer_cle(.etape_cache_dir(pp), etape)
+      invisible(NULL)
+    }
+    # Etape a jour ? Rend la date du dernier calcul, ou NULL ; garde la cle
+    # courante pour l'ecriture au succes. `cle` NULL = non calculable : recalcul.
+    .sante_a_jour <- function(req, etape, cle, resultat_present) {
+      pp <- app_state$current_project$path
+      cles_sante_run[[etape]] <- if (!is.null(cle) && !is.null(pp)) list(cle = cle, pp = pp)
+      if (is.null(pp)) return(NULL)
+      .etape_a_jour(.etape_cache_dir(pp), etape, cle,
+                    resultat_present = resultat_present, forcer = req$forcer)
+    }
+    # Repond " sautee, a jour " et rend TRUE si l'etape est a jour.
+    .sante_sauter <- function(req, etape, cle, resultat_present) {
+      date_ok <- .sante_a_jour(req, etape, cle, isTRUE(resultat_present))
+      if (is.null(date_ok)) return(FALSE)
+      cles_sante_run[[etape]] <- NULL
+      pipeline_answer(app_state, req, "skipped",
+                      sprintf(i18n_r()$t("pipeline_skip_etape_a_jour"), date_ok))
+      TRUE
+    }
+    # Fenetre de suivi effective + derniere scene S2 de l'emprise (une requete STAC).
+    .sante_fenetre <- function(debut, fin) {
+      aoi <- app_state$current_project$parcels
+      derniere <- .etape_derniere_scene(aoi, fin = Sys.Date())
+      list(aoi = aoi, derniere = derniere,
+           periode = .etape_periode_effective(debut, fin, derniere))
+    }
+
     # Repond au lancement enchaine des qu'un moteur sante est tranche.
     # `shiny::observe()` sur les trois statuts : ils sont reactifs, donc cet
     # observer se reveille a chaque transition, y compris "error" - qu'un
@@ -626,11 +662,14 @@ mod_monitoring_server <- function(id, app_state) {
     shiny::observe({
       i18n <- i18n_r()
       for (item in list(
-        list(rv = sante_fast_pipeline_req,      st = fast_task$status(),      tk = fast_task),
+        list(rv = sante_fast_pipeline_req,      st = fast_task$status(),      tk = fast_task,
+             etape = "sante_fast"),
         list(rv = sante_fordead_pipeline_req,   st = fordead_task$status(),   tk = fordead_task,
-             avert = sante_fordead_hors_calib),
-        list(rv = sante_reconfort_pipeline_req, st = reconfort_task$status(), tk = reconfort_task),
-        list(rv = sante_icd_pipeline_req,       st = icd_task$status(),       tk = icd_task)
+             avert = sante_fordead_hors_calib, etape = "sante_fordead"),
+        list(rv = sante_reconfort_pipeline_req, st = reconfort_task$status(), tk = reconfort_task,
+             etape = "sante_reconfort"),
+        list(rv = sante_icd_pipeline_req,       st = icd_task$status(),       tk = icd_task,
+             etape = "sante_icd")
       )) {
         req <- shiny::isolate(item$rv())
         if (is.null(req)) next
@@ -660,6 +699,13 @@ mod_monitoring_server <- function(id, app_state) {
         statut <- .sante_pipeline_statut(item$st, annule)
         # Avertissement " hors calibration " : seulement si l'etape a abouti.
         avert <- !is.null(item$avert) && isTRUE(shiny::isolate(item$avert()))
+        # Mission 165 : cle ecrite SEULEMENT apres un succes sans degradation
+        # (ni annulation, ni erreur, ni avertissement " hors calibration ").
+        run_cle <- cles_sante_run[[item$etape]]
+        cles_sante_run[[item$etape]] <- NULL
+        if (identical(statut, "ok") && !avert && !is.null(run_cle)) {
+          .etape_ecrire_cle(.etape_cache_dir(run_cle$pp), item$etape, run_cle$cle)
+        }
         pipeline_answer(
           app_state, req, statut,
           if (identical(statut, "error"))
@@ -2545,6 +2591,7 @@ mod_monitoring_server <- function(id, app_state) {
         duration    = NULL,
         closeButton = FALSE
       )
+      .sante_cle_effacer("sante_fast")   # mission 165 : effacee a chaque lancement
       # Amorce le chrono unifie (bas-droite) - le tick 1 s prend le relais.
       fast_run_start(Sys.time())
       fast_run_msg(i18n$t("monitoring_ingest_starting"))
@@ -2733,9 +2780,25 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Mission 165 : etape a jour si memes zone, fenetre effective (fin bornee
+      # par la derniere scene S2), source et calibrages que le dernier succes.
+      dr_cle <- input$date_range
+      if (length(dr_cle) == 2L) {
+        fen <- .sante_fenetre(dr_cle[1], dr_cle[2])
+        proj_cle <- app_state$current_project
+        if (.sante_sauter(
+          req, "sante_fast",
+          .cle_etape_sante_fast(fen$aoi, zid_pipeline, fen$periode, fen$derniere,
+                                project_source_s2(proj_cle$metadata),
+                                fast_params_r()),
+          isTRUE(file.exists(.resolve_progress_path(proj_cle, "ingest_run.json"))))) {
+          return()
+        }
+      }
       sante_fast_pipeline_req(req)
       if (!isTRUE(.lancer_fast(zone_id = zid_pipeline))) {
         sante_fast_pipeline_req(NULL)
+        cles_sante_run[["sante_fast"]] <- NULL
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
     })
@@ -3245,6 +3308,7 @@ mod_monitoring_server <- function(id, app_state) {
                  error = function(e) NULL)
       }
 
+      .sante_cle_effacer("sante_fordead")   # mission 165 : effacee a chaque lancement
       fordead_task$invoke(
         dates_training    = as.character(input$dates_training),
         dates_monitoring  = as.character(input$dates_observation),
@@ -3417,10 +3481,27 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Mission 165 : memes zone, periodes (suivi borne par la derniere scene
+      # S2), seuil et source que le dernier succes.
+      dobs_cle <- input$dates_observation
+      if (length(dobs_cle) == 2L) {
+        fen <- .sante_fenetre(dobs_cle[1], dobs_cle[2])
+        proj_cle <- app_state$current_project
+        if (.sante_sauter(
+          req, "sante_fordead",
+          .cle_etape_sante_fordead(
+            fen$aoi, zid_pipeline, input$dates_training, fen$periode, fen$derniere,
+            as.numeric(fordead_params_r()$threshold_anomaly),
+            project_source_s2(proj_cle$metadata)),
+          .etape_dossier_non_vide(.resolve_fordead_output_dir(proj_cle, zid_pipeline)))) {
+          return()
+        }
+      }
       sante_fordead_pipeline_req(req)
       res_lancement <- .lancer_fordead(zone_id = zid_pipeline)
       if (!isTRUE(res_lancement)) {
         sante_fordead_pipeline_req(NULL)
+        cles_sante_run[["sante_fordead"]] <- NULL
         pipeline_answer(app_state, req, "skipped",
                         if (identical(res_lancement, "resineux_insuffisants"))
                           i18n$t("pipeline_skip_resineux")
@@ -4101,6 +4182,7 @@ mod_monitoring_server <- function(id, app_state) {
                  error = function(e) NULL)
       }
 
+      .sante_cle_effacer("sante_reconfort")   # mission 165 : effacee a chaque lancement
       reconfort_task$invoke(
         zone_id       = zid,
         cache_dir     = cd,
@@ -4202,9 +4284,23 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Mission 165 : memes zone, annee S2 (saison close) et source.
+      proj_cle <- app_state$current_project
+      src_cle <- project_source_s2(proj_cle$metadata)
+      if (.sante_sauter(
+        req, "sante_reconfort",
+        .cle_etape_sante_reconfort(proj_cle$parcels, zid_pipeline,
+                                   input$reconfort_s2_year, src_cle),
+        .etape_dossier_non_vide(file.path(
+          .source_s2_dossier_de(proj_cle$path, "reconfort",
+                                .source_s2_declaree("reconfort", src_cle)),
+          paste0("output_zone_", zid_pipeline))))) {
+        return()
+      }
       sante_reconfort_pipeline_req(req)
       if (!isTRUE(.invoke_reconfort(zone_id = zid_pipeline, demander = FALSE))) {
         sante_reconfort_pipeline_req(NULL)
+        cles_sante_run[["sante_reconfort"]] <- NULL
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
     })
@@ -4456,6 +4552,7 @@ mod_monitoring_server <- function(id, app_state) {
       if (!is.null(flag) && file.exists(flag)) {
         tryCatch(unlink(flag, force = TRUE), error = function(e) NULL)
       }
+      .sante_cle_effacer("sante_icd")   # mission 165 : effacee a chaque lancement
       icd_task$invoke(
         zone_id = zid, cache_dir = cd, result_dir = rd, poids = poids,
         bdforet_path = bd,
@@ -4499,9 +4596,26 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("icd_bdforet_absente"))
         return()
       }
+      # Mission 165 : memes zone, poids, BD Foret, SUFOSAT, source et derniere
+      # scene S2 ; chaine sur le calcul de FAST dont l'ICD lit le cache S2.
+      proj_cle <- app_state$current_project
+      src_cle <- project_source_s2(proj_cle$metadata)
+      if (.sante_sauter(
+        req, "sante_icd",
+        .cle_etape_sante_icd(
+          .etape_cache_dir(proj_cle$path), proj_cle$parcels, zid_pipeline,
+          project_icd_poids(proj_cle$metadata),
+          .icd_bdforet_path(proj_cle$path),
+          .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
+          .etape_derniere_scene(proj_cle$parcels), src_cle),
+        .etape_dossier_non_vide(.icd_result_dir(
+          proj_cle$path, .source_s2_declaree("icd", src_cle))))) {
+        return()
+      }
       sante_icd_pipeline_req(req)
       if (!isTRUE(.invoke_icd(zone_id = zid_pipeline))) {
         sante_icd_pipeline_req(NULL)
+        cles_sante_run[["sante_icd"]] <- NULL
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
     })

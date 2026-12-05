@@ -1160,6 +1160,13 @@ mod_home_server <- function(id, app_state) {
       # Get project path for async mode
       project_path <- get_project_path(project$id)
 
+      # Mission 165 : la cle de l'etape est effacee a CHAQUE lancement (bouton
+      # compris) et reecrite au succes seulement ; un echec ou une annulation ne
+      # laisse donc pas l'etape " a jour " sur un resultat partiel.
+      if (!is.null(project_path)) {
+        .etape_effacer_cle(.etape_cache_dir(project_path), "indicateurs")
+      }
+
       # Initialize computation state. Tag it with a dedicated
       # "initializing" task so the UI immediately shows a spinning
       # gear + "Initialisation des calculs..." toast, instead of the
@@ -1239,6 +1246,23 @@ mod_home_server <- function(id, app_state) {
       if (isTRUE(app_state$computation_running)) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
+      }
+      # Mission 165 : etape a jour = memes donnees, couches, sources et versions
+      # que le dernier calcul COMPLET. Le bouton, lui, recalcule toujours.
+      pp <- tryCatch(get_project_path(app_state$current_project$id),
+                     error = function(e) NULL)
+      if (!is.null(pp)) {
+        date_ok <- .etape_a_jour(
+          .etape_cache_dir(pp), "indicateurs",
+          .cle_etape_indicateurs(pp, app_state$current_project$metadata),
+          resultat_present = .indicateurs_resultat_present(pp) &&
+            isTRUE(app_state$current_project$metadata$indicators_computed),
+          forcer = req$forcer)
+        if (!is.null(date_ok)) {
+          pipeline_answer(app_state, req, "skipped",
+                          sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
+          return()
+        }
       }
       pipeline_req(req)
       # Une garde interne peut refuser le lancement (lecture seule, projet
@@ -1439,6 +1463,21 @@ mod_home_server <- function(id, app_state) {
           # `tryCatch` par-dessus : cette reponse est un effet de bord de
           # confort ; elle ne doit en aucun cas casser la boucle de progression
           # du calcul, qui est le chemin critique.
+          # Mission 165 : cle posee APRES le run (les couches ont pu etre
+          # telechargees pendant) et jamais sur un calcul degrade (indicateur
+          # en echec). Posee aussi apres un clic bouton : meme resultat.
+          tryCatch({
+            pid_cle <- shiny::isolate(computing_project_id())
+            pp_cle <- if (!is.null(pid_cle)) get_project_path(pid_cle)
+            if (!is.null(pp_cle) &&
+                as.integer(progress_state$indicators_failed %||% 0L) == 0L) {
+              .etape_ecrire_cle(
+                .etape_cache_dir(pp_cle), "indicateurs",
+                .cle_etape_indicateurs(
+                  pp_cle, shiny::isolate(app_state$current_project)$metadata))
+            }
+          }, error = function(e) NULL)
+
           tryCatch({
             req_pipeline <- shiny::isolate(pipeline_req())
             if (!is.null(req_pipeline)) {

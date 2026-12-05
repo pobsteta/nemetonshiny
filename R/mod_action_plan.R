@@ -2973,7 +2973,8 @@ mod_action_plan_server <- function(id, app_state) {
     # `input$gen_overwrite`, reste coche d'une ouverture precedente de la
     # modale, et effacait alors toutes les actions - manuelles et revenues du
     # terrain comprises.
-    .generer_plan_actions <- function(scope = NULL, overwrite = FALSE) {
+    .generer_plan_actions <- function(scope = NULL, overwrite = FALSE,
+                                      pipeline_req = NULL) {
       if (deny_if_readonly()) return()
       i18n <- get_i18n(app_state$language)
       project <- app_state$current_project
@@ -3029,7 +3030,29 @@ mod_action_plan_server <- function(id, app_state) {
 
       # Appel LLM en worker (audit 1.0) : la reponse est traitee par
       # l'observateur de `plan_ia_task` (analyse, insertion, sauvegarde).
-      plan_ia$ctx <- list(notif = notif, pid = shiny::isolate(app_state$project_id),
+      # Mission 165 : cle = empreinte des invites envoyees (commentaires, UG,
+      # horizon, perimetre), fournisseur, modele. Lancement enchaine : memes
+      # invites que le dernier plan applique sans reserve = a jour ; ecrasement
+      # explicite ou bouton : on regenere. Jamais de cle d'API.
+      pp_ia <- project$path
+      cle_ia <- NULL
+      if (!is.null(pp_ia)) {
+        llm <- .etape_llm_identite()
+        cle_ia <- list(pp = pp_ia, cle = .cle_etape_ia(
+          "ia_plan", system_prompt, prompt, llm$provider, llm$modele))
+        date_ok <- if (!is.null(pipeline_req)) {
+          .etape_a_jour(.etape_cache_dir(pp_ia), "ia_plan", cle_ia$cle,
+                        resultat_present = length(plan_rv()$actions) > 0L,
+                        forcer = pipeline_req$forcer)
+        }
+        if (!is.null(date_ok)) {
+          shiny::removeNotification(notif)
+          return(paste0("a_jour|", date_ok))
+        }
+        .etape_effacer_cle(.etape_cache_dir(pp_ia), "ia_plan")
+      }
+      plan_ia$ctx <- list(cle = cle_ia,
+                          notif = notif, pid = shiny::isolate(app_state$project_id),
                           project_id = project$id, target_ugs = target_ugs,
                           horizon = ctx$horizon, ug_ids = ctx$ug_ids,
                           overwrite = overwrite)
@@ -3082,6 +3105,8 @@ mod_action_plan_server <- function(id, app_state) {
       if (is.null(new_plan)) return()
 
       if (!.sauver_plan(ctxp$project_id, new_plan)) return()
+      # Mission 165 : une reponse partiellement lue n'est pas " a jour ".
+      plan_ia$degrade <- length(parsed$errors) > 0L
 
       shiny::showNotification(
         sprintf(i18n$t("action_plan_generate_ok_fmt"),
@@ -3114,8 +3139,14 @@ mod_action_plan_server <- function(id, app_state) {
         repondre("error", msg)
         return()
       }
+      plan_ia$degrade <- TRUE
       res <- tryCatch(.appliquer_plan_genere(plan_ia_task$result(), ctxp),
                       error = function(e) conditionMessage(e))
+      # Mission 165 : cle ecrite seulement apres un plan applique SANS reponse
+      # partiellement illisible.
+      if (isTRUE(res) && !isTRUE(plan_ia$degrade) && !is.null(ctxp$cle)) {
+        .etape_ecrire_cle(.etape_cache_dir(ctxp$cle$pp), "ia_plan", ctxp$cle$cle)
+      }
       repondre(if (isTRUE(res)) "ok" else if (is.character(res)) "error" else "skipped",
                if (isTRUE(res)) NULL else if (is.character(res)) res
                else i18n$t("pipeline_skip_not_started"))
@@ -3144,13 +3175,22 @@ mod_action_plan_server <- function(id, app_state) {
       }
       ok <- tryCatch({
         # Jamais d'ecrasement depuis la chaine : elle ajoute ou met a jour.
-        res <- .generer_plan_actions(scope = "all", overwrite = FALSE)
-        if (identical(res, "en_cours")) "en_cours" else isTRUE(res)
+        res <- .generer_plan_actions(scope = "all", overwrite = FALSE,
+                                     pipeline_req = req)
+        if (identical(res, "en_cours")) "en_cours"
+        else if (is.character(res) && startsWith(res, "a_jour|")) res
+        else isTRUE(res)
       }, error = function(e) {
         cli::cli_warn("pipeline ia_plan: {conditionMessage(e)}")
         conditionMessage(e)
       })
       # Generation lancee en worker : l'etape repond a son arrivee.
+      if (is.character(ok) && startsWith(ok, "a_jour|")) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"),
+                                sub("^a_jour\\|", "", ok)))
+        return()
+      }
       if (identical(ok, "en_cours")) {
         plan_ia$pipeline_req <- req
         return()
