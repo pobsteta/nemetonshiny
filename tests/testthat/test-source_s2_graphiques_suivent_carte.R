@@ -105,7 +105,7 @@ test_that("bandes en repli (declaree sans scene) : la ligne signale le repli", {
 test_that("FORDEAD et RECONFORT : serie lue dans la source de la carte, sinon message", {
   for (f in c("mod_monitoring_fordead_map.R", "mod_monitoring_reconfort_map.R")) {
     src <- .lire_r_187(f)
-    expect_match(src, ".source_s2_de_carte(", fixed = TRUE, info = f)
+    expect_match(src, "info_carte$lue", fixed = TRUE, info = f)
     expect_match(src, ".source_s2_serie_conforme(", fixed = TRUE, info = f)
     expect_match(src, ".source_s2_message_pas_de_serie(", fixed = TRUE, info = f)
   }
