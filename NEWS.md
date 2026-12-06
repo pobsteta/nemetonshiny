@@ -1,5 +1,9 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 186
+
+- **Suivi sanitaire : les listes de zones (FAST, FORDEAD, RECONFORT) ne proposent plus que quatre surfaces** — « Surface totale », « Surface mixte », « Surface feuillus », « Surface résineux », dans cet ordre —, reconnues par le suffixe `_tot`/`_mix`/`_feu`/`_res` du nom de zone (`.zone_choices_strates()`). Strate absente : non listée ; autre zone : écartée ; l'ICD ne garde que « Surface totale ». Valeurs (id) et présélection `_tot` inchangées, calculs inchangés. Quatre clés i18n `zone_liste_surf_*`. Tests : `test-zone_choices_strates.R`.
+
 ## Mission 165
 
 - **« Tout calculer » saute aussi les étapes déjà à jour : `indicateurs`, `sante_fast`, `sante_fordead`, `sante_reconfort`, `sante_icd`, `ia_synthese`, `ia_plan`.** Même mécanisme que les missions 163 et 164 (`R/utils_etape_a_jour_sante_ia.R`, clés dans `<projet>/cache/etapes/`) : clé effacée à chaque lancement (bouton compris), écrite après un succès sans dégradation seulement, bouton qui recalcule toujours, case « Forcer » respectée, pas de durée de validité. Aucune clé d'API dans aucune clé.
