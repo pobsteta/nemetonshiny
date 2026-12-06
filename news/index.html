@@ -36,7 +36,20 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.1.9003" id="nemetonshiny-20261219003-développement">nemetonshiny 2026.12.1.9003 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261219003-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003">Mission 187<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003"></a></h3>
+<h3 id="mission-2026-12-1-9003">Mission 189<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003"></a></h3>
+<ul><li>
+<strong>Un dossier par méthode dans <code>cache/layers</code>, migration des projets à l’ouverture</strong> (suite de la 188 du cœur, <code>nemeton &gt;= 2026.12.5</code>). Nouvelle organisation : <code>fast/</code> (<code>alert_&lt;s&gt;</code>, <code>alert_mask_&lt;s&gt;</code>), <code>fordead/&lt;s&gt;</code>, <code>reconfort/&lt;s&gt;</code> (+ fichiers communs, ex. masque OSO, à la racine de <code>reconfort/</code>), <code>icd/&lt;s&gt;</code> ; les bandes brutes <code>sentinel2_&lt;s&gt;</code> restent à la racine.
+<ul><li>
+<strong>Lecture et écriture</strong> : <code>.source_s2_dossier_de()</code> compose le chemin par <code><a href="https://pobsteta.github.io/nemeton/reference/s2_dossier_methode.html" class="external-link">nemeton::s2_dossier_methode()</a></code> (jamais à la main). Tant que le projet n’est pas migré (pas de marqueur du cœur, nouveau dossier absent), l’ancien emplacement reste lu ; ICD (<code>.icd_dossier_effectif()</code>) suit la même règle.</li>
+<li>
+<strong>Migration</strong> : à l’ouverture, après celle par source (mission 109), <code><a href="https://pobsteta.github.io/nemeton/reference/s2_migrer_dossiers_methode.html" class="external-link">nemeton::s2_migrer_dossiers_methode()</a></code> — par <strong>déplacement</strong>, jamais par copie, journal reprenable, aucun recalcul. Ses lignes s’ajoutent au journal lisible <code>cache/layers/migration_source_s2_journal.json</code>. Un conflit, un dossier occupé, un lien ou un échec : état « incomplet », avertissement persistant, lancements bloqués, rien d’écrasé. Projet déjà migré : rien.</li>
+<li>Tests : <code>test-source_s2_dossier_par_methode.R</code> (faux projet aux anciens noms, déjà migré, conflit, ICD).</li>
+<li>
+<strong>Reprise après relecture</strong> : (1) le journal lisible n’est plus écrasé : les lignes de la 109 restent, celles de chaque ouverture s’y ajoutent (<code>.source_s2_journal_ajouter()</code>) ; (2) <code>.icd_dossier_effectif()</code> passe par <code><a href="https://pobsteta.github.io/nemeton/reference/s2_dossier_methode.html" class="external-link">nemeton::s2_dossier_methode()</a></code> seulement pour <code>…/icd/&lt;source&gt;</code>, le comportement d’avant ailleurs ; (3) dossier non inscriptible : état <code>lecture_seule</code> (« migration reportée », message FR/EN), jamais « erreur », lecture à l’ancien emplacement ; (4) dossier occupé puis repris : testé ; un conflit nomme le dossier dont l’ancien contenu reste sur le disque sans être affiché ; (5) le journal de migration est exclu de <code>.cle_etape_indicateurs</code> ; (6) <code>.reconfort_cache_dir_coeur()</code> par <code>s2_dossier_methode()</code> ; (7) test de lecture de bout en bout (ICD, RECONFORT) après migration.</li>
+</ul></li>
+</ul></div>
+<div class="section level3">
+<h3 id="mission-2026-12-1-9003-1">Mission 187<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-1"></a></h3>
 <ul><li>
 <strong>Suivi sanitaire : les graphiques lisent la même source Sentinel-2 que la carte affichée, et la disent.</strong> Inventaire (vue, graphique, source lue avant → après) :
 <ul><li>
@@ -56,7 +69,7 @@
 </ul></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-1">Mission 190<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-1"></a></h3>
+<h3 id="mission-2026-12-1-9003-2">Mission 190<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-2"></a></h3>
 <ul><li>
 <strong>Suivi sanitaire : plus aucun bandeau au-dessus des cartes, tous sous la barre latérale gauche</strong> (conteneur <code>monitoring-bandeaux-sidebar</code>, suite de la mission 146). Inventaire : <code>db_status</code> (état de la base), le bandeau FAST (<code>banner</code> : erreur, avertissement, zone saine) et le bandeau ICD (<code>bandeau</code> : poids modifiés). FORDEAD, RECONFORT, carte pixel et séries n’en avaient pas au-dessus de leur carte (leurs messages sont des surcouches sur la carte, les lignes « Source » et le bandeau bleu de résolution restent sous la carte, mission 113). Les modules FAST et ICD exposent désormais leur bandeau (<code>banner</code>, <code>bandeau</code> dans leur retour) et le parent le rend dans la barre latérale, <strong>seulement quand la vue est active</strong> ; classes, textes et conditions inchangés. Le <code>leafletOutput</code> de FAST reste indépendant de tout <code>renderUI</code>. Tests : <code>test-mod_monitoring_bandeaux_sidebar.R</code> (aucun <code>uiOutput</code> ne précède un <code>leafletOutput</code> dans la zone principale).</li>
 <li>
@@ -69,7 +82,7 @@
 </ul></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-2">Mission 186<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-2"></a></h3>
+<h3 id="mission-2026-12-1-9003-3">Mission 186<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-3"></a></h3>
 <ul><li>
 <strong>Suivi sanitaire : les listes de zones (FAST, FORDEAD, RECONFORT) ne proposent plus que quatre surfaces</strong> — « Surface totale », « Surface mixte », « Surface feuillus », « Surface résineux », dans cet ordre —, reconnues par le suffixe <code>_tot</code>/<code>_mix</code>/<code>_feu</code>/<code>_res</code> du nom de zone (<code>.zone_choices_strates()</code>). Strate absente : non listée ; autre zone : écartée ; l’ICD propose les quatre surfaces comme FAST (voir l’extension ci-dessous). Valeurs (id) et présélection <code>_tot</code> inchangées, calculs inchangés. Quatre clés i18n <code>zone_liste_surf_*</code>. Tests : <code>test-zone_choices_strates.R</code>.
 <ul><li>
@@ -79,7 +92,7 @@
 </ul></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-3">Mission 165<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-3"></a></h3>
+<h3 id="mission-2026-12-1-9003-4">Mission 165<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-4"></a></h3>
 <ul><li>
 <strong>« Tout calculer » saute aussi les étapes déjà à jour : <code>indicateurs</code>, <code>sante_fast</code>, <code>sante_fordead</code>, <code>sante_reconfort</code>, <code>sante_icd</code>, <code>ia_synthese</code>, <code>ia_plan</code>.</strong> Même mécanisme que les missions 163 et 164 (<code>R/utils_etape_a_jour_sante_ia.R</code>, clés dans <code>&lt;projet&gt;/cache/etapes/</code>) : clé effacée à chaque lancement (bouton compris), écrite après un succès sans dégradation seulement, bouton qui recalcule toujours, case « Forcer » respectée, pas de durée de validité. Aucune clé d’API dans aucune clé.
 <ul><li>
@@ -96,7 +109,7 @@
 </ul></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-4">Mission 164<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-4"></a></h3>
+<h3 id="mission-2026-12-1-9003-5">Mission 164<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-5"></a></h3>
 <ul><li>
 <strong>« Tout calculer » saute aussi les étapes reGénération déjà à jour : <code>regen_annees</code>, <code>regen_gel</code>, <code>regeneration</code>, <code>regen_climat</code>.</strong> Même mécanisme que la mission 163 (clés dans <code>R/utils_etape_a_jour_regen.R</code>, ordre : clé effacée au lancement, écrite après succès seulement, bouton de l’onglet qui recalcule toujours, case « Forcer » respectée, <code>ETAPE_VERSION_LOGIQUE</code> par étape). Entrées lues dans le code, étape par étape :
 <ul><li>
@@ -114,24 +127,24 @@
 </ul></li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-5">Mission 163<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-5"></a></h3>
+<h3 id="mission-2026-12-1-9003-6">Mission 163<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-6"></a></h3>
 <ul><li>
 <strong>« Tout calculer » saute les étapes déjà à jour : desserte, typage, correction LiDAR, accessibilité.</strong> Mécanisme commun (<code>R/utils_etape_a_jour.R</code>, <code>R/utils_etape_a_jour_cles.R</code>) : une étape est sautée (« Déjà à jour (calcul du … ») quand son résultat sur disque vient des mêmes entrées — emprise (empreinte de la géométrie), paramètres, versions de <code>foretaccess</code> et <code>nemeton</code>, et clé de l’étape amont (une desserte recalculée rend le typage périmé ; une correction recalculée rend l’analyse périmée quand elle utilise le réseau corrigé). La clé est un petit JSON <code>etape_cle_&lt;étape&gt;.json</code> écrit à côté du résultat, seulement après un succès. Le bouton de l’onglet recalcule toujours. Nouvelle case « Forcer le recalcul de toutes les étapes » (décochée) dans le panneau. Une étape qui ne peut pas calculer sa clé recalcule. Nouvelles clés i18n <code>pipeline_skip_etape_a_jour</code>, <code>pipeline_forcer</code>. Les contrôles <code>.integrite_a_jour()</code> et <code>.zones_a_jour()</code> sont inchangés.</li>
 <li>
 <strong>Reprise (relecture)</strong> : l’aval est chaîné sur l’<strong>identité du calcul amont</strong> (identifiant écrit à chaque succès + taille/mtime du fichier résultat), pas sur ses entrées : une desserte ou une correction relancée à entrées égales invalide typage et analyse. La clé du typage inclut les attributs lus (<code>P1</code>/<code>indicateur_p1_volume</code>, <code>species</code>, <code>ug_id</code>) et ignore le taux en voie « ifn » ; celle de la correction inclut la mosaïque LiDAR MNT et la liste (nom, taille) des dalles LAZ. Aucune clé n’est posée sur un résultat dégradé (avertissements de tuiles, <code>osm_statut</code> ≠ <code>ok</code>) ; la clé est effacée au lancement d’un calcul. Chaque clé embarque une <strong>version de la logique de calcul</strong> (<code>ETAPE_VERSION_LOGIQUE</code>, à incrémenter par tout correctif qui change un résultat ; consigne ajoutée au <code>CLAUDE.md</code>). La clé peut recevoir une date limite de validité (<code>valide_jusqu</code>), non utilisée pour l’instant. La chaîne compte <strong>19</strong> étapes. Seuls les statuts OSM d’échec (<code>osm_indisponible</code>, <code>osm_injoignable</code>, <code>osm_fusion_echouee</code>) empêchent la clé ; <code>osm_vide</code> et <code>osm_rien_a_ajouter</code> sont normaux. La clé du typage inclut l’identité de <code>bdforet.gpkg</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-6">Mission 159<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-6"></a></h3>
+<h3 id="mission-2026-12-1-9003-7">Mission 159<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-7"></a></h3>
 <ul><li>
 <strong>RECONFORT et FORDEAD : moteur natif par défaut.</strong> Demande le cœur <strong>nemeton &gt;= 2026.12.4</strong> (<code>Imports</code>). Les textes RECONFORT (aide du mode, message d’indisponibilité, message d’arrêt demandé) ne présentent plus le bundle conda IOTA²/GEODES comme prérequis : le moteur natif R du cœur est le défaut, la voie IOTA² reste une option du cœur. Le message d’arrêt décrit la granularité réelle (natif : entre deux blocs de la carte ; IOTA² : après la classification en cours). Commentaires et roxygen alignés. Aucun contrôle de venv/Python n’existe avant un lancement FORDEAD ou RECONFORT (vérifié) : rien à retirer. Aucun choix de moteur ajouté dans l’interface (hors mission). Test <code>test-reconfort_moteur_natif.R</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-7">Mission 147<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-7"></a></h3>
+<h3 id="mission-2026-12-1-9003-8">Mission 147<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-8"></a></h3>
 <ul><li>
 <strong>Suivi sanitaire : une liste de zones par onglet.</strong> La liste unique « Zone de suivi » est remplacée par une liste propre à FAST (strate du plan de validation ; le calcul reste sur <code>_tot</code>), FORDEAD, RECONFORT et ICD (zone <code>_tot</code> seule), visible uniquement dans son onglet, dans la barre latérale. Choisir une zone dans un onglet ne change pas celle des autres. Défaut : zone <code>_tot</code> du projet, comme avant ; la zone créée par « Enregistrer le projet comme zone » est sélectionnée partout. Nouvelles clés i18n <code>zone_liste_fast</code>, <code>zone_liste_fordead</code>, <code>zone_liste_reconfort</code>, <code>zone_liste_icd</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission-2026-12-1-9003-8">Mission 146<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-8"></a></h3>
+<h3 id="mission-2026-12-1-9003-9">Mission 146<a class="anchor" aria-label="anchor" href="#mission-2026-12-1-9003-9"></a></h3>
 <ul><li>
 <strong>Suivi sanitaire : bandeaux dans la barre latérale.</strong> Au-dessus de la carte, seul le bandeau « Base de suivi connectée » reste ; les bandeaux de migration de source Sentinel-2, de validité FORDEAD, de domaine de calibration RECONFORT et de surfaces des zones FAST passent sous le contenu de la barre latérale gauche. Mêmes sorties, mêmes conditions, mêmes textes ; CSS pour le repli du texte.</li>
 </ul><p>Demande le cœur <strong>nemeton &gt;= 2026.12.3</strong> (<code>Imports</code> : <code>plan_calibration_lidar()</code>). Mission 141. La CI ne passera qu’après la publication du tag du cœur.</p>

@@ -2,6 +2,45 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 189
+
+- **Un dossier par méthode dans `cache/layers`, migration des projets à
+  l’ouverture** (suite de la 188 du cœur, `nemeton >= 2026.12.5`).
+  Nouvelle organisation : `fast/` (`alert_<s>`, `alert_mask_<s>`),
+  `fordead/<s>`, `reconfort/<s>` (+ fichiers communs, ex. masque OSO, à
+  la racine de `reconfort/`), `icd/<s>` ; les bandes brutes
+  `sentinel2_<s>` restent à la racine.
+  - **Lecture et écriture** : `.source_s2_dossier_de()` compose le
+    chemin par
+    [`nemeton::s2_dossier_methode()`](https://pobsteta.github.io/nemeton/reference/s2_dossier_methode.html)
+    (jamais à la main). Tant que le projet n’est pas migré (pas de
+    marqueur du cœur, nouveau dossier absent), l’ancien emplacement
+    reste lu ; ICD (`.icd_dossier_effectif()`) suit la même règle.
+  - **Migration** : à l’ouverture, après celle par source (mission 109),
+    [`nemeton::s2_migrer_dossiers_methode()`](https://pobsteta.github.io/nemeton/reference/s2_migrer_dossiers_methode.html)
+    — par **déplacement**, jamais par copie, journal reprenable, aucun
+    recalcul. Ses lignes s’ajoutent au journal lisible
+    `cache/layers/migration_source_s2_journal.json`. Un conflit, un
+    dossier occupé, un lien ou un échec : état « incomplet »,
+    avertissement persistant, lancements bloqués, rien d’écrasé. Projet
+    déjà migré : rien.
+  - Tests : `test-source_s2_dossier_par_methode.R` (faux projet aux
+    anciens noms, déjà migré, conflit, ICD).
+  - **Reprise après relecture** : (1) le journal lisible n’est plus
+    écrasé : les lignes de la 109 restent, celles de chaque ouverture
+    s’y ajoutent (`.source_s2_journal_ajouter()`) ; (2)
+    `.icd_dossier_effectif()` passe par
+    [`nemeton::s2_dossier_methode()`](https://pobsteta.github.io/nemeton/reference/s2_dossier_methode.html)
+    seulement pour `…/icd/<source>`, le comportement d’avant ailleurs
+    ; (3) dossier non inscriptible : état `lecture_seule` (« migration
+    reportée », message FR/EN), jamais « erreur », lecture à l’ancien
+    emplacement ; (4) dossier occupé puis repris : testé ; un conflit
+    nomme le dossier dont l’ancien contenu reste sur le disque sans être
+    affiché ; (5) le journal de migration est exclu de
+    `.cle_etape_indicateurs` ; (6) `.reconfort_cache_dir_coeur()` par
+    `s2_dossier_methode()` ; (7) test de lecture de bout en bout (ICD,
+    RECONFORT) après migration.
+
 ### Mission 187
 
 - **Suivi sanitaire : les graphiques lisent la même source Sentinel-2
