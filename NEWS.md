@@ -1,5 +1,11 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 184
+
+- **Nouvel onglet « Valeur & risque »** (spec 076 de nemeton, lot 1, Annexe A n° 15) : Capital (valeurs début/fin de période et répartition par UGF/essence/classe), taux affiché avec sa source (vocation ou propriétaire) et saisissable, prix par essence avec source, année, « prix réel estimé » et « provisoire » (champ de saisie par essence), bilan avec ET sans aide côte à côte, fourchette à 95 % quand l'inventaire est par échantillonnage, euros constants (série, source, année de base), affouage et investissements durables à part, qualité du sommier (entrées reprises, NDP). Sans sommier : Capital seul ; un seul inventaire : solde de trésorerie (jamais appelé bilan). Le calcul ne part que du bouton « Calculer ». Un NA s'affiche « inconnu », jamais 0 €. Erreurs du cœur traduites par i18n (jamais le texte brut).
+  - `R/mod_valeur_risque.R` (module), `R/service_valeur_risque.R` (seul appel à `nemeton::bilan_valeur_risque()`), 60 clés `valeur_risque_*` + `tab_valeur_risque`, onglet branché dans `app_ui.R` / `app_server.R`. Statut privé/public tiré de l'origine des prix P4 (une seule source).
+  - Choix (délégation) : inventaire lu en CSV dans `<projet>/valeur_risque/inventaire_t{1,0}.csv` ; paquet du sommier cherché dans `<projet>/sommier/` (transport arrêté par la mission 16) ; clés i18n en `valeur_risque_*` (comme les tests de la 183) et non `vr_*` (fiche). Dépend de `nemeton::bilan_valeur_risque()` (absente de la 2026.12.4) : sans elle le calcul affiche un message d'erreur générique.
+
 ## Mission 186
 
 - **Suivi sanitaire : les listes de zones (FAST, FORDEAD, RECONFORT) ne proposent plus que quatre surfaces** — « Surface totale », « Surface mixte », « Surface feuillus », « Surface résineux », dans cet ordre —, reconnues par le suffixe `_tot`/`_mix`/`_feu`/`_res` du nom de zone (`.zone_choices_strates()`). Strate absente : non listée ; autre zone : écartée ; l'ICD ne garde que « Surface totale ». Valeurs (id) et présélection `_tot` inchangées, calculs inchangés. Quatre clés i18n `zone_liste_surf_*`. Tests : `test-zone_choices_strates.R`.

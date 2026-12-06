@@ -110,6 +110,14 @@ app_ui <- function(request) {
         mod_action_plan_ui("action_plan")
       ),
 
+      # === Tab 2ter: Value & risk (spec 076, lot 1) ===
+      bslib::nav_panel(
+        title = i18n$t("tab_valeur_risque"),
+        value = "valeur_risque",
+        icon = bsicons::bs_icon("cash-coin"),
+        mod_valeur_risque_ui("valeur_risque")
+      ),
+
       # === Tab 3: Terrain (sub-tabs: Export / Import, E5.a + E5.b) ===
       bslib::nav_panel(
         title = i18n$t("tab_sampling"),
