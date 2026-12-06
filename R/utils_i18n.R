@@ -8878,6 +8878,182 @@ TRANSLATIONS <- list(
   pipeline_step_sante_icd = list(
     fr = "Sant\u00e9 \u2014 ICD",
     en = "Health \u2014 ICD"
+  ),
+
+  # ============================================================
+  # Valeur & risque (spec 076, lot 1)
+  # ============================================================
+  tab_valeur_risque = list(fr = "Valeur & risque", en = "Value & risk"),
+  valeur_risque_calculer = list(fr = "Calculer", en = "Compute"),
+  valeur_risque_aide_prix = list(
+    fr = "Prix saisis (\u20ac/m\u00b3) \u2014 laissez vide pour utiliser la grille de r\u00e9f\u00e9rence",
+    en = "Entered prices (\u20ac/m\u00b3) \u2014 leave blank to use the reference grid"
+  ),
+  valeur_risque_taux_lib = list(
+    fr = "Taux du propri\u00e9taire (proportion par an, 0 \u00e0 0,20) \u2014 vide : taux de la vocation",
+    en = "Owner rate (proportion per year, 0 to 0.20) \u2014 blank: rate of the forest's vocation"
+  ),
+  valeur_risque_capital = list(fr = "Capital", en = "Capital"),
+  valeur_risque_cap_t0 = list(fr = "Valeur au d\u00e9but de la p\u00e9riode", en = "Value at start of period"),
+  valeur_risque_cap_t1 = list(fr = "Valeur \u00e0 la fin de la p\u00e9riode", en = "Value at end of period"),
+  valeur_risque_cap_part = list(
+    fr = "Valeur partielle (total inconnu), essences sans prix : %s",
+    en = "Partial value (total unknown), species without price: %s"
+  ),
+  valeur_risque_inconnu = list(fr = "inconnu", en = "unknown"),
+  valeur_risque_t_ugf = list(fr = "UGF", en = "UGF"),
+  valeur_risque_t_essence = list(fr = "Essence", en = "Species"),
+  valeur_risque_t_classe = list(fr = "Classe de diam\u00e8tre (cm)", en = "Diameter class (cm)"),
+  valeur_risque_t_volume = list(fr = "Volume (m\u00b3)", en = "Volume (m\u00b3)"),
+  valeur_risque_t_valeur = list(fr = "Valeur", en = "Value"),
+  valeur_risque_t_inv = list(fr = "Inventaire", en = "Inventory"),
+  valeur_risque_taux = list(fr = "Taux", en = "Rate"),
+  valeur_risque_taux_voc = list(fr = "Taux exig\u00e9 par la vocation", en = "Rate required by the vocation"),
+  valeur_risque_taux_prop = list(fr = "Taux du propri\u00e9taire", en = "Owner's rate"),
+  valeur_risque_p_prix = list(fr = "Prix (\u20ac/m\u00b3)", en = "Price (\u20ac/m\u00b3)"),
+  valeur_risque_p_source = list(fr = "Source", en = "Source"),
+  valeur_risque_p_annee = list(fr = "Ann\u00e9e du prix", en = "Price year"),
+  valeur_risque_p_estime = list(fr = "Prix r\u00e9el estim\u00e9", en = "Estimated actual price"),
+  valeur_risque_p_prov = list(fr = "Provisoire", en = "Provisional"),
+  valeur_risque_s_saisie = list(fr = "Prix saisi", en = "Entered price"),
+  valeur_risque_s_ventes = list(fr = "Ventes de la for\u00eat", en = "Forest's own sales"),
+  valeur_risque_s_ffb = list(fr = "R\u00e9f\u00e9rence FFB", en = "FFB reference"),
+  valeur_risque_s_onf = list(fr = "R\u00e9f\u00e9rence ONF", en = "ONF reference"),
+  valeur_risque_oui = list(fr = "oui", en = "yes"),
+  valeur_risque_non = list(fr = "non", en = "no"),
+  valeur_risque_bilan = list(fr = "Bilan de la p\u00e9riode", en = "Period balance"),
+  valeur_risque_indicatif = list(
+    fr = "Bilan indicatif : donn\u00e9es incompl\u00e8tes, \u00e0 lire avec prudence.",
+    en = "Indicative balance: incomplete data, read with caution."
+  ),
+  valeur_risque_sans_aide = list(fr = "Sans aide (subventions exclues)", en = "Without aid (subsidies excluded)"),
+  valeur_risque_avec_aide = list(fr = "Avec aide (subventions incluses)", en = "With aid (subsidies included)"),
+  valeur_risque_l_solde = list(fr = "Solde de gestion", en = "Management balance"),
+  valeur_risque_l_varcap = list(fr = "Variation du capital", en = "Change in capital"),
+  valeur_risque_l_total = list(fr = "R\u00e9sultat de la p\u00e9riode", en = "Result of the period"),
+  valeur_risque_l_ha_an = list(fr = "par hectare et par an", en = "per hectare per year"),
+  valeur_risque_tresorerie = list(
+    fr = "Solde de tr\u00e9sorerie depuis l'inventaire : %s (un seul inventaire, pas de variation du capital)",
+    en = "Cash balance since the inventory: %s (single inventory, no change in capital)"
+  ),
+  valeur_risque_sans_flux = list(
+    fr = "Pas de sommier li\u00e9 au projet : seule la vue Capital est disponible.",
+    en = "No ledger linked to the project: only the Capital view is available."
+  ),
+  valeur_risque_fourchette = list(
+    fr = "Fourchette \u00e0 95 % (inventaire par \u00e9chantillonnage)",
+    en = "95 % range (sample-based inventory)"
+  ),
+  valeur_risque_f_vc_t0 = list(fr = "Valeur au d\u00e9but", en = "Value at start"),
+  valeur_risque_f_vc_t1 = list(fr = "Valeur \u00e0 la fin", en = "Value at end"),
+  valeur_risque_f_var = list(fr = "Variation du capital", en = "Change in capital"),
+  valeur_risque_f_res = list(fr = "R\u00e9sultat sans aide", en = "Result without aid"),
+  valeur_risque_deflateur = list(
+    fr = "Euros constants de %s (indice base 100 en %s) \u2014 s\u00e9rie %s, source %s",
+    en = "Constant %s euros (base-100 index in %s) \u2014 series %s, source %s"
+  ),
+  valeur_risque_affouage = list(fr = "Affouage \u2014 avantage aux habitants", en = "Firewood \u2014 benefit to residents"),
+  valeur_risque_aff_texte = list(
+    fr = "Avantage aux habitants : %s (hors du r\u00e9sultat de gestion)",
+    en = "Benefit to residents: %s (outside the management result)"
+  ),
+  valeur_risque_aff_inconn = list(
+    fr = "Volume d'affouage non renseign\u00e9 : avantage inconnu.",
+    en = "Firewood volume not provided: benefit unknown."
+  ),
+  valeur_risque_invest = list(fr = "Investissements durables", en = "Durable investments"),
+  valeur_risque_inv_texte = list(
+    fr = "Investissements durables : %s (hors du r\u00e9sultat de gestion)",
+    en = "Durable investments: %s (outside the management result)"
+  ),
+  valeur_risque_qualite = list(fr = "Qualit\u00e9 des donn\u00e9es du sommier", en = "Ledger data quality"),
+  valeur_risque_q_reprise = list(
+    fr = "%d sur %d entr\u00e9es reprises (transcrites) d'un registre ant\u00e9rieur",
+    en = "%d of %d entries carried over (transcribed) from an earlier register"
+  ),
+  valeur_risque_q_ndp = list(
+    fr = "Niveau de pr\u00e9cision (NDP) des entr\u00e9es : de %s \u00e0 %s",
+    en = "Precision level (NDP) of entries: from %s to %s"
+  ),
+  valeur_risque_err_taux = list(
+    fr = "Le taux saisi est invalide : il doit \u00eatre compris entre 0 et 0,20 par an.",
+    en = "The rate entered is invalid: it must be between 0 and 0.20 per year."
+  ),
+  valeur_risque_err_periode = list(
+    fr = "La p\u00e9riode entre les deux inventaires est invalide.",
+    en = "The period between the two inventories is invalid."
+  ),
+  valeur_risque_err_defl = list(
+    fr = "Le d\u00e9flateur (euros constants) est indisponible pour cette p\u00e9riode.",
+    en = "The deflator (constant euros) is unavailable for this period."
+  ),
+  valeur_risque_err_flux = list(
+    fr = "Le paquet de flux du sommier est invalide ou illisible.",
+    en = "The ledger flow package is invalid or unreadable."
+  ),
+  valeur_risque_err_inv = list(
+    fr = "Aucun inventaire exploitable n'est rattach\u00e9 au projet.",
+    en = "No usable inventory is attached to the project."
+  ),
+  valeur_risque_vide_flux_pdt = list(
+    fr = "Aucun flux dans la p\u00e9riode : le r\u00e9sultat est calcul\u00e9 sur des flux nuls.",
+    en = "No flows in the period: the result is computed on zero flows."
+  ),
+  valeur_risque_err_coeur = list(
+    fr = "Cette fonction demande une version plus r\u00e9cente de nemeton : mettez \u00e0 jour le paquet nemeton.",
+    en = "This feature needs a more recent version of nemeton: update the nemeton package."
+  ),
+  valeur_risque_err_coeur_inv = list(
+    fr = "L'inventaire de placettes du projet n'est pas encore disponible dans cette version de nemeton : mettez \u00e0 jour nemeton ou importez un fichier CSV.",
+    en = "The project's plot inventory is not yet available in this version of nemeton: update nemeton or import a CSV file."
+  ),
+  valeur_risque_err_fichier = list(
+    fr = "Le fichier d'inventaire est invalide ou illisible.",
+    en = "The inventory file is invalid or unreadable."
+  ),
+  valeur_risque_src_t1 = list(
+    fr = "Inventaire final (t1)",
+    en = "Final inventory (t1)"
+  ),
+  valeur_risque_src_t0 = list(
+    fr = "Inventaire initial (t0)",
+    en = "Initial inventory (t0)"
+  ),
+  valeur_risque_src_plac = list(
+    fr = "Placettes du projet",
+    en = "Project plots"
+  ),
+  valeur_risque_src_fich = list(
+    fr = "Fichier import\u00e9",
+    en = "Imported file"
+  ),
+  valeur_risque_src_aucun = list(
+    fr = "Aucun",
+    en = "None"
+  ),
+  valeur_risque_import = list(
+    fr = "Importer un inventaire (CSV, spec 076 \u00a7 7)",
+    en = "Import an inventory (CSV, spec 076 \u00a7 7)"
+  ),
+  valeur_risque_imp_role = list(
+    fr = "Importer comme",
+    en = "Import as"
+  ),
+  valeur_risque_imp_btn = list(
+    fr = "Importer",
+    en = "Import"
+  ),
+  valeur_risque_imp_ok = list(
+    fr = "Inventaire import\u00e9.",
+    en = "Inventory imported."
+  ),
+  valeur_risque_imp_ko = list(
+    fr = "Import refus\u00e9 : le fichier n'est pas valide.",
+    en = "Import refused: the file is not valid."
+  ),
+  valeur_risque_err_autre = list(
+    fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
+    en = "The computation failed. Check the application logs."
   )
 )
 
