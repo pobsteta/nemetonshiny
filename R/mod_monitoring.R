@@ -1281,9 +1281,18 @@ mod_monitoring_server <- function(id, app_state) {
 
     # Mission 147 - zone de l'ICD : celle de SA liste (`_tot`), repli sur la
     # zone `_tot` resolue en base. Calcul et cartes ICD pointent la meme zone.
+    # Mission 186 : le calcul reste TOUJOURS sur `_tot` ; la strate de la liste
+    # (`icd_strate_id`) ne decoupe que l'affichage, comme FAST. Repli sur la
+    # liste quand le projet n'a pas de `_tot`.
     icd_zone_id <- shiny::reactive({
+      id <- fordead_zone_id()
+      if (!is.na(id)) return(id)
       sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
-      if (length(sel) == 1L && !is.na(sel)) sel else fordead_zone_id()
+      if (length(sel) == 1L && !is.na(sel)) sel else NA_integer_
+    })
+    icd_strate_id <- shiny::reactive({
+      sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
+      if (length(sel) == 1L && !is.na(sel)) sel else icd_zone_id()
     })
 
     # Push zones into the selectInput. Empty list -> empty choices, the
@@ -1341,19 +1350,21 @@ mod_monitoring_server <- function(id, app_state) {
       # RECONFORT proposent toutes les strates du projet (la strate decoupe
       # l'affichage et borne le plan de validation ; le calcul reste sur
       # `_tot`). L'ICD n'a de sens que sur `_tot`.
-      choices_tot <- if (nrow(z)) {
-        ok <- grepl("_tot$", as.character(z$name))
-        if (any(ok)) stats::setNames(as.character(z$id[ok]), z$name[ok])
-        else character(0)
-      } else character(0)
+      # Mission 186 - quatre surfaces seulement (total, mixte, feuillus,
+      # resineux), libellees ; les valeurs (id) restent celles des zones.
+      i18n_z <- i18n_r()
+      choices <- .zone_choices_strates(z, i18n_z)
+      choices_tot <- .zone_choices_strates(z, i18n_z, strates = "tot")
       selected_tot <- if (length(choices_tot)) unname(choices_tot[1]) else ""
+      if (!(selected %in% choices)) selected <- ""
       for (id in c("zone_fast", "zone_fordead", "zone_reconfort")) {
         shiny::updateSelectInput(session, id,
                                  choices  = choices,
                                  selected = selected)
       }
+      # Mission 186 : l'ICD propose les quatre surfaces (calcul sur `_tot`).
       shiny::updateSelectInput(session, "zone_icd",
-                               choices  = choices_tot,
+                               choices  = choices,
                                selected = selected_tot)
     })
 
@@ -4414,6 +4425,7 @@ mod_monitoring_server <- function(id, app_state) {
     icd_map_ret <- mod_monitoring_icd_server(
       "icd_map", app_state = app_state,
       zone_id_r = shiny::reactive(icd_zone_id()),
+      strate_id_r = shiny::reactive(icd_strate_id()),
       refresh_r = shiny::reactive(icd_refresh()))
 
     # Rappel des poids en vigueur et du chemin pour les changer.
@@ -5789,4 +5801,30 @@ mod_monitoring_server <- function(id, app_state) {
     htmltools::p(texte),
     footer = htmltools::tagList(boutons),
     easyClose = FALSE)
+}
+
+#' Choices of the monitoring zone lists (mission 186)
+#'
+#' Keeps only the project zones whose name ends in `_tot`, `_mix`, `_feu`
+#' or `_res` (spec 020 convention), labelled "Surface totale / mixte /
+#' feuillus / resineux", in that order. Values are the zone ids.
+#'
+#' @param z data.frame with `id` and `name`.
+#' @param i18n i18n object.
+#' @param strates Suffixes to keep (default the four).
+#' @return Named character vector (labels -> ids), empty if none.
+#' @noRd
+.zone_choices_strates <- function(z, i18n,
+                                  strates = c("tot", "mix", "feu", "res")) {
+  if (is.null(z) || !nrow(z)) return(character(0))
+  noms <- as.character(z$name)
+  ids <- as.character(z$id)
+  out <- character(0)
+  for (s in strates) {
+    idx <- grep(paste0("_", s, "$"), noms)
+    if (length(idx)) {
+      out[i18n$t(paste0("zone_liste_surf_", s))] <- ids[idx[1]]
+    }
+  }
+  out
 }
