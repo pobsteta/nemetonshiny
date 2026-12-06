@@ -112,8 +112,32 @@ S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
 .source_s2_dossier_de <- function(project_path, nom, source) {
   couches <- .source_s2_couches(project_path)
   if (is.null(couches)) return(NULL)
-  nemeton::s2_dossier_source(file.path(couches, S2_NOMS_DOSSIER[[nom]]), source)
+  plat <- nemeton::s2_dossier_source(file.path(couches, S2_NOMS_DOSSIER[[nom]]),
+                                     source)
+  # Mission 189 : un dossier par methode. Les bandes brutes (`sentinel2`) restent
+  # a la racine, partagees entre methodes.
+  if (!nom %in% names(S2_METHODE_DOSSIER)) return(plat)
+  info <- S2_METHODE_DOSSIER[[nom]]
+  nouveau <- nemeton::s2_dossier_methode(couches, info[[1]], source,
+                                         sous = info[[2]])
+  # Meme regle que le coeur : le nouvel emplacement quand le projet est migre
+  # (marqueur) ou quand il existe deja ; sinon l'ancien, lisible tant que la
+  # migration n'est pas faite (jamais d'ecriture dans l'ancien : cf. blocage des
+  # lancements tant que la migration est incomplete).
+  if (dir.exists(nouveau) ||
+      identical(nemeton::s2_disposition_methode(couches), "par_methode")) {
+    nouveau
+  } else {
+    plat
+  }
 }
+
+# Cle de `S2_NOMS_DOSSIER` -> (methode, sous-dossier FAST) pour
+# `nemeton::s2_dossier_methode()`. `fast` (bandes brutes `sentinel2`) en est absent.
+S2_METHODE_DOSSIER <- list(
+  fordead = list("fordead", NULL), icd = list("icd", NULL),
+  reconfort = list("reconfort", NULL),
+  fast_alert = list("fast", "alert"), fast_alert_mask = list("fast", "alert_mask"))
 
 # Dossier de la source d'une methode pour un projet (suffixe). `choix` : le choix
 # du projet (`project_source_s2()`), NULL = defaut de la methode.
@@ -651,6 +675,15 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
     j <- .s2_avec_dossiers(nemeton::s2_migrer_dossiers_source(
       couches, source_fast = .source_s2_source_fast_ancienne(couches),
       force = TRUE))
+    # Mission 189 : puis un dossier par methode, par la fonction du coeur (un
+    # deplacement, jamais une copie, journal reprenable). Seulement une fois la
+    # migration par source achevee (le coeur la exige).
+    if (identical(nemeton::s2_disposition_projet(couches), "par_source")) {
+      jm <- .s2_avec_dossiers(nemeton::s2_migrer_dossiers_methode(couches))
+      if (!isTRUE(attr(jm, "deja_fait")) && nrow(jm) > 0L) {
+        j <- rbind(j, jm[, intersect(names(jm), names(j)), drop = FALSE])
+      }
+    }
     act <- as.character(j$action)
     res$n_renomme <- sum(act == "renomme")
     res$n_fusionne <- sum(act == "fusionne")
@@ -666,8 +699,8 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
       }, error = function(e) FALSE)
       if (ok) res$chemin_journal <- S2_JOURNAL_MIGRATION
     }
-    res$etat <- if (identical(nemeton::s2_disposition_projet(couches),
-                              "par_source")) "ok" else "incomplet"
+    res$etat <- if (identical(nemeton::s2_disposition_methode(couches),
+                              "par_methode")) "ok" else "incomplet"
   }, error = function(e) {
     res$etat <<- "erreur"
     res$erreur <<- conditionMessage(e)

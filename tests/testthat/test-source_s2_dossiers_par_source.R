@@ -26,9 +26,9 @@ test_that("la migration renomme les dossiers, ecrit le marqueur du coeur et un j
   dir.create(file.path(a$L, "fordead_theia", "zone_1"), recursive = TRUE)
   res <- nemetonshiny:::.source_s2_migrer_projet(a$p)
   expect_identical(res$etat, "ok")
-  expect_equal(res$n_renomme, 1L)   # fordead_theia est deja conforme
+  expect_equal(res$n_renomme, 2L)   # sentinel2 -> par source ; fordead_theia -> fordead/theia (mission 189)
   expect_true(dir.exists(file.path(a$L, "sentinel2_sen2cor", "S2A_20250101")))
-  expect_true(dir.exists(file.path(a$L, "fordead_theia", "zone_1")))
+  expect_true(dir.exists(file.path(a$L, "fordead", "theia", "zone_1")))
   expect_false(dir.exists(file.path(a$L, "sentinel2")))
   expect_identical(nemeton::s2_disposition_projet(a$L), "par_source")
   # Journal relatif au projet, lisible.
@@ -325,7 +325,7 @@ test_that("FORDEAD servi par l'autre source : le coeur etiquete, la ligne le dit
 test_that("le masque FAST : l'etiquette du fichier prime, repli dit quand elle contredit la source declaree", {
   a <- .arbre_s2()
   nemetonshiny:::.source_s2_migrer_projet(a$p)
-  zd <- file.path(a$L, "fast_alert_mask_sen2cor", "zone_1")
+  zd <- file.path(a$L, "fast", "alert_mask_sen2cor", "zone_1")
   dir.create(zd, recursive = TRUE)
   f <- file.path(zd, "fast_alert_NDVI_count_abc.tif")
   .raster_2154(f)
@@ -802,7 +802,11 @@ test_that("dossiers inconnu / doublon : resume avec leur nombre et le journal, l
   attr(j, "deja_fait") <- FALSE
   testthat::local_mocked_bindings(
     s2_migrer_dossiers_source = function(...) j,
-    s2_disposition_projet = function(...) "par_source", .package = "nemeton")
+    s2_migrer_dossiers_methode = function(...) {
+      m <- j[0, ]; attr(m, "deja_fait") <- TRUE; m
+    },
+    s2_disposition_projet = function(...) "par_source",
+    s2_disposition_methode = function(...) "par_methode", .package = "nemeton")
   res <- nemetonshiny:::.source_s2_migrer_projet(a$p)
   expect_identical(res$etat, "ok")
   expect_equal(res$n_restes, 3L)

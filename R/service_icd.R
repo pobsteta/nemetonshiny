@@ -299,6 +299,11 @@ icd_comparer_fast <- function(zone_id, annee, result_dir, con = NULL,
   eff <- .source_s2_normaliser(res$source_s2) %||%
     .source_s2_normaliser(source_s2) %||%
     .source_s2_declaree("icd", NULL)
+  # Mission 189 : `<L>/icd/<source>` (par methode) ; sinon `<L>/icd_<source>`.
+  b <- sub("/+$", "", result_dir)
+  if (identical(basename(dirname(b)), "icd")) {
+    return(file.path(dirname(b), eff))
+  }
   nemeton::s2_dossier_source(.source_s2_sans_suffixe(result_dir), eff)
 }
 
