@@ -63,6 +63,32 @@
   i18n$t(cles[[s]])
 }
 
+# Tarif utilise, arbres a verifier (nombre, part du volume), elements ecartes.
+.vr_info_inventaire <- function(info, i18n) {
+  if (is.null(info)) return(NULL)
+  av <- info$a_verifier$t1
+  ec <- info$ecartes
+  htmltools::tagList(
+    if (!is.null(info$tarif)) {
+      htmltools::tags$div(class = "text-muted",
+                          sprintf(i18n$t("valeur_risque_tarif"), info$tarif))
+    },
+    if (!is.null(av) && !.vr_na(av$n_arbres) && av$n_arbres > 0) {
+      htmltools::tags$div(class = "text-warning",
+        sprintf(i18n$t("valeur_risque_averifier"), av$n_arbres,
+                .vr_pct(av$part_volume, i18n)))
+    },
+    if (is.data.frame(ec) && nrow(ec)) {
+      htmltools::tags$details(
+        htmltools::tags$summary(sprintf(i18n$t("valeur_risque_ecartes"), nrow(ec))),
+        .vr_table(c("type", "id", "motif"),
+                  lapply(seq_len(nrow(ec)), function(i) {
+                    list(.vr_cell(ec$type[i], i18n), .vr_cell(ec$id[i], i18n),
+                         .vr_cell(ec$motif[i], i18n))
+                  })))
+    })
+}
+
 #' Module UI: value & risk tab
 #' @param id Module id.
 #' @noRd
@@ -177,6 +203,14 @@ mod_valeur_risque_server <- function(id, app_state) {
         "valeur_risque_err_defl"
       } else if (any(grepl("^nemeton_vr_contrat", cl))) {
         "valeur_risque_err_flux"
+      } else if ("nemeton_vr_inventaire_vide" %in% cl) {
+        "valeur_risque_err_vide"
+      } else if ("nemeton_vr_inventaire_ambigu" %in% cl) {
+        "valeur_risque_err_ambigu"
+      } else if ("nemeton_vr_surface_ugf_manquante" %in% cl) {
+        "valeur_risque_err_surface"
+      } else if ("nemeton_vr_tarif_manquant" %in% cl) {
+        "valeur_risque_err_tarif"
       } else if (any(grepl("^nemeton_vr_inventaire", cl))) {
         "valeur_risque_err_fichier"
       } else if ("vr_coeur_absent" %in% cl) {
@@ -265,7 +299,8 @@ mod_valeur_risque_server <- function(id, app_state) {
       } else {
         htmltools::tagList(
           .vr_ligne(t$t("valeur_risque_cap_t0"), .vr_eur(cap$vc_t0_eur, t)),
-          .vr_ligne(t$t("valeur_risque_cap_t1"), .vr_eur(cap$vc_t1_eur, t)))
+          .vr_ligne(t$t("valeur_risque_cap_t1"), .vr_eur(cap$vc_t1_eur, t)),
+          .vr_info_inventaire(r$inventaire_info, t))
       }
     })
 

@@ -56,20 +56,49 @@ lire_inventaire_valeur_risque <- function(projet) {
   s1 <- src$t1 %||% "placettes"
   s0 <- src$t0 %||% "aucun"
   placettes <- NULL
-  if ("placettes" %in% c(s1, s0)) {
-    # Nom de la fonction du coeur a ratifier avec la mission 191.
-    f <- .vr_coeur("inventaire_vers_valeur_risque")
-    if (is.null(f)) {
-      .vr_erreur("vr_inventaire_coeur_absent",
-                 "nemeton::inventaire_vers_valeur_risque() is not available")
-    }
-    placettes <- f(projet$path)
-  }
+  if ("placettes" %in% c(s1, s0)) placettes <- .vr_placettes(projet)
   pick <- function(s, role) {
     switch(s, placettes = placettes[[role]], fichier = .vr_lire_fichier(projet, role),
            NULL)
   }
-  list(t1 = pick(s1, "t1"), t0 = pick(s0, "t0"))
+  list(t1 = pick(s1, "t1"), t0 = pick(s0, "t0"),
+       info = if (!is.null(placettes)) {
+         list(a_verifier = placettes$a_verifier, ecartes = placettes$ecartes,
+              campagnes = placettes$campagnes, dates = placettes$dates,
+              tarif = placettes$tarif_utilise)
+       })
+}
+
+# Cache de la lecture du GeoPackage : cle = chemin + date de modification.
+.vr_cache <- new.env(parent = emptyenv())
+
+#' Plot inventory of the project, converted by the core
+#'
+#' `nemeton::inventaire_depuis_projet()` on `<project>/data/field_data.gpkg`;
+#' UGF from the project when they carry `id_ugf` and `surface_ugf_ha`; tariff =
+#' IFN reference Schaeffer by species and SER (`tarif_schaeffer_ifn()`).
+#' @noRd
+.vr_placettes <- function(projet) {
+  f <- .vr_coeur("inventaire_depuis_projet")
+  if (is.null(f)) {
+    .vr_erreur("vr_inventaire_coeur_absent",
+               "nemeton::inventaire_depuis_projet() is not available")
+  }
+  gpkg <- file.path(projet$path %||% "", "data", "field_data.gpkg")
+  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"))
+  if (!is.null(.vr_cache[[cle]])) return(.vr_cache[[cle]])
+  ugs <- projet$ugs
+  ugf <- NULL
+  if (is.data.frame(ugs) && all(c("id_ugf", "surface_ugf_ha") %in% names(ugs))) {
+    ugf <- as.data.frame(ugs)[, c("id_ugf", "surface_ugf_ha")]
+  }
+  ft <- .vr_coeur("tarif_schaeffer_ifn")
+  ser <- projet$metadata$ser %||% NULL
+  tarif <- if (!is.null(ft)) ft(ser = ser) else NULL
+  res <- f(projet = gpkg, ugf = ugf, tarif = tarif)
+  res$tarif_utilise <- if (is.null(ser)) "Schaeffer IFN" else paste("Schaeffer IFN", ser)
+  .vr_cache[[cle]] <- res
+  res
 }
 
 #' Import a CSV inventory into the project, validated by the core
@@ -84,11 +113,10 @@ importer_inventaire_valeur_risque <- function(projet, chemin, role = "t1") {
   x <- tryCatch(utils::read.csv(chemin, stringsAsFactors = FALSE,
                                 fileEncoding = "UTF-8"), error = function(e) NULL)
   if (!is.data.frame(x) || !nrow(x)) return(FALSE)
-  v <- .vr_coeur("valider_inventaire_valeur_risque")
-  if (!is.null(v)) {
-    ok <- tryCatch({ v(x); TRUE }, error = function(e) FALSE)
-    if (!ok) return(FALSE)
-  }
+  v <- .vr_coeur("valider_inventaire_vr")
+  if (is.null(v)) return(FALSE)   # jamais de CSV range sans validation du coeur
+  ok <- tryCatch({ v(x); TRUE }, error = function(e) FALSE)
+  if (!ok) return(FALSE)
   dossier <- .vr_dossier(projet)
   dir.create(dossier, recursive = TRUE, showWarnings = FALSE)
   isTRUE(file.copy(chemin, file.path(dossier, sprintf("inventaire_%s.csv", role)),
@@ -146,6 +174,7 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
                "nemeton::bilan_valeur_risque() is not available: update nemeton")
   }
   res <- do.call(f, args)
+  if (is.list(res)) res$inventaire_info <- inv$info
   if (is.list(res) && is.null(res$qualite_flux)) {
     res$qualite_flux <- .vr_qualite_flux(chemin)
   }

@@ -128,16 +128,23 @@ test_that("lire_inventaire : placettes via le coeur, t0/t1 au choix, fichier imp
   testthat::skip_if_not(exists("importer_inventaire_valeur_risque",
                                envir = asNamespace("nemetonshiny")))
   d <- withr::local_tempdir()
+  dir.create(file.path(d, "data"))
+  file.create(file.path(d, "data", "field_data.gpkg"))
   projet <- list(id = "p", path = d)
   testthat::local_mocked_bindings(
     .vr_coeur = function(nom) {
-      if (identical(nom, "inventaire_vers_valeur_risque")) {
-        function(chemin) list(t1 = data.frame(essence = "P1"),
-                              t0 = data.frame(essence = "P0"))
-      }
+      switch(nom,
+        inventaire_depuis_projet = function(projet, ugf = NULL, tarif = NULL, ...) {
+          list(t1 = data.frame(essence = "P1"), t0 = data.frame(essence = "P0"),
+               a_verifier = list(t1 = list(n_arbres = 3L, volume_m3 = 5, part_volume = 0.1)),
+               ecartes = data.frame(type = "placette", id = "x", motif = "sans_surface"))
+        },
+        valider_inventaire_vr = function(inventaire) invisible(inventaire),
+        NULL)
     }, .package = "nemetonshiny")
   inv <- nemetonshiny:::lire_inventaire_valeur_risque(projet)       # defaut
   expect_equal(inv$t1$essence, "P1")
+  expect_equal(inv$info$a_verifier$t1$n_arbres, 3L)
   expect_null(inv$t0)
   projet$vr_sources <- list(t1 = "placettes", t0 = "placettes")
   expect_equal(nemetonshiny:::lire_inventaire_valeur_risque(projet)$t0$essence, "P0")
@@ -151,6 +158,51 @@ test_that("lire_inventaire : placettes via le coeur, t0/t1 au choix, fichier imp
   expect_equal(inv$t1$essence, "CHSE")
   expect_s3_class(inv$t1$date_inventaire, "Date")
   expect_false(nemetonshiny:::importer_inventaire_valeur_risque(projet, "absent.csv"))
+})
+
+test_that("Import : sans validateur du coeur, refus (jamais de CSV range sans validation)", {
+  testthat::skip_if_not(exists("importer_inventaire_valeur_risque",
+                               envir = asNamespace("nemetonshiny")))
+  d <- withr::local_tempdir()
+  f <- file.path(d, "src.csv")
+  utils::write.csv(data.frame(essence = "CHSE"), f, row.names = FALSE)
+  testthat::local_mocked_bindings(.vr_coeur = function(nom) NULL, .package = "nemetonshiny")
+  expect_false(nemetonshiny:::importer_inventaire_valeur_risque(list(path = d), f, "t1"))
+  expect_false(file.exists(file.path(d, "valeur_risque", "inventaire_t1.csv")))
+})
+
+test_that("Erreurs du coeur sur l'inventaire : message traduit qui dit la cause", {
+  testthat::skip_if_not_installed("shiny")
+  for (cl in c("nemeton_vr_inventaire_vide", "nemeton_vr_inventaire_ambigu",
+               "nemeton_vr_surface_ugf_manquante", "nemeton_vr_tarif_manquant")) {
+    panne <- function() {
+      stop(structure(class = c(cl, "error", "condition"),
+                     list(message = "BRUT", call = NULL)))
+    }
+    .v4_serveur(panne, {
+      session$setInputs(calculer = 1)
+      h <- .v4_html(output$message_erreur)
+      expect_true(nzchar(trimws(h)), info = cl)
+      expect_false(grepl("BRUT|a .chou", h), info = cl)
+    })
+  }
+})
+
+test_that("Info inventaire : tarif, arbres a verifier et ecartes affiches", {
+  testthat::skip_if_not_installed("shiny")
+  b <- .v4_bilan()
+  b$inventaire_info <- list(
+    tarif = "Schaeffer IFN",
+    a_verifier = list(t1 = list(n_arbres = 4L, volume_m3 = 2, part_volume = 0.25)),
+    ecartes = data.frame(type = "arbre", id = "a1", motif = "sans_essence"))
+  .v4_serveur(b, {
+    session$setInputs(calculer = 1)
+    h <- .v4_html(output$capital_resume)
+    expect_match(h, "Schaeffer")
+    expect_match(h, "4")
+    expect_match(h, "25")
+    expect_match(h, "sans_essence")
+  })
 })
 
 test_that("Import : un validateur du coeur qui refuse bloque l'import", {

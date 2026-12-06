@@ -9067,6 +9067,34 @@ TRANSLATIONS <- list(
     fr = "Import refus\u00e9 : le fichier n'est pas valide.",
     en = "Import refused: the file is not valid."
   ),
+  valeur_risque_err_vide = list(
+    fr = "L'inventaire du projet est vide : aucune placette exploitable.",
+    en = "The project inventory is empty: no usable plot."
+  ),
+  valeur_risque_err_ambigu = list(
+    fr = "Les dates ne permettent pas de s\u00e9parer deux campagnes d'inventaire : renseignez la date de visite des arbres.",
+    en = "Dates cannot separate two inventory campaigns: provide the visit date of the trees."
+  ),
+  valeur_risque_err_surface = list(
+    fr = "La surface d'une UGF est manquante : renseignez-la avant de calculer.",
+    en = "A management unit has no surface: provide it before computing."
+  ),
+  valeur_risque_err_tarif = list(
+    fr = "Aucun tarif de cubage n'est disponible pour ces essences.",
+    en = "No volume tariff is available for these species."
+  ),
+  valeur_risque_tarif = list(
+    fr = "Tarif utilis\u00e9 : %s",
+    en = "Tariff used: %s"
+  ),
+  valeur_risque_averifier = list(
+    fr = "Arbres \u00e0 v\u00e9rifier : %d (%s du volume)",
+    en = "Trees to check: %d (%s of the volume)"
+  ),
+  valeur_risque_ecartes = list(
+    fr = "\u00c9l\u00e9ments \u00e9cart\u00e9s : %d",
+    en = "Items set aside: %d"
+  ),
   valeur_risque_err_autre = list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
     en = "The computation failed. Check the application logs."
