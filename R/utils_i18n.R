@@ -8884,7 +8884,6 @@ TRANSLATIONS <- list(
   # Valeur & risque (spec 076, lot 1)
   # ============================================================
   tab_valeur_risque = list(fr = "Valeur & risque", en = "Value & risk"),
-  valeur_risque_titre = list(fr = "Valeur & risque", en = "Value & risk"),
   valeur_risque_calculer = list(fr = "Calculer", en = "Compute"),
   valeur_risque_aide_prix = list(
     fr = "Prix saisis (\u20ac/m\u00b3) \u2014 laissez vide pour utiliser la grille de r\u00e9f\u00e9rence",
@@ -8911,7 +8910,6 @@ TRANSLATIONS <- list(
   valeur_risque_taux = list(fr = "Taux", en = "Rate"),
   valeur_risque_taux_voc = list(fr = "Taux exig\u00e9 par la vocation", en = "Rate required by the vocation"),
   valeur_risque_taux_prop = list(fr = "Taux du propri\u00e9taire", en = "Owner's rate"),
-  valeur_risque_prix = list(fr = "Prix du bois sur pied", en = "Standing timber prices"),
   valeur_risque_p_prix = list(fr = "Prix (\u20ac/m\u00b3)", en = "Price (\u20ac/m\u00b3)"),
   valeur_risque_p_source = list(fr = "Source", en = "Source"),
   valeur_risque_p_annee = list(fr = "Ann\u00e9e du prix", en = "Price year"),
@@ -8996,6 +8994,62 @@ TRANSLATIONS <- list(
   valeur_risque_err_inv = list(
     fr = "Aucun inventaire exploitable n'est rattach\u00e9 au projet.",
     en = "No usable inventory is attached to the project."
+  ),
+  valeur_risque_vide_flux_pdt = list(
+    fr = "Aucun flux dans la p\u00e9riode : le r\u00e9sultat est calcul\u00e9 sur des flux nuls.",
+    en = "No flows in the period: the result is computed on zero flows."
+  ),
+  valeur_risque_err_coeur = list(
+    fr = "Cette fonction demande une version plus r\u00e9cente de nemeton : mettez \u00e0 jour le paquet nemeton.",
+    en = "This feature needs a more recent version of nemeton: update the nemeton package."
+  ),
+  valeur_risque_err_coeur_inv = list(
+    fr = "L'inventaire de placettes du projet n'est pas encore disponible dans cette version de nemeton : mettez \u00e0 jour nemeton ou importez un fichier CSV.",
+    en = "The project's plot inventory is not yet available in this version of nemeton: update nemeton or import a CSV file."
+  ),
+  valeur_risque_err_fichier = list(
+    fr = "Le fichier d'inventaire est invalide ou illisible.",
+    en = "The inventory file is invalid or unreadable."
+  ),
+  valeur_risque_src_t1 = list(
+    fr = "Inventaire final (t1)",
+    en = "Final inventory (t1)"
+  ),
+  valeur_risque_src_t0 = list(
+    fr = "Inventaire initial (t0)",
+    en = "Initial inventory (t0)"
+  ),
+  valeur_risque_src_plac = list(
+    fr = "Placettes du projet",
+    en = "Project plots"
+  ),
+  valeur_risque_src_fich = list(
+    fr = "Fichier import\u00e9",
+    en = "Imported file"
+  ),
+  valeur_risque_src_aucun = list(
+    fr = "Aucun",
+    en = "None"
+  ),
+  valeur_risque_import = list(
+    fr = "Importer un inventaire (CSV, spec 076 \u00a7 7)",
+    en = "Import an inventory (CSV, spec 076 \u00a7 7)"
+  ),
+  valeur_risque_imp_role = list(
+    fr = "Importer comme",
+    en = "Import as"
+  ),
+  valeur_risque_imp_btn = list(
+    fr = "Importer",
+    en = "Import"
+  ),
+  valeur_risque_imp_ok = list(
+    fr = "Inventaire import\u00e9.",
+    en = "Inventory imported."
+  ),
+  valeur_risque_imp_ko = list(
+    fr = "Import refus\u00e9 : le fichier n'est pas valide.",
+    en = "Import refused: the file is not valid."
   ),
   valeur_risque_err_autre = list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",

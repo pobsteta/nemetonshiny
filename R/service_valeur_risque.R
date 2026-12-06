@@ -9,29 +9,90 @@
 #' @noRd
 NULL
 
-#' Read the project's inventory tables (spec 076 section 7)
+#' Exported nemeton function, resolved at run time
 #'
-#' Open format: CSV files in `<project>/valeur_risque/` (`inventaire_t1.csv`,
-#' optional `inventaire_t0.csv`). A missing file gives `NULL`; the caller shows
-#' a message instead of computing.
+#' Same pattern as `.video_coeur()`: the app stays loadable (and testable) with
+#' a core that does not export the function yet.
+#' @return The function, or `NULL`.
+#' @noRd
+.vr_coeur <- function(nom) {
+  if (!requireNamespace("nemeton", quietly = TRUE)) return(NULL)
+  if (!exists(nom, envir = asNamespace("nemeton"), inherits = FALSE)) return(NULL)
+  get(nom, envir = asNamespace("nemeton"))
+}
+
+.vr_erreur <- function(classe, message) {
+  stop(structure(class = c(classe, "error", "condition"),
+                 list(message = message, call = NULL)))
+}
+
+# Dossier ou l'on range les inventaires importes (format ouvert : CSV).
+.vr_dossier <- function(projet) file.path(projet$path %||% "", "valeur_risque")
+
+.vr_lire_fichier <- function(projet, role) {
+  f <- file.path(.vr_dossier(projet), sprintf("inventaire_%s.csv", role))
+  if (!file.exists(f)) return(NULL)
+  x <- tryCatch(utils::read.csv(f, stringsAsFactors = FALSE, fileEncoding = "UTF-8"),
+                error = function(e) NULL)
+  if (is.data.frame(x) && "date_inventaire" %in% names(x)) {
+    x$date_inventaire <- as.Date(x$date_inventaire)
+  }
+  x
+}
+
+#' Inventory tables (spec 076 section 7) of the project
 #'
-#' @param projet Project list (`path`).
+#' Default source: the project's plot inventory (video inventory included),
+#' converted by the core (mission 191). Alternative: a CSV imported in
+#' `<project>/valeur_risque/inventaire_t{0,1}.csv`. The choice per inventory is
+#' carried by `projet$vr_sources` (`t1`: placettes/fichier; `t0`:
+#' aucun/placettes/fichier).
+#'
+#' @param projet Project list (`path`, `vr_sources`).
 #' @return `list(t1 = data.frame or NULL, t0 = data.frame or NULL)`.
 #' @noRd
 lire_inventaire_valeur_risque <- function(projet) {
-  dossier <- file.path(projet$path %||% "", "valeur_risque")
-  lire <- function(nom) {
-    f <- file.path(dossier, nom)
-    if (!file.exists(f)) return(NULL)
-    x <- tryCatch(utils::read.csv(f, stringsAsFactors = FALSE,
-                                  fileEncoding = "UTF-8"),
-                  error = function(e) NULL)
-    if (is.data.frame(x) && "date_inventaire" %in% names(x)) {
-      x$date_inventaire <- as.Date(x$date_inventaire)
+  src <- projet$vr_sources
+  s1 <- src$t1 %||% "placettes"
+  s0 <- src$t0 %||% "aucun"
+  placettes <- NULL
+  if ("placettes" %in% c(s1, s0)) {
+    # Nom de la fonction du coeur a ratifier avec la mission 191.
+    f <- .vr_coeur("inventaire_vers_valeur_risque")
+    if (is.null(f)) {
+      .vr_erreur("vr_inventaire_coeur_absent",
+                 "nemeton::inventaire_vers_valeur_risque() is not available")
     }
-    x
+    placettes <- f(projet$path)
   }
-  list(t1 = lire("inventaire_t1.csv"), t0 = lire("inventaire_t0.csv"))
+  pick <- function(s, role) {
+    switch(s, placettes = placettes[[role]], fichier = .vr_lire_fichier(projet, role),
+           NULL)
+  }
+  list(t1 = pick(s1, "t1"), t0 = pick(s0, "t0"))
+}
+
+#' Import a CSV inventory into the project, validated by the core
+#'
+#' The module does not validate the content: the core does, when it exports a
+#' validator; otherwise the file is stored as is and the core rejects it at
+#' computation time.
+#' @return `TRUE` if stored, `FALSE` if refused.
+#' @noRd
+importer_inventaire_valeur_risque <- function(projet, chemin, role = "t1") {
+  if (!role %in% c("t0", "t1") || !file.exists(chemin)) return(FALSE)
+  x <- tryCatch(utils::read.csv(chemin, stringsAsFactors = FALSE,
+                                fileEncoding = "UTF-8"), error = function(e) NULL)
+  if (!is.data.frame(x) || !nrow(x)) return(FALSE)
+  v <- .vr_coeur("valider_inventaire_valeur_risque")
+  if (!is.null(v)) {
+    ok <- tryCatch({ v(x); TRUE }, error = function(e) FALSE)
+    if (!ok) return(FALSE)
+  }
+  dossier <- .vr_dossier(projet)
+  dir.create(dossier, recursive = TRUE, showWarnings = FALSE)
+  isTRUE(file.copy(chemin, file.path(dossier, sprintf("inventaire_%s.csv", role)),
+                   overwrite = TRUE))
 }
 
 #' Path of the ledger flow package exported by sommieR, or NULL
@@ -79,7 +140,11 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
   if (is.null(inv$t0)) args$date_calcul <- Sys.Date()
   # Lookup a l'appel : la fonction n'existe pas encore dans tous les coeurs
   # publies (R CMD check refuse un `nemeton::` vers un objet absent).
-  f <- get("bilan_valeur_risque", envir = asNamespace("nemeton"))
+  f <- .vr_coeur("bilan_valeur_risque")
+  if (is.null(f)) {
+    .vr_erreur("vr_coeur_absent",
+               "nemeton::bilan_valeur_risque() is not available: update nemeton")
+  }
   res <- do.call(f, args)
   if (is.list(res) && is.null(res$qualite_flux)) {
     res$qualite_flux <- .vr_qualite_flux(chemin)
