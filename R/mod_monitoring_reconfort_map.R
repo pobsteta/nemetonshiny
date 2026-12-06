@@ -133,8 +133,20 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
         .source_s2_info_projet("reconfort", proj,
                                if (length(z) == 1L && !is.na(z)) z else NULL,
                                lecture = .source_s2_lecture(manifest_r()),
-                               run_id = run_id_r()),
+                               run_id = run_effectif_r()),
         i18n_r())
+    })
+
+    # Mission 187 : run dont la carte montre les rasters : le run affiche
+    # (" Afficher l'existant "), sinon celui du resultat en memoire. Source, repli
+    # et serie suivent CE run, jamais un ancien run d'une autre source.
+    run_effectif_r <- shiny::reactive({
+      rid <- run_id_r()
+      if (!is.null(rid)) return(rid)
+      res <- result_r()
+      r <- if (is.list(res)) res$run_id else NULL
+      if (length(r) == 1L && !is.na(r) && nzchar(as.character(r))) as.character(r)
+      else NULL
     })
 
     # ----- cache_dir resolver -------------------------------------------
@@ -686,10 +698,19 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       if (is.na(cd)) return()
       # Run affiche (" Afficher l'existant "), NULL = le dernier : la serie doit
       # etre celle de la carte.
-      rid <- run_id_r()
+      rid <- run_effectif_r()
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
+      # Mission 187 : la serie est lue dans la source LUE par la carte (apres
+      # repli eventuel), jamais dans un choix propre au graphique.
+      # Le manifeste en memoire (run frais) ne dit pas sa source : on prend alors
+      # celle que la ligne de la carte affiche (`$lue`, metadonnees du run), pas
+      # la source declaree (un run replie THEIA -> Sen2Cor serait refuse a tort).
+      info_carte <- .source_s2_info_projet(
+        "reconfort", proj, as.integer(zone),
+        lecture = .source_s2_lecture(manifest_r()), run_id = rid)
+      src_carte <- info_carte$lue
 
       # Message " calcul en cours " affiche TOUT DE SUITE (parite Cartes
       # FAST / FORDEAD). La lecture de la serie CRSWIR/CRre + le trace plotly
@@ -718,8 +739,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           crs       = 4326,
           run_id    = rid,    # run affiche, NULL = dernier run
           cache_dir = cd,
-          source_s2 = .source_s2_declaree(
-            "reconfort", project_source_s2(proj$metadata))
+          source_s2 = src_carte
         )),
         error = function(e) {
           cli::cli_alert_warning(sprintf(
@@ -727,6 +747,15 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           NULL
         }
       )
+      # Mission 187 : serie d'une autre source que la carte -> refusee, message.
+      if (!is.null(s) && nrow(s) &&
+          !.source_s2_serie_conforme(.source_s2_lecture(s), src_carte)) {
+        shiny::showNotification(
+          .source_s2_message_pas_de_serie(src_carte, i18n),
+          type = "warning", duration = 8
+        )
+        return()
+      }
       if (is.null(s) || !nrow(s)) {
         shiny::showNotification(
           i18n$t("monitoring_reconfort_pixel_no_data"),
@@ -846,10 +875,8 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
         ),
         # Mission 109 : source de la serie (et repli, si le coeur a servi l'autre
         # source) ; sous la serie, comme sous chaque carte.
-        .source_s2_ligne_ui(
-          .source_s2_info_projet("reconfort", proj, as.integer(zone),
-                                 lecture = .source_s2_lecture(s), run_id = rid),
-          i18n),
+        # Meme info (donc meme mention de repli) que sous la carte.
+        .source_s2_ligne_ui(info_carte, i18n),
         htmltools::tags$details(
           class = "mt-2",
           htmltools::tags$summary(i18n$t("pixel_table_label")),

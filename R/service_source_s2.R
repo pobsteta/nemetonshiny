@@ -426,12 +426,41 @@ S2_CLASSES_CLES_THEIA <- c(
 # source du dossier ou elles ont ete lues (la source declaree sans run).
 .source_s2_meta_projet <- function(methode, project, zone_id = NULL, run_id = NULL) {
   declaree <- .source_s2_declaree(methode, project_source_s2(project$metadata))
+  # Mission 187 : avec un `run_id` (resultat en memoire, run affiche), la
+  # recherche par run_id decide. Sans run_id, le run le PLUS RECENT de la zone
+  # l'emporte, toutes sources confondues (un ancien run de la source declaree ne
+  # masque pas un run frais replie sur l'autre) ; a egalite, la declaree.
+  trouves <- list()
   for (s in c(declaree, .source_s2_autre(declaree))) {
     d <- .source_s2_dossier_de(project$path, methode, s)
     m <- .source_s2_meta_run(methode, d, zone_id, run_id)
-    if (!is.null(m)) return(list(meta = m, lue = s, declaree = declaree))
+    if (!is.null(m)) {
+      # Le plus recent seulement pour RECONFORT et FORDEAD (qui se replient) ;
+      # FAST et ICD gardent la declaree des qu'elle a un resultat.
+      if (!is.null(run_id) || !methode %in% c("reconfort", "fordead")) {
+        return(list(meta = m, lue = s, declaree = declaree))
+      }
+      trouves[[s]] <- list(meta = m, mtime = .source_s2_mtime_meta(d, zone_id))
+    }
+  }
+  if (length(trouves)) {
+    s <- names(trouves)[which.max(vapply(trouves, function(x) x$mtime, numeric(1)))]
+    return(list(meta = trouves[[s]]$meta, lue = s, declaree = declaree))
   }
   list(meta = NULL, lue = declaree, declaree = declaree)
+}
+
+# Date (numerique) du plus recent fichier de metadonnees de run d'un dossier de
+# source, pour la zone si elle est donnee ; 0 sans fichier.
+.source_s2_mtime_meta <- function(dossier, zone_id = NULL) {
+  if (is.null(dossier) || !dir.exists(dossier)) return(0)
+  f <- list.files(dossier, recursive = TRUE, full.names = TRUE,
+                  pattern = "^(run_meta|meta|app_source_s2_fast|reconfort_run_.*)\\.json$")
+  if (!is.null(zone_id)) {
+    f <- f[grepl(sprintf("(zone_?|z)%s([^0-9]|$)", zone_id), f)]
+  }
+  if (!length(f)) return(0)
+  max(as.numeric(file.mtime(f)))
 }
 
 # Info d'affichage d'une methode pour un projet (liste de `source_s2_info()`),
@@ -448,6 +477,16 @@ S2_CLASSES_CLES_THEIA <- c(
   if (!is.null(lecture)) {
     lue <- if (is.na(lecture$source)) m$declaree else lecture$source
     repli <- isTRUE(lecture$repli)
+    # Mission 187 : sans metadonnees de run qui disent la source, l'etiquette
+    # suit la source LUE (celle de la carte), pas le defaut de la methode.
+    if (!is.na(lecture$source) && is.null(.source_s2_normaliser(m$meta$source_s2))) {
+      info$source <- lecture$source
+      info$indicatif <- !identical(lecture$source, info$calee_sur)
+      info$mention <- if (info$indicatif) {
+        mm <- nemeton::s2_source_resoudre(methode, lecture$source)$mention
+        if (length(mm) && !is.na(mm[[1L]])) as.character(mm[[1L]]) else NULL
+      }
+    }
   }
   info$declaree <- m$declaree
   info$lue <- lue
@@ -500,6 +539,41 @@ S2_CLASSES_CLES_THEIA <- c(
     }
   }
   NULL
+}
+
+# Mission 187 : un graphique lit la MEME source Sentinel-2 que la carte affichee.
+# Source de la carte : la source LUE d'apres le coeur (`lecture`, voir
+# `.source_s2_lecture()`), a defaut la source declaree.
+.source_s2_de_carte <- function(declaree, lecture = NULL) {
+  s <- if (is.null(lecture)) NA_character_ else lecture$source
+  if (length(s) != 1L || is.na(s)) declaree else as.character(s)
+}
+
+# La serie lue est-elle de la source de la carte ? Une source de serie inconnue
+# (resultat non etiquete) ne contredit pas la carte. Jamais de bascule : une
+# serie d'une autre source est refusee, pas affichee.
+.source_s2_serie_conforme <- function(lecture_serie, source_carte) {
+  s <- if (is.null(lecture_serie)) NA_character_ else lecture_serie$source
+  length(s) != 1L || is.na(s) || identical(as.character(s), source_carte)
+}
+
+# Message "pas de serie pour la source X" (aucune bascule sur l'autre source).
+.source_s2_message_pas_de_serie <- function(source, i18n) {
+  sprintf(i18n$t("s2_pas_de_serie"), .source_s2_nom(source, i18n))
+}
+
+# Bandes FAST d'UNE source donnee, sans repli sur l'autre : `list(source,
+# dossier)` ou NULL si ce cache ne porte aucune scene. Lecture seule.
+.source_s2_bandes_de_source <- function(project_path, source) {
+  d <- .source_s2_dossier_de(project_path, "fast", source)
+  if (.source_s2_a_des_scenes(d)) list(source = source, dossier = d) else NULL
+}
+
+# Lecture (au sens de `.source_s2_lecture()`) d'un cache de bandes FAST : la
+# source des bandes lues, `repli` si ce n'est pas la source declaree.
+.source_s2_lecture_bandes <- function(bandes) {
+  if (is.null(bandes)) return(NULL)
+  list(source = bandes$source, repli = isTRUE(bandes$repli))
 }
 
 # Ce que le coeur dit du masque FAST `fast_alert_<run_id>.tif` produit : lecture

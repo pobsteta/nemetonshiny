@@ -712,11 +712,12 @@ test_that("Annuler vide le contexte de la fenetre", {
   expect_match(h, "id=\"reconfort_modal_annuler\"", fixed = TRUE)
 })
 
-test_that("la comparaison FAST/ICD prend les bandes avec le meme repli que le reste de FAST", {
+test_that("la comparaison FAST/ICD prend les bandes de la source de la carte ICD, sans repli (mission 187)", {
   src <- chemin_source("R", "mod_monitoring_icd.R")
   skip_sans_sources(src)
   txt <- paste(readLines(src, warn = FALSE), collapse = "\n")
-  expect_match(txt, "cache_dir = \\.source_s2_fast_bandes\\(", perl = TRUE)
+  expect_match(txt, "cache_dir = bandes\\$dossier", perl = TRUE)
+  expect_match(txt, "\\.source_s2_bandes_de_source\\(", perl = TRUE)
   expect_false(grepl("\"fast\", proj\\$path", txt))
 })
 
