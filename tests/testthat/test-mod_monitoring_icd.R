@@ -171,7 +171,7 @@ test_that("des poids modifies gardent la carte et affichent le bandeau", {
       session$flushReact()
       expect_true(obsolete_r())
       expect_false(is.null(raster_r()))             # la carte reste
-      html <- paste(as.character(output$bandeau), collapse = " ")
+      html <- paste(as.character(bandeau_r()), collapse = " ")
       expect_match(html, get_i18n("fr")$t("icd_poids_modifies"), fixed = TRUE)
   })
 })
@@ -184,7 +184,7 @@ test_that("sans bandeau quand les poids n'ont pas change", {
       session$setInputs(annee = "2026")
       session$flushReact()
       expect_false(grepl("alert-warning",
-                         paste(as.character(output$bandeau), collapse = " ")))
+                         paste(as.character(bandeau_r()), collapse = " ")))
   })
 })
 

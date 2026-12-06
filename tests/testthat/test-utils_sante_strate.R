@@ -149,7 +149,7 @@ test_that("FAST: strate sans alerte mais _tot en alerte -> bandeau info + rappel
       session$setInputs(mode = "count", index = "NDVI")
       session$elapse(500); session$flushReact()
       i18n <- get_i18n("fr")
-      html <- .s022_html(output$banner)
+      html <- .s022_html(banner_r())
       expect_match(html, "alert-info", fixed = TRUE)
       expect_match(html, "info-circle", fixed = TRUE)
       expect_false(grepl("alert-success", html, fixed = TRUE))
@@ -169,7 +169,7 @@ test_that("FAST: strate = _tot sans alerte -> bandeau vert inchange", {
     {
       session$setInputs(mode = "count", index = "NDVI")
       session$elapse(500); session$flushReact()
-      html <- .s022_html(output$banner)
+      html <- .s022_html(banner_r())
       expect_match(html, "alert-success", fixed = TRUE)
       expect_match(html, get_i18n("fr")$t("monitoring_fast_alerts_empty_title"),
                    fixed = TRUE)
@@ -187,7 +187,7 @@ test_that("FAST: strate vide ET _tot vide -> bandeau vert; sans _tot -> vert", {
     {
       session$setInputs(mode = "count", index = "NDVI")
       session$elapse(500); session$flushReact()
-      expect_match(.s022_html(output$banner), "alert-success", fixed = TRUE)
+      expect_match(.s022_html(banner_r()), "alert-success", fixed = TRUE)
     }
   )
   .s022_fast_harness(c(0, 0, 0, 0))
@@ -197,7 +197,7 @@ test_that("FAST: strate vide ET _tot vide -> bandeau vert; sans _tot -> vert", {
     {
       session$setInputs(mode = "count", index = "NDVI")
       session$elapse(500); session$flushReact()
-      expect_match(.s022_html(output$banner), "alert-success", fixed = TRUE)
+      expect_match(.s022_html(banner_r()), "alert-success", fixed = TRUE)
     }
   )
 })
