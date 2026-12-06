@@ -2,6 +2,67 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 187
+
+- **Suivi sanitaire : les graphiques lisent la même source Sentinel-2
+  que la carte affichée, et la disent.** Inventaire (vue, graphique,
+  source lue avant → après) :
+  - **FAST, alertes** : la fenêtre de tendance d’un pixel lisait déjà
+    les bandes de la carte (`bandes_r`), mais la ligne « Source » lisait
+    le masque dans la source *déclarée* ; elle lit maintenant la source
+    des bandes réellement utilisées (repli signalé) et la fenêtre d’un
+    pixel porte la même ligne.
+  - **FAST, carte pixel** : ni carte ni fenêtre ne disaient leur source
+    ; ligne « Source » sous la carte et dans la fenêtre (mêmes bandes,
+    un seul `bandes_r`).
+  - **FORDEAD, RECONFORT** : la série d’un pixel était demandée à la
+    source *déclarée* ; elle l’est à la source *lue de la carte*
+    (`.source_s2_de_carte()`), et une série d’une autre source est
+    refusée avec le message `s2_pas_de_serie` (jamais l’autre source à
+    la place). Ligne « Source » déjà présente sous la série, inchangée.
+  - **ICD** : la fenêtre des deux graphiques d’un pixel porte la ligne «
+    Source » ; la comparaison avec FAST ne bascule plus sur l’autre
+    source (`.source_s2_bandes_de_source()` sans repli) : sans scène
+    dans la source de la carte, un message.
+  - `.source_s2_info_projet()` : sans métadonnées de run, l’étiquette
+    suit la source lue, plus le défaut de la méthode. Rien ne change au
+    calcul, aux caches ni au choix de source du projet. Tests :
+    `test-source_s2_graphiques_suivent_carte.R`.
+  - **Reprise après relecture** : (1) RECONFORT/FORDEAD, run replié
+    THEIA → Sen2Cor : le manifeste en mémoire ne dit pas sa source, la
+    série était refusée à tort ; la source de la carte est maintenant
+    celle que la ligne de la carte affiche
+    (`.source_s2_info_projet()$lue`), et la ligne de la série est la
+    **même info** que sous la carte (« Sen2Cor (THEIA indisponible)
+    »). (2) Comparaison ICD/FAST : ligne « Source » sous le tableau ;
+    sans scène dans la source de la carte, message propre au tableau
+    (clé `icd_cmp_sans_scene`, sans le mot « série »). (3) **Décision de
+    l’orchestrateur, FAST** : THEIA choisi mais sans bandes THEIA, la
+    carte et le graphique montrent Sen2Cor **avec la mention de repli**,
+    au lieu de refuser (le graphique suit la carte, la source se voit
+    partout). (4) `R/mod_monitoring_pixel_map.R` est **hors du
+    périmètre** de la fiche : touché car c’est la seconde vue FAST à
+    graphique d’un pixel et elle ne disait aucune source ; changement
+    minimal (un `bandes_r` partagé et la ligne « Source »). Tests :
+    `test-source_s2_graphiques_repli_vues.R` (testServer : run replié,
+    clic pixel, RECONFORT et FORDEAD ; série d’une autre source
+    refusée), `test-mod_monitoring_icd.R`.
+  - **Seconde reprise (B1)** : RECONFORT après un repli, quand un ancien
+    run THEIA de la même zone existe. `.source_s2_meta_projet()`
+    trouvait d’abord l’ancien `run_meta.json` de `reconfort_theia/` : la
+    ligne disait THEIA et le clic lisait la série de l’ancien run.
+    Maintenant : avec un résultat en mémoire (ou un run affiché), le
+    `run_id` décide (la carte, la ligne et la série suivent CE run,
+    `run_effectif_r`) ; sans `run_id`, pour RECONFORT et FORDEAD, le run
+    le plus récent de la zone l’emporte, toutes sources confondues
+    (`.source_s2_mtime_meta()`) ; FAST et ICD gardent « déclarée d’abord
+    ». **Débord de périmètre déclaré, justifié** : cette correction
+    touche le helper de la mission 109 et la ligne sous la carte. Tests
+    : testServer RECONFORT et FORDEAD avec un ancien `run_meta` THEIA à
+    côté du run Sen2Cor frais ; carte, ligne et série disent « Sen2Cor
+    (THEIA indisponible) ». Retrait des tests qui cherchaient une chaîne
+    dans le code source (couverts par les testServer).
+
 ### Mission 190
 
 - **Suivi sanitaire : plus aucun bandeau au-dessus des cartes, tous sous
