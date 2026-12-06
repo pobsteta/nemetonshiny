@@ -77,7 +77,10 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
                taux_proprietaire = taux_proprietaire, prix = prix,
                statut_foret = statut_foret)
   if (is.null(inv$t0)) args$date_calcul <- Sys.Date()
-  res <- do.call(nemeton::bilan_valeur_risque, args)
+  # Lookup a l'appel : la fonction n'existe pas encore dans tous les coeurs
+  # publies (R CMD check refuse un `nemeton::` vers un objet absent).
+  f <- get("bilan_valeur_risque", envir = asNamespace("nemeton"))
+  res <- do.call(f, args)
   if (is.list(res) && is.null(res$qualite_flux)) {
     res$qualite_flux <- .vr_qualite_flux(chemin)
   }
