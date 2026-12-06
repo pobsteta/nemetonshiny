@@ -268,7 +268,8 @@ mod_monitoring_fast_alerts_ui <- function(id) {
       # Mission 113 : le bandeau bleu et la ligne Source passent SOUS la
       # carte (ordre : carte, bandeau bleu, Source) ; `banner` (erreur,
       # avertissement, zone saine) reste au-dessus.
-      shiny::uiOutput(ns("banner")),
+      # Mission 190 : `banner` n'est plus un output du module ; il est expose
+      # (`banner` dans le retour) et rendu par le parent dans la barre laterale.
       leaflet::leafletOutput(ns("map"), height = "55vh"),
       htmltools::div(
         class = "mt-2",
@@ -964,7 +965,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       )
     })
 
-    output$banner <- shiny::renderUI({
+    banner_r <- shiny::reactive({
       i18n <- i18n_r()
       # Tant que le raster se calcule, on NE rend RIEN ici (au lieu du vert
       # " zone saine " qui serait incoherent : le raster pas encore pret
@@ -1184,7 +1185,6 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
     # uiOutput to evaluate unconditionally so empty-state / leaflet
     # wrapper render the moment the user opens the sub-tab.
     # v0.53.0 - `panel` renomme en `banner` + leafletOutput direct.
-    shiny::outputOptions(output, "banner", suspendWhenHidden = FALSE)
     shiny::outputOptions(output, "map",    suspendWhenHidden = FALSE)
 
     # v0.52.14 - `index_r` exporte pour que le module
@@ -1193,6 +1193,9 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
     # NDVI ou NBR en dur.
     invisible(list(
       raster  = raster_r,
+      # Mission 190 : bandeau (erreur, avertissement, zone saine) rendu par le
+      # parent dans `monitoring-bandeaux-sidebar`.
+      banner  = banner_r,
       # v0.91.x - etat " calcul du raster d'alerte en cours " expose pour
       # l'indicateur agrege centralise dans `mod_monitoring`.
       computing = shiny::reactive(isTRUE(computing_rv())),

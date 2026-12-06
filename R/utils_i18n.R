@@ -8763,6 +8763,22 @@ TRANSLATIONS <- list(
     fr = "Comparaison avec FAST en cours\u2026",
     en = "Comparing with FAST\u2026"
   ),
+  icd_cmp_surface_totale = list(
+    fr = "Calcul\u00e9e sur la surface totale.",
+    en = "Computed on the total area."
+  ),
+  icd_strate_sans_pixel_titre = list(
+    fr = "Aucun pixel ICD sur cette surface",
+    en = "No ICD pixel on this area"
+  ),
+  icd_strate_sans_pixel_corps = list(
+    fr = "Cette surface ne contient aucun pixel d'ICD ; choisissez la surface totale pour voir la carte.",
+    en = "This area has no ICD pixel; pick the total area to see the map."
+  ),
+  icd_clic_hors_strate = list(
+    fr = "Ce point est hors de la surface affich\u00e9e.",
+    en = "This point is outside the displayed area."
+  ),
   icd_cmp_titre = list(
     fr = "Comparaison avec FAST",
     en = "Comparison with FAST"

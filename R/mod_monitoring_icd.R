@@ -20,7 +20,6 @@ mod_monitoring_icd_ui <- function(id) {
         width = 250L, position = "right", open = "always",
         shiny::uiOutput(ns("controls"))
       ),
-      shiny::uiOutput(ns("bandeau")),
       htmltools::div(
         style = "position: relative;",
         leaflet::leafletOutput(ns("map"), height = "55vh"),
@@ -54,6 +53,25 @@ mod_monitoring_icd_ui <- function(id) {
     cli::cli_alert_warning("ICD strata mask failed: {conditionMessage(e)}")
     r
   })
+}
+
+# Mission 190 - vrai si la strate affichee ne contient aucun pixel ICD (carte
+# decoupee dont tous les pixels sont NA). Sans decoupe (`aoi` NULL) : jamais.
+.icd_strate_sans_pixel <- function(r, aoi) {
+  if (is.null(r) || is.null(aoi)) return(FALSE)
+  n <- attr(r, "n_pixels_icd")
+  !is.null(n) && !is.na(n) && n == 0L
+}
+
+# Mission 190 - le point (lng, lat) est-il dans la strate affichee ? `aoi` NULL
+# (strate = zone du calcul) : oui. Erreur de geometrie : on laisse passer.
+.icd_point_dans_strate <- function(aoi, lng, lat) {
+  if (is.null(aoi)) return(TRUE)
+  tryCatch({
+    pt <- sf::st_sfc(sf::st_point(c(lng, lat)), crs = 4326)
+    pt <- sf::st_transform(pt, sf::st_crs(aoi))
+    length(sf::st_intersects(pt, sf::st_union(sf::st_geometry(aoi)))[[1]]) > 0L
+  }, error = function(e) TRUE)
 }
 
 # Mission 186 - bouton plein ecran de la fenetre des graphiques d'un pixel.
@@ -271,6 +289,10 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       }
       msg <- if (is.null(raster_r())) {
         list(t = "icd_carte_vide_titre", b = "icd_carte_vide_corps")
+      } else if (.icd_strate_sans_pixel(raster_r(), aoi_r())) {
+        # Mission 190 : strate sans aucun pixel ICD, comme l'etat " strate sans
+        # alerte " de la mission 022 : un message, pas un raster tout NA.
+        list(t = "icd_strate_sans_pixel_titre", b = "icd_strate_sans_pixel_corps")
       } else NULL
       if (is.null(msg)) return(NULL)
       htmltools::div(
@@ -286,13 +308,12 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
 
     # Poids modifies depuis le calcul : la carte reste visible (c'est celle du
     # dernier calcul), un bandeau dit de relancer.
-    output$bandeau <- shiny::renderUI({
+    bandeau_r <- shiny::reactive({
       if (!isTRUE(obsolete_r())) return(NULL)
       htmltools::div(class = "alert alert-warning py-2 mb-2",
                      bsicons::bs_icon("exclamation-triangle", class = "me-1"),
                      i18n_r()$t("icd_poids_modifies"))
     })
-    shiny::outputOptions(output, "bandeau", suspendWhenHidden = FALSE)
 
     # Coupes rases : retirees ou non au dernier calcul (dit par le temoin).
     .note_coupes <- function() {
@@ -347,6 +368,8 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       proxy <- leaflet::leafletProxy("map") |>
         leaflet::clearGroup("icd") |> leaflet::removeControl("legend_icd")
       if (is.null(r)) return(proxy)
+      # Mission 190 : pas d'addRasterImage d'un raster entierement NA.
+      if (.icd_strate_sans_pixel(r, aoi_r())) return(proxy)
       cols <- .ICD_COULEURS_NIVEAUX
       pal <- leaflet::colorFactor(unname(cols), levels = as.integer(names(cols)),
                                   na.color = "transparent")
@@ -381,6 +404,12 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       if (is.null(rd) || is.na(z) || is.null(raster_r())) return()
       lat <- input$map_click$lat; lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
+      # Mission 190 : un clic hors de la strate affichee est ignore, avec un message.
+      if (!.icd_point_dans_strate(aoi_r(), lng, lat)) {
+        shiny::showNotification(i18n$t("icd_clic_hors_strate"),
+                                type = "warning", duration = 8)
+        return()
+      }
       # Mission 114 : message " calcul en cours " affiche tout de suite, le
       # calcul part apres le flush ; `on.exit` le retire quoi qu'il arrive
       # (succes, pixel hors grille, erreur de lecture).
@@ -452,10 +481,15 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       htmltools::div(
         class = "mt-3",
         htmltools::h6(i18n$t("icd_cmp_titre")),
+        # Mission 190 : la comparaison est calculee par le coeur sur `_tot` ;
+        # on le dit quand la strate affichee est une autre surface.
+        if (!is.null(aoi_r())) htmltools::p(
+          class = "small fst-italic text-muted mb-1",
+          i18n$t("icd_cmp_surface_totale")),
         .icd_rendu_comparaison(cmp, i18n))
     })
 
-    invisible(list(obsolete = obsolete_r, annee = shiny::reactive(input$annee),
+    invisible(list(bandeau = bandeau_r, obsolete = obsolete_r, annee = shiny::reactive(input$annee),
                    result_dir = result_dir_r, comparaison = cmp_r))
   })
 }
