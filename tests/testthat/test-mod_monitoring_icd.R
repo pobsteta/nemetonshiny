@@ -111,6 +111,10 @@ test_that("l'onglet ICD et son sous-onglet suivent RECONFORT", {
   dir <- withr::local_tempdir(.local_envir = parent.frame())
   rd <- file.path(dir, "cache", "layers", "icd_sen2cor")
   dir.create(rd, recursive = TRUE)
+  # Mission 187 : une scene dans la source de l'ICD (la comparaison avec FAST lit
+  # les bandes de cette source, sans repli sur l'autre).
+  dir.create(file.path(dir, "cache", "layers", "sentinel2_sen2cor", "S2A_scene_1"),
+             recursive = TRUE)
   p <- nemetonshiny:::project_icd_poids(NULL)
   v <- nemetonshiny:::icd_poids_resume(p)$valide
   nemetonshiny:::.icd_ecrire_temoin(rd, 9L, v, 2024:2026, 2026L)

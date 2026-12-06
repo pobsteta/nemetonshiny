@@ -892,7 +892,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
           class = "fast-trend-wrap", style = "height: 55vh;",
           plotly::plotlyOutput(session$ns("pixel_trend_plot"), height = "100%")
         ),
-        # Mission 187 : meme ligne « Source » que sous la carte.
+        # Mission 187 : meme ligne "Source" que sous la carte.
         shiny::uiOutput(session$ns("pixel_trend_source"))
       ))
       output$pixel_trend_source <- shiny::renderUI(

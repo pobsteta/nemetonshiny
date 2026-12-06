@@ -115,7 +115,7 @@ mod_monitoring_icd_ui <- function(id) {
     htmltools::div(
       class = "icd-pixel-g",
       plotly::plotlyOutput(ns("icd_g2"), height = "340px")),
-    # Mission 187 : meme ligne « Source » que sous la carte.
+    # Mission 187 : meme ligne "Source" que sous la carte.
     source_ui)
 }
 

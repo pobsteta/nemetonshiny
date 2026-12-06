@@ -189,7 +189,7 @@ mod_monitoring_pixel_map_server <- function(id, app_state,
     })
     cache_dir_r <- shiny::reactive(bandes_r()$dossier)
 
-    # Ligne « Source : ... » commune a la carte et a la fenetre d'un pixel.
+    # Ligne "Source : ..." commune a la carte et a la fenetre d'un pixel.
     ligne_source_ui <- function() {
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return(NULL)
@@ -959,7 +959,7 @@ mod_monitoring_pixel_map_server <- function(id, app_state,
           style = "height: 55vh;",
           plotly::plotlyOutput(session$ns("pixel_ts_plot"), height = "100%")
         ),
-        # Mission 187 : meme ligne « Source » que sous la carte.
+        # Mission 187 : meme ligne "Source" que sous la carte.
         shiny::uiOutput(session$ns("source_s2_pixel"))
       ))
       output$source_s2_pixel <- shiny::renderUI(ligne_source_ui())
