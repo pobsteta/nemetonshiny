@@ -1281,9 +1281,18 @@ mod_monitoring_server <- function(id, app_state) {
 
     # Mission 147 - zone de l'ICD : celle de SA liste (`_tot`), repli sur la
     # zone `_tot` resolue en base. Calcul et cartes ICD pointent la meme zone.
+    # Mission 186 : le calcul reste TOUJOURS sur `_tot` ; la strate de la liste
+    # (`icd_strate_id`) ne decoupe que l'affichage, comme FAST. Repli sur la
+    # liste quand le projet n'a pas de `_tot`.
     icd_zone_id <- shiny::reactive({
+      id <- fordead_zone_id()
+      if (!is.na(id)) return(id)
       sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
-      if (length(sel) == 1L && !is.na(sel)) sel else fordead_zone_id()
+      if (length(sel) == 1L && !is.na(sel)) sel else NA_integer_
+    })
+    icd_strate_id <- shiny::reactive({
+      sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
+      if (length(sel) == 1L && !is.na(sel)) sel else icd_zone_id()
     })
 
     # Push zones into the selectInput. Empty list -> empty choices, the
@@ -1353,8 +1362,9 @@ mod_monitoring_server <- function(id, app_state) {
                                  choices  = choices,
                                  selected = selected)
       }
+      # Mission 186 : l'ICD propose les quatre surfaces (calcul sur `_tot`).
       shiny::updateSelectInput(session, "zone_icd",
-                               choices  = choices_tot,
+                               choices  = choices,
                                selected = selected_tot)
     })
 
@@ -4415,6 +4425,7 @@ mod_monitoring_server <- function(id, app_state) {
     icd_map_ret <- mod_monitoring_icd_server(
       "icd_map", app_state = app_state,
       zone_id_r = shiny::reactive(icd_zone_id()),
+      strate_id_r = shiny::reactive(icd_strate_id()),
       refresh_r = shiny::reactive(icd_refresh()))
 
     # Rappel des poids en vigueur et du chemin pour les changer.

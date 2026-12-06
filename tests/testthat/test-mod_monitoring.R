@@ -2216,8 +2216,24 @@ test_that("contenu des listes : strates pour FAST/FORDEAD/RECONFORT, _tot pour l
     expect_equal(unname(cap[[id]]$choices), c("2", "1"), info = id)
     expect_equal(cap[[id]]$selected, "2", info = id)   # _tot par defaut
   }
-  expect_equal(unname(cap$zone_icd$choices), "2")
+  # Mission 186 : l'ICD propose aussi les quatre surfaces, `_tot` presele.
+  expect_equal(unname(cap$zone_icd$choices), c("2", "1"))
   expect_equal(cap$zone_icd$selected, "2")
+})
+
+test_that("ICD : le calcul reste sur _tot, la strate choisie ne sert qu'a l'affichage", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("sf")
+  zones_df <- data.frame(id = c(1L, 2L), name = c("p_feu", "p_tot"),
+                         stringsAsFactors = FALSE)
+  vu <- list()
+  .m147_serveur(zones_df, function(env) {
+    get("session", envir = env)$setInputs(mode = "icd", zone_icd = "1")   # strate feuillus
+    vu$calcul <<- get("icd_zone_id", envir = env)()
+    vu$strate <<- get("icd_strate_id", envir = env)()
+  })
+  expect_equal(vu$calcul, 2L)
+  expect_equal(vu$strate, 1L)
 })
 
 test_that("changer la liste d'un onglet ne change pas la zone d'un autre", {

@@ -5625,6 +5625,10 @@ TRANSLATIONS <- list(
     fr = "Zone de suivi",
     en = "Monitoring zone"
   ),
+  icd_pixel_plein_ecran = list(
+    fr = "Plein \u00e9cran",
+    en = "Full screen"
+  ),
   zone_liste_surf_tot = list(
     fr = "Surface totale",
     en = "Total area"

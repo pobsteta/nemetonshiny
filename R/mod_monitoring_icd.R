@@ -34,6 +34,71 @@ mod_monitoring_icd_ui <- function(id) {
   )
 }
 
+# Mission 186 - decoupe la carte ICD `_tot` au polygone d'une strate (presentation
+# pure) et recalcule les comptes affiches : pixels de la strate, avec ICD, sans
+# ICD. `aoi` NULL (strate = zone du calcul) : carte et comptes inchanges.
+.icd_clip_strate <- function(r, aoi) {
+  if (is.null(r) || is.null(aoi)) return(r)
+  tryCatch({
+    poly <- terra::vect(sf::st_transform(aoi, terra::crs(r)))
+    dans <- terra::mask(terra::setValues(r, 1), poly)
+    clip <- terra::mask(r, poly)
+    n_zone <- as.integer(terra::global(dans, "sum", na.rm = TRUE)[[1]])
+    n_icd <- as.integer(terra::global(!is.na(clip), "sum", na.rm = TRUE)[[1]])
+    for (k in c("annee", "a_date", "provisoire")) attr(clip, k) <- attr(r, k)
+    attr(clip, "n_pixels_zone") <- n_zone
+    attr(clip, "n_pixels_icd") <- n_icd
+    attr(clip, "n_pixels_sans_icd") <- max(n_zone - n_icd, 0L)
+    clip
+  }, error = function(e) {
+    cli::cli_alert_warning("ICD strata mask failed: {conditionMessage(e)}")
+    r
+  })
+}
+
+# Mission 186 - bouton plein ecran de la fenetre des graphiques d'un pixel.
+.icd_bouton_plein_ecran <- function(titre) {
+  htmltools::tags$button(
+    type = "button",
+    class = "btn btn-sm btn-outline-secondary icd-plein-ecran",
+    style = paste("position: absolute; top: 0.75rem;",
+                  "right: 0.75rem; z-index: 2;"),
+    title = titre,
+    onclick = paste0(
+      "this.closest('.modal-dialog').classList.toggle('modal-fullscreen');",
+      "setTimeout(function(){window.dispatchEvent(new Event('resize'));},250);"),
+    bsicons::bs_icon("arrows-fullscreen"))
+}
+
+# Plein ecran : les deux graphiques se partagent la hauteur de la fenetre.
+.ICD_CSS_PLEIN_ECRAN <- paste0(
+  ".modal-fullscreen .icd-pixel-g{height:calc((100vh - 250px) / 2) !important;}",
+  ".modal-fullscreen .icd-pixel-g .plotly{height:100% !important;}")
+
+# Mission 186 - fenetre des graphiques d'un pixel ICD, avec le bouton plein ecran
+# (parite FAST et FORDEAD).
+.icd_modal_pixel <- function(titre, entete, note, ns, i18n) {
+  shiny::modalDialog(
+    title = htmltools::tagList(
+      htmltools::span(titre),
+      .icd_bouton_plein_ecran(i18n$t("icd_pixel_plein_ecran"))),
+    size = "xl", easyClose = TRUE,
+    footer = shiny::modalButton(i18n$t("close")),
+    htmltools::tags$style(htmltools::HTML(.ICD_CSS_PLEIN_ECRAN)),
+    htmltools::div(class = "small mb-2",
+                   lapply(entete, function(l) htmltools::div(l)), note),
+    shiny::radioButtons(
+      ns("valeur"), i18n$t("icd_val_lbl"), inline = TRUE,
+      choiceNames = list(i18n$t("icd_val_z"), i18n$t("icd_val_brut")),
+      choiceValues = list("z", "brut"), selected = "z"),
+    htmltools::div(
+      class = "icd-pixel-g",
+      plotly::plotlyOutput(ns("icd_g1"), height = "340px")),
+    htmltools::div(
+      class = "icd-pixel-g",
+      plotly::plotlyOutput(ns("icd_g2"), height = "340px")))
+}
+
 # Tableau croise FAST (lignes) x ICD (colonnes), en hectares.
 .icd_table_croisement <- function(cr, i18n) {
   tab <- stats::xtabs(surface_ha ~ fast + icd, data = cr)
@@ -80,11 +145,15 @@ mod_monitoring_icd_ui <- function(id) {
 #' @param id Module namespace id.
 #' @param app_state Parent `reactiveValues` (`language`, `current_project`).
 #' @param zone_id_r Reactive: the zone the ICD is computed on (`_tot`).
+#' @param strate_id_r Reactive: the stratum displayed (mission 186). Presentation
+#'   only: the `_tot` raster is clipped to its polygon, nothing is recomputed.
+#'   Defaults to the zone of the calculation.
 #' @param refresh_r Reactive bumped when a run ends.
 #' @return invisible list of reactives (`obsolete`, `annee`).
 #' @noRd
 mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
-                                      refresh_r = shiny::reactive(0L)) {
+                                      refresh_r = shiny::reactive(0L),
+                                      strate_id_r = zone_id_r) {
   shiny::moduleServer(id, function(input, output, session) {
 
     i18n_r <- shiny::reactive(get_i18n(app_state$language %||% "fr"))
@@ -157,7 +226,21 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
     # cartes pixel.
     raster_rv <- shiny::reactiveVal(NULL)
     loading <- shiny::reactiveVal(FALSE)
-    raster_r <- shiny::reactive(raster_rv())
+    # Mission 186 : `raster_rv` garde la carte `_tot` NON decoupee ; `raster_r`
+    # en est la vue decoupee a la strate du menu (parite FAST), comptes compris.
+    aoi_r <- shiny::reactive({
+      strate <- strate_id_r(); run <- zone_id_r()
+      proj <- app_state$current_project
+      if (is.null(proj) || is.null(proj$path)) return(NULL)
+      sel <- suppressWarnings(as.integer(strate))
+      if (length(sel) != 1L || is.na(sel) ||
+          identical(sel, suppressWarnings(as.integer(run)))) return(NULL)
+      con <- get_monitoring_db_connection(project = proj, read_only = TRUE)
+      if (is.null(con)) return(NULL)
+      on.exit(close_monitoring_db_connection(con), add = TRUE)
+      .fast_stratum_aoi(con, strate, run)
+    })
+    raster_r <- shiny::reactive(.icd_clip_strate(raster_rv(), aoi_r()))
 
     shiny::observeEvent(
       list(refresh_r(), result_dir_r(), zone_r(), input$annee), {
@@ -328,18 +411,8 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
           output$icd_g2 <- plotly::renderPlotly(
             plotly::config(plot_icd_composite(s, i18n_r()), responsive = TRUE))
           entete <- icd_entete_pixel(s, annee, i18n)
-          shiny::showModal(shiny::modalDialog(
-            title = titre, size = "xl", easyClose = TRUE,
-            footer = shiny::modalButton(i18n$t("close")),
-            htmltools::div(class = "small mb-2",
-                           lapply(entete, function(l) htmltools::div(l)),
-                           .note_coupes()),
-            shiny::radioButtons(
-              session$ns("valeur"), i18n$t("icd_val_lbl"), inline = TRUE,
-              choiceNames = list(i18n$t("icd_val_z"), i18n$t("icd_val_brut")),
-              choiceValues = list("z", "brut"), selected = "z"),
-            plotly::plotlyOutput(session$ns("icd_g1"), height = "340px"),
-            plotly::plotlyOutput(session$ns("icd_g2"), height = "340px")))
+          shiny::showModal(.icd_modal_pixel(
+            titre, entete, .note_coupes(), session$ns, i18n))
         })
       }, once = TRUE)
     })
