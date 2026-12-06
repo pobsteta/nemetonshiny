@@ -3800,11 +3800,11 @@ TRANSLATIONS <- list(
     en = "The per-source folder migration could not run (%s). Health-monitoring launches are disabled; reopen the project to retry."
   ),
   s2_mig_lecture_seule = list(
-    fr = "Projet en lecture seule : migration des dossiers par méthode reportée. Les résultats sont lus à l'ancien emplacement ; les lancements du suivi sanitaire sont désactivés.",
+    fr = "Projet en lecture seule : migration des dossiers par m\u00e9thode report\u00e9e. Les r\u00e9sultats sont lus \u00e0 l'ancien emplacement ; les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s.",
     en = "Read-only project: per-method folder migration postponed. Results are read from the old location; health-monitoring launches are disabled."
   ),
   s2_mig_conflit_reste = list(
-    fr = "L'ancien contenu reste sur le disque, sans être affiché : %s.",
+    fr = "L'ancien contenu reste sur le disque, sans \u00eatre affich\u00e9 : %s.",
     en = "The old content stays on disk, not displayed: %s."
   ),
   s2_mig_sans_journal = list(
