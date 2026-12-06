@@ -8767,6 +8767,10 @@ TRANSLATIONS <- list(
     fr = "Comparaison avec FAST en cours\u2026",
     en = "Comparing with FAST\u2026"
   ),
+  icd_cmp_sans_scene = list(
+    fr = "Comparaison impossible : aucune sc\u00e8ne Sentinel-2 dans la source %s, celle de la carte ICD. L'autre source n'est pas utilis\u00e9e.",
+    en = "Comparison impossible: no Sentinel-2 scene in source %s, the one of the ICD map. The other source is not used."
+  ),
   icd_cmp_surface_totale = list(
     fr = "Calcul\u00e9e sur la surface totale.",
     en = "Computed on the total area."

@@ -605,3 +605,54 @@ test_that("le couple SUFOSAT du cache part avec le calcul", {
   expect_identical(a$sufosat, suf)
   expect_match(a$marker_path, "layers/icd_sen2cor/engine_run.json", fixed = TRUE)
 })
+
+# --- Mission 187 : comparaison ICD/FAST sur la source de la carte ---------------
+
+test_that("la comparaison porte la ligne Source sous le tableau", {
+  testthat::local_mocked_bindings(
+    icd_lire_carte = function(...) .niveau_raster(),
+    icd_comparer_fast = function(...) list(statut = "fast_absent", annee = 2026L,
+                                           n_pixels = 0L, croisement = NULL))
+  testthat::local_mocked_bindings(
+    get_monitoring_db_connection = function(...) NULL,
+    close_monitoring_db_connection = function(...) invisible(TRUE))
+  app_state <- shiny::reactiveValues(language = "fr", current_project = .etat_icd())
+  shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
+    args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
+      session$setInputs(annee = "2026")
+      session$flushReact()
+      session$setInputs(cmp_run = 1)
+      session$flushReact()
+      html <- paste(as.character(output$comparaison), collapse = " ")
+      expect_match(html, "Source : Sen2Cor", fixed = TRUE)
+  })
+})
+
+test_that("comparaison sans scene dans la source de la carte : message propre, sans le mot serie", {
+  appels <- 0L
+  testthat::local_mocked_bindings(
+    icd_lire_carte = function(...) .niveau_raster(),
+    icd_comparer_fast = function(...) { appels <<- appels + 1L; NULL })
+  testthat::local_mocked_bindings(
+    get_monitoring_db_connection = function(...) NULL,
+    close_monitoring_db_connection = function(...) invisible(TRUE))
+  etat <- .etat_icd()
+  unlink(file.path(etat$path, "cache", "layers", "sentinel2_sen2cor"), recursive = TRUE)
+  # Scenes dans l'AUTRE source seulement : jamais utilisees.
+  dir.create(file.path(etat$path, "cache", "layers", "sentinel2_theia", "S2A_1"),
+             recursive = TRUE)
+  app_state <- shiny::reactiveValues(language = "fr", current_project = etat)
+  shiny::testServer(nemetonshiny:::mod_monitoring_icd_server,
+    args = list(app_state = app_state, zone_id_r = shiny::reactive(9L)), {
+      session$setInputs(annee = "2026")
+      session$flushReact()
+      session$setInputs(cmp_run = 1)
+      session$flushReact()
+      html <- paste(as.character(output$comparaison), collapse = " ")
+      expect_match(html, "aucune scène Sentinel-2 dans la source Sen2Cor", fixed = TRUE)
+      expect_false(grepl("série", html, fixed = TRUE))
+      expect_identical(appels, 0L)
+  })
+  expect_false(grepl("série", get_i18n("fr")$t("icd_cmp_sans_scene")))
+  expect_false(grepl("series", get_i18n("en")$t("icd_cmp_sans_scene")))
+})

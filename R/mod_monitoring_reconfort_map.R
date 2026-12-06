@@ -692,9 +692,13 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       if (is.null(lat) || is.null(lng)) return()
       # Mission 187 : la serie est lue dans la source LUE par la carte (apres
       # repli eventuel), jamais dans un choix propre au graphique.
-      src_carte <- .source_s2_de_carte(
-        .source_s2_declaree("reconfort", project_source_s2(proj$metadata)),
-        .source_s2_lecture(manifest_r()))
+      # Le manifeste en memoire (run frais) ne dit pas sa source : on prend alors
+      # celle que la ligne de la carte affiche (`$lue`, metadonnees du run), pas
+      # la source declaree (un run replie THEIA -> Sen2Cor serait refuse a tort).
+      info_carte <- .source_s2_info_projet(
+        "reconfort", proj, as.integer(zone),
+        lecture = .source_s2_lecture(manifest_r()), run_id = rid)
+      src_carte <- info_carte$lue
 
       # Message " calcul en cours " affiche TOUT DE SUITE (parite Cartes
       # FAST / FORDEAD). La lecture de la serie CRSWIR/CRre + le trace plotly
@@ -859,10 +863,8 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
         ),
         # Mission 109 : source de la serie (et repli, si le coeur a servi l'autre
         # source) ; sous la serie, comme sous chaque carte.
-        .source_s2_ligne_ui(
-          .source_s2_info_projet("reconfort", proj, as.integer(zone),
-                                 lecture = .source_s2_lecture(s), run_id = rid),
-          i18n),
+        # Meme info (donc meme mention de repli) que sous la carte.
+        .source_s2_ligne_ui(info_carte, i18n),
         htmltools::tags$details(
           class = "mt-2",
           htmltools::tags$summary(i18n$t("pixel_table_label")),

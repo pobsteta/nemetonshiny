@@ -477,9 +477,9 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         src_icd <- .source_s2_declaree("icd", project_source_s2(proj$metadata))
         bandes <- .source_s2_bandes_de_source(proj$path, src_icd)
         if (is.null(bandes)) {
-          shiny::showNotification(
-            .source_s2_message_pas_de_serie(src_icd, i18n),
-            type = "warning", duration = 8)
+          # Message propre au tableau (pas un mot de "serie"), dans la zone
+          # de comparaison.
+          shiny::isolate(cmp_r(list(statut = "sans_scene", source = src_icd)))
           return()
         }
         shiny::isolate(
@@ -492,6 +492,15 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       i18n <- i18n_r()
       cmp <- cmp_r()
       if (is.null(cmp)) return(NULL)
+      proj <- app_state$current_project
+      if (identical(cmp$statut, "sans_scene")) {
+        return(htmltools::div(
+          class = "mt-3",
+          htmltools::h6(i18n$t("icd_cmp_titre")),
+          htmltools::p(class = "small text-warning-emphasis",
+                       sprintf(i18n$t("icd_cmp_sans_scene"),
+                               .source_s2_nom(cmp$source, i18n)))))
+      }
       htmltools::div(
         class = "mt-3",
         htmltools::h6(i18n$t("icd_cmp_titre")),
@@ -500,7 +509,11 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         if (!is.null(aoi_r())) htmltools::p(
           class = "small fst-italic text-muted mb-1",
           i18n$t("icd_cmp_surface_totale")),
-        .icd_rendu_comparaison(cmp, i18n))
+        .icd_rendu_comparaison(cmp, i18n),
+        # Mission 187 : meme ligne "Source" que sous la carte.
+        if (!is.null(proj) && !is.null(proj$path))
+          .source_s2_ligne_ui(
+            .source_s2_info_projet("icd", proj, zone_r()), i18n))
     })
 
     invisible(list(bandeau = bandeau_r, obsolete = obsolete_r, annee = shiny::reactive(input$annee),

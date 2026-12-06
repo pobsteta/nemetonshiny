@@ -675,9 +675,13 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       if (is.null(proj) || is.null(proj$path)) return()
       # Mission 187 : la serie est lue dans la source LUE par la carte affichee
       # (apres repli eventuel), jamais dans un choix propre au graphique.
-      src <- .source_s2_de_carte(
-        .source_s2_declaree("fordead", project_source_s2(proj$metadata)),
-        mask_pair_r()$lecture)
+      # Sans lecture du coeur sur le masque, source que la ligne de la carte
+      # affiche (`$lue`), jamais la declaree seule.
+      z_carte <- suppressWarnings(as.integer(zone))
+      info_carte <- .source_s2_info_projet(
+        "fordead", proj, if (length(z_carte) == 1L && !is.na(z_carte)) z_carte else NULL,
+        lecture = mask_pair_r()$lecture)
+      src <- info_carte$lue
       cd <- .source_s2_dossier_de(proj$path, "fordead", src)
       lat <- input$map_click$lat
       lng <- input$map_click$lng
@@ -955,10 +959,8 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
           plotly::plotlyOutput(session$ns("pixel_ts_plot"), height = "100%")
         ),
         # Mission 109 : source de la serie (et repli), sous la serie.
-        .source_s2_ligne_ui(
-          .source_s2_info_projet("fordead", proj, as.integer(zone_tot),
-                                 lecture = .source_s2_lecture(ts)),
-          i18n)
+        # Meme info (donc meme mention de repli) que sous la carte.
+        .source_s2_ligne_ui(info_carte, i18n)
       ))
       # `responsive = TRUE` pour que le graphe se redimensionne quand le
       # modal passe en plein ecran (le bouton dispatch un event `resize`).
