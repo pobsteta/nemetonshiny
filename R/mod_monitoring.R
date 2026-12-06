@@ -371,6 +371,9 @@ mod_monitoring_ui <- function(id) {
       # sous-onglets. Memes outputs, memes conditions d'affichage.
       htmltools::tags$div(
         class = "monitoring-bandeaux-sidebar",
+        shiny::uiOutput(ns("db_status")),
+        shiny::uiOutput(ns("fast_banner")),
+        shiny::uiOutput(ns("icd_bandeau")),
         shiny::uiOutput(ns("source_s2_migration_banner")),
         shiny::uiOutput(ns("validity_banners")),
         shiny::uiOutput(ns("reconfort_validity_banner")),
@@ -385,7 +388,6 @@ mod_monitoring_ui <- function(id) {
     # map deep below.
     htmltools::tags$div(
       class = "p-2",
-      shiny::uiOutput(ns("db_status")),
       bslib::navset_card_tab(
         id = ns("subtab"),
         # ---------- FAST mode sub-tabs (visible en mode quick) -------
@@ -1311,6 +1313,7 @@ mod_monitoring_server <- function(id, app_state) {
     # `validity`, `obs_pixel_data`, FAST/FORDEAD modules) which all
     # bail on `!nzchar(les listes de zones)`. The user registers a zone via
     # the dedicated button to bind it to this project.
+    zone_listes_ids <- shiny::reactiveVal(NULL)
     shiny::observe({
       z <- zones()
       choices <- if (nrow(z)) stats::setNames(as.character(z$id), z$name)
@@ -1357,15 +1360,22 @@ mod_monitoring_server <- function(id, app_state) {
       choices_tot <- .zone_choices_strates(z, i18n_z, strates = "tot")
       selected_tot <- if (length(choices_tot)) unname(choices_tot[1]) else ""
       if (!(selected %in% choices)) selected <- ""
+      # Mission 190 : un simple changement de langue ne change que les
+      # libelles (memes ids) : on garde alors la surface choisie dans chaque
+      # liste au lieu de la remettre sur `_tot`.
+      memes_ids <- identical(shiny::isolate(zone_listes_ids()), unname(choices))
+      zone_listes_ids(unname(choices))
       for (id in c("zone_fast", "zone_fordead", "zone_reconfort")) {
-        shiny::updateSelectInput(session, id,
-                                 choices  = choices,
-                                 selected = selected)
+        shiny::updateSelectInput(
+          session, id, choices = choices,
+          selected = .selection_conservee(
+            memes_ids, shiny::isolate(input[[id]]), choices, selected))
       }
       # Mission 186 : l'ICD propose les quatre surfaces (calcul sur `_tot`).
-      shiny::updateSelectInput(session, "zone_icd",
-                               choices  = choices,
-                               selected = selected_tot)
+      shiny::updateSelectInput(
+        session, "zone_icd", choices = choices,
+        selected = .selection_conservee(
+          memes_ids, shiny::isolate(input$zone_icd), choices, selected_tot))
     })
 
     # v0.87.2 - Re-aligne `metadata$monitoring_zone_id` du projet courant
@@ -3750,6 +3760,18 @@ mod_monitoring_server <- function(id, app_state) {
       run_zone_id_r = fast_run_zone_id
     )
 
+    # Mission 190 : bandeaux propres a une vue (FAST, ICD), exposes par leur
+    # module et rendus ici dans la barre laterale, uniquement quand la vue est
+    # active (le module ne les rend plus au-dessus de sa carte).
+    output$fast_banner <- shiny::renderUI({
+      if (!identical(input$subtab, "alerts_fast")) return(NULL)
+      fast_alerts_ret$banner()
+    })
+    output$icd_bandeau <- shiny::renderUI({
+      if (!identical(input$subtab, "pixel_map_icd")) return(NULL)
+      icd_map_ret$bandeau()
+    })
+
     # v0.91.x - indicateur UNIQUE " calcul en cours " a l'arrivee sur
     # l'onglet Suivi sanitaire. Les DEUX calculs lourds du Suivi sont
     # differes (onFlushed) et exposent leur etat :
@@ -5827,4 +5849,14 @@ mod_monitoring_server <- function(id, app_state) {
     }
   }
   out
+}
+
+# Mission 190 - selection a garder quand seule la langue change : si les ids
+# proposes sont inchanges et que la valeur courante en fait partie, on la garde.
+.selection_conservee <- function(memes_ids, courante, choices, defaut) {
+  if (isTRUE(memes_ids) && length(courante) == 1L && !is.na(courante) &&
+      courante %in% choices) {
+    return(courante)
+  }
+  defaut
 }
