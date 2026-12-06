@@ -2,6 +2,19 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 193
+
+- **Suite de la 189 (deux mineurs de la relecture).** (1)
+  `.reconfort_cache_dir_coeur()` passe réellement par
+  `nemeton::s2_dossier_methode(couches, "reconfort")` : la phrase
+  RECONFORT de l’entrée 189 (« (6) ») est corrigée en ce sens ; un test
+  par binding simulé distingue ce chemin d’un chemin composé à la
+  main. (2) **Décision de l’orchestrateur** : projet en lecture seule
+  (`lecture_seule`) → `.source_s2_lancement_bloque()` rend TRUE, comme
+  l’annonce le message FR/EN existant (« les lancements … sont
+  désactivés ») ; l’entrée 189 disait le contraire (« ne bloque pas »),
+  celle-ci la remplace. Tests : `test-source_s2_dossier_par_methode.R`.
+
 ### Mission 189
 
 - **Un dossier par méthode dans `cache/layers`, migration des projets à
