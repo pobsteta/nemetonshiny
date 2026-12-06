@@ -3707,6 +3707,10 @@ TRANSLATIONS <- list(
     fr = "repli sur Sen2Cor (cause non enregistr\u00e9e)",
     en = "fallback to Sen2Cor (cause not recorded)"
   ),
+  s2_pas_de_serie = list(
+    fr = "Pas de s\u00e9rie pour la source %s : le graphique suit la source de la carte et ne bascule pas sur l'autre.",
+    en = "No series for source %s: the chart follows the map source and does not switch to the other one."
+  ),
   s2_notif_repli = list(
     fr = "THEIA indisponible : la s\u00e9rie enti\u00e8re a \u00e9t\u00e9 refaite sur Sen2Cor (%s).",
     en = "THEIA unavailable: the whole series was redone on Sen2Cor (%s)."

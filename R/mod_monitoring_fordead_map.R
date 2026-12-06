@@ -673,7 +673,11 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
       if (is.null(zone) || !isTRUE(nzchar(zone))) return()
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return()
-      src <- .source_s2_declaree("fordead", project_source_s2(proj$metadata))
+      # Mission 187 : la serie est lue dans la source LUE par la carte affichee
+      # (apres repli eventuel), jamais dans un choix propre au graphique.
+      src <- .source_s2_de_carte(
+        .source_s2_declaree("fordead", project_source_s2(proj$metadata)),
+        mask_pair_r()$lecture)
       cd <- .source_s2_dossier_de(proj$path, "fordead", src)
       lat <- input$map_click$lat
       lng <- input$map_click$lng
@@ -746,6 +750,15 @@ mod_monitoring_fordead_map_server <- function(id, app_state, zone_id_r,
           NULL
         }
       )
+      # Mission 187 : serie d'une autre source que la carte -> refusee, message.
+      if (!is.null(ts) && nrow(ts) &&
+          !.source_s2_serie_conforme(.source_s2_lecture(ts), src)) {
+        shiny::showNotification(
+          .source_s2_message_pas_de_serie(src, i18n),
+          type = "warning", duration = 8
+        )
+        return()
+      }
       if (is.null(ts) || !nrow(ts)) {
         # v0.72.0 - duration ^ 4 -> 8 s + wording plus explicite.
         # Cas typique : clic hors zone modelisee (extent du bundle

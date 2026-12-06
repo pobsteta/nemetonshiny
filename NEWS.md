@@ -1,5 +1,14 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 187
+
+- **Suivi sanitaire : les graphiques lisent la même source Sentinel-2 que la carte affichée, et la disent.** Inventaire (vue, graphique, source lue avant → après) :
+  - **FAST, alertes** : la fenêtre de tendance d'un pixel lisait déjà les bandes de la carte (`bandes_r`), mais la ligne « Source » lisait le masque dans la source *déclarée* ; elle lit maintenant la source des bandes réellement utilisées (repli signalé) et la fenêtre d'un pixel porte la même ligne.
+  - **FAST, carte pixel** : ni carte ni fenêtre ne disaient leur source ; ligne « Source » sous la carte et dans la fenêtre (mêmes bandes, un seul `bandes_r`).
+  - **FORDEAD, RECONFORT** : la série d'un pixel était demandée à la source *déclarée* ; elle l'est à la source *lue de la carte* (`.source_s2_de_carte()`), et une série d'une autre source est refusée avec le message `s2_pas_de_serie` (jamais l'autre source à la place). Ligne « Source » déjà présente sous la série, inchangée.
+  - **ICD** : la fenêtre des deux graphiques d'un pixel porte la ligne « Source » ; la comparaison avec FAST ne bascule plus sur l'autre source (`.source_s2_bandes_de_source()` sans repli) : sans scène dans la source de la carte, un message.
+  - `.source_s2_info_projet()` : sans métadonnées de run, l'étiquette suit la source lue, plus le défaut de la méthode. Rien ne change au calcul, aux caches ni au choix de source du projet. Tests : `test-source_s2_graphiques_suivent_carte.R`.
+
 ## Mission 190
 
 - **Suivi sanitaire : plus aucun bandeau au-dessus des cartes, tous sous la barre latérale gauche** (conteneur `monitoring-bandeaux-sidebar`, suite de la mission 146). Inventaire : `db_status` (état de la base), le bandeau FAST (`banner` : erreur, avertissement, zone saine) et le bandeau ICD (`bandeau` : poids modifiés). FORDEAD, RECONFORT, carte pixel et séries n'en avaient pas au-dessus de leur carte (leurs messages sont des surcouches sur la carte, les lignes « Source » et le bandeau bleu de résolution restent sous la carte, mission 113). Les modules FAST et ICD exposent désormais leur bandeau (`banner`, `bandeau` dans leur retour) et le parent le rend dans la barre latérale, **seulement quand la vue est active** ; classes, textes et conditions inchangés. Le `leafletOutput` de FAST reste indépendant de tout `renderUI`. Tests : `test-mod_monitoring_bandeaux_sidebar.R` (aucun `uiOutput` ne précède un `leafletOutput` dans la zone principale).

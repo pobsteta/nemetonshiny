@@ -448,6 +448,16 @@ S2_CLASSES_CLES_THEIA <- c(
   if (!is.null(lecture)) {
     lue <- if (is.na(lecture$source)) m$declaree else lecture$source
     repli <- isTRUE(lecture$repli)
+    # Mission 187 : sans metadonnees de run qui disent la source, l'etiquette
+    # suit la source LUE (celle de la carte), pas le defaut de la methode.
+    if (!is.na(lecture$source) && is.null(.source_s2_normaliser(m$meta$source_s2))) {
+      info$source <- lecture$source
+      info$indicatif <- !identical(lecture$source, info$calee_sur)
+      info$mention <- if (info$indicatif) {
+        mm <- nemeton::s2_source_resoudre(methode, lecture$source)$mention
+        if (length(mm) && !is.na(mm[[1L]])) as.character(mm[[1L]]) else NULL
+      }
+    }
   }
   info$declaree <- m$declaree
   info$lue <- lue
@@ -500,6 +510,41 @@ S2_CLASSES_CLES_THEIA <- c(
     }
   }
   NULL
+}
+
+# Mission 187 : un graphique lit la MEME source Sentinel-2 que la carte affichee.
+# Source de la carte : la source LUE d'apres le coeur (`lecture`, voir
+# `.source_s2_lecture()`), a defaut la source declaree.
+.source_s2_de_carte <- function(declaree, lecture = NULL) {
+  s <- if (is.null(lecture)) NA_character_ else lecture$source
+  if (length(s) != 1L || is.na(s)) declaree else as.character(s)
+}
+
+# La serie lue est-elle de la source de la carte ? Une source de serie inconnue
+# (resultat non etiquete) ne contredit pas la carte. Jamais de bascule : une
+# serie d'une autre source est refusee, pas affichee.
+.source_s2_serie_conforme <- function(lecture_serie, source_carte) {
+  s <- if (is.null(lecture_serie)) NA_character_ else lecture_serie$source
+  length(s) != 1L || is.na(s) || identical(as.character(s), source_carte)
+}
+
+# Message "pas de serie pour la source X" (aucune bascule sur l'autre source).
+.source_s2_message_pas_de_serie <- function(source, i18n) {
+  sprintf(i18n$t("s2_pas_de_serie"), .source_s2_nom(source, i18n))
+}
+
+# Bandes FAST d'UNE source donnee, sans repli sur l'autre : `list(source,
+# dossier)` ou NULL si ce cache ne porte aucune scene. Lecture seule.
+.source_s2_bandes_de_source <- function(project_path, source) {
+  d <- .source_s2_dossier_de(project_path, "fast", source)
+  if (.source_s2_a_des_scenes(d)) list(source = source, dossier = d) else NULL
+}
+
+# Lecture (au sens de `.source_s2_lecture()`) d'un cache de bandes FAST : la
+# source des bandes lues, `repli` si ce n'est pas la source declaree.
+.source_s2_lecture_bandes <- function(bandes) {
+  if (is.null(bandes)) return(NULL)
+  list(source = bandes$source, repli = isTRUE(bandes$repli))
 }
 
 # Ce que le coeur dit du masque FAST `fast_alert_<run_id>.tif` produit : lecture

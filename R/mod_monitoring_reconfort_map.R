@@ -690,6 +690,11 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
+      # Mission 187 : la serie est lue dans la source LUE par la carte (apres
+      # repli eventuel), jamais dans un choix propre au graphique.
+      src_carte <- .source_s2_de_carte(
+        .source_s2_declaree("reconfort", project_source_s2(proj$metadata)),
+        .source_s2_lecture(manifest_r()))
 
       # Message " calcul en cours " affiche TOUT DE SUITE (parite Cartes
       # FAST / FORDEAD). La lecture de la serie CRSWIR/CRre + le trace plotly
@@ -718,8 +723,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           crs       = 4326,
           run_id    = rid,    # run affiche, NULL = dernier run
           cache_dir = cd,
-          source_s2 = .source_s2_declaree(
-            "reconfort", project_source_s2(proj$metadata))
+          source_s2 = src_carte
         )),
         error = function(e) {
           cli::cli_alert_warning(sprintf(
@@ -727,6 +731,15 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           NULL
         }
       )
+      # Mission 187 : serie d'une autre source que la carte -> refusee, message.
+      if (!is.null(s) && nrow(s) &&
+          !.source_s2_serie_conforme(.source_s2_lecture(s), src_carte)) {
+        shiny::showNotification(
+          .source_s2_message_pas_de_serie(src_carte, i18n),
+          type = "warning", duration = 8
+        )
+        return()
+      }
       if (is.null(s) || !nrow(s)) {
         shiny::showNotification(
           i18n$t("monitoring_reconfort_pixel_no_data"),

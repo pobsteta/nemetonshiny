@@ -95,7 +95,7 @@ mod_monitoring_icd_ui <- function(id) {
 
 # Mission 186 - fenetre des graphiques d'un pixel ICD, avec le bouton plein ecran
 # (parite FAST et FORDEAD).
-.icd_modal_pixel <- function(titre, entete, note, ns, i18n) {
+.icd_modal_pixel <- function(titre, entete, note, ns, i18n, source_ui = NULL) {
   shiny::modalDialog(
     title = htmltools::tagList(
       htmltools::span(titre),
@@ -114,7 +114,9 @@ mod_monitoring_icd_ui <- function(id) {
       plotly::plotlyOutput(ns("icd_g1"), height = "340px")),
     htmltools::div(
       class = "icd-pixel-g",
-      plotly::plotlyOutput(ns("icd_g2"), height = "340px")))
+      plotly::plotlyOutput(ns("icd_g2"), height = "340px")),
+    # Mission 187 : meme ligne « Source » que sous la carte.
+    source_ui)
 }
 
 # Tableau croise FAST (lignes) x ICD (colonnes), en hectares.
@@ -441,7 +443,10 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
             plotly::config(plot_icd_composite(s, i18n_r()), responsive = TRUE))
           entete <- icd_entete_pixel(s, annee, i18n)
           shiny::showModal(.icd_modal_pixel(
-            titre, entete, .note_coupes(), session$ns, i18n))
+            titre, entete, .note_coupes(), session$ns, i18n,
+            source_ui = .source_s2_ligne_ui(
+              .source_s2_info_projet("icd", app_state$current_project, z),
+              i18n)))
         })
       }, once = TRUE)
     })
@@ -466,11 +471,20 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
           shiny::removeNotification(nid, session = session)
           if (!is.null(con)) close_monitoring_db_connection(con)
         }, add = TRUE)
+        # Mission 187 : les bandes FAST de la comparaison sont celles de la
+        # source de la carte ICD (aucun repli sur l'autre source) ; sans scene
+        # dans cette source, un message, pas l'autre source.
+        src_icd <- .source_s2_declaree("icd", project_source_s2(proj$metadata))
+        bandes <- .source_s2_bandes_de_source(proj$path, src_icd)
+        if (is.null(bandes)) {
+          shiny::showNotification(
+            .source_s2_message_pas_de_serie(src_icd, i18n),
+            type = "warning", duration = 8)
+          return()
+        }
         shiny::isolate(
           cmp_r(icd_comparer_fast(z, annee, rd, con = con,
-                                  cache_dir = .source_s2_fast_bandes(
-                                    proj$path,
-                                    project_source_s2(proj$metadata))$dossier)))
+                                  cache_dir = bandes$dossier)))
       }, once = TRUE)
     })
 

@@ -568,9 +568,19 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       }
       # Mission 109 : ce que le coeur dit du masque produit (tag du fichier
       # contre source declaree), pour la ligne " Source ".
-      lecture_fast(.source_s2_lecture_masque_fast(
-        app_state$current_project$path, zone, mask_path,
-        project_source_s2(app_state$current_project$metadata)))
+      # Mission 187 : le masque a ete calcule (et range) dans le dossier de la
+      # source des BANDES lues (`src_bandes`) ; c'est donc cette source qu'on lit
+      # et qu'on affiche, et un calcul fait sur l'autre source que la declaree
+      # reste signale en repli. Le graphique par pixel lit ces memes bandes.
+      lec <- .source_s2_lecture_masque_fast(
+        app_state$current_project$path, zone, mask_path, src_bandes)
+      if (is.null(lec)) lec <- .source_s2_lecture_bandes(bandes_r())
+      if (!is.null(lec) && !identical(
+          .source_s2_declaree("fast", project_source_s2(
+            app_state$current_project$metadata)), src_bandes)) {
+        lec$repli <- TRUE
+      }
+      lecture_fast(lec)
       out <- tryCatch(
         terra::rast(mask_path),
         error = function(e) {
@@ -881,8 +891,15 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
         htmltools::div(
           class = "fast-trend-wrap", style = "height: 55vh;",
           plotly::plotlyOutput(session$ns("pixel_trend_plot"), height = "100%")
-        )
+        ),
+        # Mission 187 : meme ligne « Source » que sous la carte.
+        shiny::uiOutput(session$ns("pixel_trend_source"))
       ))
+      output$pixel_trend_source <- shiny::renderUI(
+        .source_s2_ligne_ui(
+          .source_s2_info_projet("fast", app_state$current_project,
+                                 lecture = lecture_fast()),
+          i18n_r()))
       output$pixel_trend_plot <- plotly::renderPlotly(p)
       invisible(NULL)
     }
