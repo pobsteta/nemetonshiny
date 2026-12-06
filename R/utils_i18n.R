@@ -3707,6 +3707,10 @@ TRANSLATIONS <- list(
     fr = "repli sur Sen2Cor (cause non enregistr\u00e9e)",
     en = "fallback to Sen2Cor (cause not recorded)"
   ),
+  s2_pas_de_serie = list(
+    fr = "Pas de s\u00e9rie pour la source %s : le graphique suit la source de la carte et ne bascule pas sur l'autre.",
+    en = "No series for source %s: the chart follows the map source and does not switch to the other one."
+  ),
   s2_notif_repli = list(
     fr = "THEIA indisponible : la s\u00e9rie enti\u00e8re a \u00e9t\u00e9 refaite sur Sen2Cor (%s).",
     en = "THEIA unavailable: the whole series was redone on Sen2Cor (%s)."
@@ -3794,6 +3798,14 @@ TRANSLATIONS <- list(
   s2_mig_erreur = list(
     fr = "La migration des dossiers par source n'a pas pu s'ex\u00e9cuter (%s). Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rouvrir le projet pour r\u00e9essayer.",
     en = "The per-source folder migration could not run (%s). Health-monitoring launches are disabled; reopen the project to retry."
+  ),
+  s2_mig_lecture_seule = list(
+    fr = "Projet en lecture seule : migration des dossiers par m\u00e9thode report\u00e9e. Les r\u00e9sultats sont lus \u00e0 l'ancien emplacement ; les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s.",
+    en = "Read-only project: per-method folder migration postponed. Results are read from the old location; health-monitoring launches are disabled."
+  ),
+  s2_mig_conflit_reste = list(
+    fr = "L'ancien contenu reste sur le disque, sans \u00eatre affich\u00e9 : %s.",
+    en = "The old content stays on disk, not displayed: %s."
   ),
   s2_mig_sans_journal = list(
     fr = "(journal non \u00e9crit)",
@@ -8762,6 +8774,10 @@ TRANSLATIONS <- list(
   icd_cmp_calcul = list(
     fr = "Comparaison avec FAST en cours\u2026",
     en = "Comparing with FAST\u2026"
+  ),
+  icd_cmp_sans_scene = list(
+    fr = "Comparaison impossible : aucune sc\u00e8ne Sentinel-2 dans la source %s, celle de la carte ICD. L'autre source n'est pas utilis\u00e9e.",
+    en = "Comparison impossible: no Sentinel-2 scene in source %s, the one of the ICD map. The other source is not used."
   ),
   icd_cmp_surface_totale = list(
     fr = "Calcul\u00e9e sur la surface totale.",
