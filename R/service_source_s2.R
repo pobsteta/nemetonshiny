@@ -426,12 +426,41 @@ S2_CLASSES_CLES_THEIA <- c(
 # source du dossier ou elles ont ete lues (la source declaree sans run).
 .source_s2_meta_projet <- function(methode, project, zone_id = NULL, run_id = NULL) {
   declaree <- .source_s2_declaree(methode, project_source_s2(project$metadata))
+  # Mission 187 : avec un `run_id` (resultat en memoire, run affiche), la
+  # recherche par run_id decide. Sans run_id, le run le PLUS RECENT de la zone
+  # l'emporte, toutes sources confondues (un ancien run de la source declaree ne
+  # masque pas un run frais replie sur l'autre) ; a egalite, la declaree.
+  trouves <- list()
   for (s in c(declaree, .source_s2_autre(declaree))) {
     d <- .source_s2_dossier_de(project$path, methode, s)
     m <- .source_s2_meta_run(methode, d, zone_id, run_id)
-    if (!is.null(m)) return(list(meta = m, lue = s, declaree = declaree))
+    if (!is.null(m)) {
+      # Le plus recent seulement pour RECONFORT et FORDEAD (qui se replient) ;
+      # FAST et ICD gardent la declaree des qu'elle a un resultat.
+      if (!is.null(run_id) || !methode %in% c("reconfort", "fordead")) {
+        return(list(meta = m, lue = s, declaree = declaree))
+      }
+      trouves[[s]] <- list(meta = m, mtime = .source_s2_mtime_meta(d, zone_id))
+    }
+  }
+  if (length(trouves)) {
+    s <- names(trouves)[which.max(vapply(trouves, function(x) x$mtime, numeric(1)))]
+    return(list(meta = trouves[[s]]$meta, lue = s, declaree = declaree))
   }
   list(meta = NULL, lue = declaree, declaree = declaree)
+}
+
+# Date (numerique) du plus recent fichier de metadonnees de run d'un dossier de
+# source, pour la zone si elle est donnee ; 0 sans fichier.
+.source_s2_mtime_meta <- function(dossier, zone_id = NULL) {
+  if (is.null(dossier) || !dir.exists(dossier)) return(0)
+  f <- list.files(dossier, recursive = TRUE, full.names = TRUE,
+                  pattern = "^(run_meta|meta|app_source_s2_fast|reconfort_run_.*)\\.json$")
+  if (!is.null(zone_id)) {
+    f <- f[grepl(sprintf("(zone_?|z)%s([^0-9]|$)", zone_id), f)]
+  }
+  if (!length(f)) return(0)
+  max(as.numeric(file.mtime(f)))
 }
 
 # Info d'affichage d'une methode pour un projet (liste de `source_s2_info()`),

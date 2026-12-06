@@ -4,13 +4,22 @@
 
 .projet_replie_187 <- function(methode, dossier, env = parent.frame()) {
   proj <- withr::local_tempdir(.local_envir = env)
-  d <- file.path(proj, "cache", "layers", dossier)
-  dir.create(file.path(d, "zone_1"), recursive = TRUE)
-  # Run replie : metadonnees dans le dossier Sen2Cor, choix du projet = THEIA.
+  couches <- file.path(proj, "cache", "layers")
+  # ANCIEN run THEIA de la meme zone (source declaree), plus vieux que le frais.
+  d_old <- file.path(couches, paste0(methode, "_theia"), "zone_1")
+  dir.create(d_old, recursive = TRUE)
+  f_old <- file.path(d_old, "run_meta.json")
+  jsonlite::write_json(list(source_s2 = "theia", calee_sur = "theia",
+                            run_id = "20260101T000000"),
+                       f_old, auto_unbox = TRUE)
+  Sys.setFileTime(f_old, Sys.time() - 86400)
+  # Run FRAIS replie sur Sen2Cor (choix du projet = THEIA).
+  d <- file.path(couches, dossier, "zone_1")
+  dir.create(d, recursive = TRUE)
   jsonlite::write_json(
     list(source_s2 = "sen2cor", calee_sur = "theia", repli_sen2cor = TRUE,
-         causes_repli = list("THEIA indisponible")),
-    file.path(d, "zone_1", "run_meta.json"), auto_unbox = TRUE)
+         causes_repli = list("THEIA indisponible"), run_id = "20261206T100000"),
+    file.path(d, "run_meta.json"), auto_unbox = TRUE)
   proj
 }
 
@@ -38,7 +47,7 @@ test_that("RECONFORT : run replie, clic pixel -> serie Sen2Cor affichee avec le 
     crswir_obs = c(0.2, 0.25, 0.31), crre_obs = c(0.55, 0.5, 0.42))
   attr(serie, "source_s2") <- "sen2cor"
   attr(serie, "source_s2_repli") <- TRUE
-  demandee <- new.env(); demandee$src <- NULL
+  demandee <- new.env(); demandee$src <- NULL; demandee$run <- NULL
   modale <- new.env(); modale$ui <- NULL; modale$notifs <- character()
   testthat::local_mocked_bindings(
     get_monitoring_db_connection = function(...) NULL,
@@ -48,6 +57,7 @@ test_that("RECONFORT : run replie, clic pixel -> serie Sen2Cor affichee avec le 
                                            run_id = NULL, cache_dir,
                                            source_s2 = NULL) {
       demandee$src <- source_s2
+      demandee$run <- run_id
       serie
     },
     prepare_pixel_dieback_series = function(df, ...) .prepare_187(),
@@ -66,16 +76,20 @@ test_that("RECONFORT : run replie, clic pixel -> serie Sen2Cor affichee avec le 
   shiny::testServer(
     nemetonshiny:::mod_monitoring_reconfort_map_server,
     args = list(id = "rc", app_state = app_state,
-                zone_id_r = shiny::reactive("1")), {
+                zone_id_r = shiny::reactive("1"),
+                result_r = shiny::reactive(list(run_id = "20261206T100000"))), {
       session$flushReact()
       session$setInputs(map_click = list(lat = 47.05, lng = 5.05))
       session$flushReact()
       # La serie est demandee a la source de la carte (Sen2Cor), pas a THEIA.
       expect_identical(demandee$src, "sen2cor")
+      # La serie est celle du run FRAIS, pas de l'ancien run THEIA.
+      expect_identical(demandee$run, "20261206T100000")
       expect_false(any(grepl("série pour la source", modale$notifs)))
       html <- .html_187(modale$ui)
       expect_match(html, "Sen2Cor", fixed = TRUE)
       expect_match(html, "THEIA indisponible", fixed = TRUE)
+      expect_false(grepl("Source : THEIA", html, fixed = TRUE))
       # Meme ligne que sous la carte.
       carte <- .html_187(output$source_s2)
       expect_match(carte, "THEIA indisponible", fixed = TRUE)
@@ -126,6 +140,12 @@ test_that("FORDEAD : run replie, clic pixel -> serie Sen2Cor affichee avec le re
       html <- .html_187(modale$ui)
       expect_match(html, "Sen2Cor", fixed = TRUE)
       expect_match(html, "THEIA indisponible", fixed = TRUE)
+      expect_false(grepl("Source : THEIA", html, fixed = TRUE))
+      # La ligne sous la carte dit la meme chose (m1).
+      carte <- .html_187(output$source_s2)
+      expect_match(carte, "Sen2Cor", fixed = TRUE)
+      expect_match(carte, "THEIA indisponible", fixed = TRUE)
+      expect_false(grepl("Source : THEIA", carte, fixed = TRUE))
     })
 })
 

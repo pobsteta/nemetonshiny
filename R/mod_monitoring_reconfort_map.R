@@ -133,8 +133,20 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
         .source_s2_info_projet("reconfort", proj,
                                if (length(z) == 1L && !is.na(z)) z else NULL,
                                lecture = .source_s2_lecture(manifest_r()),
-                               run_id = run_id_r()),
+                               run_id = run_effectif_r()),
         i18n_r())
+    })
+
+    # Mission 187 : run dont la carte montre les rasters : le run affiche
+    # (" Afficher l'existant "), sinon celui du resultat en memoire. Source, repli
+    # et serie suivent CE run, jamais un ancien run d'une autre source.
+    run_effectif_r <- shiny::reactive({
+      rid <- run_id_r()
+      if (!is.null(rid)) return(rid)
+      res <- result_r()
+      r <- if (is.list(res)) res$run_id else NULL
+      if (length(r) == 1L && !is.na(r) && nzchar(as.character(r))) as.character(r)
+      else NULL
     })
 
     # ----- cache_dir resolver -------------------------------------------
@@ -686,7 +698,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       if (is.na(cd)) return()
       # Run affiche (" Afficher l'existant "), NULL = le dernier : la serie doit
       # etre celle de la carte.
-      rid <- run_id_r()
+      rid <- run_effectif_r()
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()

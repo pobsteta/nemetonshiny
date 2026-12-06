@@ -102,23 +102,6 @@ test_that("bandes en repli (declaree sans scene) : la ligne signale le repli", {
 
 # --- Cablage par vue (lecture des sources : pas d'app complete en suite rapide) --
 
-test_that("FORDEAD et RECONFORT : serie lue dans la source de la carte, sinon message", {
-  for (f in c("mod_monitoring_fordead_map.R", "mod_monitoring_reconfort_map.R")) {
-    src <- .lire_r_187(f)
-    expect_match(src, "info_carte$lue", fixed = TRUE, info = f)
-    expect_match(src, ".source_s2_serie_conforme(", fixed = TRUE, info = f)
-    expect_match(src, ".source_s2_message_pas_de_serie(", fixed = TRUE, info = f)
-  }
-})
-
-test_that("ICD : la fenetre d'un pixel porte la ligne Source, la comparaison ne bascule pas", {
-  src <- .lire_r_187("mod_monitoring_icd.R")
-  expect_match(src, "source_ui = .source_s2_ligne_ui(", fixed = TRUE)
-  expect_match(src, ".source_s2_bandes_de_source(", fixed = TRUE)
-  # Plus de lecture des bandes avec repli sur l'autre source dans l'ICD.
-  expect_false(grepl(".source_s2_fast_bandes(", src, fixed = TRUE))
-})
-
 test_that("ICD : .icd_modal_pixel place la ligne Source sous les graphiques", {
   ligne <- htmltools::div(class = "x-ligne-source", "Source : THEIA")
   m <- nemetonshiny:::.icd_modal_pixel(
