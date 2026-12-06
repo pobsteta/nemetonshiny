@@ -175,7 +175,11 @@
     # Couches de premier niveau + nuage LiDAR : les sous-dossiers des moteurs
     # sante (`fordead_*`, `icd_*`...) sont des SORTIES d'autres etapes.
     couches = list(
-      racine = .etape_liste_dossier(file.path(project_path, "cache", "layers")),
+      # Le journal de migration (mission 189) est un SORTANT de l'ouverture du
+      # projet, pas une entree du calcul : exclu de la cle.
+      racine = .etape_liste_dossier(
+        file.path(project_path, "cache", "layers"),
+        exclure = "^migration_source_s2_journal\\.json$"),
       lidar = .etape_liste_dossier(
         file.path(project_path, "cache", "layers", "lidar_nuage"))),
     metadonnees = metadata[intersect(.INDICATEURS_METADATA_LUES, names(metadata))],

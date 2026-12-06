@@ -112,8 +112,32 @@ S2_NOMS_DOSSIER <- c(fast = "sentinel2", fordead = "fordead", icd = "icd",
 .source_s2_dossier_de <- function(project_path, nom, source) {
   couches <- .source_s2_couches(project_path)
   if (is.null(couches)) return(NULL)
-  nemeton::s2_dossier_source(file.path(couches, S2_NOMS_DOSSIER[[nom]]), source)
+  plat <- nemeton::s2_dossier_source(file.path(couches, S2_NOMS_DOSSIER[[nom]]),
+                                     source)
+  # Mission 189 : un dossier par methode. Les bandes brutes (`sentinel2`) restent
+  # a la racine, partagees entre methodes.
+  if (!nom %in% names(S2_METHODE_DOSSIER)) return(plat)
+  info <- S2_METHODE_DOSSIER[[nom]]
+  nouveau <- nemeton::s2_dossier_methode(couches, info[[1]], source,
+                                         sous = info[[2]])
+  # Meme regle que le coeur : le nouvel emplacement quand le projet est migre
+  # (marqueur) ou quand il existe deja ; sinon l'ancien, lisible tant que la
+  # migration n'est pas faite (jamais d'ecriture dans l'ancien : cf. blocage des
+  # lancements tant que la migration est incomplete).
+  if (dir.exists(nouveau) ||
+      identical(nemeton::s2_disposition_methode(couches), "par_methode")) {
+    nouveau
+  } else {
+    plat
+  }
 }
+
+# Cle de `S2_NOMS_DOSSIER` -> (methode, sous-dossier FAST) pour
+# `nemeton::s2_dossier_methode()`. `fast` (bandes brutes `sentinel2`) en est absent.
+S2_METHODE_DOSSIER <- list(
+  fordead = list("fordead", NULL), icd = list("icd", NULL),
+  reconfort = list("reconfort", NULL),
+  fast_alert = list("fast", "alert"), fast_alert_mask = list("fast", "alert_mask"))
 
 # Dossier de la source d'une methode pour un projet (suffixe). `choix` : le choix
 # du projet (`project_source_s2()`), NULL = defaut de la methode.
@@ -633,6 +657,24 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
   NULL
 }
 
+# Ajoute `j` au journal lisible `f` : les lignes deja ecrites (mission 109 ou
+# ouvertures precedentes) restent, celles de cette ouverture s'y ajoutent. Un
+# journal existant illisible n'est jamais remplace (l'ecriture echoue).
+.source_s2_journal_ajouter <- function(f, j) {
+  avant <- if (file.exists(f)) jsonlite::read_json(f, simplifyVector = TRUE) else NULL
+  if (!is.null(avant) && !is.data.frame(avant) && length(avant) > 0L) {
+    stop("journal illisible")
+  }
+  tout <- if (!is.data.frame(avant) || !nrow(avant)) j else {
+    cols <- union(names(avant), names(j))
+    for (k in setdiff(cols, names(avant))) avant[[k]] <- NA
+    for (k in setdiff(cols, names(j))) j[[k]] <- NA
+    rbind(avant[, cols, drop = FALSE], j[, cols, drop = FALSE])
+  }
+  jsonlite::write_json(tout, f, pretty = TRUE, na = "null", auto_unbox = TRUE)
+  invisible(f)
+}
+
 # Migre un projet. Rend `list(etat, n_renomme, n_fusionne, problemes,
 # chemin_journal, erreur)` ; `etat` : "ok" (marqueur du coeur present),
 # "incomplet" (au moins une ligne conflit / occupe / lien / echec) ou "erreur".
@@ -643,6 +685,13 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
               chemin_journal = NA_character_, erreur = NA_character_)
   couches <- .source_s2_couches(project_path)
   if (is.null(couches)) return(res)
+  # Dossier non inscriptible : migration reportee, pas une erreur. La lecture se
+  # fait a l'ancien emplacement (`.source_s2_dossier_de()`).
+  cible <- if (dir.exists(couches)) couches else project_path
+  if (dir.exists(cible) && file.access(cible, 2L) != 0L) {
+    res$etat <- "lecture_seule"
+    return(res)
+  }
   tryCatch({
     # `cache/layers` n'est pas un dossier de source : le creer ne fausse rien, et
     # un projet neuf recoit son marqueur comme les autres.
@@ -651,23 +700,41 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
     j <- .s2_avec_dossiers(nemeton::s2_migrer_dossiers_source(
       couches, source_fast = .source_s2_source_fast_ancienne(couches),
       force = TRUE))
+    nouvelles <- !isTRUE(attr(j, "deja_fait"))
+    # Mission 189 : puis un dossier par methode, par la fonction du coeur (un
+    # deplacement, jamais une copie, journal reprenable). Seulement une fois la
+    # migration par source achevee (le coeur la exige).
+    if (identical(nemeton::s2_disposition_projet(couches), "par_source")) {
+      jm <- .s2_avec_dossiers(nemeton::s2_migrer_dossiers_methode(couches))
+      if (!isTRUE(attr(jm, "deja_fait")) && nrow(jm) > 0L) {
+        cols <- intersect(names(jm), names(j))
+        j <- rbind(j[, cols, drop = FALSE], jm[, cols, drop = FALSE])
+        nouvelles <- TRUE
+      }
+    }
     act <- as.character(j$action)
     res$n_renomme <- sum(act == "renomme")
     res$n_fusionne <- sum(act == "fusionne")
     for (a in S2_ACTIONS_PROBLEME) res$problemes[[a]] <- sum(act == a)
+    # Dossiers en conflit : leur ancien contenu reste sur le disque, non affiche.
+    cf <- unique(as.character(j$de)[act == "conflit"])
+    res$conflits <- vapply(cf, function(x) {
+      pre <- paste0(normalizePath(project_path, mustWork = FALSE), "/")
+      if (startsWith(x, pre)) substring(x, nchar(pre) + 1L) else x
+    }, character(1), USE.NAMES = FALSE)
     # Lignes `inconnu` / `doublon` : laissees en place par le coeur, elles ne
     # bloquent rien mais sont dites (decision de Pascal du 2026-12-01).
     res$n_restes <- length(unique(as.character(j$de)[act %in% S2_ACTIONS_RESTES]))
-    if (nrow(j) > 0L && !isTRUE(attr(j, "deja_fait"))) {
+    if (nrow(j) > 0L && nouvelles) {
       f <- file.path(project_path, S2_JOURNAL_MIGRATION)
       ok <- tryCatch({
-        jsonlite::write_json(j, f, pretty = TRUE, na = "null", auto_unbox = TRUE)
+        .source_s2_journal_ajouter(f, j)
         TRUE
       }, error = function(e) FALSE)
       if (ok) res$chemin_journal <- S2_JOURNAL_MIGRATION
     }
-    res$etat <- if (identical(nemeton::s2_disposition_projet(couches),
-                              "par_source")) "ok" else "incomplet"
+    res$etat <- if (identical(nemeton::s2_disposition_methode(couches),
+                              "par_methode")) "ok" else "incomplet"
   }, error = function(e) {
     res$etat <<- "erreur"
     res$erreur <<- conditionMessage(e)
@@ -706,6 +773,7 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
 # Avertissement (persistant) quand la migration n'a pas abouti : un resume et le
 # chemin du journal relatif au projet.
 .source_s2_migration_avertissement <- function(res, i18n) {
+  if (identical(res$etat, "lecture_seule")) return(i18n$t("s2_mig_lecture_seule"))
   if (!.source_s2_lancement_bloque(res)) return(NULL)
   if (identical(res$etat, "occupe")) return(i18n$t("s2_mig_occupe"))
   if (identical(res$etat, "erreur")) {
@@ -715,8 +783,15 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
   chemin <- if (is.na(res$chemin_journal %||% NA_character_)) {
     i18n$t("s2_mig_sans_journal")
   } else res$chemin_journal
-  sprintf(i18n$t("s2_mig_incomplete"), p[["conflit"]], p[["occupe"]],
-          p[["lien"]], p[["echec"]], chemin)
+  msg <- sprintf(i18n$t("s2_mig_incomplete"), p[["conflit"]], p[["occupe"]],
+                 p[["lien"]], p[["echec"]], chemin)
+  # Mission 189 : en cas de conflit, l'ancien contenu reste sur le disque, non
+  # affiche ; on nomme le dossier.
+  if (length(res$conflits)) {
+    msg <- paste(msg, sprintf(i18n$t("s2_mig_conflit_reste"),
+                              paste(res$conflits, collapse = ", ")))
+  }
+  msg
 }
 
 # Branche la migration a l'ouverture du projet. `migrer` et `vivants` sont
