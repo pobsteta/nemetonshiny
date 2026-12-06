@@ -1167,7 +1167,9 @@ test_that("auto-select pre-selects the zone matching project metadata$monitoring
             # `list_monitoring_zones`.
             testthat::with_mocked_bindings(
               find_zones_by_project = function(con, project_uuid) {
-                fake_zones_df()
+                # Mission 186 : seules les zones suffixees apparaissent.
+                data.frame(id = c(1L, 2L), name = c("p_feu", "p_mix"),
+                           stringsAsFactors = FALSE)
               },
               .package = "nemeton",
             {
@@ -2210,7 +2212,8 @@ test_that("contenu des listes : strates pour FAST/FORDEAD/RECONFORT, _tot pour l
                          stringsAsFactors = FALSE)
   cap <- .m147_serveur(zones_df, function(env) NULL)
   for (id in c("zone_fast", "zone_fordead", "zone_reconfort")) {
-    expect_equal(unname(cap[[id]]$choices), c("1", "2"), info = id)
+    # Mission 186 : ordre total, mixte, feuillus, resineux.
+    expect_equal(unname(cap[[id]]$choices), c("2", "1"), info = id)
     expect_equal(cap[[id]]$selected, "2", info = id)   # _tot par defaut
   }
   expect_equal(unname(cap$zone_icd$choices), "2")
