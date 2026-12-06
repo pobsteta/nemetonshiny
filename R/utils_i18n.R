@@ -5625,6 +5625,26 @@ TRANSLATIONS <- list(
     fr = "Zone de suivi",
     en = "Monitoring zone"
   ),
+  icd_pixel_plein_ecran = list(
+    fr = "Plein \u00e9cran",
+    en = "Full screen"
+  ),
+  zone_liste_surf_tot = list(
+    fr = "Surface totale",
+    en = "Total area"
+  ),
+  zone_liste_surf_mix = list(
+    fr = "Surface mixte",
+    en = "Mixed area"
+  ),
+  zone_liste_surf_feu = list(
+    fr = "Surface feuillus",
+    en = "Broadleaved area"
+  ),
+  zone_liste_surf_res = list(
+    fr = "Surface r\u00e9sineux",
+    en = "Coniferous area"
+  ),
   zone_liste_fast = list(
     fr = "Strate (plan de validation)",
     en = "Stratum (validation plan)"
