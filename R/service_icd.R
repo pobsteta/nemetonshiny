@@ -301,8 +301,8 @@ icd_comparer_fast <- function(zone_id, annee, result_dir, con = NULL,
     .source_s2_declaree("icd", NULL)
   # Mission 189 : `<L>/icd/<source>` (par methode) ; sinon `<L>/icd_<source>`.
   b <- sub("/+$", "", result_dir)
-  if (identical(basename(dirname(b)), "icd")) {
-    return(file.path(dirname(b), eff))
+  if (basename(b) %in% c("sen2cor", "theia") && identical(basename(dirname(b)), "icd")) {
+    return(nemeton::s2_dossier_methode(dirname(dirname(b)), "icd", eff))
   }
   nemeton::s2_dossier_source(.source_s2_sans_suffixe(result_dir), eff)
 }
