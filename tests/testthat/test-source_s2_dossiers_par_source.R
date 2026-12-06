@@ -117,7 +117,8 @@ test_that("le toast resume les dossiers renommes ou fusionnes, FR et EN, et se t
     list(etat = "ok", n_renomme = 0L, n_fusionne = 0L), get_i18n("fr")))
   expect_false(nemetonshiny:::.source_s2_lancement_bloque(res))
   expect_false(nemetonshiny:::.source_s2_lancement_bloque(NULL))
-  expect_false(nemetonshiny:::.source_s2_lancement_bloque(list(etat = "lecture_seule")))
+  # mission 193 : un projet en lecture seule bloque les lancements
+  expect_true(nemetonshiny:::.source_s2_lancement_bloque(list(etat = "lecture_seule")))
 })
 
 test_that("la migration part UNE fois par projet ouvert, pas a chaque reaffectation", {
