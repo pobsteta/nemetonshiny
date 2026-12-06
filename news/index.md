@@ -2,6 +2,40 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 190
+
+- **Suivi sanitaire : plus aucun bandeau au-dessus des cartes, tous sous
+  la barre latérale gauche** (conteneur `monitoring-bandeaux-sidebar`,
+  suite de la mission 146). Inventaire : `db_status` (état de la base),
+  le bandeau FAST (`banner` : erreur, avertissement, zone saine) et le
+  bandeau ICD (`bandeau` : poids modifiés). FORDEAD, RECONFORT, carte
+  pixel et séries n’en avaient pas au-dessus de leur carte (leurs
+  messages sont des surcouches sur la carte, les lignes « Source » et le
+  bandeau bleu de résolution restent sous la carte, mission 113). Les
+  modules FAST et ICD exposent désormais leur bandeau (`banner`,
+  `bandeau` dans leur retour) et le parent le rend dans la barre
+  latérale, **seulement quand la vue est active** ; classes, textes et
+  conditions inchangés. Le `leafletOutput` de FAST reste indépendant de
+  tout `renderUI`. Tests : `test-mod_monitoring_bandeaux_sidebar.R`
+  (aucun `uiOutput` ne précède un `leafletOutput` dans la zone
+  principale).
+- **Reprises de la relecture de la 186 (ICD)** :
+  - la comparaison ICD ↔︎ FAST reste calculée sur `_tot` ; quand la
+    surface affichée est une autre strate, elle porte la mention «
+    Calculée sur la surface totale » (clé `icd_cmp_surface_totale`) ;
+  - **le plan de validation ICD suit désormais la strate choisie, comme
+    FAST** (sélection = strate, calcul et lecture sur `_tot`) ;
+    verrouillé par un test ;
+  - changer de langue ne remet plus les listes de zones sur « Surface
+    totale » : la sélection courante est gardée tant que les ids
+    proposés sont les mêmes (`.selection_conservee()`, sélection isolée
+    dans l’observateur) ;
+  - strate sans aucun pixel ICD : état « Aucun pixel ICD sur cette
+    surface » (sur le modèle de l’état de la mission 022), pas
+    d’`addRasterImage` d’un raster entièrement NA ; un clic hors de la
+    strate est ignoré avec un message (`icd_clic_hors_strate`). Tests :
+    `test-mod_monitoring_icd_reprises190.R`.
+
 ### Mission 186
 
 - **Suivi sanitaire : les listes de zones (FAST, FORDEAD, RECONFORT) ne
@@ -9,9 +43,10 @@
   mixte », « Surface feuillus », « Surface résineux », dans cet ordre —,
   reconnues par le suffixe `_tot`/`_mix`/`_feu`/`_res` du nom de zone
   (`.zone_choices_strates()`). Strate absente : non listée ; autre zone
-  : écartée ; l’ICD ne garde que « Surface totale ». Valeurs (id) et
-  présélection `_tot` inchangées, calculs inchangés. Quatre clés i18n
-  `zone_liste_surf_*`. Tests : `test-zone_choices_strates.R`.
+  : écartée ; l’ICD propose les quatre surfaces comme FAST (voir
+  l’extension ci-dessous). Valeurs (id) et présélection `_tot`
+  inchangées, calculs inchangés. Quatre clés i18n `zone_liste_surf_*`.
+  Tests : `test-zone_choices_strates.R`.
   - **Extension (demande de Pascal du 2026-12-06) : l’ICD propose les
     quatre surfaces, comme FAST.** Le calcul reste TOUJOURS sur `_tot`
     (`icd_zone_id`) ; la strate choisie (`icd_strate_id`) ne fait que
