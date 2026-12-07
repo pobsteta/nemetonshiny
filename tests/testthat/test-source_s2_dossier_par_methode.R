@@ -113,6 +113,23 @@ test_that(".icd_dossier_effectif : par methode dans un projet, comme avant aille
                    nemeton::s2_dossier_source("/data/icd/zone", "theia"))
 })
 
+test_that("mission 193 : la racine RECONFORT vient de nemeton::s2_dossier_methode()", {
+  p <- withr::local_tempdir()
+  dir.create(file.path(p, "cache", "layers"), recursive = TRUE)
+  couches <- nemetonshiny:::.source_s2_couches(p)
+  skip_if(is.null(couches), "pas de dossier couches")
+  appels <- list()
+  testthat::local_mocked_bindings(
+    s2_dossier_methode = function(couches, methode, ...) {
+      appels[[length(appels) + 1L]] <<- list(couches, methode)
+      "/sentinelle/venue-du-coeur"
+    },
+    .package = "nemeton")
+  expect_identical(nemetonshiny:::.reconfort_cache_dir_coeur(p),
+                   "/sentinelle/venue-du-coeur")
+  expect_identical(appels[[1L]], list(couches, "reconfort"))
+})
+
 test_that("projet en lecture seule : migration reportee, message traduit, lecture a l'ancien emplacement", {
   skip_on_os("windows")
   a <- .projet_ancien()
@@ -121,7 +138,7 @@ test_that("projet en lecture seule : migration reportee, message traduit, lectur
   skip_if(file.access(a$L, 2L) == 0L, "dossier inscriptible malgre chmod (root ?)")
   res <- nemetonshiny:::.source_s2_migrer_projet(a$p)
   expect_identical(res$etat, "lecture_seule")
-  expect_false(nemetonshiny:::.source_s2_lancement_bloque(res))
+  expect_true(nemetonshiny:::.source_s2_lancement_bloque(res))
   expect_match(nemetonshiny:::.source_s2_migration_avertissement(res, get_i18n("fr")),
                "lecture seule", fixed = TRUE)
   expect_match(nemetonshiny:::.source_s2_migration_avertissement(res, get_i18n("en")),

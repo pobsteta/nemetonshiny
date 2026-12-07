@@ -152,7 +152,7 @@ S2_METHODE_DOSSIER <- list(
 .reconfort_cache_dir_coeur <- function(project_path) {
   couches <- .source_s2_couches(project_path)
   if (is.null(couches)) return(NULL)
-  file.path(couches, "reconfort")
+  nemeton::s2_dossier_methode(couches, "reconfort")
 }
 
 # Reprise de RECONFORT : le coeur decide si les scenes du dernier run (de cette
@@ -744,7 +744,10 @@ S2_ACTIONS_RESTES <- c("inconnu", "doublon")
 
 # Les lancements du suivi sanitaire sont-ils interdits pour cet etat ?
 .source_s2_lancement_bloque <- function(migration) {
-  !is.null(migration) && migration$etat %in% c("incomplet", "erreur", "occupe")
+  # lecture_seule (mission 193) : aucun calcul ne pourrait s'ecrire dans un
+  # projet non inscriptible, le message le dit deja.
+  !is.null(migration) &&
+    migration$etat %in% c("incomplet", "erreur", "occupe", "lecture_seule")
 }
 
 # Toast de resume : dossiers renommes ou fusionnes, et dossiers laisses en place
