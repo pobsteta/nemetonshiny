@@ -1,6 +1,29 @@
 # Changelog
 
-## nemetonshiny 2026.12.1.9003 (développement)
+## nemetonshiny 2026.12.2 (2026-12-07)
+
+Résumé : cycle de développement `2026.12.1.9001` à `.9003`. Il demande
+le cœur **nemeton \>= 2026.12.6**. **Changement cassant :** le cache des
+couches de chaque projet se range par méthode (`fast/`, `fordead/`,
+`icd/`, `reconfort/`). La migration se fait une seule fois, à
+l’ouverture du projet ; elle est reportée en lecture seule (missions 189
+et 193). Ce que la release apporte : - un **nouvel onglet « Valeur &
+risque »** (spec 076, lot 1). Il montre le capital sur pied à t0 et t1,
+le bilan de gestion tiré du sommier, avec ses statuts et sa fourchette
+d’échantillonnage. L’inventaire est lu dans les placettes du projet, et
+l’export de sommieR s’importe en `.zip` après validation par le cœur
+(missions 184, 185 et 198) ; - un **suivi sanitaire** plus lisible :
+quatre surfaces par liste, une liste par onglet, tous les bandeaux sous
+la barre latérale, et des graphiques liés à la source Sentinel-2 de la
+carte (missions 146, 147, 186, 187 et 190) ; - **« Tout calculer »**
+saute les étapes déjà à jour (missions 163 à 165) ; - RECONFORT et
+FORDEAD tournent par défaut avec le **moteur natif** (mission 159), et
+l’inventaire vidéo propose une **campagne de calibration du LiDAR**.
+
+Limites connues : - les campagnes t0 et t1 sont affichées, mais on ne
+peut pas encore les choisir (mission 200 de nemeton) ; - le plafond
+d’import du sommier, 200 Mo, est provisoire ; - l’essai sur un projet
+réel avec placettes et sommier reste à faire.
 
 ### Mission 198
 
