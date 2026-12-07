@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,9 @@
       <small>Source: <a href="https://github.com/pobsteta/nemetonshiny/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="2026.12.2.9000" id="nemetonshiny-20261229000-développement">nemetonshiny 2026.12.2.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261229000-d%C3%A9veloppement"></a></h2>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.2" id="nemetonshiny-2026122-2026-12-07">nemetonshiny 2026.12.2 (2026-12-07)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026122-2026-12-07"></a></h2>
 <p>Résumé : cycle de développement <code>2026.12.1.9001</code> à <code>.9003</code>. Il demande le cœur <strong>nemeton &gt;= 2026.12.6</strong>. <strong>Changement cassant :</strong> le cache des couches de chaque projet se range par méthode (<code>fast/</code>, <code>fordead/</code>, <code>icd/</code>, <code>reconfort/</code>). La migration se fait une seule fois, à l’ouverture du projet ; elle est reportée en lecture seule (missions 189 et 193). Ce que la release apporte : - un <strong>nouvel onglet « Valeur &amp; risque »</strong> (spec 076, lot 1). Il montre le capital sur pied à t0 et t1, le bilan de gestion tiré du sommier, avec ses statuts et sa fourchette d’échantillonnage. L’inventaire est lu dans les placettes du projet, et l’export de sommieR s’importe en <code>.zip</code> après validation par le cœur (missions 184, 185 et 198) ; - un <strong>suivi sanitaire</strong> plus lisible : quatre surfaces par liste, une liste par onglet, tous les bandeaux sous la barre latérale, et des graphiques liés à la source Sentinel-2 de la carte (missions 146, 147, 186, 187 et 190) ; - <strong>« Tout calculer »</strong> saute les étapes déjà à jour (missions 163 à 165) ; - RECONFORT et FORDEAD tournent par défaut avec le <strong>moteur natif</strong> (mission 159), et l’inventaire vidéo propose une <strong>campagne de calibration du LiDAR</strong>.</p>

@@ -1,5 +1,7 @@
 # Changelog
 
+## nemetonshiny 2026.12.2.9000 (développement)
+
 ## nemetonshiny 2026.12.2 (2026-12-07)
 
 Résumé : cycle de développement `2026.12.1.9001` à `.9003`. Il demande
