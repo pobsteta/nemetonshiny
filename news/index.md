@@ -2,6 +2,27 @@
 
 ## nemetonshiny 2026.12.1.9003 (développement)
 
+### Mission 198
+
+- **Import du sommier durci (suite des mineurs de la relecture de la 185
+  ; choix tranchés sous délégation, réversibles).** (1) Plafond de
+  taille décompressée `sum(unzip(list = TRUE)$Length)` : 200 Mo par
+  défaut, option `nemetonshiny.sommier_max_mo` ; valeur provisoire à
+  figer après le premier vrai export de sommieR ; refus traduit avant
+  toute écriture. (2) Les avertissements de `lire_paquet_flux()` sont
+  recueillis et montrés après l’import (qui reste accepté). (3)
+  `__MACOSX/` et `._*` sont ignorés, pas refusés. (4) L’import de
+  l’inventaire CSV reçoit `deny_if_readonly` ; les deux boutons d’import
+  sont désactivés en lecture seule (rendus par `renderUI`, sans
+  shinyjs). (5) Les dossiers `.sommier_import_*` laissés par un import
+  interrompu sont nettoyés à l’ouverture du projet dans l’onglet, s’ils
+  ont plus de 10 min (pour épargner un import en cours dans une autre
+  session). (6) Plancher `nemeton (>= 2026.12.6)`
+  (`bilan_valeur_risque()`, `inventaire_depuis_projet()`,
+  `valider_inventaire_vr()`). (7) Correction de la seule mention périmée
+  de l’entrée de la 184 : « transport : mission 16 » devient « transport
+  : voir la mission 185 ».
+
 ### Mission 185
 
 - **Transport du sommier « A + B » (décision de l’orchestrateur sous
@@ -45,17 +66,18 @@
   jamais 0 €. Erreurs du cœur traduites par i18n (jamais le texte brut).
 
   - `R/mod_valeur_risque.R` (module), `R/service_valeur_risque.R` (seul
-    appel à `nemeton::bilan_valeur_risque()`), 60 clés
-    `valeur_risque_*` + `tab_valeur_risque`, onglet branché dans
+    appel à
+    [`nemeton::bilan_valeur_risque()`](https://pobsteta.github.io/nemeton/reference/bilan_valeur_risque.html)),
+    60 clés `valeur_risque_*` + `tab_valeur_risque`, onglet branché dans
     `app_ui.R` / `app_server.R`. Statut privé/public tiré de l’origine
     des prix P4 (une seule source).
   - Inventaire : placettes du projet (`data/field_data.gpkg`) via
-    `nemeton::inventaire_depuis_projet()` avec le tarif Schaeffer IFN ;
-    en plus, import d’un CSV spec 076 § 7 validé par
-    `valider_inventaire_vr()` (refusé s’il manque : « mettez à jour
-    nemeton »). Sommier cherché dans `<projet>/sommier/` (transport :
-    mission 16). Clés i18n `valeur_risque_*` (tests de la 183) et non
-    `vr_*` (fiche).
+    [`nemeton::inventaire_depuis_projet()`](https://pobsteta.github.io/nemeton/reference/inventaire_depuis_projet.html)
+    avec le tarif Schaeffer IFN ; en plus, import d’un CSV spec 076 § 7
+    validé par `valider_inventaire_vr()` (refusé s’il manque : « mettez
+    à jour nemeton »). Sommier cherché dans `<projet>/sommier/`
+    (transport : voir la mission 185). Clés i18n `valeur_risque_*`
+    (tests de la 183) et non `vr_*` (fiche).
 
 - **Troisième et quatrième passages** : campagnes retenues par le cœur
   AFFICHÉES (dates de t0 et t1, sans choix : le cœur n’accepte pas
