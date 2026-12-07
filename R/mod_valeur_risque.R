@@ -29,6 +29,27 @@
   as.character(x)
 }
 
+# Motif d'un element ecarte : traduit s'il est connu, sinon valeur brute.
+.vr_motif_ecarte <- function(x, i18n) {
+  cles <- c(hors_ugf = "valeur_risque_mot_hors_ugf",
+            ugf_inconnue = "valeur_risque_mot_ugf_inconnue")
+  # Le code du coeur reste affiche entre parentheses (reperable, test existant).
+  if (!.vr_na(x) && as.character(x) %in% names(cles)) {
+    return(paste0(i18n$t(cles[[as.character(x)]]), " (", as.character(x), ")"))
+  }
+  .vr_cell(x, i18n)
+}
+
+# Methode de la fourchette ; NULL si le champ est absent ou inconnu.
+.vr_methode_fourchette <- function(f, i18n) {
+  m <- tryCatch(as.character(f$methode)[1], error = function(e) NA_character_)
+  if (is.null(m) || is.na(m)) return(NULL)
+  cle <- switch(m, appariee = "valeur_risque_f_meth_app",
+                independante = "valeur_risque_f_meth_ind", NULL)
+  if (is.null(cle)) return(NULL)
+  i18n$t(cle)
+}
+
 .vr_pct <- function(x, i18n) {
   if (.vr_na(x)) return(i18n$t("valeur_risque_inconnu"))
   paste0(format(round(x * 100, 2), decimal.mark = .vr_dec(i18n), trim = TRUE),
@@ -72,11 +93,12 @@
                 "valeur_risque_st_autre")
   txt <- i18n$t(lib)
   rs <- as.character(unlist(r$indicatif_raisons))
-  if (identical(st, "indicatif") && length(rs)) {
+  if (st %in% c("indicatif", "sans_second_inventaire") && length(rs)) {
     cles <- c(id_placette_absent = "rais_idplac", surface_placette_absente = "rais_surfpl",
               poids_absent = "rais_poids", moins_de_deux_placettes = "rais_deuxpl",
               fourchette_non_calculable = "rais_fourch",
-              ventes_sans_lot_recentes = "rais_ventes", bilan_non_calculable = "rais_nocalc")
+              ventes_sans_lot_recentes = "rais_ventes", bilan_non_calculable = "rais_nocalc",
+              deflateur_annee_non_publiee = "rais_defl")
     lis <- vapply(rs, function(x) {
       if (x %in% names(cles)) i18n$t(paste0("valeur_risque_", cles[[x]])) else x
     }, "")
@@ -97,17 +119,38 @@
     nemeton_vr_inventaire_vide = "valeur_risque_av_vide",
     nemeton_vr_flux_hors_periode = "valeur_risque_av_hors_periode",
     nemeton_vr_placette_sans_ugf = "valeur_risque_av_sans_ugf",
-    nemeton_vr_placette_sans_surface = "valeur_risque_av_sans_surf")
+    nemeton_vr_placette_sans_surface = "valeur_risque_av_sans_surf",
+    nemeton_vr_ugf_flux_inconnue = "valeur_risque_av_ugf_flux",
+    nemeton_vr_flux_hors_periode_partiel = "valeur_risque_av_hors_partiel",
+    nemeton_vr_placettes_ugf_unique = "valeur_risque_av_ugf_unique",
+    nemeton_vr_placette_deplacee = "valeur_risque_av_deplacee",
+    nemeton_vr_deflateur_annee_non_publiee = "valeur_risque_av_defl_ann",
+    nemeton_vr_contrat_ugf_sans_lien = "valeur_risque_av_sans_lien")
   k <- intersect(classes, names(table))
   if (length(k)) unname(table[k[1]]) else NULL
 }
+
+# Classes dont le message du coeur porte les elements variables (nombres,
+# identifiants, annees, montants) : le coeur n'expose aucun champ structure,
+# on affiche la traduction suivie du message brut (aucun format devine).
+.vr_classes_avec_detail <- c("nemeton_vr_ugf_flux_inconnue",
+                             "nemeton_vr_flux_hors_periode_partiel",
+                             "nemeton_vr_placettes_ugf_unique",
+                             "nemeton_vr_placette_deplacee",
+                             "nemeton_vr_deflateur_annee_non_publiee",
+                             "nemeton_vr_contrat_ugf_sans_lien")
 
 # Avertissements `list(classes, message)` -> textes traduits (repli : message brut).
 .vr_textes_avertissements <- function(avs, i18n) {
   if (!length(avs)) return(character(0))
   txt <- vapply(avs, function(a) {
     cle <- .vr_cle_avertissement(a$classes)
-    if (is.null(cle)) as.character(a$message %||% "") else i18n$t(cle)
+    brut <- as.character(a$message %||% "")[1]
+    if (is.null(cle)) return(brut)
+    tr <- i18n$t(cle)
+    if (any(a$classes %in% .vr_classes_avec_detail) && !is.na(brut) && nzchar(brut)) {
+      paste0(tr, " (", brut, ")")
+    } else tr
   }, character(1))
   unique(txt[nzchar(txt)])
 }
@@ -212,7 +255,7 @@
         .vr_table(c("type", "id", "motif"),
                   lapply(seq_len(nrow(ec)), function(i) {
                     list(.vr_cell(ec$type[i], i18n), .vr_cell(ec$id[i], i18n),
-                         .vr_cell(ec$motif[i], i18n))
+                         .vr_motif_ecarte(ec$motif[i], i18n))
                   })))
     })
 }
@@ -676,6 +719,9 @@ mod_valeur_risque_server <- function(id, app_state) {
       t <- i18n()
       htmltools::tagList(
         htmltools::tags$h6(t$t("valeur_risque_fourchette")),
+        if (!is.null(m <- .vr_methode_fourchette(f, t))) {
+          htmltools::tags$div(class = "text-muted small", m)
+        },
         .vr_ligne(t$t("valeur_risque_f_vc_t0"), .vr_intervalle(f$vc_t0, t)),
         .vr_ligne(t$t("valeur_risque_f_vc_t1"), .vr_intervalle(f$vc_t1, t)),
         .vr_ligne(t$t("valeur_risque_f_var"), .vr_intervalle(f$variation_capital, t)),

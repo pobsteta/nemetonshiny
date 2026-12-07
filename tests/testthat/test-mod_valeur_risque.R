@@ -596,3 +596,30 @@ test_that("service : rend la liste du coeur ; une erreur du coeur remonte avec s
   expect_error(nemetonshiny:::service_valeur_risque(.vr_projet(), taux_proprietaire = 3),
                class = "nemeton_vr_taux_invalide")
 })
+
+# ---- Mission 206 : methode de la fourchette --------------------------------
+
+test_that("Fourchette : la methode (appariee / independante) est dite en clair, absente = rien ne casse", {
+  .vr_skip()
+  f <- list(vc_t0 = c(20000, 28000), vc_t1 = c(15000, 21000),
+            variation_capital = c(-9000, -3000), bilan_sans_aide = c(-1000, 5000))
+  b <- .vr_bilan(); b$fourchette <- c(f, list(methode = "appariee"))
+  .vr_serveur(b, {
+    session$setInputs(calculer = 1)
+    expect_match(.html(output$fourchette_panel), "mêmes placettes aux deux dates", fixed = TRUE)
+  })
+  b$fourchette <- c(f, list(methode = "independante"))
+  .vr_serveur(b, {
+    session$setInputs(calculer = 1)
+    h <- .html(output$fourchette_panel)
+    expect_match(h, "deux échantillons indépendants", fixed = TRUE)
+    expect_false(grepl("mêmes placettes", h, fixed = TRUE))
+  })
+  b$fourchette <- f                                  # champ absent
+  .vr_serveur(b, {
+    session$setInputs(calculer = 1)
+    h <- .html(output$fourchette_panel)
+    expect_match(h, .m(21000))
+    expect_false(grepl("indépendants|mêmes placettes", h))
+  })
+})

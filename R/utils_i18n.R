@@ -9239,6 +9239,50 @@ TRANSLATIONS <- list(
     fr = "L'inventaire du projet est vide.",
     en = "The project inventory is empty."
   ),
+  valeur_risque_av_ugf_flux = list(
+    fr = "Des flux du sommier portent une unit\u00e9 de gestion inconnue de l'inventaire ; ils sont compt\u00e9s parmi les flux non r\u00e9partis.",
+    en = "Some ledger flows carry a management unit unknown to the inventory; they are counted as unallocated flows."
+  ),
+  valeur_risque_av_hors_partiel = list(
+    fr = "Une partie des flux du sommier tombe hors de la p\u00e9riode du bilan et n'est pas compt\u00e9e.",
+    en = "Some ledger flows fall outside the balance period and are not counted."
+  ),
+  valeur_risque_av_ugf_unique = list(
+    fr = "Des placettes sans unit\u00e9 de gestion ont \u00e9t\u00e9 rattach\u00e9es \u00e0 l'unit\u00e9 de gestion unique du projet.",
+    en = "Plots without a management unit were attached to the project's only management unit."
+  ),
+  valeur_risque_av_deplacee = list(
+    fr = "Une placette commune aux deux campagnes s'est d\u00e9plac\u00e9e : la fourchette est calcul\u00e9e sur deux \u00e9chantillons ind\u00e9pendants.",
+    en = "A plot common to both campaigns has moved: the range is computed on two independent samples."
+  ),
+  valeur_risque_av_defl_ann = list(
+    fr = "Des ann\u00e9es absentes de l'indice des prix ont \u00e9t\u00e9 ramen\u00e9es \u00e0 la derni\u00e8re ann\u00e9e publi\u00e9e.",
+    en = "Years missing from the price index were brought back to the last published year."
+  ),
+  valeur_risque_av_sans_lien = list(
+    fr = "Le sommier contient des unit\u00e9s non reli\u00e9es au projet.",
+    en = "The ledger contains units not linked to the project."
+  ),
+  valeur_risque_rais_defl = list(
+    fr = "des ann\u00e9es ont \u00e9t\u00e9 ramen\u00e9es \u00e0 la derni\u00e8re ann\u00e9e publi\u00e9e de l'indice des prix.",
+    en = "some years were brought back to the last published year of the price index."
+  ),
+  valeur_risque_mot_hors_ugf = list(
+    fr = "hors des unit\u00e9s de gestion",
+    en = "outside the management units"
+  ),
+  valeur_risque_mot_ugf_inconnue = list(
+    fr = "unit\u00e9 de gestion inconnue de l'inventaire",
+    en = "management unit unknown to the inventory"
+  ),
+  valeur_risque_f_meth_app = list(
+    fr = "Fourchette calcul\u00e9e sur les \u00e9carts par placette (m\u00eames placettes aux deux dates).",
+    en = "Range computed on per-plot differences (same plots on both dates)."
+  ),
+  valeur_risque_f_meth_ind = list(
+    fr = "Fourchette calcul\u00e9e sur deux \u00e9chantillons ind\u00e9pendants.",
+    en = "Range computed on two independent samples."
+  ),
   valeur_risque_av_hors_periode = list(
     fr = "Des flux du sommier sont hors de la p\u00e9riode du bilan et ne sont pas compt\u00e9s.",
     en = "Some ledger flows fall outside the balance period and are not counted."
