@@ -72,6 +72,37 @@ lire_inventaire_valeur_risque <- function(projet) {
 # Cache de la lecture du GeoPackage : cle = chemin + date de modification.
 .vr_cache <- new.env(parent = emptyenv())
 
+#' UGF of the project with their surface (ha), from the tenements of the UG model
+#'
+#' Same source as `domain_ug.R`: `projet$tenements` (`ug_id`, `surface_m2`).
+#' Nothing is recomputed from geometry. `NULL` if the project has no tenements
+#' (the core then reads layer `ugf` of the GeoPackage).
+#' @noRd
+.vr_ugf_projet <- function(projet) {
+  tn <- projet$tenements
+  if (!is.data.frame(tn) || !all(c("ug_id", "surface_m2") %in% names(tn))) return(NULL)
+  tn <- as.data.frame(tn)[, c("ug_id", "surface_m2")]
+  tn <- tn[!is.na(tn$ug_id) & !is.na(tn$surface_m2), , drop = FALSE]
+  if (!nrow(tn)) return(NULL)
+  s <- tapply(tn$surface_m2, tn$ug_id, sum)
+  data.frame(id_ugf = names(s), surface_ugf_ha = as.numeric(s) / 10000,
+             stringsAsFactors = FALSE)
+}
+
+#' SER of the project: majority SER of its tenements (as the Marculus tariffs)
+#' @return A SER code, or `NULL` (the core then falls back to GRECO, then France).
+#' @noRd
+.vr_ser_projet <- function(projet) {
+  loc <- .vr_coeur("localiser_ser")
+  g <- projet$tenements
+  if (is.null(loc) || !inherits(g, "sf")) return(NULL)
+  tryCatch({
+    s <- loc(sf::st_transform(g, 2154))$ser
+    s <- s[!is.na(s)]
+    if (length(s)) names(sort(table(s), decreasing = TRUE))[1] else NULL
+  }, error = function(e) NULL)
+}
+
 #' Plot inventory of the project, converted by the core
 #'
 #' `nemeton::inventaire_depuis_projet()` on `<project>/data/field_data.gpkg`;
@@ -85,18 +116,21 @@ lire_inventaire_valeur_risque <- function(projet) {
                "nemeton::inventaire_depuis_projet() is not available")
   }
   gpkg <- file.path(projet$path %||% "", "data", "field_data.gpkg")
-  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"))
+  camp <- projet$vr_campagnes
+  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"),
+               camp$t0 %||% "", camp$t1 %||% "")
   if (!is.null(.vr_cache[[cle]])) return(.vr_cache[[cle]])
-  ugs <- projet$ugs
-  ugf <- NULL
-  if (is.data.frame(ugs) && all(c("id_ugf", "surface_ugf_ha") %in% names(ugs))) {
-    ugf <- as.data.frame(ugs)[, c("id_ugf", "surface_ugf_ha")]
-  }
+  ugf <- .vr_ugf_projet(projet)
   ft <- .vr_coeur("tarif_schaeffer_ifn")
-  ser <- projet$metadata$ser %||% NULL
+  ser <- .vr_ser_projet(projet)
   tarif <- if (!is.null(ft)) ft(ser = ser) else NULL
-  res <- f(projet = gpkg, ugf = ugf, tarif = tarif)
-  res$tarif_utilise <- if (is.null(ser)) "Schaeffer IFN" else paste("Schaeffer IFN", ser)
+  args <- list(projet = gpkg, ugf = ugf, tarif = tarif)
+  # Choix de campagne : transmis seulement si le coeur l'accepte (prevu cote coeur).
+  fm <- names(formals(f))
+  if (!is.null(camp$t1) && "campagne_t1" %in% fm) args$campagne_t1 <- as.integer(camp$t1)
+  if (!is.null(camp$t0) && "campagne_t0" %in% fm) args$campagne_t0 <- as.integer(camp$t0)
+  res <- do.call(f, args)
+  res$tarif_utilise <- list(niveau = if (is.null(ser)) "cascade" else "SER", ser = ser)
   .vr_cache[[cle]] <- res
   res
 }

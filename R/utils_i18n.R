@@ -9095,6 +9095,66 @@ TRANSLATIONS <- list(
     fr = "\u00c9l\u00e9ments \u00e9cart\u00e9s : %d",
     en = "Items set aside: %d"
   ),
+  valeur_risque_campagne = list(
+    fr = "Campagne %d \u2014 %s",
+    en = "Campaign %d \u2014 %s"
+  ),
+  valeur_risque_niv_ser = list(
+    fr = "SER %s",
+    en = "SER %s"
+  ),
+  valeur_risque_niv_casc = list(
+    fr = "cascade GRECO puis France (SER inconnue)",
+    en = "GRECO then France cascade (SER unknown)"
+  ),
+  valeur_risque_st_complet = list(
+    fr = "Statut : complet.",
+    en = "Status: complete."
+  ),
+  valeur_risque_st_indic = list(
+    fr = "Statut : indicatif \u2014",
+    en = "Status: indicative \u2014"
+  ),
+  valeur_risque_st_nuls = list(
+    fr = "Statut : aucun flux dans la p\u00e9riode.",
+    en = "Status: no flows in the period."
+  ),
+  valeur_risque_st_autre = list(
+    fr = "Statut : \u00e0 interpr\u00e9ter avec prudence.",
+    en = "Status: read with caution."
+  ),
+  valeur_risque_rais_idplac = list(
+    fr = "identifiant de placette absent",
+    en = "plot identifier missing"
+  ),
+  valeur_risque_rais_surfpl = list(
+    fr = "surface de placette absente",
+    en = "plot surface missing"
+  ),
+  valeur_risque_rais_poids = list(
+    fr = "poids de placette absent",
+    en = "plot weight missing"
+  ),
+  valeur_risque_rais_deuxpl = list(
+    fr = "moins de deux placettes",
+    en = "fewer than two plots"
+  ),
+  valeur_risque_rais_fourch = list(
+    fr = "fourchette non calculable",
+    en = "range cannot be computed"
+  ),
+  valeur_risque_rais_ventes = list(
+    fr = "vente sur pied r\u00e9cente sans lot",
+    en = "recent standing-timber sale without lot"
+  ),
+  valeur_risque_rais_nocalc = list(
+    fr = "r\u00e9sultat non calculable",
+    en = "result cannot be computed"
+  ),
+  s2_mig_lancements_ro = list(
+    fr = "Projet en lecture seule : migration report\u00e9e, lancements d\u00e9sactiv\u00e9s.",
+    en = "Project is read-only: migration postponed, launches disabled."
+  ),
   valeur_risque_err_autre = list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
     en = "The computation failed. Check the application logs."

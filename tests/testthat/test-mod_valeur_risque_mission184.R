@@ -37,13 +37,13 @@
   b
 }
 
-.v4_serveur <- function(bilan_ou_fn, code) {
+.v4_serveur <- function(bilan_ou_fn, code, info = NULL) {
   q <- rlang::enquo(code)
   as <- shiny::reactiveValues(current_project = list(id = "p", path = tempfile("vr")))
   testthat::local_mocked_bindings(
     get_app_options = function() list(language = "fr"),
     lire_inventaire_valeur_risque = function(projet) {
-      list(t1 = data.frame(essence = "CHSE"), t0 = NULL)
+      list(t1 = data.frame(essence = "CHSE"), t0 = NULL, info = info)
     },
     p4_prix_lire = function(project, ...) {
       data.frame(code = "CHSE", prix = NA_real_, source = "saisi")
@@ -99,14 +99,14 @@ test_that("Coeur trop ancien : message dedie traduit, pas le message generique",
     stop(structure(class = c("vr_coeur_absent", "error", "condition"),
                    list(message = "BRUT", call = NULL)))
   }
-  .v4_serveur(panne, {
+  suppressMessages(.v4_serveur(panne, {
     session$setInputs(calculer = 1)
     h <- .v4_html(output$message_erreur)
     expect_match(h, "mettez . jour", ignore.case = TRUE)
     expect_match(h, "nemeton")
     expect_false(grepl("BRUT|a .chou", h))
     expect_null(resultat())
-  })
+  }))
 })
 
 test_that("Inventaire : placettes sans fonction du coeur -> message dedie", {
@@ -239,4 +239,97 @@ test_that("Formats selon la langue : virgule decimale en fr, point en en", {
   expect_match(nemetonshiny:::.vr_eur(12345, en), "^12,345")
   expect_false(grepl("NA", nemetonshiny:::.vr_pct(NA_real_, fr)))
   expect_false(grepl("NA", nemetonshiny:::.vr_num(NA_real_, fr)))
+})
+
+test_that("Campagnes : dates affichees, t1 = la plus recente, t0 = la precedente par defaut", {
+  testthat::skip_if_not_installed("shiny")
+  info <- list(campagnes = data.frame(campagne = 1:3,
+    date_inventaire = as.Date(c("2015-06-01", "2020-06-01", "2025-06-01"))))
+  .v4_serveur(.v4_bilan(), {
+    session$setInputs(calculer = 1)
+    session$flushReact()
+    h <- .v4_html(output$campagnes_ui)
+    expect_match(h, "2025-06-01")
+    expect_match(h, "2015-06-01")
+    expect_match(h, "value=\"3\" selected")        # t1
+    expect_match(h, "value=\"2\" selected")        # t0
+  }, info = info)
+})
+
+test_that("Campagne choisie : transmise au coeur seulement s'il l'accepte", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "data"))
+  file.create(file.path(d, "data", "field_data.gpkg"))
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    .vr_coeur = function(nom) {
+      if (identical(nom, "inventaire_depuis_projet")) {
+        function(projet, ugf = NULL, tarif = NULL, campagne_t1 = NULL, campagne_t0 = NULL) {
+          vu$args <- list(campagne_t1 = campagne_t1, campagne_t0 = campagne_t0)
+          list(t1 = data.frame(essence = "A"), t0 = NULL)
+        }
+      }
+    }, .package = "nemetonshiny")
+  projet <- list(path = d, vr_sources = list(t1 = "placettes", t0 = "aucun"),
+                 vr_campagnes = list(t1 = "2", t0 = "1"))
+  nemetonshiny:::lire_inventaire_valeur_risque(projet)
+  expect_equal(vu$args$campagne_t1, 2L)
+  expect_equal(vu$args$campagne_t0, 1L)
+})
+
+test_that("UGF : tirees des tenements du modele UG, surfaces en ha", {
+  tn <- data.frame(tenement_id = c("t1", "t2", "t3"), ug_id = c("ug_1", "ug_1", "ug_2"),
+                   surface_m2 = c(20000, 10000, 50000))
+  u <- nemetonshiny:::.vr_ugf_projet(list(tenements = tn))
+  expect_equal(u$id_ugf, c("ug_1", "ug_2"))
+  expect_equal(u$surface_ugf_ha, c(3, 5))
+  expect_null(nemetonshiny:::.vr_ugf_projet(list()))
+})
+
+test_that("SER : majoritaire sur les tenements ; absente -> NULL (cascade) et dit a l'ecran", {
+  testthat::skip_if_not_installed("sf")
+  g <- sf::st_sf(id = 1:3, geometry = sf::st_sfc(
+    sf::st_point(c(1, 45)), sf::st_point(c(1.1, 45)), sf::st_point(c(2, 46)), crs = 4326))
+  testthat::local_mocked_bindings(
+    .vr_coeur = function(nom) if (identical(nom, "localiser_ser")) {
+      function(x) list(ser = c("A11", "A11", "B22"))
+    }, .package = "nemetonshiny")
+  expect_equal(nemetonshiny:::.vr_ser_projet(list(tenements = g)), "A11")
+  expect_null(nemetonshiny:::.vr_ser_projet(list()))
+  fr <- nemetonshiny:::get_i18n("fr")
+  h <- as.character(nemetonshiny:::.vr_info_inventaire(
+    list(tarif = list(niveau = "SER", ser = "A11")), fr))
+  expect_match(h, "SER A11")
+  h2 <- as.character(nemetonshiny:::.vr_info_inventaire(
+    list(tarif = list(niveau = "cascade", ser = NULL)), fr))
+  expect_match(h2, "GRECO")
+})
+
+test_that("Statuts : complet, indicatif avec raisons traduites", {
+  testthat::skip_if_not_installed("shiny")
+  .v4_serveur(.v4_bilan("complet"), {
+    session$setInputs(calculer = 1)
+    expect_match(.v4_html(output$bilan_panel), "complet")
+  })
+  b <- .v4_bilan("indicatif")
+  b$indicatif_raisons <- c("moins_de_deux_placettes", "poids_absent")
+  .v4_serveur(b, {
+    session$setInputs(calculer = 1)
+    h <- .v4_html(output$bilan_panel)
+    expect_match(h, "indicatif")
+    expect_match(h, "moins de deux placettes")
+    expect_match(h, "poids de placette absent")
+    expect_false(grepl("moins_de_deux", h))
+  })
+})
+
+test_that("Lecture seule : message dedie FR/EN pour le lancement du suivi sanitaire", {
+  tr <- nemetonshiny:::TRANSLATIONS$s2_mig_lancements_ro
+  expect_match(tr$fr, "lecture seule")
+  expect_match(tr$fr, "migration report")
+  expect_match(tr$en, "read-only")
+  src <- system.file("R", package = "nemetonshiny")
+  f <- file.path("..", "..", "R", "mod_monitoring.R")
+  testthat::skip_if_not(file.exists(f), "sources R absentes")
+  expect_match(paste(readLines(f, warn = FALSE), collapse = "\n"), "s2_mig_lancements_ro")
 })

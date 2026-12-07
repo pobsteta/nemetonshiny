@@ -63,6 +63,28 @@
   i18n$t(cles[[s]])
 }
 
+# Statut du calcul, avec les raisons traduites d'un statut indicatif.
+.vr_statut_texte <- function(r, i18n) {
+  st <- r$statut
+  lib <- switch(st, complet = "valeur_risque_st_complet",
+                indicatif = "valeur_risque_st_indic",
+                sans_flux_en_periode = "valeur_risque_st_nuls",
+                "valeur_risque_st_autre")
+  txt <- i18n$t(lib)
+  rs <- as.character(unlist(r$indicatif_raisons))
+  if (identical(st, "indicatif") && length(rs)) {
+    cles <- c(id_placette_absent = "rais_idplac", surface_placette_absente = "rais_surfpl",
+              poids_absent = "rais_poids", moins_de_deux_placettes = "rais_deuxpl",
+              fourchette_non_calculable = "rais_fourch",
+              ventes_sans_lot_recentes = "rais_ventes", bilan_non_calculable = "rais_nocalc")
+    lis <- vapply(rs, function(x) {
+      if (x %in% names(cles)) i18n$t(paste0("valeur_risque_", cles[[x]])) else x
+    }, "")
+    txt <- paste0(txt, " ", paste(lis, collapse = " ; "))
+  }
+  txt
+}
+
 # Tarif utilise, arbres a verifier (nombre, part du volume), elements ecartes.
 .vr_info_inventaire <- function(info, i18n) {
   if (is.null(info)) return(NULL)
@@ -70,8 +92,16 @@
   ec <- info$ecartes
   htmltools::tagList(
     if (!is.null(info$tarif)) {
+      tf <- info$tarif
+      niv <- if (is.list(tf) && !is.null(tf$ser)) {
+        sprintf(i18n$t("valeur_risque_niv_ser"), tf$ser)
+      } else if (is.list(tf)) {
+        i18n$t("valeur_risque_niv_casc")
+      } else {
+        as.character(tf)
+      }
       htmltools::tags$div(class = "text-muted",
-                          sprintf(i18n$t("valeur_risque_tarif"), info$tarif))
+                          sprintf(i18n$t("valeur_risque_tarif"), niv))
     },
     if (!is.null(av) && !.vr_na(av$n_arbres) && av$n_arbres > 0) {
       htmltools::tags$div(class = "text-warning",
@@ -102,6 +132,7 @@ mod_valeur_risque_ui <- function(id) {
                           value = NA, min = 0, max = 0.2, step = 0.005),
       shiny::tags$small(class = "text-muted", i18n$t("valeur_risque_aide_prix")),
       shiny::uiOutput(ns("prix_saisie_ui")),
+      shiny::uiOutput(ns("campagnes_ui")),
       shiny::selectInput(ns("source_t1"), i18n$t("valeur_risque_src_t1"),
         choices = stats::setNames(c("placettes", "fichier"),
           c(i18n$t("valeur_risque_src_plac"), i18n$t("valeur_risque_src_fich")))),
@@ -163,7 +194,8 @@ mod_valeur_risque_server <- function(id, app_state) {
       p <- app_state$current_project
       if (is.null(p)) return(NULL)
       c(p, list(vr_sources = list(t1 = input$source_t1 %||% "placettes",
-                                  t0 = input$source_t0 %||% "aucun")))
+                                  t0 = input$source_t0 %||% "aucun"),
+                vr_campagnes = list(t1 = input$campagne_t1, t0 = input$campagne_t0)))
     }
     inv_etat <- shiny::reactive({
       maj_import()
@@ -173,6 +205,31 @@ mod_valeur_risque_server <- function(id, app_state) {
                error = function(e) list(inv = NULL, classes = class(e)))
     })
     inventaire <- shiny::reactive(inv_etat()$inv)
+
+    # Campagnes trouvees : liste memorisee (ne change que si elle change) pour que
+    # les selecteurs ne se reinitialisent pas a chaque lecture.
+    campagnes_dispo <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      cp <- inv_etat()$inv$info$campagnes
+      if (is.data.frame(cp) && nrow(cp) && !identical(cp, campagnes_dispo())) {
+        campagnes_dispo(cp)
+      }
+    })
+    output$campagnes_ui <- shiny::renderUI({
+      cp <- campagnes_dispo()
+      if (is.null(cp)) return(NULL)
+      t <- i18n()
+      cp <- cp[order(cp$campagne), , drop = FALSE]
+      ch <- stats::setNames(cp$campagne, sprintf(t$t("valeur_risque_campagne"),
+                            cp$campagne, format(cp$date_inventaire)))
+      n <- length(ch)
+      htmltools::tagList(
+        shiny::selectInput(ns("campagne_t1"), t$t("valeur_risque_src_t1"), ch,
+                           selected = shiny::isolate(input$campagne_t1) %||% ch[[n]]),
+        shiny::selectInput(ns("campagne_t0"), t$t("valeur_risque_src_t0"), ch,
+                           selected = shiny::isolate(input$campagne_t0) %||%
+                             ch[[max(1L, n - 1L)]]))
+    })
     codes <- shiny::reactive({
       t1 <- inventaire()$t1
       if (is.null(t1) || !"essence" %in% names(t1)) return(character(0))
@@ -214,7 +271,7 @@ mod_valeur_risque_server <- function(id, app_state) {
       } else if (any(grepl("^nemeton_vr_inventaire", cl))) {
         "valeur_risque_err_fichier"
       } else if ("vr_coeur_absent" %in% cl) {
-        cli::cli_alert_warning(conditionMessage(e))
+        cli::cli_alert_warning(conditionMessage(e))   # journal ; muet dans les tests (suppressMessages)
         "valeur_risque_err_coeur"
       } else {
         "valeur_risque_err_autre"
@@ -371,6 +428,7 @@ mod_valeur_risque_server <- function(id, app_state) {
         }
         return(htmltools::tagList(
           htmltools::tags$h5(t$t("valeur_risque_bilan")),
+          htmltools::tags$div(class = "text-muted", .vr_statut_texte(r, t)),
           if (identical(r$statut, "indicatif")) {
             htmltools::tags$div(class = "alert alert-warning",
                                 t$t("valeur_risque_indicatif"))
