@@ -65,7 +65,8 @@ lire_inventaire_valeur_risque <- function(projet) {
        info = if (!is.null(placettes)) {
          list(a_verifier = placettes$a_verifier, ecartes = placettes$ecartes,
               campagnes = placettes$campagnes, dates = placettes$dates,
-              tarif = placettes$tarif_utilise)
+              tarif = placettes$tarif_utilise,
+              avertissements = placettes$avertissements)
        })
 }
 
@@ -117,11 +118,63 @@ lire_inventaire_valeur_risque <- function(projet) {
   }, error = function(e) NULL)
 }
 
+#' Fingerprint of the tenements (ids, surfaces, geometry) for the cache key
+#' @noRd
+.vr_empreinte_tenements <- function(projet) {
+  tn <- projet$tenements
+  if (!is.data.frame(tn)) return("sans_tenements")
+  rlang::hash(list(as.data.frame(tn)[intersect(c("ug_id", "surface_m2"), names(tn))],
+                   if (inherits(tn, "sf")) sf::st_as_binary(sf::st_geometry(tn))))
+}
+
+#' GeoPackage handed to the core, with the tenements as layer `ugf`
+#'
+#' The user's `field_data.gpkg` is NEVER modified: when it has no `ugf` layer
+#' and the project carries the tenements geometry, a copy is made in a temporary
+#' file and the layer is added there, so the core can join the plots spatially.
+#' @return Path of the GeoPackage to read (the original if nothing to add).
+#' @noRd
+.vr_gpkg_avec_ugf <- function(projet, gpkg) {
+  tn <- projet$tenements
+  if (!inherits(tn, "sf") || !all(c("ug_id", "surface_m2") %in% names(tn))) return(gpkg)
+  couches <- tryCatch(sf::st_layers(gpkg)$name, error = function(e) character(0))
+  if ("ugf" %in% couches) return(gpkg)
+  copie <- tempfile("field_data_ugf_", fileext = ".gpkg")
+  if (!isTRUE(file.copy(gpkg, copie))) return(gpkg)
+  ok <- tryCatch({
+    sf::st_write(tn[, c("ug_id", "surface_m2")], copie, layer = "ugf", quiet = TRUE)
+    TRUE
+  }, error = function(e) FALSE)
+  if (ok) copie else { unlink(copie); gpkg }
+}
+
+#' Run `code(gpkg)` with the tenements added, then delete the temporary copy
+#' @noRd
+.vr_avec_gpkg_ugf <- function(projet, gpkg, code) {
+  g <- .vr_gpkg_avec_ugf(projet, gpkg)
+  if (!identical(g, gpkg)) on.exit(unlink(g), add = TRUE)
+  code(g)
+}
+
+#' Run an expression, collecting the warnings of the core by condition class
+#' @return `list(valeur, avertissements)`; each warning is `list(classes, message)`.
+#' @noRd
+.vr_collecter <- function(expr) {
+  av <- list()
+  val <- withCallingHandlers(expr, warning = function(w) {
+    av[[length(av) + 1L]] <<- list(classes = class(w), message = conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  list(valeur = val, avertissements = av)
+}
+
 #' Plot inventory of the project, converted by the core
 #'
 #' `nemeton::inventaire_depuis_projet()` on `<project>/data/field_data.gpkg`;
 #' UGF from the project when they carry `id_ugf` and `surface_ugf_ha`; tariff =
 #' IFN reference Schaeffer by species and SER (`tarif_schaeffer_ifn()`).
+#' `projet$vr_campagnes` (`t0`, `t1`) chooses the campaigns (default: the core's).
+#' The cache key holds the file, the tenements fingerprint and the campaigns.
 #' @noRd
 .vr_placettes <- function(projet) {
   f <- .vr_coeur("inventaire_depuis_projet")
@@ -130,14 +183,24 @@ lire_inventaire_valeur_risque <- function(projet) {
                "nemeton::inventaire_depuis_projet() is not available")
   }
   gpkg <- file.path(projet$path %||% "", "data", "field_data.gpkg")
-  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"))
+  camp <- projet$vr_campagnes
+  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"),
+               .vr_empreinte_tenements(projet),
+               paste(format(camp$t0 %||% ""), format(camp$t1 %||% ""), sep = "|"))
   if (!is.null(.vr_cache[[cle]])) return(.vr_cache[[cle]])
   ugf <- .vr_ugf_projet(projet)
   ft <- .vr_coeur("tarif_schaeffer_ifn")
   ser <- .vr_ser_projet(projet)
   tarif <- if (!is.null(ft)) ft(ser = ser) else NULL
-  args <- list(projet = gpkg, ugf = ugf, tarif = tarif)
-  res <- do.call(f, args)
+  args <- list(ugf = ugf, tarif = tarif)
+  if (!is.null(camp$t0)) args$campagne_t0 <- camp$t0
+  if (!is.null(camp$t1)) args$campagne_t1 <- camp$t1
+  # La copie temporaire (couche ugf) est supprimee des que le coeur a lu.
+  col <- .vr_avec_gpkg_ugf(projet, gpkg, function(g) {
+    .vr_collecter(do.call(f, c(list(projet = g), args)))
+  })
+  res <- col$valeur
+  res$avertissements <- col$avertissements
   res$tarif_utilise <- list(niveau = if (is.null(ser)) "cascade" else "SER", ser = ser)
   .vr_cache[[cle]] <- res
   res
@@ -159,8 +222,12 @@ importer_inventaire_valeur_risque <- function(projet, chemin, role = "t1") {
   if (is.null(v)) {   # jamais de CSV range sans validation du coeur
     return(structure(FALSE, cause = "coeur_absent"))
   }
-  ok <- tryCatch({ v(x); TRUE }, error = function(e) FALSE)
-  if (!ok) return(FALSE)
+  cond <- NULL
+  ok <- tryCatch({ v(x); TRUE }, error = function(e) {
+    cond <<- list(classes = class(e), message = conditionMessage(e))
+    FALSE
+  })
+  if (!ok) return(structure(FALSE, cause = "invalide", condition = cond))
   dossier <- .vr_dossier(projet)
   dir.create(dossier, recursive = TRUE, showWarnings = FALSE)
   isTRUE(file.copy(chemin, file.path(dossier, sprintf("inventaire_%s.csv", role)),
@@ -193,7 +260,8 @@ chemin_paquet_flux <- function(projet) {
 #' the package are collected and returned in attribute `avertissements`.
 #'
 #' @param projet Project list (`path`).
-#' @param zip Path to the `.zip`.
+#' @param zip Path to the `.zip`, or to a dropped directory holding the package
+#'   (same validation, same safe replacement).
 #' @return `TRUE` (with attribute `avertissements`, a character vector) when
 #'   imported; otherwise `FALSE` with attribute `cause` in
 #'   `"coeur_absent"`, `"zip"`, `"taille"`, `"invalide"`, `"ecriture"`.
@@ -204,7 +272,23 @@ importer_paquet_flux <- function(projet, zip) {
   if (!nzchar(racine) || !dir.exists(racine) || !file.exists(zip)) return(ko("zip"))
   lire <- .vr_coeur("lire_paquet_flux")
   if (is.null(lire)) return(ko("coeur_absent"))  # jamais de paquet range sans validation
-  liste <- tryCatch(utils::unzip(zip, list = TRUE), error = function(e) NULL)
+  # Un dossier depose : meme validation, meme remplacement sur (copie en staging)
+  est_dossier <- dir.exists(zip)
+  # Cause d'un refus de contenant : "dossier" ou "zip" (jamais "zip" pour un dossier)
+  ko_contenant <- function() ko(if (est_dossier) "dossier" else "zip")
+  if (est_dossier) {
+    # Aucun lien symbolique suivi : un lien pourrait pointer hors du dossier depose
+    tous <- list.files(zip, recursive = TRUE, all.files = TRUE, no.. = TRUE,
+                       include.dirs = TRUE)
+    liens <- Sys.readlink(c(zip, file.path(zip, tous)))
+    if (any(!is.na(liens) & nzchar(liens))) return(ko("lien_symbolique"))
+  }
+  liste <- if (est_dossier) {
+    fs <- list.files(zip, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+    data.frame(Name = fs, Length = file.size(file.path(zip, fs)), stringsAsFactors = FALSE)
+  } else {
+    tryCatch(utils::unzip(zip, list = TRUE), error = function(e) NULL)
+  }
   noms_tous <- if (is.null(liste)) NULL else liste$Name
   # Archive refaite sous macOS : __MACOSX/ et ._* ignores, pas refuses
   garde <- !is.null(liste) & !(grepl("(^|/)__MACOSX(/|$)", noms_tous) |
@@ -212,7 +296,7 @@ importer_paquet_flux <- function(projet, zip) {
   noms <- if (is.null(liste)) NULL else noms_tous[garde]
   # Refus d'une archive qui sortirait du dossier (zip-slip, chemins absolus)
   if (is.null(noms) || !length(noms) ||
-      any(grepl("(^|/)[.][.](/|$)|^/|^[A-Za-z]:|[\\]", noms))) return(ko("zip"))
+      any(grepl("(^|/)[.][.](/|$)|^/|^[A-Za-z]:|[\\]", noms))) return(ko_contenant())
   # Plafond de taille decompressee, avant toute ecriture
   max_mo <- suppressWarnings(as.numeric(getOption("nemetonshiny.sommier_max_mo", 200)))
   if (length(max_mo) != 1L || is.na(max_mo) || max_mo <= 0) max_mo <- 200
@@ -224,9 +308,18 @@ importer_paquet_flux <- function(projet, zip) {
   sauve <- paste0(cible, ".sauvegarde_", format(Sys.time(), "%Y%m%d%H%M%S"))
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   dir.create(stage)
-  ok <- tryCatch({ utils::unzip(zip, files = noms, exdir = stage); TRUE },
-                 error = function(e) FALSE, warning = function(w) FALSE)
-  if (!ok) return(ko("zip"))
+  ok <- tryCatch({
+    if (est_dossier) {
+      for (n in noms) {
+        dir.create(dirname(file.path(stage, n)), recursive = TRUE, showWarnings = FALSE)
+        if (!isTRUE(file.copy(file.path(zip, n), file.path(stage, n)))) stop("copie")
+      }
+    } else {
+      utils::unzip(zip, files = noms, exdir = stage)
+    }
+    TRUE
+  }, error = function(e) FALSE, warning = function(w) FALSE)
+  if (!ok) return(ko_contenant())
   # Le paquet est a la racine de l'archive, ou dans un unique sous-dossier
   paquet <- stage
   if (!file.exists(file.path(stage, "datapackage.json"))) {
@@ -238,14 +331,21 @@ importer_paquet_flux <- function(projet, zip) {
     }
   }
   avertissements <- character()
+  conditions <- list()
+  cond <- NULL
   valide <- tryCatch(
     withCallingHandlers({ lire(paquet); TRUE },
       warning = function(w) {
         avertissements <<- c(avertissements, conditionMessage(w))
+        conditions[[length(conditions) + 1L]] <<-
+          list(classes = class(w), message = conditionMessage(w))
         invokeRestart("muffleWarning")
       }),
-    error = function(e) FALSE)
-  if (!valide) return(ko("invalide"))
+    error = function(e) {
+      cond <<- list(classes = class(e), message = conditionMessage(e))
+      FALSE
+    })
+  if (!valide) return(structure(FALSE, cause = "invalide", condition = cond))
   avait <- dir.exists(cible)
   if (avait && !isTRUE(file.rename(cible, sauve))) return(ko("ecriture"))
   if (!isTRUE(file.rename(paquet, cible))) {
@@ -253,7 +353,7 @@ importer_paquet_flux <- function(projet, zip) {
     return(ko("ecriture"))
   }
   if (avait) unlink(sauve, recursive = TRUE)   # reussite : la sauvegarde ne sert plus
-  structure(TRUE, avertissements = unique(avertissements))
+  structure(TRUE, avertissements = unique(avertissements), conditions = conditions)
 }
 
 #' Remove staging directories left by an interrupted sommier import
@@ -293,6 +393,21 @@ nettoyer_imports_sommier <- function(projet, age_min = 600) {
              ndp = as.integer(fl$ndp), stringsAsFactors = FALSE)
 }
 
+#' Calculation date of a single-inventory balance
+#'
+#' 31 December of the last year covered by the core's deflator
+#' (`nemeton::lire_deflateur_ipc()`), read from the core, never hard-coded; it
+#' makes the `sans_second_inventaire` case reachable. Falls back to today when
+#' the core cannot tell.
+#' @noRd
+.vr_date_calcul <- function() {
+  f <- .vr_coeur("lire_deflateur_ipc")
+  an <- if (is.null(f)) NULL else tryCatch(max(as.integer(f()$annee), na.rm = TRUE),
+                                          error = function(e) NULL, warning = function(w) NULL)
+  if (is.null(an) || !is.finite(an)) return(Sys.Date())
+  as.Date(sprintf("%d-12-31", an))
+}
+
 #' Single call point to `nemeton::bilan_valeur_risque()`
 #'
 #' @param projet Project list.
@@ -308,7 +423,7 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
   args <- list(inventaire_t1 = inv$t1, inventaire_t0 = inv$t0, flux = chemin,
                taux_proprietaire = taux_proprietaire, prix = prix,
                statut_foret = statut_foret)
-  if (is.null(inv$t0)) args$date_calcul <- Sys.Date()
+  if (is.null(inv$t0)) args$date_calcul <- .vr_date_calcul()
   # Lookup a l'appel : la fonction n'existe pas encore dans tous les coeurs
   # publies (R CMD check refuse un `nemeton::` vers un objet absent).
   f <- .vr_coeur("bilan_valeur_risque")
@@ -316,7 +431,9 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
     .vr_erreur("vr_coeur_absent",
                "nemeton::bilan_valeur_risque() is not available: update nemeton")
   }
-  res <- do.call(f, args)
+  col <- .vr_collecter(do.call(f, args))
+  res <- col$valeur
+  if (is.list(res)) res$avertissements <- col$avertissements
   if (is.list(res)) res$inventaire_info <- inv$info
   if (is.list(res) && is.null(res$qualite_flux)) {
     res$qualite_flux <- .vr_qualite_flux(chemin)

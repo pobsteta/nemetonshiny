@@ -9183,6 +9183,78 @@ TRANSLATIONS <- list(
     fr = "Projet en lecture seule : migration report\u00e9e, lancements d\u00e9sactiv\u00e9s.",
     en = "Project is read-only: migration postponed, launches disabled."
   ),
+  valeur_risque_camp_t0 = list(
+    fr = "Campagne t0",
+    en = "Campaign t0"
+  ),
+  valeur_risque_camp_t1 = list(
+    fr = "Campagne t1",
+    en = "Campaign t1"
+  ),
+  valeur_risque_camp_liste = list(
+    fr = "Campagnes disponibles (%d) : %s",
+    en = "Available campaigns (%d): %s"
+  ),
+  valeur_risque_err_campagne = list(
+    fr = "Campagne inconnue, ou t0 pas ant\u00e9rieure \u00e0 t1 : choisissez deux campagnes de la liste, t0 avant t1.",
+    en = "Unknown campaign, or t0 not earlier than t1: pick two campaigns from the list, t0 before t1."
+  ),
+  valeur_risque_cause = list(
+    fr = "Cause :",
+    en = "Cause:"
+  ),
+  valeur_risque_avert_titre = list(
+    fr = "Avertissements du c\u0153ur :",
+    en = "Warnings from the core:"
+  ),
+  valeur_risque_av_flux = list(
+    fr = "Des flux du sommier n'ont pas pu \u00eatre r\u00e9partis entre les unit\u00e9s de gestion.",
+    en = "Some ledger flows could not be allocated among the management units."
+  ),
+  valeur_risque_av_repli = list(
+    fr = "Un poste inconnu a \u00e9t\u00e9 rattach\u00e9 \u00e0 un poste de repli.",
+    en = "An unknown item was assigned to a fallback item."
+  ),
+  valeur_risque_av_arbres = list(
+    fr = "Des arbres ont \u00e9t\u00e9 \u00e9cart\u00e9s de l'inventaire.",
+    en = "Some trees were set aside from the inventory."
+  ),
+  valeur_risque_av_plan = list(
+    fr = "Le plan de gestion du sommier est inconnu.",
+    en = "The management plan in the ledger is unknown."
+  ),
+  valeur_risque_av_sans_ugf = list(
+    fr = "Des placettes sans unit\u00e9 de gestion connue ont \u00e9t\u00e9 \u00e9cart\u00e9es.",
+    en = "Plots without a known management unit were set aside."
+  ),
+  valeur_risque_av_sans_surf = list(
+    fr = "Des placettes sans surface ont \u00e9t\u00e9 \u00e9cart\u00e9es.",
+    en = "Plots without a surface were set aside."
+  ),
+  valeur_risque_av_tva = list(
+    fr = "Le r\u00e9gime de TVA de certains flux est inconnu.",
+    en = "The VAT regime of some flows is unknown."
+  ),
+  valeur_risque_av_vide = list(
+    fr = "L'inventaire du projet est vide.",
+    en = "The project inventory is empty."
+  ),
+  valeur_risque_av_hors_periode = list(
+    fr = "Des flux du sommier sont hors de la p\u00e9riode du bilan et ne sont pas compt\u00e9s.",
+    en = "Some ledger flows fall outside the balance period and are not counted."
+  ),
+  valeur_risque_sommier_lien = list(
+    fr = "Import refus\u00e9 : le dossier contient un lien symbolique. Zippez le dossier ou retirez le lien.",
+    en = "Import refused: the folder contains a symbolic link. Zip the folder or remove the link."
+  ),
+  valeur_risque_sommier_dossier = list(
+    fr = "Import refus\u00e9 : le dossier n'a pas pu \u00eatre lu. V\u00e9rifiez son contenu, ou zippez-le.",
+    en = "Import refused: the folder could not be read. Check its content, or zip it."
+  ),
+  valeur_risque_sommier_zip = list(
+    fr = "Un dossier d'export sommieR doit \u00eatre zipp\u00e9 avant d'\u00eatre d\u00e9pos\u00e9 ici (.zip).",
+    en = "A sommieR export folder must be zipped before it is dropped here (.zip)."
+  ),
   valeur_risque_camp_ret = list(
     fr = "Campagnes retenues par le c\u0153ur (%d trouv\u00e9es) : t0 = %s, t1 = %s",
     en = "Campaigns kept by the core (%d found): t0 = %s, t1 = %s"

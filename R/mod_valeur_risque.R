@@ -85,12 +85,110 @@
   txt
 }
 
+# Cle i18n d'un avertissement du coeur, par CLASSE de condition (jamais par
+# le texte) ; NULL si la classe n'est pas connue (repli sur le message brut).
+.vr_cle_avertissement <- function(classes) {
+  table <- c(
+    nemeton_vr_flux_non_reparti = "valeur_risque_av_flux",
+    nemeton_vr_poste_de_repli = "valeur_risque_av_repli",
+    nemeton_vr_arbre_ecarte = "valeur_risque_av_arbres",
+    nemeton_vr_plan_inconnu = "valeur_risque_av_plan",
+    nemeton_vr_tva_inconnue = "valeur_risque_av_tva",
+    nemeton_vr_inventaire_vide = "valeur_risque_av_vide",
+    nemeton_vr_flux_hors_periode = "valeur_risque_av_hors_periode",
+    nemeton_vr_placette_sans_ugf = "valeur_risque_av_sans_ugf",
+    nemeton_vr_placette_sans_surface = "valeur_risque_av_sans_surf")
+  k <- intersect(classes, names(table))
+  if (length(k)) unname(table[k[1]]) else NULL
+}
+
+# Avertissements `list(classes, message)` -> textes traduits (repli : message brut).
+.vr_textes_avertissements <- function(avs, i18n) {
+  if (!length(avs)) return(character(0))
+  txt <- vapply(avs, function(a) {
+    cle <- .vr_cle_avertissement(a$classes)
+    if (is.null(cle)) as.character(a$message %||% "") else i18n$t(cle)
+  }, character(1))
+  unique(txt[nzchar(txt)])
+}
+
+# Liste a puces des avertissements, ou NULL.
+.vr_liste_avertissements <- function(avs, i18n) {
+  txt <- .vr_textes_avertissements(avs, i18n)
+  if (!length(txt)) return(NULL)
+  htmltools::tags$div(class = "text-warning",
+    htmltools::tags$strong(i18n$t("valeur_risque_avert_titre")),
+    htmltools::tags$ul(lapply(txt, htmltools::tags$li)))
+}
+
+# Cle i18n d'une erreur du coeur, par classe de condition.
+.vr_cle_erreur <- function(cl) {
+  if ("nemeton_vr_taux_invalide" %in% cl) {
+    "valeur_risque_err_taux"
+  } else if ("nemeton_vr_periode_invalide" %in% cl) {
+    "valeur_risque_err_periode"
+  } else if ("nemeton_vr_deflateur_manquant" %in% cl) {
+    "valeur_risque_err_defl"
+  } else if (any(grepl("^nemeton_vr_contrat", cl))) {
+    "valeur_risque_err_flux"
+  } else if (any(grepl("inventaire_projet_introuvable", cl))) {
+    "valeur_risque_err_introuv"
+  } else if ("nemeton_vr_inventaire_vide" %in% cl) {
+    "valeur_risque_err_vide"
+  } else if ("nemeton_vr_inventaire_ambigu" %in% cl) {
+    "valeur_risque_err_ambigu"
+  } else if (any(grepl("campagne_inconnue|campagne_ordre", cl))) {
+    "valeur_risque_err_campagne"
+  } else if (any(grepl("surface_ugf_manquante", cl))) {
+    "valeur_risque_err_surface"
+  } else if (any(grepl("tarif_manquant", cl))) {
+    "valeur_risque_err_tarif"
+  } else if (any(grepl("^nemeton_vr_inventaire", cl))) {
+    "valeur_risque_err_fichier"
+  } else if ("vr_coeur_absent" %in% cl) {
+    "valeur_risque_err_coeur"
+  } else {
+    NULL
+  }
+}
+
+# Texte d'un import refuse : message fixe + CAUSE du coeur (traduite par
+# classe, sinon message brut).
+.vr_texte_refus <- function(cond, base, i18n) {
+  if (is.null(cond)) return(base)
+  cle <- .vr_cle_erreur(cond$classes)
+  cause <- if (!is.null(cle) && !cle %in% c("valeur_risque_err_fichier", "valeur_risque_err_flux")) {
+    i18n$t(cle)
+  } else as.character(cond$message %||% "")
+  if (nzchar(cause)) paste0(base, " ", i18n$t("valeur_risque_cause"), " ", cause) else base
+}
+
+# t0 strictement avant t1 (par date d'inventaire, sinon numero de campagne) ;
+# TRUE si l'un des deux manque ou si la campagne est inconnue (le coeur tranchera).
+.vr_ordre_campagnes_ok <- function(cp, t0, t1) {
+  if (is.null(t0) || is.null(t1) || is.na(t0) || is.na(t1)) return(TRUE)
+  if (is.data.frame(cp) && all(c("campagne", "date_inventaire") %in% names(cp)) &&
+      all(c(t0, t1) %in% cp$campagne)) {
+    return(as.numeric(cp$date_inventaire[match(t0, cp$campagne)]) <
+             as.numeric(cp$date_inventaire[match(t1, cp$campagne)]))
+  }
+  t0 < t1
+}
+
+# Libelle d'une campagne : "n (date)".
+.vr_choix_campagnes <- function(cp) {
+  if (!is.data.frame(cp) || !nrow(cp) || !"campagne" %in% names(cp)) return(NULL)
+  stats::setNames(as.character(cp$campagne),
+                  sprintf("%s (%s)", cp$campagne, format(cp$date_inventaire)))
+}
+
 # Tarif utilise, arbres a verifier (nombre, part du volume), elements ecartes.
 .vr_info_inventaire <- function(info, i18n) {
   if (is.null(info)) return(NULL)
   av <- info$a_verifier$t1
   ec <- info$ecartes
   htmltools::tagList(
+    .vr_liste_avertissements(info$avertissements, i18n),
     if (!is.null(info$tarif)) {
       tf <- info$tarif
       niv <- if (is.list(tf) && !is.null(tf$ser)) {
@@ -147,6 +245,7 @@ mod_valeur_risque_ui <- function(id) {
         bslib::accordion_panel(
         i18n$t("valeur_risque_sommier"),
         shiny::tags$small(class = "text-muted", i18n$t("valeur_risque_sommier_aide")),
+        shiny::tags$small(class = "text-muted", i18n$t("valeur_risque_sommier_zip")),
         shiny::fileInput(ns("fichier_sommier"), NULL, accept = ".zip"),
         shiny::uiOutput(ns("sommier_ro")),
         shiny::uiOutput(ns("bouton_importer_sommier")))),
@@ -195,22 +294,48 @@ mod_valeur_risque_server <- function(id, app_state) {
     projet_courant <- function() {
       p <- app_state$current_project
       if (is.null(p)) return(NULL)
+      num <- function(x) if (is.null(x) || !nzchar(x)) NULL else suppressWarnings(as.integer(x))
       c(p, list(vr_sources = list(t1 = input$source_t1 %||% "placettes",
-                                  t0 = input$source_t0 %||% shiny::isolate(t0_defaut()))))
+                                  t0 = input$source_t0 %||% shiny::isolate(t0_defaut())),
+                vr_campagnes = list(t0 = num(input$camp_t0), t1 = num(input$camp_t1))))
     }
     # t0 par defaut : "placettes" quand le coeur en rend un, sinon "aucun".
     t0_defaut <- shiny::reactiveVal("aucun")
+    # Liste des campagnes memorisee (avec le chemin du projet qui l'a donnee) :
+    # les selecteurs restent visibles quand inv_etat() est en erreur.
+    camp_mem <- shiny::reactiveVal(NULL)
+    campagnes_connues <- shiny::reactive({
+      m <- camp_mem()
+      if (!is.null(m) && identical(m$path, app_state$current_project$path %||% "")) m$cp
+    })
     inv_etat <- shiny::reactive({
       maj_import()
       p <- projet_courant()
       if (is.null(p)) return(NULL)
+      # Ordre des campagnes valide AVANT d'appeler le coeur (aucun appel si invalide)
+      if (!.vr_ordre_campagnes_ok(shiny::isolate(campagnes_connues()),
+                                  p$vr_campagnes$t0, p$vr_campagnes$t1)) {
+        e <- structure(class = c("vr_campagne_ordre", "error", "condition"),
+                       list(message = "t0 must be earlier than t1", call = NULL))
+        return(list(inv = NULL, classes = class(e), erreur = e))
+      }
       tryCatch(list(inv = lire_inventaire_valeur_risque(p), classes = character(0)),
                error = function(e) list(inv = NULL, classes = class(e), erreur = e))
     })
+    shiny::observe({
+      cp <- inv_etat()$inv$info$campagnes
+      if (is.data.frame(cp)) {
+        camp_mem(list(path = shiny::isolate(app_state$current_project$path) %||% "", cp = cp))
+      }
+    })
+    # Une erreur ne survit pas a un changement de choix ni de projet.
+    shiny::observeEvent(list(input$camp_t0, input$camp_t1, app_state$current_project$path), {
+      erreur(NULL)
+    }, ignoreInit = TRUE)
     inventaire <- shiny::reactive(inv_etat()$inv)
 
-    # Campagnes retenues par le coeur : AFFICHAGE seul (pas de choix : le coeur
-    # n'accepte pas encore de parametre de campagne).
+    # Campagnes : le choix de t0 / t1 est transmis au coeur (campagne_t0 /
+    # campagne_t1) ; par defaut la derniere campagne et celle d'avant.
     observe_t0 <- shiny::observe({
       info <- inv_etat()$inv$info
       d0 <- info$dates$t0
@@ -229,15 +354,30 @@ mod_valeur_risque_server <- function(id, app_state) {
     })
     output$campagnes_ui <- shiny::renderUI({
       info <- inv_etat()$inv$info
-      if (is.null(info$dates) && is.null(info$campagnes)) return(NULL)
+      cp <- campagnes_connues()
+      if (is.null(info$dates) && is.null(info$campagnes) && is.null(cp)) return(NULL)
       t <- i18n()
       fmt <- function(d) {
         if (is.null(d) || length(d) != 1L || is.na(d)) t$t("valeur_risque_src_aucun")
         else format(d)
       }
-      n <- if (is.data.frame(info$campagnes)) nrow(info$campagnes) else 0L
-      htmltools::tags$small(class = "text-muted",
-        sprintf(t$t("valeur_risque_camp_ret"), n, fmt(info$dates$t0), fmt(info$dates$t1)))
+      n <- if (is.data.frame(cp)) nrow(cp) else 0L
+      ch <- .vr_choix_campagnes(cp)
+      sel_t1 <- shiny::isolate(input$camp_t1)
+      sel_t0 <- shiny::isolate(input$camp_t0)
+      if (is.null(sel_t1) || !sel_t1 %in% ch) sel_t1 <- if (length(ch)) ch[length(ch)] else NULL
+      if (is.null(sel_t0) || !sel_t0 %in% ch) sel_t0 <- if (length(ch) > 1L) ch[length(ch) - 1L] else NULL
+      htmltools::tagList(
+        if (length(ch) > 1L) htmltools::tagList(
+          shiny::selectInput(ns("camp_t0"), t$t("valeur_risque_camp_t0"), choices = ch,
+                             selected = sel_t0),
+          shiny::selectInput(ns("camp_t1"), t$t("valeur_risque_camp_t1"), choices = ch,
+                             selected = sel_t1),
+          htmltools::tags$small(class = "text-muted",
+            sprintf(t$t("valeur_risque_camp_liste"), n,
+                    paste(names(ch), collapse = ", ")))),
+        if (!is.null(info$dates)) htmltools::tags$small(class = "text-muted",
+          sprintf(t$t("valeur_risque_camp_ret"), n, fmt(info$dates$t0), fmt(info$dates$t1))))
     })
 
     codes <- shiny::reactive({
@@ -262,33 +402,11 @@ mod_valeur_risque_server <- function(id, app_state) {
     # Message i18n par classe de condition : jamais le texte brut du coeur.
     message_pour <- function(e) {
       cl <- class(e)
-      cle <- if ("nemeton_vr_taux_invalide" %in% cl) {
-        "valeur_risque_err_taux"
-      } else if ("nemeton_vr_periode_invalide" %in% cl) {
-        "valeur_risque_err_periode"
-      } else if ("nemeton_vr_deflateur_manquant" %in% cl) {
-        "valeur_risque_err_defl"
-      } else if (any(grepl("^nemeton_vr_contrat", cl))) {
-        "valeur_risque_err_flux"
-      } else if (any(grepl("inventaire_projet_introuvable", cl))) {
-        "valeur_risque_err_introuv"
-      } else if ("nemeton_vr_inventaire_vide" %in% cl) {
-        "valeur_risque_err_vide"
-      } else if ("nemeton_vr_inventaire_ambigu" %in% cl) {
-        "valeur_risque_err_ambigu"
-      } else if (any(grepl("surface_ugf_manquante", cl))) {
-        "valeur_risque_err_surface"
-      } else if (any(grepl("tarif_manquant", cl))) {
-        "valeur_risque_err_tarif"
-      } else if (any(grepl("^nemeton_vr_inventaire", cl))) {
-        "valeur_risque_err_fichier"
-      } else if ("vr_coeur_absent" %in% cl) {
+      cle <- .vr_cle_erreur(cl)
+      if ("vr_coeur_absent" %in% cl) {
         cli::cli_alert_warning(conditionMessage(e))   # journal ; muet dans les tests (suppressMessages)
-        "valeur_risque_err_coeur"
-      } else {
-        "valeur_risque_err_autre"
       }
-      i18n()$t(cle)
+      i18n()$t(cle %||% "valeur_risque_err_autre")
     }
 
     # Import d'un inventaire CSV (spec 076 section 7), valide par le coeur.
@@ -321,7 +439,9 @@ mod_valeur_risque_server <- function(id, app_state) {
       } else if (identical(attr(ok, "cause"), "coeur_absent")) {
         shiny::showNotification(i18n()$t("valeur_risque_err_coeur"), type = "error")
       } else {
-        shiny::showNotification(i18n()$t("valeur_risque_imp_ko"), type = "error")
+        shiny::showNotification(
+          .vr_texte_refus(attr(ok, "condition"), i18n()$t("valeur_risque_imp_ko"), i18n()),
+          type = "error", duration = NULL)
       }
     })
 
@@ -341,7 +461,9 @@ mod_valeur_risque_server <- function(id, app_state) {
       if (isTRUE(ok)) {
         maj_import(maj_import() + 1L)
         shiny::showNotification(i18n()$t("valeur_risque_sommier_ok"), type = "message")
-        av <- attr(ok, "avertissements")
+        # Traduits par classe de condition ; repli sur le message brut
+        cd <- attr(ok, "conditions")
+        av <- if (length(cd)) .vr_textes_avertissements(cd, i18n()) else attr(ok, "avertissements")
         if (length(av)) {
           shiny::showNotification(
             paste0(i18n()$t("valeur_risque_sommier_avert"), " ",
@@ -357,8 +479,14 @@ mod_valeur_risque_server <- function(id, app_state) {
           sprintf(i18n()$t("valeur_risque_sommier_gros"),
                   suppressWarnings(as.numeric(getOption("nemetonshiny.sommier_max_mo", 200)))),
           type = "error")
+      } else if (identical(attr(ok, "cause"), "lien_symbolique")) {
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_lien"), type = "error")
+      } else if (identical(attr(ok, "cause"), "dossier")) {
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_dossier"), type = "error")
       } else {
-        shiny::showNotification(i18n()$t("valeur_risque_sommier_ko"), type = "error")
+        shiny::showNotification(
+          .vr_texte_refus(attr(ok, "condition"), i18n()$t("valeur_risque_sommier_ko"), i18n()),
+          type = "error", duration = NULL)
       }
     })
 
@@ -407,8 +535,14 @@ mod_valeur_risque_server <- function(id, app_state) {
 
     output$message_erreur <- shiny::renderUI({
       m <- erreur()
+      et <- inv_etat()
+      if (is.null(m) && "vr_campagne_ordre" %in% et$classes) m <- message_pour(et$erreur)
       if (is.null(m)) return(NULL)
-      htmltools::tags$div(class = "alert alert-danger", role = "alert", m)
+      # Inventaire vide / refus : on montre ce que le coeur a ecarte (et ses
+      # avertissements), pour que l'utilisateur sache quoi corriger.
+      htmltools::tagList(
+        htmltools::tags$div(class = "alert alert-danger", role = "alert", m),
+        .vr_info_inventaire(inventaire()$info, i18n()))
     })
 
     output$capital_resume <- shiny::renderUI({
@@ -422,11 +556,14 @@ mod_valeur_risque_server <- function(id, app_state) {
           .vr_ligne(t$t("valeur_risque_cap_t1"), t$t("valeur_risque_inconnu")),
           htmltools::tags$div(class = "text-warning",
             sprintf(t$t("valeur_risque_cap_part"), sans),
-            " : ", .vr_eur(cap$vc_partiel_eur, t)))
+            " : ", .vr_eur(cap$vc_partiel_eur, t)),
+          .vr_liste_avertissements(r$avertissements, t),
+          .vr_info_inventaire(r$inventaire_info, t))
       } else {
         htmltools::tagList(
           .vr_ligne(t$t("valeur_risque_cap_t0"), .vr_eur(cap$vc_t0_eur, t)),
           .vr_ligne(t$t("valeur_risque_cap_t1"), .vr_eur(cap$vc_t1_eur, t)),
+          .vr_liste_avertissements(r$avertissements, t),
           .vr_info_inventaire(r$inventaire_info, t))
       }
     })
