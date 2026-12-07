@@ -1,3 +1,5 @@
+# nemetonshiny 2026.12.2.9000 (développement)
+
 # nemetonshiny 2026.12.2 (2026-12-07)
 
 Résumé : cycle de développement `2026.12.1.9001` à `.9003`. Il demande le cœur **nemeton >= 2026.12.6**. **Changement cassant :** le cache des couches de chaque projet se range par méthode (`fast/`, `fordead/`, `icd/`, `reconfort/`). La migration se fait une seule fois, à l'ouverture du projet ; elle est reportée en lecture seule (missions 189 et 193). Ce que la release apporte :
