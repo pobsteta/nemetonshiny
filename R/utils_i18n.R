@@ -9063,6 +9063,30 @@ TRANSLATIONS <- list(
     fr = "Inventaire import\u00e9.",
     en = "Inventory imported."
   ),
+  valeur_risque_sommier = list(
+    fr = "Importer le sommier (paquet .zip de sommieR)",
+    en = "Import the ledger (sommieR .zip package)"
+  ),
+  valeur_risque_sommier_aide = list(
+    fr = "Le paquet est valid\u00e9 avant de remplacer le sommier du projet ; s'il est invalide, rien n'est modifi\u00e9.",
+    en = "The package is validated before it replaces the project ledger; if invalid, nothing is changed."
+  ),
+  valeur_risque_sommier_ok = list(
+    fr = "Sommier import\u00e9.",
+    en = "Ledger imported."
+  ),
+  valeur_risque_sommier_ko = list(
+    fr = "Import refus\u00e9 : le paquet du sommier n'est pas valide. Le sommier du projet est inchang\u00e9.",
+    en = "Import refused: the ledger package is not valid. The project ledger is unchanged."
+  ),
+  valeur_risque_sommier_ecr = list(
+    fr = "Import impossible : \u00e9criture dans le dossier du projet refus\u00e9e. Le sommier du projet est inchang\u00e9.",
+    en = "Import impossible: writing to the project folder failed. The project ledger is unchanged."
+  ),
+  valeur_risque_sommier_ro = list(
+    fr = "Projet en lecture seule : l'import du sommier est d\u00e9sactiv\u00e9.",
+    en = "Read-only project: ledger import is disabled."
+  ),
   valeur_risque_imp_ko = list(
     fr = "Import refus\u00e9 : le fichier n'est pas valide.",
     en = "Import refused: the file is not valid."

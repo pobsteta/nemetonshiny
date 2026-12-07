@@ -1,5 +1,9 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 185
+
+- **Transport du sommier « A + B » (décision de l'orchestrateur sous délégation, 2026-12-07, réversible ; C écarté).** A : dépôt manuel dans `<projet>/sommier/` reste valable. B : onglet « Valeur & risque », volet « Importer le sommier » : un `.zip` exporté par sommieR est extrait dans un dossier de travail voisin, validé par `nemeton::lire_paquet_flux()`, puis REMPLACE `<projet>/sommier/` par renommage (ancien paquet gardé jusqu'à la réussite, restauré en cas d'échec). Paquet invalide, archive sortant du dossier (zip-slip) ou cœur sans `lire_paquet_flux` : message traduit, rien n'est modifié. Lecture seule : import refusé avec message. `chemin_paquet_flux()` reste le point d'entrée ; `importer_paquet_flux()` est l'unique helper d'acquisition. Le dossier de travail transitoire est créé dans le dossier du projet (même volume, pour un renommage atomique) et supprimé en sortie. Tests : `test-service_valeur_risque_sommier.R`.
+
 ## Mission 184
 
 

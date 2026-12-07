@@ -144,6 +144,13 @@ mod_valeur_risque_ui <- function(id) {
           choices = stats::setNames(c("t1", "t0"),
             c(i18n$t("valeur_risque_src_t1"), i18n$t("valeur_risque_src_t0")))),
         shiny::actionButton(ns("importer"), i18n$t("valeur_risque_imp_btn"),
+                            class = "btn-outline-primary")),
+        bslib::accordion_panel(
+        i18n$t("valeur_risque_sommier"),
+        shiny::tags$small(class = "text-muted", i18n$t("valeur_risque_sommier_aide")),
+        shiny::fileInput(ns("fichier_sommier"), NULL, accept = ".zip"),
+        shiny::uiOutput(ns("sommier_ro")),
+        shiny::actionButton(ns("importer_sommier"), i18n$t("valeur_risque_imp_btn"),
                             class = "btn-outline-primary"))),
       shiny::actionButton(ns("calculer"), i18n$t("valeur_risque_calculer"),
                           class = "btn-primary",
@@ -301,6 +308,31 @@ mod_valeur_risque_server <- function(id, app_state) {
         shiny::showNotification(i18n()$t("valeur_risque_err_coeur"), type = "error")
       } else {
         shiny::showNotification(i18n()$t("valeur_risque_imp_ko"), type = "error")
+      }
+    })
+
+    # Import du paquet de flux de sommieR (.zip), valide par le coeur avant
+    # de remplacer <projet>/sommier/ ; un paquet invalide ne change rien.
+    output$sommier_ro <- shiny::renderUI({
+      if (project_is_readonly(app_state)) {
+        shiny::tags$small(class = "text-warning", i18n()$t("valeur_risque_sommier_ro"))
+      }
+    })
+    shiny::observeEvent(input$importer_sommier, {
+      if (deny_if_readonly(app_state, i18n())) return()
+      projet <- app_state$current_project
+      f <- input$fichier_sommier
+      if (is.null(projet) || is.null(f)) return()
+      ok <- importer_paquet_flux(projet, f$datapath)
+      if (isTRUE(ok)) {
+        maj_import(maj_import() + 1L)
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_ok"), type = "message")
+      } else if (identical(attr(ok, "cause"), "coeur_absent")) {
+        shiny::showNotification(i18n()$t("valeur_risque_err_coeur"), type = "error")
+      } else if (identical(attr(ok, "cause"), "ecriture")) {
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_ecr"), type = "error")
+      } else {
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_ko"), type = "error")
       }
     })
 
