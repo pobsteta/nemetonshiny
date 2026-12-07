@@ -10,6 +10,27 @@ leading zero, rank of the release in the month).
 For a narrative, per-feature description of each release, see
 [NEWS.md](NEWS.md). This file is the concise, categorised trail.
 
+## [2026.12.2] - 2026-12-07
+
+This release groups the dev cycle `2026.12.1.9001` to `.9003` (see NEWS.md for details). It requires `nemeton (>= 2026.12.6)`.
+
+### Changed
+- **Breaking:** the layer cache of each project is now stored by method (`fast/`, `fordead/`, `icd/`, `reconfort/`). Each project is migrated once, when it is opened. In read-only mode the migration is postponed and launches are disabled.
+- RECONFORT and FORDEAD now use the native engine by default.
+- Health monitoring:
+  - each tab has its own zone list, offering four surfaces;
+  - all banners sit under the left sidebar;
+  - charts read the same Sentinel-2 source as the map they belong to.
+- "Compute all" skips the steps that are already up to date.
+
+### Added
+- New "Valeur & risque" tab:
+  - standing capital at t0 and t1;
+  - management balance read from the sommieR flows, with its status and its sampling interval;
+  - the inventory is read from the project plots;
+  - a sommieR export (`.zip`) can be imported. The core validates it before it replaces the previous one. Size cap: 200 MB, a provisional value that can be changed with `nemetonshiny.sommier_max_mo`.
+- Video inventory: a LiDAR calibration campaign.
+
 ## [2026.12.1] - 2026-12-02
 
 Groups the dev cycle `2026.11.6.9001` to `.9038`. See NEWS.md for details.
