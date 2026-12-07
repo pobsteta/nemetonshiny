@@ -35,6 +35,21 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.2.9000" id="nemetonshiny-20261229000-développement">nemetonshiny 2026.12.2.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261229000-d%C3%A9veloppement"></a></h2>
+<div class="section level3">
+<h3 id="mission--valeur--risque-sur-un-vrai-projet-2026-12-2-9000">Mission 203 — Valeur &amp; risque sur un vrai projet<a class="anchor" aria-label="anchor" href="#mission--valeur--risque-sur-un-vrai-projet-2026-12-2-9000"></a></h3>
+<ul><li>
+<strong>Un seul inventaire</strong> : la date de calcul est le 31 décembre de la dernière année du déflateur du cœur (<code>lire_deflateur_ipc()</code>), plus <code><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date()</a></code> ; le cas <code>sans_second_inventaire</code> devient atteignable.</li>
+<li>
+<strong>Placettes sans <code>ug_id</code></strong> : la géométrie des tènements est passée au cœur par une copie temporaire du GeoPackage avec une couche <code>ugf</code> ; <code>field_data.gpkg</code> n’est jamais modifié. La liste des éléments écartés s’affiche aussi quand l’inventaire est vide.</li>
+<li>
+<strong>Choix des campagnes</strong> : sélecteurs t0 et t1 (défaut : dernière campagne et précédente), transmis à <code>inventaire_depuis_projet()</code>. Plancher <code>nemeton (&gt;= 2026.12.7)</code>.</li>
+<li>
+<strong>Avertissements et causes</strong> : avertissements du bilan et de l’import traduits par classe de condition (repli sur le message brut) ; un import refusé affiche la cause du cœur.</li>
+<li>Cache de <code>.vr_placettes()</code> : la clé inclut l’empreinte des tènements et les campagnes.</li>
+<li>Import de l’export sommieR : le service accepte aussi un dossier ; l’écran demande de zipper le dossier (Shiny ne dépose pas de dossier sans composant dédié, choix tranché sous délégation).</li>
+<li>Reprise après relecture : l’ordre des campagnes (t0 strictement avant t1) est validé avant tout appel au cœur, avec un message clair ; les sélecteurs restent visibles quand l’inventaire est en erreur (liste mémorisée par projet) et l’erreur disparaît au changement de choix ou de projet. Un sommier refusé pour une classe <code>nemeton_vr_contrat_*</code> affiche le message du cœur. Un dossier importé avec un lien symbolique est refusé (aucun lien suivi) ; un dossier refusé n’a plus « zip » pour cause ; la copie temporaire du GeoPackage est supprimée après usage ; les avertissements <code>tva_inconnue</code>, <code>inventaire_vide</code> et <code>flux_hors_periode</code> sont traduits.</li>
+<li>Hors mission : t1 en 2026 ; correspondance des <code>id_ugf</code> entre sommieR et le projet.</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.2" id="nemetonshiny-2026122-2026-12-07">nemetonshiny 2026.12.2 (2026-12-07)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026122-2026-12-07"></a></h2>
