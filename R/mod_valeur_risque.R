@@ -93,6 +93,9 @@
     nemeton_vr_poste_de_repli = "valeur_risque_av_repli",
     nemeton_vr_arbre_ecarte = "valeur_risque_av_arbres",
     nemeton_vr_plan_inconnu = "valeur_risque_av_plan",
+    nemeton_vr_tva_inconnue = "valeur_risque_av_tva",
+    nemeton_vr_inventaire_vide = "valeur_risque_av_vide",
+    nemeton_vr_flux_hors_periode = "valeur_risque_av_hors_periode",
     nemeton_vr_placette_sans_ugf = "valeur_risque_av_sans_ugf",
     nemeton_vr_placette_sans_surface = "valeur_risque_av_sans_surf")
   k <- intersect(classes, names(table))
@@ -154,10 +157,22 @@
 .vr_texte_refus <- function(cond, base, i18n) {
   if (is.null(cond)) return(base)
   cle <- .vr_cle_erreur(cond$classes)
-  cause <- if (!is.null(cle) && !identical(cle, "valeur_risque_err_fichier")) {
+  cause <- if (!is.null(cle) && !cle %in% c("valeur_risque_err_fichier", "valeur_risque_err_flux")) {
     i18n$t(cle)
   } else as.character(cond$message %||% "")
   if (nzchar(cause)) paste0(base, " ", i18n$t("valeur_risque_cause"), " ", cause) else base
+}
+
+# t0 strictement avant t1 (par date d'inventaire, sinon numero de campagne) ;
+# TRUE si l'un des deux manque ou si la campagne est inconnue (le coeur tranchera).
+.vr_ordre_campagnes_ok <- function(cp, t0, t1) {
+  if (is.null(t0) || is.null(t1) || is.na(t0) || is.na(t1)) return(TRUE)
+  if (is.data.frame(cp) && all(c("campagne", "date_inventaire") %in% names(cp)) &&
+      all(c(t0, t1) %in% cp$campagne)) {
+    return(as.numeric(cp$date_inventaire[match(t0, cp$campagne)]) <
+             as.numeric(cp$date_inventaire[match(t1, cp$campagne)]))
+  }
+  t0 < t1
 }
 
 # Libelle d'une campagne : "n (date)".
@@ -286,13 +301,37 @@ mod_valeur_risque_server <- function(id, app_state) {
     }
     # t0 par defaut : "placettes" quand le coeur en rend un, sinon "aucun".
     t0_defaut <- shiny::reactiveVal("aucun")
+    # Liste des campagnes memorisee (avec le chemin du projet qui l'a donnee) :
+    # les selecteurs restent visibles quand inv_etat() est en erreur.
+    camp_mem <- shiny::reactiveVal(NULL)
+    campagnes_connues <- shiny::reactive({
+      m <- camp_mem()
+      if (!is.null(m) && identical(m$path, app_state$current_project$path %||% "")) m$cp
+    })
     inv_etat <- shiny::reactive({
       maj_import()
       p <- projet_courant()
       if (is.null(p)) return(NULL)
+      # Ordre des campagnes valide AVANT d'appeler le coeur (aucun appel si invalide)
+      if (!.vr_ordre_campagnes_ok(shiny::isolate(campagnes_connues()),
+                                  p$vr_campagnes$t0, p$vr_campagnes$t1)) {
+        e <- structure(class = c("vr_campagne_ordre", "error", "condition"),
+                       list(message = "t0 must be earlier than t1", call = NULL))
+        return(list(inv = NULL, classes = class(e), erreur = e))
+      }
       tryCatch(list(inv = lire_inventaire_valeur_risque(p), classes = character(0)),
                error = function(e) list(inv = NULL, classes = class(e), erreur = e))
     })
+    shiny::observe({
+      cp <- inv_etat()$inv$info$campagnes
+      if (is.data.frame(cp)) {
+        camp_mem(list(path = shiny::isolate(app_state$current_project$path) %||% "", cp = cp))
+      }
+    })
+    # Une erreur ne survit pas a un changement de choix ni de projet.
+    shiny::observeEvent(list(input$camp_t0, input$camp_t1, app_state$current_project$path), {
+      erreur(NULL)
+    }, ignoreInit = TRUE)
     inventaire <- shiny::reactive(inv_etat()$inv)
 
     # Campagnes : le choix de t0 / t1 est transmis au coeur (campagne_t0 /
@@ -315,14 +354,15 @@ mod_valeur_risque_server <- function(id, app_state) {
     })
     output$campagnes_ui <- shiny::renderUI({
       info <- inv_etat()$inv$info
-      if (is.null(info$dates) && is.null(info$campagnes)) return(NULL)
+      cp <- campagnes_connues()
+      if (is.null(info$dates) && is.null(info$campagnes) && is.null(cp)) return(NULL)
       t <- i18n()
       fmt <- function(d) {
         if (is.null(d) || length(d) != 1L || is.na(d)) t$t("valeur_risque_src_aucun")
         else format(d)
       }
-      n <- if (is.data.frame(info$campagnes)) nrow(info$campagnes) else 0L
-      ch <- .vr_choix_campagnes(info$campagnes)
+      n <- if (is.data.frame(cp)) nrow(cp) else 0L
+      ch <- .vr_choix_campagnes(cp)
       sel_t1 <- shiny::isolate(input$camp_t1)
       sel_t0 <- shiny::isolate(input$camp_t0)
       if (is.null(sel_t1) || !sel_t1 %in% ch) sel_t1 <- if (length(ch)) ch[length(ch)] else NULL
@@ -336,7 +376,7 @@ mod_valeur_risque_server <- function(id, app_state) {
           htmltools::tags$small(class = "text-muted",
             sprintf(t$t("valeur_risque_camp_liste"), n,
                     paste(names(ch), collapse = ", ")))),
-        htmltools::tags$small(class = "text-muted",
+        if (!is.null(info$dates)) htmltools::tags$small(class = "text-muted",
           sprintf(t$t("valeur_risque_camp_ret"), n, fmt(info$dates$t0), fmt(info$dates$t1))))
     })
 
@@ -439,6 +479,10 @@ mod_valeur_risque_server <- function(id, app_state) {
           sprintf(i18n()$t("valeur_risque_sommier_gros"),
                   suppressWarnings(as.numeric(getOption("nemetonshiny.sommier_max_mo", 200)))),
           type = "error")
+      } else if (identical(attr(ok, "cause"), "lien_symbolique")) {
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_lien"), type = "error")
+      } else if (identical(attr(ok, "cause"), "dossier")) {
+        shiny::showNotification(i18n()$t("valeur_risque_sommier_dossier"), type = "error")
       } else {
         shiny::showNotification(
           .vr_texte_refus(attr(ok, "condition"), i18n()$t("valeur_risque_sommier_ko"), i18n()),
@@ -491,6 +535,8 @@ mod_valeur_risque_server <- function(id, app_state) {
 
     output$message_erreur <- shiny::renderUI({
       m <- erreur()
+      et <- inv_etat()
+      if (is.null(m) && "vr_campagne_ordre" %in% et$classes) m <- message_pour(et$erreur)
       if (is.null(m)) return(NULL)
       # Inventaire vide / refus : on montre ce que le coeur a ecarte (et ses
       # avertissements), pour que l'utilisateur sache quoi corriger.

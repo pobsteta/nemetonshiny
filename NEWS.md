@@ -8,6 +8,7 @@
 - **Avertissements et causes** : avertissements du bilan et de l'import traduits par classe de condition (repli sur le message brut) ; un import refusé affiche la cause du cœur.
 - Cache de `.vr_placettes()` : la clé inclut l'empreinte des tènements et les campagnes.
 - Import de l'export sommieR : le service accepte aussi un dossier ; l'écran demande de zipper le dossier (Shiny ne dépose pas de dossier sans composant dédié, choix tranché sous délégation).
+- Reprise après relecture : l'ordre des campagnes (t0 strictement avant t1) est validé avant tout appel au cœur, avec un message clair ; les sélecteurs restent visibles quand l'inventaire est en erreur (liste mémorisée par projet) et l'erreur disparaît au changement de choix ou de projet. Un sommier refusé pour une classe `nemeton_vr_contrat_*` affiche le message du cœur. Un dossier importé avec un lien symbolique est refusé (aucun lien suivi) ; un dossier refusé n'a plus « zip » pour cause ; la copie temporaire du GeoPackage est supprimée après usage ; les avertissements `tva_inconnue`, `inventaire_vide` et `flux_hors_periode` sont traduits.
 - Hors mission : t1 en 2026 ; correspondance des `id_ugf` entre sommieR et le projet.
 
 # nemetonshiny 2026.12.2 (2026-12-07)

@@ -9231,6 +9231,26 @@ TRANSLATIONS <- list(
     fr = "Des placettes sans surface ont \u00e9t\u00e9 \u00e9cart\u00e9es.",
     en = "Plots without a surface were set aside."
   ),
+  valeur_risque_av_tva = list(
+    fr = "Le r\u00e9gime de TVA de certains flux est inconnu.",
+    en = "The VAT regime of some flows is unknown."
+  ),
+  valeur_risque_av_vide = list(
+    fr = "L'inventaire du projet est vide.",
+    en = "The project inventory is empty."
+  ),
+  valeur_risque_av_hors_periode = list(
+    fr = "Des flux du sommier sont hors de la p\u00e9riode du bilan et ne sont pas compt\u00e9s.",
+    en = "Some ledger flows fall outside the balance period and are not counted."
+  ),
+  valeur_risque_sommier_lien = list(
+    fr = "Import refus\u00e9 : le dossier contient un lien symbolique. Zippez le dossier ou retirez le lien.",
+    en = "Import refused: the folder contains a symbolic link. Zip the folder or remove the link."
+  ),
+  valeur_risque_sommier_dossier = list(
+    fr = "Import refus\u00e9 : le dossier n'a pas pu \u00eatre lu. V\u00e9rifiez son contenu, ou zippez-le.",
+    en = "Import refused: the folder could not be read. Check its content, or zip it."
+  ),
   valeur_risque_sommier_zip = list(
     fr = "Un dossier d'export sommieR doit \u00eatre zipp\u00e9 avant d'\u00eatre d\u00e9pos\u00e9 ici (.zip).",
     en = "A sommieR export folder must be zipped before it is dropped here (.zip)."

@@ -148,6 +148,14 @@ lire_inventaire_valeur_risque <- function(projet) {
   if (ok) copie else { unlink(copie); gpkg }
 }
 
+#' Run `code(gpkg)` with the tenements added, then delete the temporary copy
+#' @noRd
+.vr_avec_gpkg_ugf <- function(projet, gpkg, code) {
+  g <- .vr_gpkg_avec_ugf(projet, gpkg)
+  if (!identical(g, gpkg)) on.exit(unlink(g), add = TRUE)
+  code(g)
+}
+
 #' Run an expression, collecting the warnings of the core by condition class
 #' @return `list(valeur, avertissements)`; each warning is `list(classes, message)`.
 #' @noRd
@@ -184,10 +192,13 @@ lire_inventaire_valeur_risque <- function(projet) {
   ft <- .vr_coeur("tarif_schaeffer_ifn")
   ser <- .vr_ser_projet(projet)
   tarif <- if (!is.null(ft)) ft(ser = ser) else NULL
-  args <- list(projet = .vr_gpkg_avec_ugf(projet, gpkg), ugf = ugf, tarif = tarif)
+  args <- list(ugf = ugf, tarif = tarif)
   if (!is.null(camp$t0)) args$campagne_t0 <- camp$t0
   if (!is.null(camp$t1)) args$campagne_t1 <- camp$t1
-  col <- .vr_collecter(do.call(f, args))
+  # La copie temporaire (couche ugf) est supprimee des que le coeur a lu.
+  col <- .vr_avec_gpkg_ugf(projet, gpkg, function(g) {
+    .vr_collecter(do.call(f, c(list(projet = g), args)))
+  })
   res <- col$valeur
   res$avertissements <- col$avertissements
   res$tarif_utilise <- list(niveau = if (is.null(ser)) "cascade" else "SER", ser = ser)
@@ -263,6 +274,15 @@ importer_paquet_flux <- function(projet, zip) {
   if (is.null(lire)) return(ko("coeur_absent"))  # jamais de paquet range sans validation
   # Un dossier depose : meme validation, meme remplacement sur (copie en staging)
   est_dossier <- dir.exists(zip)
+  # Cause d'un refus de contenant : "dossier" ou "zip" (jamais "zip" pour un dossier)
+  ko_contenant <- function() ko(if (est_dossier) "dossier" else "zip")
+  if (est_dossier) {
+    # Aucun lien symbolique suivi : un lien pourrait pointer hors du dossier depose
+    tous <- list.files(zip, recursive = TRUE, all.files = TRUE, no.. = TRUE,
+                       include.dirs = TRUE)
+    liens <- Sys.readlink(c(zip, file.path(zip, tous)))
+    if (any(!is.na(liens) & nzchar(liens))) return(ko("lien_symbolique"))
+  }
   liste <- if (est_dossier) {
     fs <- list.files(zip, recursive = TRUE, all.files = TRUE, no.. = TRUE)
     data.frame(Name = fs, Length = file.size(file.path(zip, fs)), stringsAsFactors = FALSE)
@@ -276,7 +296,7 @@ importer_paquet_flux <- function(projet, zip) {
   noms <- if (is.null(liste)) NULL else noms_tous[garde]
   # Refus d'une archive qui sortirait du dossier (zip-slip, chemins absolus)
   if (is.null(noms) || !length(noms) ||
-      any(grepl("(^|/)[.][.](/|$)|^/|^[A-Za-z]:|[\\]", noms))) return(ko("zip"))
+      any(grepl("(^|/)[.][.](/|$)|^/|^[A-Za-z]:|[\\]", noms))) return(ko_contenant())
   # Plafond de taille decompressee, avant toute ecriture
   max_mo <- suppressWarnings(as.numeric(getOption("nemetonshiny.sommier_max_mo", 200)))
   if (length(max_mo) != 1L || is.na(max_mo) || max_mo <= 0) max_mo <- 200
@@ -299,7 +319,7 @@ importer_paquet_flux <- function(projet, zip) {
     }
     TRUE
   }, error = function(e) FALSE, warning = function(w) FALSE)
-  if (!ok) return(ko("zip"))
+  if (!ok) return(ko_contenant())
   # Le paquet est a la racine de l'archive, ou dans un unique sous-dossier
   paquet <- stage
   if (!file.exists(file.path(stage, "datapackage.json"))) {
