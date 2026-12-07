@@ -169,13 +169,66 @@ importer_inventaire_valeur_risque <- function(projet, chemin, role = "t1") {
 
 #' Path of the ledger flow package exported by sommieR, or NULL
 #'
-#' Transport is settled by mission 16: for now the package is looked up in
-#' `<project>/sommier/` (a directory holding `datapackage.json`).
+#' Single entry point. The package is looked up in `<project>/sommier/` (a
+#' directory holding `datapackage.json`), whether dropped there by hand
+#' (transport A) or put there by [importer_paquet_flux()] (transport B).
 #'
 #' @noRd
 chemin_paquet_flux <- function(projet) {
   d <- file.path(projet$path %||% "", "sommier")
   if (file.exists(file.path(d, "datapackage.json"))) d else NULL
+}
+
+#' Import a sommieR flow package (.zip) into `<project>/sommier/`
+#'
+#' The archive is extracted in a staging directory next to the target,
+#' validated by `nemeton::lire_paquet_flux()`, and only then replaces the
+#' previous package (rename; the previous package is kept as a backup until the
+#' swap succeeded). An invalid package changes nothing.
+#'
+#' @param projet Project list (`path`).
+#' @param zip Path to the `.zip`.
+#' @return `TRUE` when imported; otherwise `FALSE` with attribute `cause` in
+#'   `"coeur_absent"`, `"zip"`, `"invalide"`, `"ecriture"`.
+#' @noRd
+importer_paquet_flux <- function(projet, zip) {
+  ko <- function(cause) structure(FALSE, cause = cause)
+  racine <- projet$path %||% ""
+  if (!nzchar(racine) || !dir.exists(racine) || !file.exists(zip)) return(ko("zip"))
+  lire <- .vr_coeur("lire_paquet_flux")
+  if (is.null(lire)) return(ko("coeur_absent"))  # jamais de paquet range sans validation
+  noms <- tryCatch(utils::unzip(zip, list = TRUE)$Name, error = function(e) NULL)
+  # Refus d'une archive qui sortirait du dossier (zip-slip, chemins absolus)
+  if (is.null(noms) || !length(noms) ||
+      any(grepl("(^|/)[.][.](/|$)|^/|^[A-Za-z]:|[\\]", noms))) return(ko("zip"))
+  cible <- file.path(racine, "sommier")
+  stage <- tempfile(".sommier_import_", tmpdir = racine)
+  sauve <- paste0(cible, ".sauvegarde_", format(Sys.time(), "%Y%m%d%H%M%S"))
+  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  dir.create(stage)
+  ok <- tryCatch({ utils::unzip(zip, exdir = stage); TRUE },
+                 error = function(e) FALSE, warning = function(w) FALSE)
+  if (!ok) return(ko("zip"))
+  # Le paquet est a la racine de l'archive, ou dans un unique sous-dossier
+  paquet <- stage
+  if (!file.exists(file.path(stage, "datapackage.json"))) {
+    sous <- list.dirs(stage, recursive = FALSE)
+    if (length(sous) == 1L && file.exists(file.path(sous, "datapackage.json"))) {
+      paquet <- sous
+    } else {
+      return(ko("invalide"))
+    }
+  }
+  valide <- tryCatch({ lire(paquet); TRUE }, error = function(e) FALSE)
+  if (!valide) return(ko("invalide"))
+  avait <- dir.exists(cible)
+  if (avait && !isTRUE(file.rename(cible, sauve))) return(ko("ecriture"))
+  if (!isTRUE(file.rename(paquet, cible))) {
+    if (avait) file.rename(sauve, cible)       # on remet l'ancien paquet
+    return(ko("ecriture"))
+  }
+  if (avait) unlink(sauve, recursive = TRUE)   # reussite : la sauvegarde ne sert plus
+  TRUE
 }
 
 #' Reprise / NDP of each ledger entry, read back from the package
