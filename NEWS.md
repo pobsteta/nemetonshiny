@@ -1,5 +1,15 @@
 # nemetonshiny 2026.12.2.9000 (développement)
 
+## Mission 203 — Valeur & risque sur un vrai projet
+
+- **Un seul inventaire** : la date de calcul est le 31 décembre de la dernière année du déflateur du cœur (`lire_deflateur_ipc()`), plus `Sys.Date()` ; le cas `sans_second_inventaire` devient atteignable.
+- **Placettes sans `ug_id`** : la géométrie des tènements est passée au cœur par une copie temporaire du GeoPackage avec une couche `ugf` ; `field_data.gpkg` n'est jamais modifié. La liste des éléments écartés s'affiche aussi quand l'inventaire est vide.
+- **Choix des campagnes** : sélecteurs t0 et t1 (défaut : dernière campagne et précédente), transmis à `inventaire_depuis_projet()`. Plancher `nemeton (>= 2026.12.7)`.
+- **Avertissements et causes** : avertissements du bilan et de l'import traduits par classe de condition (repli sur le message brut) ; un import refusé affiche la cause du cœur.
+- Cache de `.vr_placettes()` : la clé inclut l'empreinte des tènements et les campagnes.
+- Import de l'export sommieR : le service accepte aussi un dossier ; l'écran demande de zipper le dossier (Shiny ne dépose pas de dossier sans composant dédié, choix tranché sous délégation).
+- Hors mission : t1 en 2026 ; correspondance des `id_ugf` entre sommieR et le projet.
+
 # nemetonshiny 2026.12.2 (2026-12-07)
 
 Résumé : cycle de développement `2026.12.1.9001` à `.9003`. Il demande le cœur **nemeton >= 2026.12.6**. **Changement cassant :** le cache des couches de chaque projet se range par méthode (`fast/`, `fordead/`, `icd/`, `reconfort/`). La migration se fait une seule fois, à l'ouverture du projet ; elle est reportée en lecture seule (missions 189 et 193). Ce que la release apporte :
