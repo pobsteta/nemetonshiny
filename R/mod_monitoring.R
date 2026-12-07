@@ -595,8 +595,10 @@ mod_monitoring_server <- function(id, app_state) {
       if (!.source_s2_lancement_bloque(shiny::isolate(app_state$source_s2_migration))) {
         return(FALSE)
       }
-      shiny::showNotification(i18n_r()$t("s2_mig_lancements_bloques"),
-                              type = "warning", duration = 8)
+      ro <- identical(shiny::isolate(app_state$source_s2_migration)$etat, "lecture_seule")
+      shiny::showNotification(
+        i18n_r()$t(if (ro) "s2_mig_lancements_ro" else "s2_mig_lancements_bloques"),
+        type = "warning", duration = 8)
       TRUE
     }
     output$source_s2_migration_banner <- shiny::renderUI({

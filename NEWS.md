@@ -1,5 +1,18 @@
 # nemetonshiny 2026.12.1.9003 (développement)
 
+## Mission 184
+
+
+- **Reprise (décision de Pascal « c »)** : l'inventaire vient par défaut des placettes du projet (conversion dans le cœur, mission 191 ; fonction résolue à l'exécution, message traduit tant qu'elle manque) ; en plus, import d'un CSV spec 076 § 7, avec choix du t0 et du t1 dans l'onglet. `sans_flux_en_periode` : bilan sur flux nuls, panneaux visibles. NA affiché « inconnu » ; cœur sans `bilan_valeur_risque()` : message « mettre à jour nemeton » ; NDP tout NA sans Inf ; séparateurs selon la langue. Tests : `test-mod_valeur_risque_mission184.R`.
+
+- **Nouvel onglet « Valeur & risque »** (spec 076 de nemeton, lot 1, Annexe A n° 15) : Capital (valeurs début/fin de période et répartition par UGF/essence/classe), taux affiché avec sa source (vocation ou propriétaire) et saisissable, prix par essence avec source, année, « prix réel estimé » et « provisoire » (champ de saisie par essence), bilan avec ET sans aide côte à côte, fourchette à 95 % quand l'inventaire est par échantillonnage, euros constants (série, source, année de base), affouage et investissements durables à part, qualité du sommier (entrées reprises, NDP). Sans sommier : Capital seul ; un seul inventaire : solde de trésorerie (jamais appelé bilan). Le calcul ne part que du bouton « Calculer ». Un NA s'affiche « inconnu », jamais 0 €. Erreurs du cœur traduites par i18n (jamais le texte brut).
+  - `R/mod_valeur_risque.R` (module), `R/service_valeur_risque.R` (seul appel à `nemeton::bilan_valeur_risque()`), 60 clés `valeur_risque_*` + `tab_valeur_risque`, onglet branché dans `app_ui.R` / `app_server.R`. Statut privé/public tiré de l'origine des prix P4 (une seule source).
+  - Inventaire : placettes du projet (`data/field_data.gpkg`) via `nemeton::inventaire_depuis_projet()` avec le tarif Schaeffer IFN ; en plus, import d'un CSV spec 076 § 7 validé par `valider_inventaire_vr()` (refusé s'il manque : « mettez à jour nemeton »). Sommier cherché dans `<projet>/sommier/` (transport : mission 16). Clés i18n `valeur_risque_*` (tests de la 183) et non `vr_*` (fiche).
+
+- **Troisième et quatrième passages** : campagnes retenues par le cœur AFFICHÉES (dates de t0 et t1, sans choix : le cœur n'accepte pas encore `campagne_t0`/`campagne_t1`, brief à émettre) ; `t0` par défaut « placettes » quand le cœur en rend un ; SER lue dans `data/ugf_ser.rds` (`ensure_ugf_ser()`), sinon `localiser_ser()`, repli « niveau France » annoncé à l'écran ; UGF tirées des tènements du modèle UG ; statut du bilan et raisons de l'indicatif traduits ; message traduit par cause d'erreur du cœur (inventaire ambigu, surface d'UGF manquante, tarif manquant, inventaire introuvable) au clic sur « Calculer » ; import sans validateur du cœur : « mettez à jour nemeton » ; notification de lancement en lecture seule (mission 193, clé `s2_mig_lancements_ro`).
+- Terrain : un projet réel avec placettes (`data/field_data.gpkg`) et sommier, à nommer par Pascal (Couchey n'a pas de placettes).
+
+
 ## Mission 193
 
 - **Suite de la 189 (deux mineurs de la relecture).** (1) `.reconfort_cache_dir_coeur()` passe réellement par `nemeton::s2_dossier_methode(couches, "reconfort")` : la phrase RECONFORT de l'entrée 189 (« (6) ») est corrigée en ce sens ; un test par binding simulé distingue ce chemin d'un chemin composé à la main. (2) **Décision de l'orchestrateur** : projet en lecture seule (`lecture_seule`) → `.source_s2_lancement_bloque()` rend TRUE, comme l'annonce le message FR/EN existant (« les lancements … sont désactivés ») ; l'entrée 189 disait le contraire (« ne bloque pas »), celle-ci la remplace. Tests : `test-source_s2_dossier_par_methode.R`.

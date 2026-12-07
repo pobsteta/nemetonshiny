@@ -313,6 +313,9 @@ app_server <- function(input, output, session) {
   # Action Plan module
   mod_action_plan_server("action_plan", app_state)
 
+  # Value & risk module (spec 076, lot 1)
+  mod_valeur_risque_server("valeur_risque", app_state)
+
   # UG (Management Units) module
   mod_ug_server("ug", app_state)
 

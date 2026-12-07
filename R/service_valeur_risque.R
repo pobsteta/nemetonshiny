@@ -1,0 +1,241 @@
+#' Value & risk service (spec 076, lot 1)
+#'
+#' Application-side glue for the "Valeur & risque" tab. No business logic
+#' lives here: the project inventory and the ledger flow package are read
+#' from disk and handed to `nemeton::bilan_valeur_risque()`.
+#'
+#' @name service_valeur_risque_doc
+#' @keywords internal
+#' @noRd
+NULL
+
+#' Exported nemeton function, resolved at run time
+#'
+#' Same pattern as `.video_coeur()`: the app stays loadable (and testable) with
+#' a core that does not export the function yet.
+#' @return The function, or `NULL`.
+#' @noRd
+.vr_coeur <- function(nom) {
+  if (!requireNamespace("nemeton", quietly = TRUE)) return(NULL)
+  if (!exists(nom, envir = asNamespace("nemeton"), inherits = FALSE)) return(NULL)
+  get(nom, envir = asNamespace("nemeton"))
+}
+
+.vr_erreur <- function(classe, message) {
+  stop(structure(class = c(classe, "error", "condition"),
+                 list(message = message, call = NULL)))
+}
+
+# Dossier ou l'on range les inventaires importes (format ouvert : CSV).
+.vr_dossier <- function(projet) file.path(projet$path %||% "", "valeur_risque")
+
+.vr_lire_fichier <- function(projet, role) {
+  f <- file.path(.vr_dossier(projet), sprintf("inventaire_%s.csv", role))
+  if (!file.exists(f)) return(NULL)
+  x <- tryCatch(utils::read.csv(f, stringsAsFactors = FALSE, fileEncoding = "UTF-8"),
+                error = function(e) NULL)
+  if (is.data.frame(x) && "date_inventaire" %in% names(x)) {
+    x$date_inventaire <- as.Date(x$date_inventaire)
+  }
+  x
+}
+
+#' Inventory tables (spec 076 section 7) of the project
+#'
+#' Default source: the project's plot inventory (video inventory included),
+#' converted by the core (mission 191). Alternative: a CSV imported in
+#' `<project>/valeur_risque/inventaire_t{0,1}.csv`. The choice per inventory is
+#' carried by `projet$vr_sources` (`t1`: placettes/fichier; `t0`:
+#' aucun/placettes/fichier).
+#'
+#' @param projet Project list (`path`, `vr_sources`).
+#' @return `list(t1 = data.frame or NULL, t0 = data.frame or NULL)`.
+#' @noRd
+lire_inventaire_valeur_risque <- function(projet) {
+  src <- projet$vr_sources
+  s1 <- src$t1 %||% "placettes"
+  s0 <- src$t0 %||% "aucun"
+  placettes <- NULL
+  if ("placettes" %in% c(s1, s0)) placettes <- .vr_placettes(projet)
+  pick <- function(s, role) {
+    switch(s, placettes = placettes[[role]], fichier = .vr_lire_fichier(projet, role),
+           NULL)
+  }
+  list(t1 = pick(s1, "t1"), t0 = pick(s0, "t0"),
+       info = if (!is.null(placettes)) {
+         list(a_verifier = placettes$a_verifier, ecartes = placettes$ecartes,
+              campagnes = placettes$campagnes, dates = placettes$dates,
+              tarif = placettes$tarif_utilise)
+       })
+}
+
+# Cache de la lecture du GeoPackage : cle = chemin + date de modification.
+.vr_cache <- new.env(parent = emptyenv())
+
+#' UGF of the project with their surface (ha), from the tenements of the UG model
+#'
+#' Same source as `domain_ug.R`: `projet$tenements` (`ug_id`, `surface_m2`).
+#' Nothing is recomputed from geometry. `NULL` if the project has no tenements
+#' (the core then reads layer `ugf` of the GeoPackage).
+#' @noRd
+.vr_ugf_projet <- function(projet) {
+  tn <- projet$tenements
+  if (!is.data.frame(tn) || !all(c("ug_id", "surface_m2") %in% names(tn))) return(NULL)
+  tn <- as.data.frame(tn)[, c("ug_id", "surface_m2")]
+  tn <- tn[!is.na(tn$ug_id) & !is.na(tn$surface_m2), , drop = FALSE]
+  if (!nrow(tn)) return(NULL)
+  s <- tapply(tn$surface_m2, tn$ug_id, sum)
+  data.frame(id_ugf = names(s), surface_ugf_ha = as.numeric(s) / 10000,
+             stringsAsFactors = FALSE)
+}
+
+#' SER of the project: majority SER of its tenements (as the Marculus tariffs)
+#' @return A SER code, or `NULL` (the core then falls back to GRECO, then France).
+#' @noRd
+.vr_ser_projet <- function(projet) {
+  maj <- function(s) {
+    s <- s[!is.na(s) & nzchar(s)]
+    if (length(s)) names(sort(table(s), decreasing = TRUE))[1] else NULL
+  }
+  # 1) cache du projet (ensure_ugf_ser(), R/service_production_ifn.R)
+  f <- file.path(projet$path %||% "", "data", "ugf_ser.rds")
+  if (file.exists(f)) {
+    c1 <- tryCatch(readRDS(f), error = function(e) NULL)
+    if (is.data.frame(c1) && "ser" %in% names(c1)) {
+      r <- maj(as.character(c1$ser))
+      if (!is.null(r)) return(r)
+    }
+  }
+  # 2) sinon localiser_ser() du coeur
+  loc <- .vr_coeur("localiser_ser")
+  g <- projet$tenements
+  if (is.null(loc) || !inherits(g, "sf")) return(NULL)
+  tryCatch({
+    s <- loc(sf::st_transform(g, 2154))$ser
+    s <- s[!is.na(s)]
+    if (length(s)) names(sort(table(s), decreasing = TRUE))[1] else NULL
+  }, error = function(e) NULL)
+}
+
+#' Plot inventory of the project, converted by the core
+#'
+#' `nemeton::inventaire_depuis_projet()` on `<project>/data/field_data.gpkg`;
+#' UGF from the project when they carry `id_ugf` and `surface_ugf_ha`; tariff =
+#' IFN reference Schaeffer by species and SER (`tarif_schaeffer_ifn()`).
+#' @noRd
+.vr_placettes <- function(projet) {
+  f <- .vr_coeur("inventaire_depuis_projet")
+  if (is.null(f)) {
+    .vr_erreur("vr_inventaire_coeur_absent",
+               "nemeton::inventaire_depuis_projet() is not available")
+  }
+  gpkg <- file.path(projet$path %||% "", "data", "field_data.gpkg")
+  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"))
+  if (!is.null(.vr_cache[[cle]])) return(.vr_cache[[cle]])
+  ugf <- .vr_ugf_projet(projet)
+  ft <- .vr_coeur("tarif_schaeffer_ifn")
+  ser <- .vr_ser_projet(projet)
+  tarif <- if (!is.null(ft)) ft(ser = ser) else NULL
+  args <- list(projet = gpkg, ugf = ugf, tarif = tarif)
+  res <- do.call(f, args)
+  res$tarif_utilise <- list(niveau = if (is.null(ser)) "cascade" else "SER", ser = ser)
+  .vr_cache[[cle]] <- res
+  res
+}
+
+#' Import a CSV inventory into the project, validated by the core
+#'
+#' The module does not validate the content: the core does, when it exports a
+#' validator; otherwise the file is stored as is and the core rejects it at
+#' computation time.
+#' @return `TRUE` if stored, `FALSE` if refused.
+#' @noRd
+importer_inventaire_valeur_risque <- function(projet, chemin, role = "t1") {
+  if (!role %in% c("t0", "t1") || !file.exists(chemin)) return(FALSE)
+  x <- tryCatch(utils::read.csv(chemin, stringsAsFactors = FALSE,
+                                fileEncoding = "UTF-8"), error = function(e) NULL)
+  if (!is.data.frame(x) || !nrow(x)) return(FALSE)
+  v <- .vr_coeur("valider_inventaire_vr")
+  if (is.null(v)) {   # jamais de CSV range sans validation du coeur
+    return(structure(FALSE, cause = "coeur_absent"))
+  }
+  ok <- tryCatch({ v(x); TRUE }, error = function(e) FALSE)
+  if (!ok) return(FALSE)
+  dossier <- .vr_dossier(projet)
+  dir.create(dossier, recursive = TRUE, showWarnings = FALSE)
+  isTRUE(file.copy(chemin, file.path(dossier, sprintf("inventaire_%s.csv", role)),
+                   overwrite = TRUE))
+}
+
+#' Path of the ledger flow package exported by sommieR, or NULL
+#'
+#' Transport is settled by mission 16: for now the package is looked up in
+#' `<project>/sommier/` (a directory holding `datapackage.json`).
+#'
+#' @noRd
+chemin_paquet_flux <- function(projet) {
+  d <- file.path(projet$path %||% "", "sommier")
+  if (file.exists(file.path(d, "datapackage.json"))) d else NULL
+}
+
+#' Reprise / NDP of each ledger entry, read back from the package
+#' @return data.frame(id_flux, reprise, ndp) or NULL
+#' @noRd
+.vr_qualite_flux <- function(chemin) {
+  if (is.null(chemin)) return(NULL)
+  f <- get0("lire_paquet_flux", envir = asNamespace("nemeton"), inherits = FALSE)
+  if (is.null(f)) return(NULL)
+  p <- tryCatch(f(chemin), error = function(e) NULL)
+  fl <- if (is.data.frame(p)) p else p$flux
+  if (!is.data.frame(fl) || !all(c("id_flux", "reprise", "ndp") %in% names(fl))) {
+    return(NULL)
+  }
+  data.frame(id_flux = fl$id_flux, reprise = as.logical(fl$reprise),
+             ndp = as.integer(fl$ndp), stringsAsFactors = FALSE)
+}
+
+#' Single call point to `nemeton::bilan_valeur_risque()`
+#'
+#' @param projet Project list.
+#' @param taux_proprietaire Owner rate (proportion per year) or `NULL`.
+#' @param prix `data.frame(essence, prix_eur_m3)` or `NULL`.
+#' @param statut_foret `"privee"`, `"publique"` or `NULL`.
+#' @return The list of `bilan_valeur_risque()` plus `qualite_flux`.
+#' @noRd
+service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
+                                  statut_foret = NULL) {
+  inv <- lire_inventaire_valeur_risque(projet)
+  chemin <- chemin_paquet_flux(projet)
+  args <- list(inventaire_t1 = inv$t1, inventaire_t0 = inv$t0, flux = chemin,
+               taux_proprietaire = taux_proprietaire, prix = prix,
+               statut_foret = statut_foret)
+  if (is.null(inv$t0)) args$date_calcul <- Sys.Date()
+  # Lookup a l'appel : la fonction n'existe pas encore dans tous les coeurs
+  # publies (R CMD check refuse un `nemeton::` vers un objet absent).
+  f <- .vr_coeur("bilan_valeur_risque")
+  if (is.null(f)) {
+    .vr_erreur("vr_coeur_absent",
+               "nemeton::bilan_valeur_risque() is not available: update nemeton")
+  }
+  res <- do.call(f, args)
+  if (is.list(res)) res$inventaire_info <- inv$info
+  if (is.list(res) && is.null(res$qualite_flux)) {
+    res$qualite_flux <- .vr_qualite_flux(chemin)
+  }
+  res
+}
+
+#' Funding status of the forest, from the origin of the P4 prices
+#'
+#' One source of truth (decision of the orchestrator): the origin of the P4
+#' prices. Entered or absent prices do not count; mixed origins or none give
+#' `NULL` (never guessed).
+#' @noRd
+.vr_statut_foret <- function(projet, codes) {
+  t <- tryCatch(p4_prix_lire(projet, codes), error = function(e) NULL)
+  if (!is.data.frame(t) || !"source" %in% names(t)) return(NULL)
+  s <- unique(as.character(t$source))
+  s <- s[s %in% c("foret_privee", "foret_publique")]
+  if (length(s) != 1L) return(NULL)
+  if (s == "foret_privee") "privee" else "publique"
+}

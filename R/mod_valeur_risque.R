@@ -1,0 +1,527 @@
+# Onglet "Valeur & risque" (spec 076, lot 1, mission 184).
+# Aucune logique metier : tout passe par service_valeur_risque().
+
+.vr_nbsp <- "\u00a0"
+
+# Separateurs selon la langue : fr = espace insecable / virgule, en = virgule / point.
+.vr_sep <- function(i18n) if (identical(i18n$language, "en")) "," else .vr_nbsp
+.vr_dec <- function(i18n) if (identical(i18n$language, "en")) "." else ","
+
+.vr_na <- function(x) is.null(x) || length(x) != 1L || is.na(x)
+
+# Montant en euros ; NA = "inconnu", jamais 0 ni "NA".
+.vr_eur <- function(x, i18n) {
+  if (.vr_na(x)) return(i18n$t("valeur_risque_inconnu"))
+  s <- format(round(abs(x)), big.mark = .vr_sep(i18n), scientific = FALSE, trim = TRUE)
+  paste0(if (x < 0) "\u2212" else "", s, .vr_nbsp, "\u20ac")
+}
+
+# Nombre quelconque (prix, volume) ; NA = "inconnu".
+.vr_num <- function(x, i18n, digits = 2) {
+  if (.vr_na(x)) return(i18n$t("valeur_risque_inconnu"))
+  format(round(x, digits), big.mark = .vr_sep(i18n), decimal.mark = .vr_dec(i18n),
+         scientific = FALSE, trim = TRUE)
+}
+
+# Cellule de tableau : NA = "inconnu".
+.vr_cell <- function(x, i18n) {
+  if (.vr_na(x)) return(i18n$t("valeur_risque_inconnu"))
+  as.character(x)
+}
+
+.vr_pct <- function(x, i18n) {
+  if (.vr_na(x)) return(i18n$t("valeur_risque_inconnu"))
+  paste0(format(round(x * 100, 2), decimal.mark = .vr_dec(i18n), trim = TRUE),
+         .vr_nbsp, "%")
+}
+
+.vr_intervalle <- function(v, i18n) {
+  if (is.null(v) || length(v) != 2L) return(i18n$t("valeur_risque_inconnu"))
+  paste0(.vr_eur(v[1], i18n), " \u2013 ", .vr_eur(v[2], i18n))
+}
+
+.vr_ligne <- function(lib, val) {
+  htmltools::tags$div(class = "d-flex justify-content-between",
+                      htmltools::tags$span(lib), htmltools::tags$strong(val))
+}
+
+.vr_table <- function(entetes, lignes) {
+  htmltools::tags$table(
+    class = "table table-sm",
+    htmltools::tags$thead(htmltools::tags$tr(lapply(entetes, htmltools::tags$th))),
+    htmltools::tags$tbody(lapply(lignes, function(l) {
+      htmltools::tags$tr(lapply(l, htmltools::tags$td))
+    })))
+}
+
+.vr_libelle_source <- function(s, i18n) {
+  cles <- c(saisie = "valeur_risque_s_saisie", ventes_foret = "valeur_risque_s_ventes",
+            reference_ffb = "valeur_risque_s_ffb", reference_onf = "valeur_risque_s_onf")
+  s <- as.character(s)
+  if (is.na(s)) return(i18n$t("valeur_risque_inconnu"))
+  if ( !s %in% names(cles)) return(s)
+  i18n$t(cles[[s]])
+}
+
+# Statut du calcul, avec les raisons traduites d'un statut indicatif.
+.vr_statut_texte <- function(r, i18n) {
+  st <- r$statut
+  lib <- switch(st, complet = "valeur_risque_st_complet",
+                indicatif = "valeur_risque_st_indic",
+                sans_flux_en_periode = "valeur_risque_st_nuls",
+                "valeur_risque_st_autre")
+  txt <- i18n$t(lib)
+  rs <- as.character(unlist(r$indicatif_raisons))
+  if (identical(st, "indicatif") && length(rs)) {
+    cles <- c(id_placette_absent = "rais_idplac", surface_placette_absente = "rais_surfpl",
+              poids_absent = "rais_poids", moins_de_deux_placettes = "rais_deuxpl",
+              fourchette_non_calculable = "rais_fourch",
+              ventes_sans_lot_recentes = "rais_ventes", bilan_non_calculable = "rais_nocalc")
+    lis <- vapply(rs, function(x) {
+      if (x %in% names(cles)) i18n$t(paste0("valeur_risque_", cles[[x]])) else x
+    }, "")
+    txt <- paste0(txt, " ", paste(lis, collapse = " ; "))
+  }
+  txt
+}
+
+# Tarif utilise, arbres a verifier (nombre, part du volume), elements ecartes.
+.vr_info_inventaire <- function(info, i18n) {
+  if (is.null(info)) return(NULL)
+  av <- info$a_verifier$t1
+  ec <- info$ecartes
+  htmltools::tagList(
+    if (!is.null(info$tarif)) {
+      tf <- info$tarif
+      niv <- if (is.list(tf) && !is.null(tf$ser)) {
+        sprintf(i18n$t("valeur_risque_niv_ser"), tf$ser)
+      } else if (is.list(tf)) {
+        i18n$t("valeur_risque_niv_casc")
+      } else {
+        as.character(tf)
+      }
+      htmltools::tags$div(class = "text-muted",
+                          sprintf(i18n$t("valeur_risque_tarif"), niv))
+    },
+    if (!is.null(av) && !.vr_na(av$n_arbres) && av$n_arbres > 0) {
+      htmltools::tags$div(class = "text-warning",
+        sprintf(i18n$t("valeur_risque_averifier"), av$n_arbres,
+                .vr_pct(av$part_volume, i18n)))
+    },
+    if (is.data.frame(ec) && nrow(ec)) {
+      htmltools::tags$details(
+        htmltools::tags$summary(sprintf(i18n$t("valeur_risque_ecartes"), nrow(ec))),
+        .vr_table(c("type", "id", "motif"),
+                  lapply(seq_len(nrow(ec)), function(i) {
+                    list(.vr_cell(ec$type[i], i18n), .vr_cell(ec$id[i], i18n),
+                         .vr_cell(ec$motif[i], i18n))
+                  })))
+    })
+}
+
+#' Module UI: value & risk tab
+#' @param id Module id.
+#' @noRd
+mod_valeur_risque_ui <- function(id) {
+  ns <- shiny::NS(id)
+  i18n <- get_i18n(get_app_options()$language %||% "fr")
+  bslib::layout_sidebar(
+    sidebar = bslib::sidebar(
+      width = 320,
+      shiny::numericInput(ns("taux_proprietaire"), i18n$t("valeur_risque_taux_lib"),
+                          value = NA, min = 0, max = 0.2, step = 0.005),
+      shiny::tags$small(class = "text-muted", i18n$t("valeur_risque_aide_prix")),
+      shiny::uiOutput(ns("prix_saisie_ui")),
+      shiny::uiOutput(ns("campagnes_ui")),
+      shiny::selectInput(ns("source_t1"), i18n$t("valeur_risque_src_t1"),
+        choices = stats::setNames(c("placettes", "fichier"),
+          c(i18n$t("valeur_risque_src_plac"), i18n$t("valeur_risque_src_fich")))),
+      shiny::uiOutput(ns("source_t0_ui")),
+      bslib::accordion(open = FALSE, bslib::accordion_panel(
+        i18n$t("valeur_risque_import"),
+        shiny::fileInput(ns("fichier_inventaire"), NULL, accept = ".csv"),
+        shiny::radioButtons(ns("import_role"), i18n$t("valeur_risque_imp_role"),
+          choices = stats::setNames(c("t1", "t0"),
+            c(i18n$t("valeur_risque_src_t1"), i18n$t("valeur_risque_src_t0")))),
+        shiny::actionButton(ns("importer"), i18n$t("valeur_risque_imp_btn"),
+                            class = "btn-outline-primary"))),
+      shiny::actionButton(ns("calculer"), i18n$t("valeur_risque_calculer"),
+                          class = "btn-primary",
+                          icon = bsicons::bs_icon("calculator"))
+    ),
+    shiny::uiOutput(ns("message_erreur")),
+    bslib::card(bslib::card_header(i18n$t("valeur_risque_capital")),
+                shiny::uiOutput(ns("capital_resume")),
+                shiny::uiOutput(ns("taux_affiche")),
+                shiny::uiOutput(ns("capital_table"))),
+    bslib::card(shiny::uiOutput(ns("bilan_panel")),
+                shiny::uiOutput(ns("fourchette_panel")),
+                shiny::uiOutput(ns("deflateur_affiche"))),
+    bslib::layout_columns(
+      col_widths = c(6, 6),
+      bslib::card(shiny::uiOutput(ns("affouage_panel"))),
+      bslib::card(shiny::uiOutput(ns("investissements_panel")))),
+    bslib::card(shiny::uiOutput(ns("prix_table"))),
+    bslib::card(shiny::uiOutput(ns("qualite_flux_panel")))
+  )
+}
+
+#' Module server: value & risk tab
+#'
+#' Outputs: `capital_resume`, `capital_table`, `taux_affiche`, `prix_table`,
+#' `deflateur_affiche`, `bilan_panel`, `fourchette_panel`, `affouage_panel`,
+#' `investissements_panel`, `qualite_flux_panel`, `message_erreur`. The only
+#' trigger of the computation is the `calculer` button.
+#'
+#' @param id Module id.
+#' @param app_state Shared reactiveValues (`current_project`, `language`).
+#' @noRd
+mod_valeur_risque_server <- function(id, app_state) {
+  shiny::moduleServer(id, function(input, output, session) {
+    ns <- session$ns
+    i18n <- shiny::reactive(
+      get_i18n(app_state$language %||% get_app_options()$language %||% "fr"))
+    resultat <- shiny::reactiveVal(NULL)
+    erreur <- shiny::reactiveVal(NULL)
+
+    maj_import <- shiny::reactiveVal(0L)
+    # Le projet porte le choix de source de chaque inventaire (`vr_sources`),
+    # pour que lire_inventaire_valeur_risque() et le service le lisent aussi.
+    projet_courant <- function() {
+      p <- app_state$current_project
+      if (is.null(p)) return(NULL)
+      c(p, list(vr_sources = list(t1 = input$source_t1 %||% "placettes",
+                                  t0 = input$source_t0 %||% shiny::isolate(t0_defaut()))))
+    }
+    # t0 par defaut : "placettes" quand le coeur en rend un, sinon "aucun".
+    t0_defaut <- shiny::reactiveVal("aucun")
+    inv_etat <- shiny::reactive({
+      maj_import()
+      p <- projet_courant()
+      if (is.null(p)) return(NULL)
+      tryCatch(list(inv = lire_inventaire_valeur_risque(p), classes = character(0)),
+               error = function(e) list(inv = NULL, classes = class(e), erreur = e))
+    })
+    inventaire <- shiny::reactive(inv_etat()$inv)
+
+    # Campagnes retenues par le coeur : AFFICHAGE seul (pas de choix : le coeur
+    # n'accepte pas encore de parametre de campagne).
+    observe_t0 <- shiny::observe({
+      info <- inv_etat()$inv$info
+      d0 <- info$dates$t0
+      cp <- info$campagnes
+      a_t0 <- (!is.null(d0) && length(d0) == 1L && !is.na(d0)) ||
+        (is.data.frame(cp) && nrow(cp) >= 2L)
+      t0_defaut(if (a_t0) "placettes" else "aucun")
+    })
+    output$source_t0_ui <- shiny::renderUI({
+      t <- i18n()
+      sel <- shiny::isolate(input$source_t0) %||% t0_defaut()
+      shiny::selectInput(ns("source_t0"), t$t("valeur_risque_src_t0"),
+        choices = stats::setNames(c("aucun", "placettes", "fichier"),
+          c(t$t("valeur_risque_src_aucun"), t$t("valeur_risque_src_plac"),
+            t$t("valeur_risque_src_fich"))), selected = sel)
+    })
+    output$campagnes_ui <- shiny::renderUI({
+      info <- inv_etat()$inv$info
+      if (is.null(info$dates) && is.null(info$campagnes)) return(NULL)
+      t <- i18n()
+      fmt <- function(d) {
+        if (is.null(d) || length(d) != 1L || is.na(d)) t$t("valeur_risque_src_aucun")
+        else format(d)
+      }
+      n <- if (is.data.frame(info$campagnes)) nrow(info$campagnes) else 0L
+      htmltools::tags$small(class = "text-muted",
+        sprintf(t$t("valeur_risque_camp_ret"), n, fmt(info$dates$t0), fmt(info$dates$t1)))
+    })
+
+    codes <- shiny::reactive({
+      t1 <- inventaire()$t1
+      if (is.null(t1) || !"essence" %in% names(t1)) return(character(0))
+      v <- unique(as.character(t1$essence))
+      sort(v[!is.na(v) & nzchar(v)])
+    })
+
+    bilan_visible <- shiny::reactive({
+      r <- resultat()
+      !is.null(r) && r$statut %in% c("complet", "indicatif", "sans_flux_en_periode") &&
+        !is.null(r$bilan)
+    })
+
+    output$prix_saisie_ui <- shiny::renderUI({
+      lapply(codes(), function(c) {
+        shiny::numericInput(ns(paste0("prix_", c)), c, value = NA, min = 0)
+      })
+    })
+
+    # Message i18n par classe de condition : jamais le texte brut du coeur.
+    message_pour <- function(e) {
+      cl <- class(e)
+      cle <- if ("nemeton_vr_taux_invalide" %in% cl) {
+        "valeur_risque_err_taux"
+      } else if ("nemeton_vr_periode_invalide" %in% cl) {
+        "valeur_risque_err_periode"
+      } else if ("nemeton_vr_deflateur_manquant" %in% cl) {
+        "valeur_risque_err_defl"
+      } else if (any(grepl("^nemeton_vr_contrat", cl))) {
+        "valeur_risque_err_flux"
+      } else if (any(grepl("inventaire_projet_introuvable", cl))) {
+        "valeur_risque_err_introuv"
+      } else if ("nemeton_vr_inventaire_vide" %in% cl) {
+        "valeur_risque_err_vide"
+      } else if ("nemeton_vr_inventaire_ambigu" %in% cl) {
+        "valeur_risque_err_ambigu"
+      } else if (any(grepl("surface_ugf_manquante", cl))) {
+        "valeur_risque_err_surface"
+      } else if (any(grepl("tarif_manquant", cl))) {
+        "valeur_risque_err_tarif"
+      } else if (any(grepl("^nemeton_vr_inventaire", cl))) {
+        "valeur_risque_err_fichier"
+      } else if ("vr_coeur_absent" %in% cl) {
+        cli::cli_alert_warning(conditionMessage(e))   # journal ; muet dans les tests (suppressMessages)
+        "valeur_risque_err_coeur"
+      } else {
+        "valeur_risque_err_autre"
+      }
+      i18n()$t(cle)
+    }
+
+    # Import d'un inventaire CSV (spec 076 section 7), valide par le coeur.
+    shiny::observeEvent(input$importer, {
+      projet <- app_state$current_project
+      f <- input$fichier_inventaire
+      if (is.null(projet) || is.null(f)) return()
+      role <- input$import_role %||% "t1"
+      ok <- importer_inventaire_valeur_risque(projet, f$datapath, role)
+      if (isTRUE(ok)) {
+        maj_import(maj_import() + 1L)
+        shiny::updateSelectInput(session, paste0("source_", role), selected = "fichier")
+        shiny::showNotification(i18n()$t("valeur_risque_imp_ok"), type = "message")
+      } else if (identical(attr(ok, "cause"), "coeur_absent")) {
+        shiny::showNotification(i18n()$t("valeur_risque_err_coeur"), type = "error")
+      } else {
+        shiny::showNotification(i18n()$t("valeur_risque_imp_ko"), type = "error")
+      }
+    })
+
+    shiny::observeEvent(input$calculer, {
+      projet <- projet_courant()
+      if (is.null(projet)) return()
+      erreur(NULL)
+      cs <- codes()
+      if (is.null(inventaire()$t1)) {
+        resultat(NULL)
+        et <- inv_etat()
+        erreur(if ("vr_inventaire_coeur_absent" %in% et$classes) {
+          i18n()$t("valeur_risque_err_coeur_inv")
+        } else if (!is.null(et$erreur)) {
+          message_pour(et$erreur)
+        } else {
+          i18n()$t("valeur_risque_err_inv")
+        })
+        return()
+      }
+      taux <- input$taux_proprietaire
+      if (is.null(taux) || length(taux) != 1L || is.na(taux)) taux <- NULL
+      px <- NULL
+      if (length(cs)) {
+        v <- vapply(cs, function(c) {
+          x <- input[[paste0("prix_", c)]]
+          if (is.null(x) || length(x) != 1L || is.na(x)) NA_real_ else as.numeric(x)
+        }, numeric(1))
+        if (any(!is.na(v))) {
+          px <- data.frame(essence = cs[!is.na(v)], prix_eur_m3 = unname(v[!is.na(v)]),
+                           stringsAsFactors = FALSE)
+        }
+      }
+      statut <- .vr_statut_foret(projet, cs)
+      res <- tryCatch(
+        service_valeur_risque(projet, taux_proprietaire = taux, prix = px,
+                              statut_foret = statut),
+        error = function(e) e)
+      if (inherits(res, "error")) {
+        resultat(NULL)
+        erreur(message_pour(res))
+      } else {
+        resultat(res)
+      }
+    })
+
+    output$message_erreur <- shiny::renderUI({
+      m <- erreur()
+      if (is.null(m)) return(NULL)
+      htmltools::tags$div(class = "alert alert-danger", role = "alert", m)
+    })
+
+    output$capital_resume <- shiny::renderUI({
+      r <- resultat()
+      if (is.null(r) || is.null(r$capital)) return(NULL)
+      t <- i18n()
+      cap <- r$capital
+      if (is.na(cap$vc_t1_eur) && !is.na(cap$vc_partiel_eur %||% NA)) {
+        sans <- paste(cap$essences_sans_prix, collapse = ", ")
+        htmltools::tagList(
+          .vr_ligne(t$t("valeur_risque_cap_t1"), t$t("valeur_risque_inconnu")),
+          htmltools::tags$div(class = "text-warning",
+            sprintf(t$t("valeur_risque_cap_part"), sans),
+            " : ", .vr_eur(cap$vc_partiel_eur, t)))
+      } else {
+        htmltools::tagList(
+          .vr_ligne(t$t("valeur_risque_cap_t0"), .vr_eur(cap$vc_t0_eur, t)),
+          .vr_ligne(t$t("valeur_risque_cap_t1"), .vr_eur(cap$vc_t1_eur, t)),
+          .vr_info_inventaire(r$inventaire_info, t))
+      }
+    })
+
+    output$capital_table <- shiny::renderUI({
+      r <- resultat()
+      pc <- r$capital$par_classe
+      if (is.null(r) || !is.data.frame(pc) || !nrow(pc)) return(NULL)
+      t <- i18n()
+      .vr_table(
+        c(t$t("valeur_risque_t_inv"), t$t("valeur_risque_t_ugf"),
+          t$t("valeur_risque_t_essence"), t$t("valeur_risque_t_classe"),
+          t$t("valeur_risque_t_volume"), t$t("valeur_risque_t_valeur")),
+        lapply(seq_len(nrow(pc)), function(i) {
+          list(.vr_cell(pc$inventaire[i], t), .vr_cell(pc$id_ugf[i], t),
+               .vr_cell(pc$essence[i], t), .vr_cell(pc$classe_diametre_cm[i], t),
+               .vr_num(pc$volume_m3[i], t, 1), .vr_eur(pc$valeur_eur[i], t))
+        }))
+    })
+
+    output$taux_affiche <- shiny::renderUI({
+      r <- resultat()
+      if (is.null(r) || is.null(r$taux)) return(NULL)
+      t <- i18n()
+      src <- if (identical(r$taux$source, "proprietaire")) {
+        t$t("valeur_risque_taux_prop")
+      } else {
+        t$t("valeur_risque_taux_voc")
+      }
+      .vr_ligne(paste0(t$t("valeur_risque_taux"), " \u2014 ", src), .vr_pct(r$taux$valeur, t))
+    })
+
+    output$prix_table <- shiny::renderUI({
+      r <- resultat()
+      p <- r$prix
+      if (is.null(r) || !is.data.frame(p) || !nrow(p)) return(NULL)
+      t <- i18n()
+      oui_non <- function(x) {
+        if (isTRUE(x)) t$t("valeur_risque_oui") else t$t("valeur_risque_non")
+      }
+      .vr_table(
+        c(t$t("valeur_risque_t_essence"), t$t("valeur_risque_p_prix"),
+          t$t("valeur_risque_p_source"), t$t("valeur_risque_p_annee"),
+          t$t("valeur_risque_p_estime"), t$t("valeur_risque_p_prov")),
+        lapply(seq_len(nrow(p)), function(i) {
+          list(.vr_cell(p$essence[i], t), .vr_num(p$prix_eur_m3[i], t),
+               .vr_libelle_source(p$source[i], t), .vr_cell(p$annee_prix[i], t),
+               oui_non(p$estime[i]), oui_non(p$provisoire[i]))
+        }))
+    })
+
+    output$deflateur_affiche <- shiny::renderUI({
+      d <- resultat()$deflateur
+      if (is.null(d)) return(NULL)
+      htmltools::tags$small(class = "text-muted",
+        sprintf(i18n()$t("valeur_risque_deflateur"), d$annee_euros,
+                d$annee_base_indice, d$serie_id, d$source))
+    })
+
+    output$bilan_panel <- shiny::renderUI({
+      r <- resultat()
+      if (is.null(r)) return(NULL)
+      t <- i18n()
+      if (isTRUE(bilan_visible())) {
+        b <- r$bilan
+        ligne3 <- function(lib, a, b2) {
+          htmltools::tags$tr(htmltools::tags$td(lib), htmltools::tags$td(a),
+                             htmltools::tags$td(b2))
+        }
+        return(htmltools::tagList(
+          htmltools::tags$h5(t$t("valeur_risque_bilan")),
+          htmltools::tags$div(class = "text-muted", .vr_statut_texte(r, t)),
+          if (identical(r$statut, "indicatif")) {
+            htmltools::tags$div(class = "alert alert-warning",
+                                t$t("valeur_risque_indicatif"))
+          },
+          if (identical(r$statut, "sans_flux_en_periode")) {
+            htmltools::tags$div(class = "alert alert-info",
+                                t$t("valeur_risque_vide_flux_pdt"))
+          },
+          htmltools::tags$table(class = "table table-sm",
+            htmltools::tags$thead(htmltools::tags$tr(
+              htmltools::tags$th(""),
+              htmltools::tags$th(t$t("valeur_risque_sans_aide")),
+              htmltools::tags$th(t$t("valeur_risque_avec_aide")))),
+            htmltools::tags$tbody(
+              ligne3(t$t("valeur_risque_l_solde"),
+                     .vr_eur(b$solde_gestion_sans_aide_eur, t),
+                     .vr_eur(b$solde_gestion_avec_aide_eur, t)),
+              ligne3(t$t("valeur_risque_l_varcap"),
+                     .vr_eur(b$variation_capital_eur, t),
+                     .vr_eur(b$variation_capital_eur, t)),
+              ligne3(t$t("valeur_risque_l_total"),
+                     .vr_eur(b$bilan_sans_aide_eur, t),
+                     .vr_eur(b$bilan_avec_aide_eur, t)),
+              ligne3(t$t("valeur_risque_l_ha_an"),
+                     .vr_eur(b$bilan_sans_aide_eur_ha_an, t),
+                     .vr_eur(b$bilan_avec_aide_eur_ha_an, t))))))
+      }
+      if (identical(r$statut, "sans_second_inventaire")) {
+        return(htmltools::tags$div(
+          sprintf(t$t("valeur_risque_tresorerie"), .vr_eur(r$solde_tresorerie_eur, t))))
+      }
+      htmltools::tags$div(class = "text-muted", t$t("valeur_risque_sans_flux"))
+    })
+
+    output$fourchette_panel <- shiny::renderUI({
+      f <- resultat()$fourchette
+      if (is.null(f)) return(NULL)
+      t <- i18n()
+      htmltools::tagList(
+        htmltools::tags$h6(t$t("valeur_risque_fourchette")),
+        .vr_ligne(t$t("valeur_risque_f_vc_t0"), .vr_intervalle(f$vc_t0, t)),
+        .vr_ligne(t$t("valeur_risque_f_vc_t1"), .vr_intervalle(f$vc_t1, t)),
+        .vr_ligne(t$t("valeur_risque_f_var"), .vr_intervalle(f$variation_capital, t)),
+        .vr_ligne(t$t("valeur_risque_f_res"), .vr_intervalle(f$bilan_sans_aide, t)))
+    })
+
+    output$affouage_panel <- shiny::renderUI({
+      if (!isTRUE(bilan_visible())) return(NULL)
+      t <- i18n()
+      a <- resultat()$bilan$avantage_habitants_eur
+      htmltools::tagList(
+        htmltools::tags$h6(t$t("valeur_risque_affouage")),
+        if (is.null(a) || is.na(a)) {
+          t$t("valeur_risque_aff_inconn")
+        } else {
+          sprintf(t$t("valeur_risque_aff_texte"), .vr_eur(a, t))
+        })
+    })
+
+    output$investissements_panel <- shiny::renderUI({
+      if (!isTRUE(bilan_visible())) return(NULL)
+      t <- i18n()
+      v <- resultat()$bilan$investissements_durables_eur
+      htmltools::tagList(
+        htmltools::tags$h6(t$t("valeur_risque_invest")),
+        sprintf(t$t("valeur_risque_inv_texte"), .vr_eur(v, t)))
+    })
+
+    output$qualite_flux_panel <- shiny::renderUI({
+      if (!isTRUE(bilan_visible())) return(NULL)
+      q <- resultat()$qualite_flux
+      if (!is.data.frame(q) || !nrow(q)) return(NULL)
+      t <- i18n()
+      ndp <- q$ndp[!is.na(q$ndp)]
+      htmltools::tagList(
+        htmltools::tags$h6(t$t("valeur_risque_qualite")),
+        htmltools::tags$div(sprintf(t$t("valeur_risque_q_reprise"),
+                                    sum(q$reprise, na.rm = TRUE), nrow(q))),
+        if (length(ndp)) {
+          htmltools::tags$div(sprintf(t$t("valeur_risque_q_ndp"), min(ndp), max(ndp)))
+        })
+    })
+  })
+}
