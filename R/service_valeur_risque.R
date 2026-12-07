@@ -93,6 +93,20 @@ lire_inventaire_valeur_risque <- function(projet) {
 #' @return A SER code, or `NULL` (the core then falls back to GRECO, then France).
 #' @noRd
 .vr_ser_projet <- function(projet) {
+  maj <- function(s) {
+    s <- s[!is.na(s) & nzchar(s)]
+    if (length(s)) names(sort(table(s), decreasing = TRUE))[1] else NULL
+  }
+  # 1) cache du projet (ensure_ugf_ser(), R/service_production_ifn.R)
+  f <- file.path(projet$path %||% "", "data", "ugf_ser.rds")
+  if (file.exists(f)) {
+    c1 <- tryCatch(readRDS(f), error = function(e) NULL)
+    if (is.data.frame(c1) && "ser" %in% names(c1)) {
+      r <- maj(as.character(c1$ser))
+      if (!is.null(r)) return(r)
+    }
+  }
+  # 2) sinon localiser_ser() du coeur
   loc <- .vr_coeur("localiser_ser")
   g <- projet$tenements
   if (is.null(loc) || !inherits(g, "sf")) return(NULL)
@@ -116,19 +130,13 @@ lire_inventaire_valeur_risque <- function(projet) {
                "nemeton::inventaire_depuis_projet() is not available")
   }
   gpkg <- file.path(projet$path %||% "", "data", "field_data.gpkg")
-  camp <- projet$vr_campagnes
-  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"),
-               camp$t0 %||% "", camp$t1 %||% "")
+  cle <- paste(gpkg, format(file.mtime(gpkg), "%Y%m%d%H%M%OS3"))
   if (!is.null(.vr_cache[[cle]])) return(.vr_cache[[cle]])
   ugf <- .vr_ugf_projet(projet)
   ft <- .vr_coeur("tarif_schaeffer_ifn")
   ser <- .vr_ser_projet(projet)
   tarif <- if (!is.null(ft)) ft(ser = ser) else NULL
   args <- list(projet = gpkg, ugf = ugf, tarif = tarif)
-  # Choix de campagne : transmis seulement si le coeur l'accepte (prevu cote coeur).
-  fm <- names(formals(f))
-  if (!is.null(camp$t1) && "campagne_t1" %in% fm) args$campagne_t1 <- as.integer(camp$t1)
-  if (!is.null(camp$t0) && "campagne_t0" %in% fm) args$campagne_t0 <- as.integer(camp$t0)
   res <- do.call(f, args)
   res$tarif_utilise <- list(niveau = if (is.null(ser)) "cascade" else "SER", ser = ser)
   .vr_cache[[cle]] <- res
@@ -148,7 +156,9 @@ importer_inventaire_valeur_risque <- function(projet, chemin, role = "t1") {
                                 fileEncoding = "UTF-8"), error = function(e) NULL)
   if (!is.data.frame(x) || !nrow(x)) return(FALSE)
   v <- .vr_coeur("valider_inventaire_vr")
-  if (is.null(v)) return(FALSE)   # jamais de CSV range sans validation du coeur
+  if (is.null(v)) {   # jamais de CSV range sans validation du coeur
+    return(structure(FALSE, cause = "coeur_absent"))
+  }
   ok <- tryCatch({ v(x); TRUE }, error = function(e) FALSE)
   if (!ok) return(FALSE)
   dossier <- .vr_dossier(projet)

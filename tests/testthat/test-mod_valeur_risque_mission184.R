@@ -241,40 +241,97 @@ test_that("Formats selon la langue : virgule decimale en fr, point en en", {
   expect_false(grepl("NA", nemetonshiny:::.vr_num(NA_real_, fr)))
 })
 
-test_that("Campagnes : dates affichees, t1 = la plus recente, t0 = la precedente par defaut", {
+# Vrai chemin : lire_inventaire_valeur_risque() reel, .vr_placettes simulee.
+.v4_chemin <- function(placettes, code) {
+  as <- shiny::reactiveValues(current_project = list(id = "p", path = tempfile("vr")))
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    .vr_placettes = placettes,
+    p4_prix_lire = function(project, ...) NULL,
+    .package = "nemetonshiny")
+  q <- rlang::enquo(code)
+  rlang::inject(shiny::testServer(nemetonshiny:::mod_valeur_risque_server, !!q,
+                                  args = list(app_state = as)))
+}
+
+test_that("Erreurs du coeur dans le vrai chemin : message traduit par cause, au clic", {
   testthat::skip_if_not_installed("shiny")
-  info <- list(campagnes = data.frame(campagne = 1:3,
-    date_inventaire = as.Date(c("2015-06-01", "2020-06-01", "2025-06-01"))))
-  .v4_serveur(.v4_bilan(), {
+  causes <- c(nemeton_vr_inventaire_ambigu = "campagnes",
+              nemeton_vr_surface_ugf_manquante = "surface",
+              nemeton_vr_tarif_manquant = "tarif",
+              nemeton_vr_inventaire_projet_introuvable = "introuvable")
+  for (cl in names(causes)) {
+    lever <- function(projet) {
+      stop(structure(class = c(cl, "error", "condition"),
+                     list(message = "BRUT", call = NULL)))
+    }
+    .v4_chemin(lever, {
+      session$setInputs(calculer = 1)
+      h <- .v4_html(output$message_erreur)
+      expect_match(h, causes[[cl]], ignore.case = TRUE, info = cl)
+      expect_false(grepl("BRUT", h), info = cl)
+      expect_false(grepl("Aucun inventaire exploitable", h), info = cl)
+    })
+  }
+})
+
+test_that("t0 par defaut : « placettes » quand le coeur rend un t0", {
+  testthat::skip_if_not_installed("shiny")
+  vu <- new.env()
+  placettes <- function(projet) {
+    list(t1 = data.frame(essence = "CHSE"), t0 = data.frame(essence = "CHSE"),
+         dates = list(t0 = as.Date("2020-06-01"), t1 = as.Date("2025-06-01")),
+         campagnes = data.frame(campagne = 1:2,
+                                date_inventaire = as.Date(c("2020-06-01", "2025-06-01"))))
+  }
+  testthat::local_mocked_bindings(
+    service_valeur_risque = function(projet, ...) {
+      vu$t0 <- projet$vr_sources$t0
+      .v4_bilan()
+    }, .package = "nemetonshiny")
+  .v4_chemin(placettes, {
+    session$flushReact()
     session$setInputs(calculer = 1)
+    expect_equal(vu$t0, "placettes")
+    expect_match(.v4_html(output$source_t0_ui), "value=\"placettes\" selected")
+  })
+})
+
+test_that("Campagnes : affichage seul des dates retenues par le coeur, sans choix", {
+  testthat::skip_if_not_installed("shiny")
+  placettes <- function(projet) {
+    list(t1 = data.frame(essence = "CHSE"), t0 = NULL,
+         dates = list(t0 = as.Date(NA), t1 = as.Date("2025-06-01")),
+         campagnes = data.frame(campagne = 1L, date_inventaire = as.Date("2025-06-01")))
+  }
+  .v4_chemin(placettes, {
     session$flushReact()
     h <- .v4_html(output$campagnes_ui)
     expect_match(h, "2025-06-01")
-    expect_match(h, "2015-06-01")
-    expect_match(h, "value=\"3\" selected")        # t1
-    expect_match(h, "value=\"2\" selected")        # t0
-  }, info = info)
+    expect_false(grepl("<select", h))
+  })
 })
 
-test_that("Campagne choisie : transmise au coeur seulement s'il l'accepte", {
+test_that("SER : d'abord data/ugf_ser.rds, puis localiser_ser(), sinon NULL", {
   d <- withr::local_tempdir()
   dir.create(file.path(d, "data"))
-  file.create(file.path(d, "data", "field_data.gpkg"))
-  vu <- new.env()
-  testthat::local_mocked_bindings(
-    .vr_coeur = function(nom) {
-      if (identical(nom, "inventaire_depuis_projet")) {
-        function(projet, ugf = NULL, tarif = NULL, campagne_t1 = NULL, campagne_t0 = NULL) {
-          vu$args <- list(campagne_t1 = campagne_t1, campagne_t0 = campagne_t0)
-          list(t1 = data.frame(essence = "A"), t0 = NULL)
-        }
-      }
-    }, .package = "nemetonshiny")
-  projet <- list(path = d, vr_sources = list(t1 = "placettes", t0 = "aucun"),
-                 vr_campagnes = list(t1 = "2", t0 = "1"))
-  nemetonshiny:::lire_inventaire_valeur_risque(projet)
-  expect_equal(vu$args$campagne_t1, 2L)
-  expect_equal(vu$args$campagne_t0, 1L)
+  saveRDS(data.frame(ug_id = c("a", "b", "c"), geom_hash = "h",
+                     ser = c("C11", "C11", "D22")), file.path(d, "data", "ugf_ser.rds"))
+  expect_equal(nemetonshiny:::.vr_ser_projet(list(path = d)), "C11")
+  expect_null(nemetonshiny:::.vr_ser_projet(list(path = withr::local_tempdir())))
+})
+
+test_that("Import sans validateur du coeur : cause coeur_absent, message « mettez a jour »", {
+  testthat::skip_if_not(exists("importer_inventaire_valeur_risque",
+                               envir = asNamespace("nemetonshiny")))
+  d <- withr::local_tempdir()
+  f <- file.path(d, "src.csv")
+  utils::write.csv(data.frame(essence = "CHSE"), f, row.names = FALSE)
+  testthat::local_mocked_bindings(.vr_coeur = function(nom) NULL, .package = "nemetonshiny")
+  ok <- nemetonshiny:::importer_inventaire_valeur_risque(list(path = d), f, "t1")
+  expect_false(isTRUE(ok))
+  expect_identical(attr(ok, "cause"), "coeur_absent")
+  expect_match(nemetonshiny:::TRANSLATIONS$valeur_risque_err_coeur$fr, "mettez . jour")
 })
 
 test_that("UGF : tirees des tenements du modele UG, surfaces en ha", {
@@ -302,7 +359,7 @@ test_that("SER : majoritaire sur les tenements ; absente -> NULL (cascade) et di
   expect_match(h, "SER A11")
   h2 <- as.character(nemetonshiny:::.vr_info_inventaire(
     list(tarif = list(niveau = "cascade", ser = NULL)), fr))
-  expect_match(h2, "GRECO")
+  expect_match(h2, "France")
 })
 
 test_that("Statuts : complet, indicatif avec raisons traduites", {

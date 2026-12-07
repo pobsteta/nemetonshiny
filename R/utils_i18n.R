@@ -9095,17 +9095,13 @@ TRANSLATIONS <- list(
     fr = "\u00c9l\u00e9ments \u00e9cart\u00e9s : %d",
     en = "Items set aside: %d"
   ),
-  valeur_risque_campagne = list(
-    fr = "Campagne %d \u2014 %s",
-    en = "Campaign %d \u2014 %s"
-  ),
   valeur_risque_niv_ser = list(
     fr = "SER %s",
     en = "SER %s"
   ),
   valeur_risque_niv_casc = list(
-    fr = "cascade GRECO puis France (SER inconnue)",
-    en = "GRECO then France cascade (SER unknown)"
+    fr = "niveau France (SER inconnue)",
+    en = "France level (SER unknown)"
   ),
   valeur_risque_st_complet = list(
     fr = "Statut : complet.",
@@ -9154,6 +9150,14 @@ TRANSLATIONS <- list(
   s2_mig_lancements_ro = list(
     fr = "Projet en lecture seule : migration report\u00e9e, lancements d\u00e9sactiv\u00e9s.",
     en = "Project is read-only: migration postponed, launches disabled."
+  ),
+  valeur_risque_camp_ret = list(
+    fr = "Campagnes retenues par le c\u0153ur (%d trouv\u00e9es) : t0 = %s, t1 = %s",
+    en = "Campaigns kept by the core (%d found): t0 = %s, t1 = %s"
+  ),
+  valeur_risque_err_introuv = list(
+    fr = "Le dossier d'inventaire du projet est introuvable (data/field_data.gpkg).",
+    en = "The project inventory file is missing (data/field_data.gpkg)."
   ),
   valeur_risque_err_autre = list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",

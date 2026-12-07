@@ -136,10 +136,7 @@ mod_valeur_risque_ui <- function(id) {
       shiny::selectInput(ns("source_t1"), i18n$t("valeur_risque_src_t1"),
         choices = stats::setNames(c("placettes", "fichier"),
           c(i18n$t("valeur_risque_src_plac"), i18n$t("valeur_risque_src_fich")))),
-      shiny::selectInput(ns("source_t0"), i18n$t("valeur_risque_src_t0"),
-        choices = stats::setNames(c("aucun", "placettes", "fichier"),
-          c(i18n$t("valeur_risque_src_aucun"), i18n$t("valeur_risque_src_plac"),
-            i18n$t("valeur_risque_src_fich")))),
+      shiny::uiOutput(ns("source_t0_ui")),
       bslib::accordion(open = FALSE, bslib::accordion_panel(
         i18n$t("valeur_risque_import"),
         shiny::fileInput(ns("fichier_inventaire"), NULL, accept = ".csv"),
@@ -194,42 +191,50 @@ mod_valeur_risque_server <- function(id, app_state) {
       p <- app_state$current_project
       if (is.null(p)) return(NULL)
       c(p, list(vr_sources = list(t1 = input$source_t1 %||% "placettes",
-                                  t0 = input$source_t0 %||% "aucun"),
-                vr_campagnes = list(t1 = input$campagne_t1, t0 = input$campagne_t0)))
+                                  t0 = input$source_t0 %||% shiny::isolate(t0_defaut()))))
     }
+    # t0 par defaut : "placettes" quand le coeur en rend un, sinon "aucun".
+    t0_defaut <- shiny::reactiveVal("aucun")
     inv_etat <- shiny::reactive({
       maj_import()
       p <- projet_courant()
       if (is.null(p)) return(NULL)
       tryCatch(list(inv = lire_inventaire_valeur_risque(p), classes = character(0)),
-               error = function(e) list(inv = NULL, classes = class(e)))
+               error = function(e) list(inv = NULL, classes = class(e), erreur = e))
     })
     inventaire <- shiny::reactive(inv_etat()$inv)
 
-    # Campagnes trouvees : liste memorisee (ne change que si elle change) pour que
-    # les selecteurs ne se reinitialisent pas a chaque lecture.
-    campagnes_dispo <- shiny::reactiveVal(NULL)
-    shiny::observe({
-      cp <- inv_etat()$inv$info$campagnes
-      if (is.data.frame(cp) && nrow(cp) && !identical(cp, campagnes_dispo())) {
-        campagnes_dispo(cp)
-      }
+    # Campagnes retenues par le coeur : AFFICHAGE seul (pas de choix : le coeur
+    # n'accepte pas encore de parametre de campagne).
+    observe_t0 <- shiny::observe({
+      info <- inv_etat()$inv$info
+      d0 <- info$dates$t0
+      cp <- info$campagnes
+      a_t0 <- (!is.null(d0) && length(d0) == 1L && !is.na(d0)) ||
+        (is.data.frame(cp) && nrow(cp) >= 2L)
+      t0_defaut(if (a_t0) "placettes" else "aucun")
+    })
+    output$source_t0_ui <- shiny::renderUI({
+      t <- i18n()
+      sel <- shiny::isolate(input$source_t0) %||% t0_defaut()
+      shiny::selectInput(ns("source_t0"), t$t("valeur_risque_src_t0"),
+        choices = stats::setNames(c("aucun", "placettes", "fichier"),
+          c(t$t("valeur_risque_src_aucun"), t$t("valeur_risque_src_plac"),
+            t$t("valeur_risque_src_fich"))), selected = sel)
     })
     output$campagnes_ui <- shiny::renderUI({
-      cp <- campagnes_dispo()
-      if (is.null(cp)) return(NULL)
+      info <- inv_etat()$inv$info
+      if (is.null(info$dates) && is.null(info$campagnes)) return(NULL)
       t <- i18n()
-      cp <- cp[order(cp$campagne), , drop = FALSE]
-      ch <- stats::setNames(cp$campagne, sprintf(t$t("valeur_risque_campagne"),
-                            cp$campagne, format(cp$date_inventaire)))
-      n <- length(ch)
-      htmltools::tagList(
-        shiny::selectInput(ns("campagne_t1"), t$t("valeur_risque_src_t1"), ch,
-                           selected = shiny::isolate(input$campagne_t1) %||% ch[[n]]),
-        shiny::selectInput(ns("campagne_t0"), t$t("valeur_risque_src_t0"), ch,
-                           selected = shiny::isolate(input$campagne_t0) %||%
-                             ch[[max(1L, n - 1L)]]))
+      fmt <- function(d) {
+        if (is.null(d) || length(d) != 1L || is.na(d)) t$t("valeur_risque_src_aucun")
+        else format(d)
+      }
+      n <- if (is.data.frame(info$campagnes)) nrow(info$campagnes) else 0L
+      htmltools::tags$small(class = "text-muted",
+        sprintf(t$t("valeur_risque_camp_ret"), n, fmt(info$dates$t0), fmt(info$dates$t1)))
     })
+
     codes <- shiny::reactive({
       t1 <- inventaire()$t1
       if (is.null(t1) || !"essence" %in% names(t1)) return(character(0))
@@ -260,13 +265,15 @@ mod_valeur_risque_server <- function(id, app_state) {
         "valeur_risque_err_defl"
       } else if (any(grepl("^nemeton_vr_contrat", cl))) {
         "valeur_risque_err_flux"
+      } else if (any(grepl("inventaire_projet_introuvable", cl))) {
+        "valeur_risque_err_introuv"
       } else if ("nemeton_vr_inventaire_vide" %in% cl) {
         "valeur_risque_err_vide"
       } else if ("nemeton_vr_inventaire_ambigu" %in% cl) {
         "valeur_risque_err_ambigu"
-      } else if ("nemeton_vr_surface_ugf_manquante" %in% cl) {
+      } else if (any(grepl("surface_ugf_manquante", cl))) {
         "valeur_risque_err_surface"
-      } else if ("nemeton_vr_tarif_manquant" %in% cl) {
+      } else if (any(grepl("tarif_manquant", cl))) {
         "valeur_risque_err_tarif"
       } else if (any(grepl("^nemeton_vr_inventaire", cl))) {
         "valeur_risque_err_fichier"
@@ -290,6 +297,8 @@ mod_valeur_risque_server <- function(id, app_state) {
         maj_import(maj_import() + 1L)
         shiny::updateSelectInput(session, paste0("source_", role), selected = "fichier")
         shiny::showNotification(i18n()$t("valeur_risque_imp_ok"), type = "message")
+      } else if (identical(attr(ok, "cause"), "coeur_absent")) {
+        shiny::showNotification(i18n()$t("valeur_risque_err_coeur"), type = "error")
       } else {
         shiny::showNotification(i18n()$t("valeur_risque_imp_ko"), type = "error")
       }
@@ -302,11 +311,14 @@ mod_valeur_risque_server <- function(id, app_state) {
       cs <- codes()
       if (is.null(inventaire()$t1)) {
         resultat(NULL)
-        erreur(i18n()$t(if ("vr_inventaire_coeur_absent" %in% inv_etat()$classes) {
-          "valeur_risque_err_coeur_inv"
+        et <- inv_etat()
+        erreur(if ("vr_inventaire_coeur_absent" %in% et$classes) {
+          i18n()$t("valeur_risque_err_coeur_inv")
+        } else if (!is.null(et$erreur)) {
+          message_pour(et$erreur)
         } else {
-          "valeur_risque_err_inv"
-        }))
+          i18n()$t("valeur_risque_err_inv")
+        })
         return()
       }
       taux <- input$taux_proprietaire
