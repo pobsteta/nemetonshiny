@@ -186,10 +186,17 @@ chemin_paquet_flux <- function(projet) {
 #' previous package (rename; the previous package is kept as a backup until the
 #' swap succeeded). An invalid package changes nothing.
 #'
+#' The decompressed size is capped (`sum(unzip(list = TRUE)$Length)`, option
+#' `nemetonshiny.sommier_max_mo`, 200 MB by default, provisional value to be
+#' fixed after the first real sommieR export); macOS entries (`__MACOSX/`,
+#' `._*`) are ignored, not refused. Warnings raised by the core while reading
+#' the package are collected and returned in attribute `avertissements`.
+#'
 #' @param projet Project list (`path`).
 #' @param zip Path to the `.zip`.
-#' @return `TRUE` when imported; otherwise `FALSE` with attribute `cause` in
-#'   `"coeur_absent"`, `"zip"`, `"invalide"`, `"ecriture"`.
+#' @return `TRUE` (with attribute `avertissements`, a character vector) when
+#'   imported; otherwise `FALSE` with attribute `cause` in
+#'   `"coeur_absent"`, `"zip"`, `"taille"`, `"invalide"`, `"ecriture"`.
 #' @noRd
 importer_paquet_flux <- function(projet, zip) {
   ko <- function(cause) structure(FALSE, cause = cause)
@@ -197,16 +204,27 @@ importer_paquet_flux <- function(projet, zip) {
   if (!nzchar(racine) || !dir.exists(racine) || !file.exists(zip)) return(ko("zip"))
   lire <- .vr_coeur("lire_paquet_flux")
   if (is.null(lire)) return(ko("coeur_absent"))  # jamais de paquet range sans validation
-  noms <- tryCatch(utils::unzip(zip, list = TRUE)$Name, error = function(e) NULL)
+  liste <- tryCatch(utils::unzip(zip, list = TRUE), error = function(e) NULL)
+  noms_tous <- if (is.null(liste)) NULL else liste$Name
+  # Archive refaite sous macOS : __MACOSX/ et ._* ignores, pas refuses
+  garde <- !is.null(liste) & !(grepl("(^|/)__MACOSX(/|$)", noms_tous) |
+                                 grepl("(^|/)[.]_[^/]*$", noms_tous))
+  noms <- if (is.null(liste)) NULL else noms_tous[garde]
   # Refus d'une archive qui sortirait du dossier (zip-slip, chemins absolus)
   if (is.null(noms) || !length(noms) ||
       any(grepl("(^|/)[.][.](/|$)|^/|^[A-Za-z]:|[\\]", noms))) return(ko("zip"))
+  # Plafond de taille decompressee, avant toute ecriture
+  max_mo <- suppressWarnings(as.numeric(getOption("nemetonshiny.sommier_max_mo", 200)))
+  if (length(max_mo) != 1L || is.na(max_mo) || max_mo <= 0) max_mo <- 200
+  if (sum(as.numeric(liste$Length[garde]), na.rm = TRUE) > max_mo * 1024^2) {
+    return(ko("taille"))
+  }
   cible <- file.path(racine, "sommier")
   stage <- tempfile(".sommier_import_", tmpdir = racine)
   sauve <- paste0(cible, ".sauvegarde_", format(Sys.time(), "%Y%m%d%H%M%S"))
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   dir.create(stage)
-  ok <- tryCatch({ utils::unzip(zip, exdir = stage); TRUE },
+  ok <- tryCatch({ utils::unzip(zip, files = noms, exdir = stage); TRUE },
                  error = function(e) FALSE, warning = function(w) FALSE)
   if (!ok) return(ko("zip"))
   # Le paquet est a la racine de l'archive, ou dans un unique sous-dossier
@@ -219,7 +237,14 @@ importer_paquet_flux <- function(projet, zip) {
       return(ko("invalide"))
     }
   }
-  valide <- tryCatch({ lire(paquet); TRUE }, error = function(e) FALSE)
+  avertissements <- character()
+  valide <- tryCatch(
+    withCallingHandlers({ lire(paquet); TRUE },
+      warning = function(w) {
+        avertissements <<- c(avertissements, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }),
+    error = function(e) FALSE)
   if (!valide) return(ko("invalide"))
   avait <- dir.exists(cible)
   if (avait && !isTRUE(file.rename(cible, sauve))) return(ko("ecriture"))
@@ -228,7 +253,28 @@ importer_paquet_flux <- function(projet, zip) {
     return(ko("ecriture"))
   }
   if (avait) unlink(sauve, recursive = TRUE)   # reussite : la sauvegarde ne sert plus
-  TRUE
+  structure(TRUE, avertissements = unique(avertissements))
+}
+
+#' Remove staging directories left by an interrupted sommier import
+#'
+#' Only `.sommier_import_*` directories directly under the project folder and
+#' older than `age_min` seconds (default 10 min, so a live import in another
+#' session is spared).
+#' @return Number of directories removed.
+#' @noRd
+nettoyer_imports_sommier <- function(projet, age_min = 600) {
+  racine <- projet$path %||% ""
+  if (!nzchar(racine) || !dir.exists(racine)) return(0L)
+  d <- list.files(racine, "^[.]sommier_import_", all.files = TRUE,
+                  full.names = TRUE, include.dirs = TRUE)
+  d <- d[dir.exists(d)]
+  vieux <- d[vapply(d, function(x) {
+    t <- file.mtime(x)
+    !is.na(t) && as.numeric(difftime(Sys.time(), t, units = "secs")) >= age_min
+  }, logical(1))]
+  for (x in vieux) unlink(x, recursive = TRUE)
+  length(vieux)
 }
 
 #' Reprise / NDP of each ledger entry, read back from the package

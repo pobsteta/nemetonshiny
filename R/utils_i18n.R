@@ -9087,6 +9087,14 @@ TRANSLATIONS <- list(
     fr = "Projet en lecture seule : l'import du sommier est d\u00e9sactiv\u00e9.",
     en = "Read-only project: ledger import is disabled."
   ),
+  valeur_risque_sommier_gros = list(
+    fr = "Import refus\u00e9 : le paquet d\u00e9compress\u00e9 d\u00e9passe %s Mo. Le sommier du projet est inchang\u00e9.",
+    en = "Import refused: the decompressed package exceeds %s MB. The project ledger is unchanged."
+  ),
+  valeur_risque_sommier_avert = list(
+    fr = "Sommier import\u00e9, avec des avertissements du c\u0153ur :",
+    en = "Ledger imported, with warnings from the core:"
+  ),
   valeur_risque_imp_ko = list(
     fr = "Import refus\u00e9 : le fichier n'est pas valide.",
     en = "Import refused: the file is not valid."

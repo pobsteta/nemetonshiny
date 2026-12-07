@@ -143,15 +143,13 @@ mod_valeur_risque_ui <- function(id) {
         shiny::radioButtons(ns("import_role"), i18n$t("valeur_risque_imp_role"),
           choices = stats::setNames(c("t1", "t0"),
             c(i18n$t("valeur_risque_src_t1"), i18n$t("valeur_risque_src_t0")))),
-        shiny::actionButton(ns("importer"), i18n$t("valeur_risque_imp_btn"),
-                            class = "btn-outline-primary")),
+        shiny::uiOutput(ns("bouton_importer"))),
         bslib::accordion_panel(
         i18n$t("valeur_risque_sommier"),
         shiny::tags$small(class = "text-muted", i18n$t("valeur_risque_sommier_aide")),
         shiny::fileInput(ns("fichier_sommier"), NULL, accept = ".zip"),
         shiny::uiOutput(ns("sommier_ro")),
-        shiny::actionButton(ns("importer_sommier"), i18n$t("valeur_risque_imp_btn"),
-                            class = "btn-outline-primary"))),
+        shiny::uiOutput(ns("bouton_importer_sommier")))),
       shiny::actionButton(ns("calculer"), i18n$t("valeur_risque_calculer"),
                           class = "btn-primary",
                           icon = bsicons::bs_icon("calculator"))
@@ -294,7 +292,23 @@ mod_valeur_risque_server <- function(id, app_state) {
     }
 
     # Import d'un inventaire CSV (spec 076 section 7), valide par le coeur.
+    # Boutons d'import desactives en lecture seule (rendus, pas de shinyjs).
+    bouton_import <- function(id) {
+      shiny::actionButton(session$ns(id), i18n()$t("valeur_risque_imp_btn"),
+        class = "btn-outline-primary",
+        disabled = if (project_is_readonly(app_state)) "disabled")
+    }
+    output$bouton_importer <- shiny::renderUI(bouton_import("importer"))
+    output$bouton_importer_sommier <- shiny::renderUI(bouton_import("importer_sommier"))
+
+    # Restes d'un import du sommier interrompu : nettoyes au demarrage de l'onglet.
+    shiny::observeEvent(app_state$current_project, {
+      p <- app_state$current_project
+      if (!is.null(p) && !project_is_readonly(app_state)) nettoyer_imports_sommier(p)
+    }, ignoreNULL = TRUE)
+
     shiny::observeEvent(input$importer, {
+      if (deny_if_readonly(app_state, i18n())) return()
       projet <- app_state$current_project
       f <- input$fichier_inventaire
       if (is.null(projet) || is.null(f)) return()
@@ -327,10 +341,22 @@ mod_valeur_risque_server <- function(id, app_state) {
       if (isTRUE(ok)) {
         maj_import(maj_import() + 1L)
         shiny::showNotification(i18n()$t("valeur_risque_sommier_ok"), type = "message")
+        av <- attr(ok, "avertissements")
+        if (length(av)) {
+          shiny::showNotification(
+            paste0(i18n()$t("valeur_risque_sommier_avert"), " ",
+                   paste(av, collapse = " | ")),
+            type = "warning", duration = NULL)
+        }
       } else if (identical(attr(ok, "cause"), "coeur_absent")) {
         shiny::showNotification(i18n()$t("valeur_risque_err_coeur"), type = "error")
       } else if (identical(attr(ok, "cause"), "ecriture")) {
         shiny::showNotification(i18n()$t("valeur_risque_sommier_ecr"), type = "error")
+      } else if (identical(attr(ok, "cause"), "taille")) {
+        shiny::showNotification(
+          sprintf(i18n()$t("valeur_risque_sommier_gros"),
+                  suppressWarnings(as.numeric(getOption("nemetonshiny.sommier_max_mo", 200)))),
+          type = "error")
       } else {
         shiny::showNotification(i18n()$t("valeur_risque_sommier_ko"), type = "error")
       }
