@@ -2,6 +2,23 @@
 
 ## nemetonshiny 2026.12.2.9000 (développement)
 
+### Mission 206 — Valeur & risque : ce que dit nemeton 2026.12.8
+
+- Plancher `nemeton (>= 2026.12.8)`.
+- **Six avertissements traduits par classe** : flux d’une UGF inconnue
+  de l’inventaire, flux partiellement hors période, placettes rattachées
+  à l’UGF unique, placette déplacée entre campagnes, années de déflateur
+  ramenées à la dernière année publiée, unités du sommier non reliées au
+  projet (avertissement d’import). Le cœur n’expose aucun champ
+  structuré : la traduction est suivie du message du cœur entre
+  parenthèses (nombres, identifiants, années).
+- **Raison de statut** `deflateur_annee_non_publiee` expliquée, y
+  compris pour `sans_second_inventaire`.
+- **Motifs d’écart** `hors_ugf` et `ugf_inconnue` traduits.
+- **Fourchette** : une phrase dit si elle est calculée sur les écarts
+  par placette (appariée) ou sur deux échantillons indépendants ; champ
+  absent = rien.
+
 ### Mission 203 — Valeur & risque sur un vrai projet
 
 - **Un seul inventaire** : la date de calcul est le 31 décembre de la
