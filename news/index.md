@@ -1,5 +1,7 @@
 # Changelog
 
+## nemetonshiny 2026.12.3.9000 (développement)
+
 ## nemetonshiny 2026.12.3 (2026-12-08)
 
 Résumé : cycle de développement `2026.12.2.9000`. Il demande le cœur
