@@ -1,3 +1,5 @@
+# nemetonshiny 2026.12.3.9000 (développement)
+
 # nemetonshiny 2026.12.3 (2026-12-08)
 
 Résumé : cycle de développement `2026.12.2.9000`. Il demande le cœur **nemeton >= 2026.12.8**. L'onglet **« Valeur & risque »** tient sur un vrai projet : un projet à un seul inventaire donne un bilan (`sans_second_inventaire`) ; les placettes sans unité de gestion sont rattachées par la géométrie des tènements, sans toucher `field_data.gpkg` ; on choisit les campagnes t0 et t1, et un mauvais ordre est refusé avec un message clair ; un sommier refusé dit sa cause ; l'export de sommieR s'importe aussi d'un dossier (missions 203 et 206). Les nouveaux messages du cœur sont traduits : bilan indicatif quand l'indice des prix ne couvre pas encore une année, fourchette calculée sur les écarts par placette quand les placettes sont les mêmes aux deux dates, unités du sommier non reliées au projet, flux hors période, placettes rattachées à l'unité unique.
