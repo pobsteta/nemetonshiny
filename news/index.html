@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.2.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,9 +34,11 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.12.2.9000" id="nemetonshiny-20261229000-développement">nemetonshiny 2026.12.2.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261229000-d%C3%A9veloppement"></a></h2>
+<h2 class="pkg-version" data-toc-text="2026.12.3" id="nemetonshiny-2026123-2026-12-08">nemetonshiny 2026.12.3 (2026-12-08)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026123-2026-12-08"></a></h2>
+<p>Résumé : cycle de développement <code>2026.12.2.9000</code>. Il demande le cœur <strong>nemeton &gt;= 2026.12.8</strong>. L’onglet <strong>« Valeur &amp; risque »</strong> tient sur un vrai projet : un projet à un seul inventaire donne un bilan (<code>sans_second_inventaire</code>) ; les placettes sans unité de gestion sont rattachées par la géométrie des tènements, sans toucher <code>field_data.gpkg</code> ; on choisit les campagnes t0 et t1, et un mauvais ordre est refusé avec un message clair ; un sommier refusé dit sa cause ; l’export de sommieR s’importe aussi d’un dossier (missions 203 et 206). Les nouveaux messages du cœur sont traduits : bilan indicatif quand l’indice des prix ne couvre pas encore une année, fourchette calculée sur les écarts par placette quand les placettes sont les mêmes aux deux dates, unités du sommier non reliées au projet, flux hors période, placettes rattachées à l’unité unique.</p>
+<p>Limites connues : - les 30 m au-delà desquels une placette « commune » est dite déplacée sont une valeur provisoire du cœur ; - l’essai sur un projet réel avec placettes et sommier reste à faire.</p>
 <div class="section level3">
-<h3 id="mission--valeur--risque--ce-que-dit-nemeton-2026-12-2-9000">Mission 206 — Valeur &amp; risque : ce que dit nemeton 2026.12.8<a class="anchor" aria-label="anchor" href="#mission--valeur--risque--ce-que-dit-nemeton-2026-12-2-9000"></a></h3>
+<h3 id="mission--valeur--risque--ce-que-dit-nemeton-2026-12-3">Mission 206 — Valeur &amp; risque : ce que dit nemeton 2026.12.8<a class="anchor" aria-label="anchor" href="#mission--valeur--risque--ce-que-dit-nemeton-2026-12-3"></a></h3>
 <ul><li>Plancher <code>nemeton (&gt;= 2026.12.8)</code>.</li>
 <li>
 <strong>Six avertissements traduits par classe</strong> : flux d’une UGF inconnue de l’inventaire, flux partiellement hors période, placettes rattachées à l’UGF unique, placette déplacée entre campagnes, années de déflateur ramenées à la dernière année publiée, unités du sommier non reliées au projet (avertissement d’import). Le cœur n’expose aucun champ structuré : la traduction est suivie du message du cœur entre parenthèses (nombres, identifiants, années).</li>
@@ -48,7 +50,7 @@
 <strong>Fourchette</strong> : une phrase dit si elle est calculée sur les écarts par placette (appariée) ou sur deux échantillons indépendants ; champ absent = rien.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="mission--valeur--risque-sur-un-vrai-projet-2026-12-2-9000">Mission 203 — Valeur &amp; risque sur un vrai projet<a class="anchor" aria-label="anchor" href="#mission--valeur--risque-sur-un-vrai-projet-2026-12-2-9000"></a></h3>
+<h3 id="mission--valeur--risque-sur-un-vrai-projet-2026-12-3">Mission 203 — Valeur &amp; risque sur un vrai projet<a class="anchor" aria-label="anchor" href="#mission--valeur--risque-sur-un-vrai-projet-2026-12-3"></a></h3>
 <ul><li>
 <strong>Un seul inventaire</strong> : la date de calcul est le 31 décembre de la dernière année du déflateur du cœur (<code>lire_deflateur_ipc()</code>), plus <code><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date()</a></code> ; le cas <code>sans_second_inventaire</code> devient atteignable.</li>
 <li>

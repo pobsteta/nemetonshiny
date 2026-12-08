@@ -12,6 +12,30 @@ For a narrative, per-feature description of each release, see
 [NEWS.md](https://pobsteta.github.io/nemetonshiny/NEWS.md). This file is
 the concise, categorised trail.
 
+## \[2026.12.3\] - 2026-12-08
+
+This release groups the dev cycle `2026.12.2.9000` (see NEWS.md for
+details). It requires `nemeton (>= 2026.12.8)`.
+
+### Added
+
+- “Valeur & risque”: t0 and t1 inventory campaigns can be chosen; a
+  wrong order is refused before any computation.
+- A sommieR export can also be imported from a folder (same validation
+  and safe replacement as a `.zip`).
+- New core warnings are translated: indicative balance when the price
+  index does not yet cover a year, paired sampling interval, sommieR
+  units not linked to the project, flows partly outside the period,
+  plots attached to the single management unit, moved plot.
+
+### Changed
+
+- A project with a single inventory now gets a balance
+  (`sans_second_inventaire`).
+- Plots without a management unit are joined to it through the tenement
+  geometry; `field_data.gpkg` is never modified.
+- A refused sommieR import shows the core’s cause.
+
 ## \[2026.12.2\] - 2026-12-07
 
 This release groups the dev cycle `2026.12.1.9001` to `.9003` (see
