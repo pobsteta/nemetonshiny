@@ -2,6 +2,11 @@
 
 ## nemetonshiny 2026.12.3.9000 (développement)
 
+- **Mission 219** : dans la boîte « Lancer tous les calculs », la liste
+  des étapes et le sélecteur de profil prennent la largeur pleine de la
+  boîte ; chaque étape tient sur une ligne. Libellés, ordre et cases
+  cochées inchangés.
+
 ## nemetonshiny 2026.12.3 (2026-12-08)
 
 Résumé : cycle de développement `2026.12.2.9000`. Il demande le cœur
