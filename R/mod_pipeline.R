@@ -99,6 +99,28 @@ mod_pipeline_ui <- function(id, actions_ui = NULL) {
 }
 
 
+# Liste des etapes + profil de la boite « Lancer tous les calculs ».
+# width = "100%" : sans cela Shiny borne le champ a ~300 px et les libelles
+# longs passent a la ligne alors que la boite est en size = "l".
+.pipeline_scope_inputs <- function(ns, i18n, choix) {
+  htmltools::tagList(
+    shiny::checkboxGroupInput(
+      ns("scope"),
+      label = i18n$t("pipeline_scope"),
+      choices = choix,
+      selected = unname(choix),
+      width = "100%"
+    ),
+    shiny::selectInput(
+      ns("profil"),
+      label = i18n$t("pipeline_profil"),
+      choices = get_expert_choices(i18n$language),
+      selected = "generalist",
+      width = "100%"
+    )
+  )
+}
+
 #' Chained-run server
 #'
 #' @param id Module namespace ID.
@@ -158,18 +180,7 @@ mod_pipeline_server <- function(id, app_state) {
           bsicons::bs_icon("hourglass-split", class = "me-1"),
           i18n$t("pipeline_duration_warning")
         ),
-        shiny::checkboxGroupInput(
-          ns("scope"),
-          label = i18n$t("pipeline_scope"),
-          choices = choix,
-          selected = unname(choix)
-        ),
-        shiny::selectInput(
-          ns("profil"),
-          label = i18n$t("pipeline_profil"),
-          choices = get_expert_choices(i18n$language),
-          selected = "generalist"
-        ),
+        .pipeline_scope_inputs(ns, i18n, choix),
         shiny::checkboxInput(
           ns("forcer"), i18n$t("pipeline_forcer"), value = FALSE
         ),
