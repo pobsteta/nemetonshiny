@@ -1,6 +1,17 @@
 # Tests for mod_pipeline.R
 # UI du lancement enchaine (« Tout calculer »).
 
+test_that("la liste des etapes et le profil prennent la largeur pleine (mission 219)", {
+  i18n <- get_i18n("fr")
+  choix <- c("Un libelle tres long pour verifier" = "a", "Autre" = "b")
+  html <- as.character(nemetonshiny:::.pipeline_scope_inputs(function(x) x, i18n, choix))
+  # width = "100%" : plus de plafond a ~300 px sur les deux champs
+  expect_equal(lengths(regmatches(html, gregexpr("width:\\s*100%", html))), 2L)
+  # libelles et coches par defaut inchanges
+  expect_match(html, "Un libelle tres long pour verifier", fixed = TRUE)
+  expect_equal(lengths(regmatches(html, gregexpr("checked=\"checked\"", html))), 2L)
+})
+
 test_that("mod_pipeline_ui rend une UI Shiny valide", {
   withr::local_options(nemeton.app_options = list(language = "fr"))
   ui <- nemetonshiny:::mod_pipeline_ui("pipeline")
