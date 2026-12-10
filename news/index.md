@@ -6,6 +6,12 @@
   des étapes et le sélecteur de profil prennent la largeur pleine de la
   boîte ; chaque étape tient sur une ligne. Libellés, ordre et cases
   cochées inchangés.
+- **Étape « Indicateurs » : le libellé annonce ce que l’étape calcule**
+  (mission 220). « Indicateurs (N indicateurs, F familles) » compte
+  désormais la liste de `list_available_indicators()` du projet, la même
+  que le total du panneau « Calcul en cours… », et non plus les seules
+  colonnes déjà présentes dans les données (35 présentes pour 37
+  attendues).
 
 ## nemetonshiny 2026.12.3 (2026-12-08)
 
