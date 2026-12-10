@@ -99,3 +99,21 @@ test_that(".pipeline_compte_projet filtre par la liste du calcul du projet", {
   expect_equal(nemetonshiny:::.pipeline_compte_projet(list(indicators = df))$n,
                length(liste))
 })
+
+test_that("mission 220 : libelle et panneau comptent la meme liste (colonnes manquantes)", {
+  liste <- nemetonshiny:::list_available_indicators(NULL)
+  present <- liste[seq_len(length(liste) - 2L)]   # 2 indicateurs sans colonne
+  df <- as.data.frame(stats::setNames(rep(list(c(0.1, 0.2)), length(present)), present))
+  testthat::local_mocked_bindings(list_available_indicators = function(metadata = NULL) liste)
+  compte <- nemetonshiny:::.pipeline_compte_projet(list(indicators = df))
+  expect_equal(compte$n, length(liste))
+  expect_false(identical(compte$n, length(present)))
+  lab <- function(lang) nemetonshiny:::pipeline_step_label(
+    nemetonshiny:::get_i18n(lang), "pipeline_step_indicateurs", compte)
+  expect_match(lab("fr"), sprintf("%d indicateurs", length(liste)), fixed = TRUE)
+  expect_match(lab("en"), sprintf("%d indicators", length(liste)), fixed = TRUE)
+  expect_gte(compte$familles, 1L)
+  expect_lte(compte$familles, length(nemetonshiny:::INDICATOR_FAMILIES))
+  # projet sans donnees : le nombre est celui du calcul, sans erreur
+  expect_equal(nemetonshiny:::.pipeline_compte_projet(list())$n, length(liste))
+})
