@@ -377,7 +377,11 @@ mod_pipeline_server <- function(id, app_state) {
       i18n <- i18n_r()
       rep <- pipeline_report(etat)
       en_cours <- !pipeline_is_done(etat)
-      compte <- .pipeline_compte_projet(shiny::isolate(app_state$current_project))
+      projet <- shiny::isolate(app_state$current_project)
+      compte <- .pipeline_compte_projet(projet)
+      note_b5 <- if (any(rep$step_id == "indicateurs" & rep$status == "ok")) {
+        .pipeline_note_b5(.pipeline_donnees_projet(projet))
+      }
 
       lignes <- lapply(seq_len(nrow(rep)), function(i) {
         st <- rep$status[i]
@@ -388,6 +392,9 @@ mod_pipeline_server <- function(id, app_state) {
             pipeline_step_label(i18n, rep$label[i], compte),
             if (!is.na(rep$message[i])) {
               htmltools::div(class = "text-muted fst-italic", rep$message[i])
+            },
+            if (!is.null(note_b5) && identical(rep$step_id[i], "indicateurs")) {
+              htmltools::div(class = "text-muted fst-italic", i18n$t(note_b5))
             }
           ),
           htmltools::span(
