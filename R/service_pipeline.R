@@ -122,29 +122,31 @@ pipeline_step_def <- function(step_id) {
 #' @param data A data.frame / sf of indicators, or `NULL`.
 #' @param familles Family table (defaults to `INDICATOR_FAMILIES`).
 #' @param attendus Character vector of indicator function names the
-#'   computation runs (`list_available_indicators()`), or `NULL` for no filter.
-#'   A column left by an earlier run (an indicator since removed from the
-#'   list, e.g. A5 once its source is disabled) is then not counted, so the
-#'   step agrees with the progress panel.
+#'   computation runs (`list_available_indicators()`), or `NULL`. When given,
+#'   the count IS this list (what the step will compute, same source as the
+#'   progress panel) whatever columns the data already holds; when `NULL`,
+#'   the count is read from the data columns.
 #' @return `list(n, familles)`; `n` is `NA_integer_` when nothing is computed.
 #' @noRd
 .pipeline_compte_indicateurs <- function(data, familles = INDICATOR_FAMILIES,
                                          attendus = NULL) {
   vide <- list(n = NA_integer_, familles = length(familles))
+  if (!is.null(attendus)) {
+    # Mission 220 : on annonce ce que l'etape CALCULE (meme liste que le
+    # panneau « Calcul en cours »), pas ce que les donnees contiennent deja.
+    attendus <- unique(as.character(unlist(attendus)))
+    if (length(attendus) == 0L) return(vide)
+    nb_fam <- sum(vapply(familles, function(f) {
+      any(attendus %in% c(f$column_names, f$indicators))
+    }, logical(1)))
+    return(list(n = length(attendus), familles = as.integer(nb_fam)))
+  }
   if (is.null(data) || !is.data.frame(data)) return(vide)
   cols <- tryCatch({
     d <- if (inherits(data, "sf")) sf::st_drop_geometry(data) else data
     get_indicator_cols(d)
   }, error = function(e) character(0))
   cols <- unique(sub("_norm$", "", cols))
-  if (!is.null(attendus)) {
-    # Codes courts (B5) et noms longs (indicateur_b5_...) des indicateurs
-    # que le calcul traite : meme liste que le panneau de progression.
-    codes <- unlist(lapply(familles, function(f) {
-      f$indicators[match(attendus, f$column_names, nomatch = 0L)]
-    }), use.names = FALSE)
-    cols <- cols[cols %in% c(attendus, codes)]
-  }
   if (length(cols) == 0L) return(vide)
   nb_fam <- sum(vapply(familles, function(f) {
     any(c(f$indicators, f$column_names) %in% cols)
