@@ -1,6 +1,13 @@
 # Changelog
 
-## nemetonshiny 2026.12.3.9000 (développement)
+## nemetonshiny 2026.12.4 (2026-12-10)
+
+Résumé : cycle de développement `2026.12.3.9000`. Il demande toujours le
+cœur **nemeton \>= 2026.12.8**. La boîte « Lancer tous les calculs »
+tient sur une ligne par étape (mission 219), le libellé de l’étape
+Indicateurs annonce ce que l’étape calcule (mission 220), et le panneau
+dit « B5 non calculable : pas de nuage de points » quand le projet n’a
+pas de nuage LiDAR (mission 222).
 
 - **Rapport de « Tout calculer » : B5 sans nuage de points** (mission
   222). Quand B5 est vide parce que le projet n’a pas de nuage LiDAR

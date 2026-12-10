@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.3.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,7 +34,8 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.12.3.9000" id="nemetonshiny-20261239000-développement">nemetonshiny 2026.12.3.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261239000-d%C3%A9veloppement"></a></h2>
+<h2 class="pkg-version" data-toc-text="2026.12.4" id="nemetonshiny-2026124-2026-12-10">nemetonshiny 2026.12.4 (2026-12-10)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026124-2026-12-10"></a></h2>
+<p>Résumé : cycle de développement <code>2026.12.3.9000</code>. Il demande toujours le cœur <strong>nemeton &gt;= 2026.12.8</strong>. La boîte « Lancer tous les calculs » tient sur une ligne par étape (mission 219), le libellé de l’étape Indicateurs annonce ce que l’étape calcule (mission 220), et le panneau dit « B5 non calculable : pas de nuage de points » quand le projet n’a pas de nuage LiDAR (mission 222).</p>
 <ul><li><p><strong>Rapport de « Tout calculer » : B5 sans nuage de points</strong> (mission 222). Quand B5 est vide parce que le projet n’a pas de nuage LiDAR (<code>.b5_status</code> = <code>skipped_no_lidar</code>), l’étape Indicateurs ajoute « B5 non calculable : pas de nuage de points » (en : « B5 not computable: no point cloud »). La liste des indicateurs et le libellé de la mission 220 ne changent pas : le nuage est téléchargé pendant le calcul, la liste ne peut pas le savoir avant.</p></li>
 <li><p><strong>Mission 219</strong> : dans la boîte « Lancer tous les calculs », la liste des étapes et le sélecteur de profil prennent la largeur pleine de la boîte ; chaque étape tient sur une ligne. Libellés, ordre et cases cochées inchangés.</p></li>
 <li><p><strong>Étape « Indicateurs » : le libellé annonce ce que l’étape calcule</strong> (mission 220). « Indicateurs (N indicateurs, F familles) » compte désormais la liste de <code>list_available_indicators()</code> du projet, la même que le total du panneau « Calcul en cours… », et non plus les seules colonnes déjà présentes dans les données (35 présentes pour 37 attendues).</p></li>

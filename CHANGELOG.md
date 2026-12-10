@@ -12,6 +12,24 @@ For a narrative, per-feature description of each release, see
 [NEWS.md](https://pobsteta.github.io/nemetonshiny/NEWS.md). This file is
 the concise, categorised trail.
 
+## \[2026.12.4\] - 2026-12-10
+
+This release groups the dev cycle `2026.12.3.9000` (see NEWS.md for
+details). It requires `nemeton (>= 2026.12.8)`.
+
+### Added
+
+- “Run all computations” panel: “B5 not computable: no point cloud”
+  under the Indicators step when the project has no LiDAR point cloud
+  (B5 stays in the list).
+
+### Changed
+
+- “Run all computations” dialog: steps and profile selector use the full
+  width, one line per step.
+- The Indicators step label counts what the step computes (same source
+  as the progress panel).
+
 ## \[2026.12.3\] - 2026-12-08
 
 This release groups the dev cycle `2026.12.2.9000` (see NEWS.md for
