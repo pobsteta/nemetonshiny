@@ -1,5 +1,7 @@
 # nemetonshiny 2026.12.3.9000 (développement)
 
+- **Rapport de « Tout calculer » : B5 sans nuage de points** (mission 222). Quand B5 est vide parce que le projet n'a pas de nuage LiDAR (`.b5_status` = `skipped_no_lidar`), l'étape Indicateurs ajoute « B5 non calculable : pas de nuage de points » (en : « B5 not computable: no point cloud »). La liste des indicateurs et le libellé de la mission 220 ne changent pas : le nuage est téléchargé pendant le calcul, la liste ne peut pas le savoir avant.
+
 - **Mission 219** : dans la boîte « Lancer tous les calculs », la liste des étapes et le sélecteur de profil prennent la largeur pleine de la boîte ; chaque étape tient sur une ligne. Libellés, ordre et cases cochées inchangés.
 - **Étape « Indicateurs » : le libellé annonce ce que l'étape calcule** (mission 220). « Indicateurs (N indicateurs, F familles) » compte désormais la liste de `list_available_indicators()` du projet, la même que le total du panneau « Calcul en cours… », et non plus les seules colonnes déjà présentes dans les données (35 présentes pour 37 attendues).
 

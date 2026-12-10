@@ -157,13 +157,39 @@ pipeline_step_def <- function(step_id) {
 #' Indicator count of the current project (data frame read from the project)
 #' @noRd
 .pipeline_compte_projet <- function(project) {
+  data <- .pipeline_donnees_projet(project)
+  attendus <-tryCatch(list_available_indicators(project$metadata),
+                       error = function(e) NULL)
+  .pipeline_compte_indicateurs(data, attendus = attendus)
+}
+
+#' Note du rapport : B5 non calculable faute de nuage de points
+#'
+#' B5 reste annonce par `list_available_indicators()` (decision de Pascal du
+#' 2026-12-10, mission 222) : le nuage est telecharge PENDANT le calcul, la
+#' liste ne peut pas savoir avant. Le rapport dit apres coup pourquoi B5 est
+#' vide, quand le coeur l'a marque `skipped_no_lidar` (`.b5_status`).
+#'
+#' @param data data.frame / sf des indicateurs du projet, ou `NULL`.
+#' @return La cle i18n `pipeline_b5_sans_nuage`, ou `NULL`.
+#' @noRd
+.pipeline_note_b5 <- function(data) {
+  if (is.null(data) || !is.data.frame(data) || !".b5_status" %in% names(data)) {
+    return(NULL)
+  }
+  if (any(as.character(data[[".b5_status"]]) %in% "skipped_no_lidar")) {
+    "pipeline_b5_sans_nuage"
+  } else NULL
+}
+
+#' Indicators data of the current project (in memory, else from disk)
+#' @noRd
+.pipeline_donnees_projet <- function(project) {
   data <- project$indicators
   if (!is.data.frame(data) && !is.null(project$id)) {
     data <- tryCatch(load_indicators(project$id), error = function(e) NULL)
   }
-  attendus <- tryCatch(list_available_indicators(project$metadata),
-                       error = function(e) NULL)
-  .pipeline_compte_indicateurs(data, attendus = attendus)
+  data
 }
 
 #' Display label of a pipeline step

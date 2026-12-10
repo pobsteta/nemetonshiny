@@ -8370,6 +8370,10 @@ TRANSLATIONS <- list(
     fr = "Indicateurs",
     en = "Indicators"
   ),
+  pipeline_b5_sans_nuage = list(
+    fr = "B5 non calculable : pas de nuage de points",
+    en = "B5 not computable: no point cloud"
+  ),
   pipeline_ind_indicateur_un = list(fr = "%d indicateur", en = "%d indicator"),
   pipeline_ind_indicateur_n = list(fr = "%d indicateurs", en = "%d indicators"),
   pipeline_ind_famille_un = list(fr = "%d famille", en = "%d family"),
