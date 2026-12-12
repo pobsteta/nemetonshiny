@@ -9216,8 +9216,8 @@ TRANSLATIONS <- list(
     en = "Some ledger flows could not be allocated among the management units."
   ),
   valeur_risque_av_repli = list(
-    fr = "Un poste inconnu a \u00e9t\u00e9 rattach\u00e9 \u00e0 un poste de repli.",
-    en = "An unknown item was assigned to a fallback item."
+    fr = "Des flux du sommier n'ont pas de poste d\u00e9di\u00e9 : ils ont \u00e9t\u00e9 rabattus sur un poste existant.",
+    en = "Some ledger flows have no dedicated item: they were mapped onto an existing item."
   ),
   valeur_risque_av_arbres = list(
     fr = "Des arbres ont \u00e9t\u00e9 \u00e9cart\u00e9s de l'inventaire.",
@@ -9278,6 +9278,46 @@ TRANSLATIONS <- list(
   valeur_risque_mot_ugf_inconnue = list(
     fr = "unit\u00e9 de gestion inconnue de l'inventaire",
     en = "management unit unknown to the inventory"
+  ),
+  valeur_risque_det_repli = list(
+    fr = "postes concern\u00e9s : %s",
+    en = "items concerned: %s"
+  ),
+  valeur_risque_det_repli_un = list(
+    fr = "%s rabattu sur %s",
+    en = "%s mapped onto %s"
+  ),
+  valeur_risque_det_ugf_flux = list(
+    fr = "unit\u00e9s : %s",
+    en = "units: %s"
+  ),
+  valeur_risque_det_hors_partiel = list(
+    fr = "%d flux dat\u00e9s hors de la p\u00e9riode ]%s ; %s], montant net %s, non d\u00e9flat\u00e9",
+    en = "%d flows dated outside the period (%s, %s], net amount %s, not deflated"
+  ),
+  valeur_risque_det_ugf_unique = list(
+    fr = "%d placettes rattach\u00e9es \u00e0 l'unit\u00e9 %s",
+    en = "%d plots attached to unit %s"
+  ),
+  valeur_risque_det_deplacee = list(
+    fr = "d\u00e9placement de plus de %s m ; placettes : %s",
+    en = "moved by more than %s m; plots: %s"
+  ),
+  valeur_risque_det_defl_ann = list(
+    fr = "derni\u00e8re ann\u00e9e publi\u00e9e : %s ; ann\u00e9es ramen\u00e9es : %s",
+    en = "last published year: %s; years brought back: %s"
+  ),
+  valeur_risque_det_sans_lien = list(
+    fr = "identifiants du sommier : %s",
+    en = "ledger identifiers: %s"
+  ),
+  valeur_risque_det_lien_ids = list(
+    fr = "identifiants du sommier : %s ; num\u00e9ros d'unit\u00e9 correspondants : %s",
+    en = "ledger identifiers: %s; matching unit numbers: %s"
+  ),
+  valeur_risque_f_meth_seul = list(
+    fr = "Fourchette du capital \u00e0 la fin, calcul\u00e9e sur l'inventaire unique (pas de variation sans second inventaire).",
+    en = "Range of the capital at the end, computed on the single inventory (no change without a second inventory)."
   ),
   valeur_risque_f_meth_app = list(
     fr = "Fourchette calcul\u00e9e sur les \u00e9carts par placette (m\u00eames placettes aux deux dates).",

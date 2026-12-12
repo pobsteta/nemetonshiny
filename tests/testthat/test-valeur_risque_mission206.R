@@ -16,7 +16,7 @@ test_that("chaque nouvelle classe est traduite (fr/en) et reprend le message du 
     t_fr <- .vr_textes_avertissements(list(.cond206(cl, brut)), fr)
     t_en <- .vr_textes_avertissements(list(.cond206(cl, brut)), en)
     expect_match(t_fr, cas[[cl]][1], fixed = TRUE, info = cl)
-    expect_true(endsWith(t_fr, paste0("(", brut, ")")), info = cl)   # éléments variables conservés
+    expect_false(grepl(brut, t_fr, fixed = TRUE), info = cl)         # plus de message anglais brut (mission 231)
     expect_false(identical(t_fr, t_en), info = cl)
     expect_false(grepl("^valeur_risque", t_fr), info = cl)            # pas la clé brute
   }
@@ -34,7 +34,7 @@ test_that("les classes déjà traduites n'ajoutent pas le message brut (non-rég
 
 test_that("l'avertissement d'import contrat_ugf_sans_lien sort dans la liste des avertissements", {
   h <- as.character(htmltools::as.tags(.vr_liste_avertissements(
-    list(.cond206("nemeton_vr_contrat_ugf_sans_lien", "units: abc-1")), get_i18n("fr"))))
+    list(.cond206("nemeton_vr_contrat_ugf_sans_lien", "Sommier units not linked to the project (ug_uuid): abc-1.")), get_i18n("fr"))))
   expect_match(h, "non reliées au projet", fixed = TRUE)
   expect_match(h, "abc-1", fixed = TRUE)
 })

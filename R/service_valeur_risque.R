@@ -377,20 +377,37 @@ nettoyer_imports_sommier <- function(projet, age_min = 600) {
   length(vieux)
 }
 
-#' Reprise / NDP of each ledger entry, read back from the package
+#' Reprise / NDP of each ledger entry, from the package already read
+#' (the package is read once, by `.vr_lire_paquet()`)
 #' @return data.frame(id_flux, reprise, ndp) or NULL
 #' @noRd
-.vr_qualite_flux <- function(chemin) {
-  if (is.null(chemin)) return(NULL)
-  f <- get0("lire_paquet_flux", envir = asNamespace("nemeton"), inherits = FALSE)
-  if (is.null(f)) return(NULL)
-  p <- tryCatch(f(chemin), error = function(e) NULL)
-  fl <- if (is.data.frame(p)) p else p$flux
+.vr_qualite_flux <- function(paquet) {
+  if (is.null(paquet)) return(NULL)
+  fl <- if (is.data.frame(paquet)) paquet else paquet$flux
   if (!is.data.frame(fl) || !all(c("id_flux", "reprise", "ndp") %in% names(fl))) {
     return(NULL)
   }
   data.frame(id_flux = fl$id_flux, reprise = as.logical(fl$reprise),
              ndp = as.integer(fl$ndp), stringsAsFactors = FALSE)
+}
+
+#' Read the flux package once, collecting every warning of the core
+#'
+#' The result is passed to `bilan_valeur_risque()` (which accepts the result of
+#' `lire_paquet_flux()`), so the package is read a single time and no warning
+#' reaches the R console.
+#' @return `list(paquet, avertissements)`; `paquet` is `NULL` when there is no
+#'   package or the core cannot read it (the core then reports it itself, from
+#'   the path).
+#' @noRd
+.vr_lire_paquet <- function(chemin) {
+  vide <- list(paquet = NULL, avertissements = list())
+  if (is.null(chemin)) return(vide)
+  f <- .vr_coeur("lire_paquet_flux")
+  if (is.null(f)) return(vide)
+  col <- tryCatch(.vr_collecter(f(chemin)), error = function(e) NULL)
+  if (is.null(col)) return(vide)
+  list(paquet = col$valeur, avertissements = col$avertissements)
 }
 
 #' Calculation date of a single-inventory balance
@@ -420,7 +437,11 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
                                   statut_foret = NULL) {
   inv <- lire_inventaire_valeur_risque(projet)
   chemin <- chemin_paquet_flux(projet)
-  args <- list(inventaire_t1 = inv$t1, inventaire_t0 = inv$t0, flux = chemin,
+  lu <- .vr_lire_paquet(chemin)
+  # Paquet deja lu : on le passe au coeur ; sinon (illisible) le chemin, le coeur
+  # signale lui-meme l'erreur.
+  args <- list(inventaire_t1 = inv$t1, inventaire_t0 = inv$t0,
+               flux = if (is.null(lu$paquet)) chemin else lu$paquet,
                taux_proprietaire = taux_proprietaire, prix = prix,
                statut_foret = statut_foret)
   if (is.null(inv$t0)) args$date_calcul <- .vr_date_calcul()
@@ -433,10 +454,10 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
   }
   col <- .vr_collecter(do.call(f, args))
   res <- col$valeur
-  if (is.list(res)) res$avertissements <- col$avertissements
+  if (is.list(res)) res$avertissements <- c(lu$avertissements, col$avertissements)
   if (is.list(res)) res$inventaire_info <- inv$info
   if (is.list(res) && is.null(res$qualite_flux)) {
-    res$qualite_flux <- .vr_qualite_flux(chemin)
+    res$qualite_flux <- .vr_qualite_flux(lu$paquet)
   }
   res
 }

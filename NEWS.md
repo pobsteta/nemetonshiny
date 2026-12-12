@@ -1,5 +1,8 @@
 # nemetonshiny 2026.12.4.9000 (développement)
 
+- **Valeur & risque : l'onglet dit juste et en français ce que le cœur rend** (mission 231).
+  (1) Poste de repli : « Des flux du sommier n'ont pas de poste dédié : ils ont été rabattus sur un poste existant », avec « A rabattu sur B » quand le cœur le dit, sinon la liste des postes. (2) Le paquet de flux est lu **une seule fois** (`.vr_lire_paquet()`), tous ses avertissements sont collectés (plus d'`ugf_sans_lien` dans la console) et le paquet lu est passé au cœur. (3) Les six classes à détail (unités inconnues, flux hors période, placettes rattachées, placette déplacée, années ramenées, unités sans lien) affichent leurs nombres et listes **en français**, sans le texte anglais du cœur ; format inattendu : traduction seule. (4) « Euros constants de N » dit l'année réellement utilisée quand des années ont été ramenées à la dernière publiée. (5) Un seul inventaire : texte de fourchette propre (capital à la fin seul), sans t0 « inconnu » ni variation.
+
 # nemetonshiny 2026.12.4 (2026-12-10)
 
 Résumé : cycle de développement `2026.12.3.9000`. Il demande toujours le cœur **nemeton >= 2026.12.8**. La boîte « Lancer tous les calculs » tient sur une ligne par étape (mission 219), le libellé de l’étape Indicateurs annonce ce que l’étape calcule (mission 220), et le panneau dit « B5 non calculable : pas de nuage de points » quand le projet n’a pas de nuage LiDAR (mission 222).

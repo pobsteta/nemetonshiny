@@ -131,14 +131,86 @@
 }
 
 # Classes dont le message du coeur porte les elements variables (nombres,
-# identifiants, annees, montants) : le coeur n'expose aucun champ structure,
-# on affiche la traduction suivie du message brut (aucun format devine).
+# identifiants, annees, montants). Le coeur n'expose aucun champ structure : on
+# les LIT dans son message (formats ci-dessous) et on les redit en langue de
+# l'utilisateur ; le texte anglais du coeur n'est jamais affiche. Format
+# inattendu : traduction seule, sans detail.
 .vr_classes_avec_detail <- c("nemeton_vr_ugf_flux_inconnue",
                              "nemeton_vr_flux_hors_periode_partiel",
                              "nemeton_vr_placettes_ugf_unique",
                              "nemeton_vr_placette_deplacee",
                              "nemeton_vr_deflateur_annee_non_publiee",
-                             "nemeton_vr_contrat_ugf_sans_lien")
+                             "nemeton_vr_contrat_ugf_sans_lien",
+                             "nemeton_vr_poste_de_repli")
+
+# Liste apres le dernier deux-points du message, sans le point final ; NULL si absente.
+.vr_liste_apres_deux_points <- function(brut) {
+  m <- regmatches(brut, regexec("^.*: ?([^:]+?)\\.?$", brut))[[1]]
+  if (length(m) < 2L) return(NULL)
+  v <- trimws(strsplit(m[2], ",", fixed = TRUE)[[1]])
+  v <- v[nzchar(v)]
+  if (length(v)) v else NULL
+}
+
+.vr_joindre <- function(v) paste(v, collapse = ", ")
+
+# Detail en francais/anglais d'un avertissement du coeur, ou NULL.
+.vr_detail_avertissement <- function(classes, brut, i18n) {
+  if (is.na(brut) || !nzchar(brut)) return(NULL)
+  num <- function(x) {
+    format(as.numeric(x), decimal.mark = .vr_dec(i18n), trim = TRUE)
+  }
+  if ("nemeton_vr_ugf_flux_inconnue" %in% classes) {
+    l <- .vr_liste_apres_deux_points(brut)
+    if (is.null(l)) return(NULL)
+    return(sprintf(i18n$t("valeur_risque_det_ugf_flux"), .vr_joindre(l)))
+  }
+  if ("nemeton_vr_flux_hors_periode_partiel" %in% classes) {
+    m <- regmatches(brut, regexec(
+      "^([0-9]+) flux dated outside the period \\(([^,]+), ([^]]+)\\] .*net amount (-?[0-9.]+) EUR", brut))[[1]]
+    if (length(m) < 5L) return(NULL)
+    return(sprintf(i18n$t("valeur_risque_det_hors_partiel"), as.integer(m[2]),
+                   m[3], m[4], .vr_eur(as.numeric(m[5]), i18n)))
+  }
+  if ("nemeton_vr_placettes_ugf_unique" %in% classes) {
+    m <- regmatches(brut, regexec("^([0-9]+) plot\\(s\\) .* UGF (.+?)\\.?$", brut))[[1]]
+    if (length(m) < 3L) return(NULL)
+    return(sprintf(i18n$t("valeur_risque_det_ugf_unique"), as.integer(m[2]), m[3]))
+  }
+  if ("nemeton_vr_placette_deplacee" %in% classes) {
+    m <- regmatches(brut, regexec("moved by more than ([0-9.]+) m", brut))[[1]]
+    l <- .vr_liste_apres_deux_points(brut)
+    if (length(m) < 2L || is.null(l)) return(NULL)
+    return(sprintf(i18n$t("valeur_risque_det_deplacee"), num(m[2]), .vr_joindre(l)))
+  }
+  if ("nemeton_vr_deflateur_annee_non_publiee" %in% classes) {
+    m <- regmatches(brut, regexec("last published year ([0-9]{4})", brut))[[1]]
+    l <- .vr_liste_apres_deux_points(brut)
+    if (length(m) < 2L || is.null(l)) return(NULL)
+    return(sprintf(i18n$t("valeur_risque_det_defl_ann"), m[2], .vr_joindre(l)))
+  }
+  if ("nemeton_vr_contrat_ugf_sans_lien" %in% classes) {
+    m <- regmatches(brut, regexec(
+      "\\(ug_uuid\\): ([^;]+?)(?:; .*: ([^:]+?))?\\.?$", brut, perl = TRUE))[[1]]
+    if (length(m) < 2L || !nzchar(m[2])) return(NULL)
+    ids <- if (length(m) >= 3L && nzchar(m[3])) trimws(m[3]) else NULL
+    if (is.null(ids)) return(sprintf(i18n$t("valeur_risque_det_sans_lien"), m[2]))
+    return(sprintf(i18n$t("valeur_risque_det_lien_ids"), m[2], ids))
+  }
+  if ("nemeton_vr_poste_de_repli" %in% classes) {
+    l <- .vr_liste_apres_deux_points(brut)
+    if (is.null(l)) return(NULL)
+    # "A -> B" (poste rabattu -> poste de repli), si le coeur le dit ; sinon la liste.
+    paires <- regmatches(l, regexec("^(.+?) *(?:->|\u2192) *(.+)$", l, perl = TRUE))
+    if (all(lengths(paires) == 3L)) {
+      return(paste(vapply(paires, function(p) {
+        sprintf(i18n$t("valeur_risque_det_repli_un"), p[2], p[3])
+      }, ""), collapse = " ; "))
+    }
+    return(sprintf(i18n$t("valeur_risque_det_repli"), .vr_joindre(l)))
+  }
+  NULL
+}
 
 # Avertissements `list(classes, message)` -> textes traduits (repli : message brut).
 .vr_textes_avertissements <- function(avs, i18n) {
@@ -148,9 +220,10 @@
     brut <- as.character(a$message %||% "")[1]
     if (is.null(cle)) return(brut)
     tr <- i18n$t(cle)
-    if (any(a$classes %in% .vr_classes_avec_detail) && !is.na(brut) && nzchar(brut)) {
-      paste0(tr, " (", brut, ")")
-    } else tr
+    det <- if (any(a$classes %in% .vr_classes_avec_detail)) {
+      .vr_detail_avertissement(a$classes, brut, i18n)
+    }
+    if (is.null(det)) tr else paste0(tr, " (", det, ")")
   }, character(1))
   unique(txt[nzchar(txt)])
 }
@@ -661,8 +734,11 @@ mod_valeur_risque_server <- function(id, app_state) {
     output$deflateur_affiche <- shiny::renderUI({
       d <- resultat()$deflateur
       if (is.null(d)) return(NULL)
+      # Annee reellement utilisee : si des annees ont ete ramenees a la derniere
+      # publiee, les montants sont en euros de cette annee-la.
+      an <- if (length(d$annees_ramenees) && !.vr_na(d$annee_max)) d$annee_max else d$annee_euros
       htmltools::tags$small(class = "text-muted",
-        sprintf(i18n()$t("valeur_risque_deflateur"), d$annee_euros,
+        sprintf(i18n()$t("valeur_risque_deflateur"), an,
                 d$annee_base_indice, d$serie_id, d$source))
     })
 
@@ -717,15 +793,18 @@ mod_valeur_risque_server <- function(id, app_state) {
       f <- resultat()$fourchette
       if (is.null(f)) return(NULL)
       t <- i18n()
+      un_seul <- is.null(f$vc_t0) || all(is.na(f$vc_t0))  # un seul inventaire : pas de t0, pas de variation
       htmltools::tagList(
         htmltools::tags$h6(t$t("valeur_risque_fourchette")),
-        if (!is.null(m <- .vr_methode_fourchette(f, t))) {
+        if (un_seul) {
+          htmltools::tags$div(class = "text-muted small", t$t("valeur_risque_f_meth_seul"))
+        } else if (!is.null(m <- .vr_methode_fourchette(f, t))) {
           htmltools::tags$div(class = "text-muted small", m)
         },
-        .vr_ligne(t$t("valeur_risque_f_vc_t0"), .vr_intervalle(f$vc_t0, t)),
+        if (!un_seul) .vr_ligne(t$t("valeur_risque_f_vc_t0"), .vr_intervalle(f$vc_t0, t)),
         .vr_ligne(t$t("valeur_risque_f_vc_t1"), .vr_intervalle(f$vc_t1, t)),
-        .vr_ligne(t$t("valeur_risque_f_var"), .vr_intervalle(f$variation_capital, t)),
-        .vr_ligne(t$t("valeur_risque_f_res"), .vr_intervalle(f$bilan_sans_aide, t)))
+        if (!un_seul) .vr_ligne(t$t("valeur_risque_f_var"), .vr_intervalle(f$variation_capital, t)),
+        if (!un_seul) .vr_ligne(t$t("valeur_risque_f_res"), .vr_intervalle(f$bilan_sans_aide, t)))
     })
 
     output$affouage_panel <- shiny::renderUI({
