@@ -1,6 +1,13 @@
 # Changelog
 
-## nemetonshiny 2026.12.4.9000 (développement)
+## nemetonshiny 2026.12.5.9000 (développement)
+
+## nemetonshiny 2026.12.5 (2026-12-12)
+
+Résumé : l’onglet « Valeur & risque » dit juste et en français ce que
+rend le cœur (mission 231). Il demande toujours le cœur **nemeton \>=
+2026.12.8** ; avec nemeton 2026.12.10, la réévaluation n’entre plus dans
+l’identité du compte d’actifs (correctif du lot 1).
 
 - **Valeur & risque : l’onglet dit juste et en français ce que le cœur
   rend** (mission 231).

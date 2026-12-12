@@ -96,3 +96,7 @@ Bump `0.37.0` → `0.38.0` (feat: intégration Theia), NEWS.md.
 - 2026-05-20 — Câblage initial Theia / DATA TERRA, cycle dev 0.38.0.
 - 2026-05-20 — Fix câblage CHM → P1/P2/P3/E1 : `age_field` transmis à
   P2, échec explicite i18n quand le CHM est absent. Cycle dev 0.38.1.
+
+**Journal** — *2026-12-12* (release nemetonshiny 2026.12.5, ajout seul)
+: textes de l onglet « Valeur & risque » (mission 231), avec le cœur
+nemeton 2026.12.10 (correctifs du lot 1), à la demande de Pascal.
