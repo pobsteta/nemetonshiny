@@ -1,4 +1,6 @@
-# nemetonshiny 2026.12.4.9000 (développement)
+# nemetonshiny 2026.12.5 (2026-12-12)
+
+Résumé : l'onglet « Valeur & risque » dit juste et en français ce que rend le cœur (mission 231). Il demande toujours le cœur **nemeton >= 2026.12.8** ; avec nemeton 2026.12.10, la réévaluation n'entre plus dans l'identité du compte d'actifs (correctif du lot 1).
 
 - **Valeur & risque : l'onglet dit juste et en français ce que le cœur rend** (mission 231).
   (1) Poste de repli : « Des flux du sommier n'ont pas de poste dédié : ils ont été rabattus sur un poste existant », avec « A rabattu sur B » quand le cœur le dit, sinon la liste des postes. (2) Le paquet de flux est lu **une seule fois** (`.vr_lire_paquet()`), tous ses avertissements sont collectés (plus d'`ugf_sans_lien` dans la console) et le paquet lu est passé au cœur. (3) Les six classes à détail (unités inconnues, flux hors période, placettes rattachées, placette déplacée, années ramenées, unités sans lien) affichent leurs nombres et listes **en français**, sans le texte anglais du cœur ; format inattendu : traduction seule. (4) « Euros constants de N » dit l'année réellement utilisée quand des années ont été ramenées à la dernière publiée. (5) Un seul inventaire : texte de fourchette propre (capital à la fin seul), sans t0 « inconnu » ni variation.

@@ -76,3 +76,5 @@ aujourd'hui en échec faute de CHM / d'inventaire fournis aux fonctions
   P2, échec explicite i18n quand le CHM est absent. Cycle dev 0.38.1.
 </content>
 </invoke>
+
+**Journal** — *2026-12-12* (release nemetonshiny 2026.12.5, ajout seul) : textes de l onglet « Valeur & risque » (mission 231), avec le cœur nemeton 2026.12.10 (correctifs du lot 1), à la demande de Pascal.
