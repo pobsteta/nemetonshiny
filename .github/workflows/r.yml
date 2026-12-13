@@ -247,7 +247,8 @@ jobs:
             libgdal-dev libgeos-dev libproj-dev libudunits2-dev \
             libsqlite3-dev libssl-dev libcurl4-openssl-dev libxml2-dev \
             libfontconfig1-dev libharfbuzz-dev libfribidi-dev \
-            libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev
+            libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev \
+            libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers
 
       # foretaccess embarque un noyau câble en Rust (extendr) : cargo/rustc
       # doivent être sur le PATH avant que setup-r-dependencies ne compile le
@@ -316,7 +317,8 @@ jobs:
             libgdal-dev libgeos-dev libproj-dev libudunits2-dev \
             libsqlite3-dev libssl-dev libcurl4-openssl-dev libxml2-dev \
             libfontconfig1-dev libharfbuzz-dev libfribidi-dev \
-            libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev
+            libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev \
+            libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers
 
       # foretaccess embarque un noyau câble en Rust (extendr) : cargo/rustc
       # doivent être sur le PATH avant que setup-r-dependencies ne compile le

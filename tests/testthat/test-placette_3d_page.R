@@ -8,6 +8,9 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
   dist <- testthat::test_path("..", "..", "inst", "placette3d", "dist")
   skip_if_not(file.exists(file.path(dist, "placette3d.js")), "page non livree")
   chrome <- tryCatch(chromote::find_chrome(), error = function(e) NULL)
+  if (identical(Sys.getenv("CI"), "true")) {
+    expect_true(!is.null(chrome) && nzchar(chrome), info = "Chrome absent en CI")
+  }
   skip_if(is.null(chrome) || !nzchar(chrome), "Chrome absent")
 
   d <- withr::local_tempdir()
@@ -37,10 +40,14 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     staticPaths = list("/" = httpuv::staticPath(dist, indexhtml = TRUE),
                        "/data" = httpuv::staticPath(d))))
   withr::defer(httpuv::stopServer(srv))
-  # Sans GPU (CI), WebGL passe par le rendu logiciel SwiftShader.
-  chromote::set_chrome_args(c(chromote::default_chrome_args(), "--use-gl=angle",
-                              "--use-angle=swiftshader", "--enable-unsafe-swiftshader"))
-  b <- chromote::ChromoteSession$new(width = 900, height = 600)
+  # Navigateur dedie, avec ses propres drapeaux (sonde CI du 2026-12-13 : sans
+  # eux WebGL est nul dans Chrome headless ; set_chrome_args() est sans effet
+  # si un Chrome par defaut a deja demarre dans la session de tests).
+  navigateur <- chromote::Chromote$new(browser = chromote::Chrome$new(
+    args = c(chromote::default_chrome_args(), "--use-gl=angle", "--use-angle=swiftshader-webgl",
+             "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist")))
+  withr::defer(navigateur$close())
+  b <- chromote::ChromoteSession$new(parent = navigateur, width = 900, height = 600)
   withr::defer(b$close())
   b$Page$navigate(sprintf("http://127.0.0.1:%d/?sans_ortho&donnees=/data/", port))
   etat <- ""
@@ -49,7 +56,10 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     etat <- b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''")$result$value
     if (!identical(etat, "chargement\u2026") && nzchar(etat)) break
   }
-  skip_if(grepl("WebGL", etat), "WebGL indisponible dans ce Chrome")
+  # Hors CI, un Chrome sans WebGL saute le test ; en CI il doit echouer.
+  if (grepl("WebGL", etat) && !identical(Sys.getenv("CI"), "true")) {
+    skip("WebGL indisponible dans ce Chrome")
+  }
   expect_identical(etat, "pr\u00eat")
   bandeau <- b$Runtime$evaluate("document.getElementById('bandeau').textContent")$result$value
   expect_match(bandeau, "ne valide pas")
