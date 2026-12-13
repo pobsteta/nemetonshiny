@@ -125,7 +125,12 @@
     nemeton_vr_placettes_ugf_unique = "valeur_risque_av_ugf_unique",
     nemeton_vr_placette_deplacee = "valeur_risque_av_deplacee",
     nemeton_vr_deflateur_annee_non_publiee = "valeur_risque_av_defl_ann",
-    nemeton_vr_contrat_ugf_sans_lien = "valeur_risque_av_sans_lien")
+    nemeton_vr_contrat_ugf_sans_lien = "valeur_risque_av_sans_lien",
+    nemeton_vr_prod_accroissement_absent = "vr_prod_av_acc_absent",
+    nemeton_vr_prod_classe_sans_prix = "vr_prod_av_cl_sans_prix",
+    nemeton_vr_prod_essence_nouvelle = "vr_prod_av_ess_nouvelle",
+    nemeton_vr_prod_essence_hors_inventaire = "vr_prod_av_ess_hors_inv",
+    nemeton_vr_prod_precomptage = "vr_prod_av_precomptage")
   k <- intersect(classes, names(table))
   if (length(k)) unname(table[k[1]]) else NULL
 }
@@ -239,7 +244,13 @@
 
 # Cle i18n d'une erreur du coeur, par classe de condition.
 .vr_cle_erreur <- function(cl) {
-  if ("nemeton_vr_taux_invalide" %in% cl) {
+  if ("nemeton_vr_prod_accroissement_colonne" %in% cl) {
+    "vr_prod_err_acc_colonne"
+  } else if ("nemeton_vr_prod_accroissement_invalide" %in% cl) {
+    "vr_prod_err_acc_invalide"
+  } else if ("nemeton_vr_prod_tarif_invalide" %in% cl) {
+    "vr_prod_err_tarif"
+  } else if ("nemeton_vr_taux_invalide" %in% cl) {
     "valeur_risque_err_taux"
   } else if ("nemeton_vr_periode_invalide" %in% cl) {
     "valeur_risque_err_periode"
@@ -377,6 +388,7 @@ mod_valeur_risque_ui <- function(id) {
     bslib::card(shiny::uiOutput(ns("bilan_panel")),
                 shiny::uiOutput(ns("fourchette_panel")),
                 shiny::uiOutput(ns("deflateur_affiche"))),
+    bslib::card(shiny::uiOutput(ns("production_panel"))),
     bslib::layout_columns(
       col_widths = c(6, 6),
       bslib::card(shiny::uiOutput(ns("affouage_panel"))),
@@ -402,6 +414,8 @@ mod_valeur_risque_server <- function(id, app_state) {
     i18n <- shiny::reactive(
       get_i18n(app_state$language %||% get_app_options()$language %||% "fr"))
     resultat <- shiny::reactiveVal(NULL)
+    production <- shiny::reactiveVal(NULL)       # production_valeur() (lot 2)
+    production_erreur <- shiny::reactiveVal(NULL)
     erreur <- shiny::reactiveVal(NULL)
 
     maj_import <- shiny::reactiveVal(0L)
@@ -643,10 +657,37 @@ mod_valeur_risque_server <- function(id, app_state) {
         error = function(e) e)
       if (inherits(res, "error")) {
         resultat(NULL)
+        production(NULL)
+        production_erreur(NULL)
         erreur(message_pour(res))
       } else {
         resultat(res)
+        # Vue "Production de valeur" : un echec ici ne masque pas le bilan.
+        pv <- tryCatch(
+          service_production_valeur(projet, taux_proprietaire = taux, prix = px,
+                                    statut_foret = statut),
+          error = function(e) e)
+        if (inherits(pv, "error")) {
+          production(NULL)
+          if ("vr_coeur_absent" %in% class(pv)) cli::cli_alert_warning(conditionMessage(pv))
+          production_erreur(i18n()$t(
+            if ("vr_coeur_absent" %in% class(pv)) "vr_prod_err_coeur"
+            else .vr_cle_erreur(class(pv)) %||% "vr_prod_err_autre"))
+        } else {
+          production(pv)
+          production_erreur(NULL)
+        }
       }
+    })
+
+    output$production_panel <- shiny::renderUI({
+      m <- production_erreur()
+      if (!is.null(m)) {
+        return(htmltools::tagList(
+          htmltools::tags$h5(i18n()$t("vr_prod_titre")),
+          htmltools::tags$div(class = "alert alert-danger", role = "alert", m)))
+      }
+      .vr_prod_ui(production(), i18n())
     })
 
     output$message_erreur <- shiny::renderUI({

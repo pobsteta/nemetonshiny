@@ -462,6 +462,39 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
   res
 }
 
+#' Single call point to `nemeton::production_valeur()` (spec 076, lot 2)
+#'
+#' Same inputs as [service_valeur_risque()]. The diameter-increment table and
+#' the volume tariff are left `NULL` on purpose: the app has no source for them
+#' yet (production from the IFN is lot 3) and never invents one.
+#' @return The list of `production_valeur()` plus `avertissements` and
+#'   `avec_sommier`.
+#' @noRd
+service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = NULL,
+                                      statut_foret = NULL) {
+  f <- .vr_coeur("production_valeur")
+  if (is.null(f)) {
+    .vr_erreur("vr_coeur_absent",
+               "nemeton::production_valeur() is not available: update nemeton")
+  }
+  inv <- lire_inventaire_valeur_risque(projet)
+  chemin <- chemin_paquet_flux(projet)
+  lu <- .vr_lire_paquet(chemin)
+  args <- list(inventaire_t1 = inv$t1, inventaire_t0 = inv$t0,
+               flux = if (is.null(lu$paquet)) chemin else lu$paquet,
+               accroissement_diametre = NULL, tarif_volume = NULL,
+               taux_proprietaire = taux_proprietaire, prix = prix,
+               statut_foret = statut_foret)
+  if (is.null(inv$t0)) args$date_calcul <- .vr_date_calcul()
+  col <- .vr_collecter(do.call(f, args))
+  res <- col$valeur
+  if (is.list(res)) {
+    res$avertissements <- c(lu$avertissements, col$avertissements)
+    res$avec_sommier <- !is.null(chemin)
+  }
+  res
+}
+
 #' Funding status of the forest, from the origin of the P4 prices
 #'
 #' One source of truth (decision of the orchestrator): the origin of the P4
