@@ -100,3 +100,7 @@ Bump `0.37.0` → `0.38.0` (feat: intégration Theia), NEWS.md.
 **Journal** — *2026-12-12* (release nemetonshiny 2026.12.5, ajout seul)
 : textes de l onglet « Valeur & risque » (mission 231), avec le cœur
 nemeton 2026.12.10 (correctifs du lot 1), à la demande de Pascal.
+
+**Journal** — *2026-12-13* (release 2026.12.6, ajout seul) : release de
+la vue « Production de valeur » du lot 2 de « Valeur & risque », avec le
+cœur nemeton 2026.12.11, sous la délégation de Pascal.

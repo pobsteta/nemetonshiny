@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">nemetonshiny</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.5.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2026.12.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,7 +34,8 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="2026.12.5.9000" id="nemetonshiny-20261259000-développement">nemetonshiny 2026.12.5.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261259000-d%C3%A9veloppement"></a></h2>
+<h2 class="pkg-version" data-toc-text="2026.12.6" id="nemetonshiny-2026126-2026-12-13">nemetonshiny 2026.12.6 (2026-12-13)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026126-2026-12-13"></a></h2>
+<p>Résumé : l’onglet « Valeur &amp; risque » montre la production de valeur du lot 2 (accroissement en valeur, effet de volume et effet de composition, taux de fonctionnement), sous le bilan du lot 1 (mission 249). Il demande le cœur <strong>nemeton &gt;= 2026.12.11</strong>.</p>
 <ul><li>
 <strong>Valeur &amp; risque : vue « Production de valeur »</strong> (mission 249, spec 076 lot 2). Sous le bilan, la vue appelle <code><a href="https://pobsteta.github.io/nemeton/reference/production_valeur.html" class="external-link">nemeton::production_valeur()</a></code> et affiche ce qu’elle rend, sans rien recalculer : accroissement net (mesuré) ou de référence, fourchette, effet de volume et effet de composition (bois mieux payés), taux de fonctionnement, taux de prélèvement, écart référence − mesuré, effet des cours « pour mémoire », tableaux par classe et par UGF. <code>NA</code> s’affiche « non disponible », jamais 0 ; statuts, raisons et conditions <code>nemeton_vr_prod_*</code> sont traduits (fr/en). Sans table d’accroissement (aucune source avant le lot 3) : « production non calculable ». Plancher <code>nemeton (&gt;= 2026.12.11)</code>. <em>Reprise 1 (relecture)</em> : le statut <code>sans_second_inventaire</code> se lit « mode de référence calculé, sans réserve » ; le dénominateur du taux de fonctionnement et la source du taux r sont traduits (libellés du lot 1) ; un taux r par vocation à plusieurs valeurs s’affiche en fourchette min – max ; « net de la mortalité naturelle » seulement en mode mesuré (en référence : « brut, arbres sains (table de référence) ») ; plus de lecture d’un champ <code>source_table</code> que le cœur ne rend pas ; statut indicatif sans raison sans tiret seul ; avertissements du lot 1 non relayés deux fois. Tests sur les retours réels de <code>production_valeur()</code> (fixtures enregistrées).</li>
 </ul></div>

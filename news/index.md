@@ -1,6 +1,11 @@
 # Changelog
 
-## nemetonshiny 2026.12.5.9000 (développement)
+## nemetonshiny 2026.12.6 (2026-12-13)
+
+Résumé : l’onglet « Valeur & risque » montre la production de valeur du
+lot 2 (accroissement en valeur, effet de volume et effet de composition,
+taux de fonctionnement), sous le bilan du lot 1 (mission 249). Il
+demande le cœur **nemeton \>= 2026.12.11**.
 
 - **Valeur & risque : vue « Production de valeur »** (mission 249, spec
   076 lot 2). Sous le bilan, la vue appelle
