@@ -37,6 +37,9 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     staticPaths = list("/" = httpuv::staticPath(dist, indexhtml = TRUE),
                        "/data" = httpuv::staticPath(d))))
   withr::defer(httpuv::stopServer(srv))
+  # Sans GPU (CI), WebGL passe par le rendu logiciel SwiftShader.
+  chromote::set_chrome_args(c(chromote::default_chrome_args(), "--use-gl=angle",
+                              "--use-angle=swiftshader", "--enable-unsafe-swiftshader"))
   b <- chromote::ChromoteSession$new(width = 900, height = 600)
   withr::defer(b$close())
   b$Page$navigate(sprintf("http://127.0.0.1:%d/?sans_ortho&donnees=/data/", port))
@@ -46,6 +49,7 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     etat <- b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''")$result$value
     if (!identical(etat, "chargement\u2026") && nzchar(etat)) break
   }
+  skip_if(grepl("WebGL", etat), "WebGL indisponible dans ce Chrome")
   expect_identical(etat, "pr\u00eat")
   bandeau <- b$Runtime$evaluate("document.getElementById('bandeau').textContent")$result$value
   expect_match(bandeau, "ne valide pas")
