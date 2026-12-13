@@ -62,8 +62,40 @@
       if (is.null(k)) x else i18n$t(k)
     }, "")
     txt <- paste0(txt, " ", paste(lis, collapse = " ; "))
+  } else if (identical(st, "indicatif")) {
+    txt <- i18n$t("vr_prod_st_indic_nu")   # indicatif sans raison : pas de tiret seul
   }
   txt
+}
+
+# Denominateur du taux de fonctionnement, traduit (code brut seulement si inconnu).
+.vr_prod_denominateur <- function(x, i18n) {
+  if (.vr_na(x)) return(i18n$t("vr_prod_non_dispo"))
+  cle <- switch(as.character(x), capital_moyen = "vr_prod_den_capital_moyen",
+                vc_t1 = "vr_prod_den_vc_t1", NULL)
+  if (is.null(cle)) as.character(x) else i18n$t(cle)
+}
+
+# Taux r : une valeur, ou la fourchette (min - max) quand il varie selon la vocation.
+.vr_prod_taux_r <- function(x, i18n) {
+  v <- suppressWarnings(as.numeric(unlist(x)))
+  v <- v[is.finite(v)]
+  if (!length(v)) return(i18n$t("vr_prod_non_dispo"))
+  if (length(unique(v)) == 1L) return(.vr_pct(v[1], i18n))
+  paste0(.vr_pct(min(v), i18n), " \u2013 ", .vr_pct(max(v), i18n))
+}
+
+# Source du taux r, traduite avec les libelles du lot 1.
+.vr_prod_source_taux <- function(x, i18n) {
+  if (.vr_na(x)) return(i18n$t("vr_prod_non_dispo"))
+  cle <- switch(as.character(x), proprietaire = "valeur_risque_taux_prop",
+                vocation = "valeur_risque_taux_voc", NULL)
+  if (is.null(cle)) as.character(x) else i18n$t(cle)
+}
+
+# Avertissements propres au lot 2 : ceux du lot 1 sont relayes par le bilan.
+.vr_prod_avertissements <- function(avs) {
+  Filter(function(a) any(grepl("^nemeton_vr_prod_", a$classes %||% character(0))), avs %||% list())
 }
 
 # Barre empilee volume / composition (parts en valeur absolue, jamais le mot "prix").
@@ -96,13 +128,13 @@
 
 .vr_prod_niveau <- function(d, i18n) {
   if (!is.data.frame(d) || !"niveau" %in% names(d)) return(NULL)
-  n <- unique(as.character(d$niveau))
-  m <- if ("methode_passage" %in% names(d)) unique(as.character(d$methode_passage)) else character(0)
+  n <- unique(stats::na.omit(as.character(d$niveau)))
+  m <- if ("methode_passage" %in% names(d)) unique(stats::na.omit(as.character(d$methode_passage))) else character(0)
   htmltools::tags$div(class = "text-muted small",
-    if (length(n) == 1L && n == "arbre") i18n$t("vr_prod_niveau_arbre")
+    if (identical(n, "arbre")) i18n$t("vr_prod_niveau_arbre")
     else i18n$t("vr_prod_niveau_classe"),
-    if (length(m) == 1L && m == "log") paste0(" ", i18n$t("vr_prod_meth_log"))
-    else if (length(m) == 1L && m == "passage") paste0(" ", i18n$t("vr_prod_meth_passage")))
+    if (identical(m, "log")) paste0(" ", i18n$t("vr_prod_meth_log"))
+    else if (identical(m, "passage")) paste0(" ", i18n$t("vr_prod_meth_passage")))
 }
 
 #' Vue "Production de valeur" : rend `production_valeur()` tel quel
@@ -127,13 +159,10 @@
     return(htmltools::tagList(titre,
       htmltools::tags$div(class = "alert alert-info",
         htmltools::tags$strong(i18n$t("vr_prod_non_calc")), " ", i18n$t(raison)),
-      statut, sommier, .vr_liste_avertissements(r$avertissements, i18n)))
+      statut, sommier, .vr_liste_avertissements(.vr_prod_avertissements(r$avertissements), i18n)))
   }
   lib_mode <- if (mesure) i18n$t("vr_prod_mesure") else i18n$t("vr_prod_reference")
-  src <- if (!mesure && !is.null(r$source_table) && nzchar(as.character(r$source_table)[1])) {
-    htmltools::tags$div(class = "text-muted small",
-      sprintf(i18n$t("vr_prod_source_table"), as.character(r$source_table)[1]))
-  }
+  # Le coeur ne rend pas la source de la table d'accroissement : rien a lire ici.
   fo <- r$fourchette$delta_eur_ha_an
   fourch <- if (!is.null(fo) && length(fo) == 2L) {
     meth <- .vr_methode_fourchette(r$fourchette, i18n) %||% ""
@@ -164,11 +193,11 @@
     htmltools::tags$h6(i18n$t("vr_prod_t_taux_fonct")),
     .vr_ligne(i18n$t("vr_prod_t_taux_fonct"), .vr_prod_pct(tf$valeur, i18n)),
     htmltools::tags$div(class = "text-muted small",
-      sprintf(i18n$t("vr_prod_taux_denom"), .vr_cell(tf$denominateur, i18n),
+      sprintf(i18n$t("vr_prod_taux_denom"), .vr_prod_denominateur(tf$denominateur, i18n),
               .vr_prod_eur2(tf$vc_eur_ha, i18n))),
     htmltools::tags$div(class = "text-muted small",
-      sprintf(i18n$t("vr_prod_taux_r"), .vr_prod_pct(tf$taux_r, i18n),
-              if (.vr_na(tf$source_taux_r)) i18n$t("vr_prod_non_dispo") else as.character(tf$source_taux_r))),
+      sprintf(i18n$t("vr_prod_taux_r"), .vr_prod_taux_r(tf$taux_r, i18n),
+              .vr_prod_source_taux(tf$source_taux_r, i18n))),
     if (!.vr_na(tf$ecart)) htmltools::tags$div(class = "text-muted small",
       sprintf(i18n$t("vr_prod_taux_ecart"), .vr_prod_pct(tf$ecart, i18n))),
     htmltools::tags$div(class = "text-muted small fst-italic", i18n$t("vr_prod_avant_risque")))
@@ -222,13 +251,15 @@
     titre,
     htmltools::tags$div(class = "d-flex justify-content-between",
       htmltools::tags$span(lib_mode), htmltools::tags$strong(.vr_prod_eur_ha_an(delta, i18n))),
-    src, fourch,
-    htmltools::tags$div(class = "text-muted small", i18n$t("vr_prod_net_de")),
+    fourch,
+    # Net de la mortalite : mode mesure seulement ; en reference, brut et arbres sains (D89).
+    htmltools::tags$div(class = "text-muted small",
+      i18n$t(if (mesure) "vr_prod_net_de" else "vr_prod_brut_sain")),
     if (!.vr_na(delta) && delta < 0) {
       htmltools::tags$div(class = "alert alert-warning", i18n$t("vr_prod_decroissance"))
     },
     if (!.vr_na(p$croissance_valeur_eur)) htmltools::tags$div(class = "text-muted small",
       sprintf(i18n$t("vr_prod_croissance"), .vr_eur(p$croissance_valeur_eur, i18n))),
     statut, sommier, effets, fonct, preleve, ecart, cours, tabs,
-    .vr_liste_avertissements(r$avertissements, i18n))
+    .vr_liste_avertissements(.vr_prod_avertissements(r$avertissements), i18n))
 }

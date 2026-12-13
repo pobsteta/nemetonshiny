@@ -9367,9 +9367,9 @@ TRANSLATIONS <- list(
     fr = "Accroissement de r\u00e9f\u00e9rence",
     en = "Reference increment"
   ),
-  vr_prod_source_table = list(
-    fr = "Table d'accroissement : %s",
-    en = "Increment table: %s"
+  vr_prod_brut_sain = list(
+    fr = "Brut, arbres sains (table de r\u00e9f\u00e9rence).",
+    en = "Gross, healthy trees (reference table)."
   ),
   vr_prod_delta = list(
     fr = "Production de valeur \u03b4",
@@ -9424,8 +9424,12 @@ TRANSLATIONS <- list(
     en = "Status: indicative \u2014"
   ),
   vr_prod_st_sans_second = list(
-    fr = "Statut : un seul inventaire, production non calculable.",
-    en = "Status: single inventory, production not computable."
+    fr = "Statut : mode de r\u00e9f\u00e9rence calcul\u00e9, sans r\u00e9serve.",
+    en = "Status: reference mode computed, without reservation."
+  ),
+  vr_prod_st_indic_nu = list(
+    fr = "Statut : indicatif.",
+    en = "Status: indicative."
   ),
   vr_prod_st_sans_accr = list(
     fr = "Statut : sans table d'accroissement, production non calculable.",
@@ -9532,8 +9536,16 @@ TRANSLATIONS <- list(
     en = "Operating rate"
   ),
   vr_prod_taux_denom = list(
-    fr = "D\u00e9nominateur : %s (%s : capital moyen de la for\u00eat)",
-    en = "Denominator: %s (%s: mean capital of the forest)"
+    fr = "D\u00e9nominateur : %s (%s par hectare)",
+    en = "Denominator: %s (%s per hectare)"
+  ),
+  vr_prod_den_capital_moyen = list(
+    fr = "capital moyen de la for\u00eat",
+    en = "mean capital of the forest"
+  ),
+  vr_prod_den_vc_t1 = list(
+    fr = "capital \u00e0 la date de l'inventaire (Vc t1)",
+    en = "capital at the inventory date (Vc t1)"
   ),
   vr_prod_taux_r = list(
     fr = "Taux r utilis\u00e9 : %s (source : %s)",

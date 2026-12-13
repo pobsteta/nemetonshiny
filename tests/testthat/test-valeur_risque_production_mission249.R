@@ -1,42 +1,39 @@
 # Mission 249 : vue \u00ab Production de valeur \u00bb (spec 076, lot 2). La vue affiche ce
 # que rend nemeton::production_valeur() ; elle ne recalcule rien.
+#
+# Fixtures : retours REELS de nemeton::production_valeur() (nemeton a origin/main,
+# 2026.12.11.9000), sur les jeux d'essai du coeur (foret fictive L2-A : 10 ha, chene
+# sessile ; 121,37 et 213,91 EUR/ha/an, 10 700 EUR). Produits par
+# fixtures/valeur_risque_lot2/genere.R (mode : voir son en-tete), enregistres dans
+# fixtures/valeur_risque_lot2/production_valeur.rds. Aucun chiffre ecrit a la main ;
+# les tests ne changent un champ que pour isoler un cas, et le disent.
 
 .html249 <- function(x) paste(as.character(htmltools::as.tags(x)), collapse = " ")
 .nb <- "\u00a0"
 
-# Jeu d'essai du brief : foret fictive de 10 ha, chene sessile.
-.ref249 <- function(...) {
-  utils::modifyList(list(
-    statut = "complet", indicatif_raisons = character(0), mode = "reference",
-    libelle = "accroissement de r\u00e9f\u00e9rence", source_table = "jeu d'essai",
-    production = list(delta_eur_ha_an = 121.37, part_volume_eur_ha_an = 100,
-                      part_composition_eur_ha_an = 21.37, part_composition_pct = 0.176,
-                      croissance_valeur_eur = NA_real_),
-    taux_fonctionnement = list(valeur = 0.03, denominateur = "capital moyen",
-                               vc_eur_ha = 4000, taux_r = 0.02, source_taux_r = "proprietaire",
-                               ecart = 0.01),
-    prelevement = list(taux_volume = 0.5, taux_valeur = 0.55, lecture = "capitalisation",
-                       nature = "de r\u00e9f\u00e9rence, brut, arbres sains"),
-    effet_des_cours = list(reevaluation_pour_memoire_eur = NA_real_),
-    avertissements = list(), avec_sommier = TRUE), list(...))
+.reel249 <- function() {
+  readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))
 }
-.mes249 <- function(...) {
-  utils::modifyList(.ref249(
-    mode = "mesure", libelle = "accroissement net", source_table = NULL,
-    indicatif_raisons = "recrutement_non_separe", statut = "indicatif",
-    production = list(delta_eur_ha_an = 213.91, part_volume_eur_ha_an = 190,
-                      part_composition_eur_ha_an = 23.91, part_composition_pct = 0.11,
-                      croissance_valeur_eur = 10700),
-    fourchette = list(delta_eur_ha_an = c(150, 280), methode = "appariee"),
-    par_classe = data.frame(essence = "CHSE", classe_diametre_cm = c(40, 45),
-                            delta_eur_ha_an = c(100, 113.91), niveau = "arbre",
-                            methode_passage = "log"),
-    par_ugf = data.frame(id_ugf = "U1", delta_eur_ha_an = 213.91,
-                         variation_capital_eur_ha_an = 180),
-    effet_des_cours = list(reevaluation_pour_memoire_eur = 1234)), list(...))
+# Ajoute ce que le service ajoute autour du retour du coeur.
+.cas249 <- function(nom, sommier = TRUE) {
+  r <- .reel249()[[nom]]
+  r$avertissements <- list()
+  r$avec_sommier <- sommier
+  r
 }
+.ref249 <- function() .cas249("reference")
+.mes249 <- function() .cas249("mesure")
 
-test_that("jeu d'essai du brief : 121,37 et 213,91 \u20ac/ha/an, 10 700 \u20ac (fr)", {
+test_that("les fixtures sont de vrais retours du coeur (pas de chiffre invent\u00e9)", {
+  x <- .reel249()
+  expect_equal(x$reference$production$delta_eur_ha_an, 121.3681, tolerance = 1e-6)
+  expect_equal(x$mesure$production$delta_eur_ha_an, 213.9122, tolerance = 1e-6)
+  expect_equal(x$mesure$production$croissance_valeur_eur, 10700)
+  expect_true(all(c("statut", "mode", "taux_fonctionnement", "prelevement") %in% names(x$mesure)))
+  expect_null(x$reference$source_table)   # le coeur ne rend aucun champ source_table
+})
+
+test_that("jeu d'essai du brief : 121,37 et 213,91 \u20ac/ha/an, 10 700 \u20ac (fr, en)", {
   fr <- get_i18n("fr")
   h <- .html249(.vr_prod_ui(.ref249(), fr))
   expect_match(h, paste0("121,37", .nb, "\u20ac"), fixed = TRUE)
@@ -54,8 +51,7 @@ test_that("libell\u00e9s impos\u00e9s ; jamais le mot \u00ab prix \u00bb pour l'
   fr <- get_i18n("fr")
   h <- .html249(.vr_prod_ui(.mes249(), fr))
   for (l in c("Effet de volume", "Effet de composition (bois mieux pay\u00e9s)",
-              "Taux de fonctionnement", "Taux de pr\u00e9l\u00e8vement", "avant prise en compte du risque",
-              "Pour m\u00e9moire"))
+              "Taux de fonctionnement", "Taux de pr\u00e9l\u00e8vement", "avant prise en compte du risque"))
     expect_match(h, l, fixed = TRUE)
   expect_match(h, "indicatif (recrutement non s\u00e9par\u00e9)", fixed = TRUE)
   expect_false(grepl("effet prix", h, ignore.case = TRUE))
@@ -65,29 +61,30 @@ test_that("libell\u00e9s impos\u00e9s ; jamais le mot \u00ab prix \u00bb pour l'
                  !grepl("grille de prix", fr$t(k)))
 })
 
-test_that("le bois du brief : fourchette, phrase de mortalit\u00e9, info P4", {
+test_that("fourchette (r\u00e9elle, \u00e9chantillonnage) et info P4", {
   fr <- get_i18n("fr")
-  h <- .html249(.vr_prod_ui(.mes249(), fr))
-  expect_match(h, "net de la mortalit\u00e9 naturelle", ignore.case = TRUE)
+  r <- .cas249("mesure_echantillon")
+  expect_length(r$fourchette$delta_eur_ha_an, 2)
+  h <- .html249(.vr_prod_ui(r, fr))
   expect_match(h, "Fourchette", fixed = TRUE)
-  expect_match(h, "p4_gain_valeur", fixed = TRUE)
+  expect_match(h, .vr_prod_eur2(r$fourchette$delta_eur_ha_an[2], fr), fixed = TRUE)
+  expect_match(.html249(.vr_prod_ui(.mes249(), fr)), "p4_gain_valeur", fixed = TRUE)
 })
 
-test_that("\u03b4 < 0 : d\u00e9croissance nette", {
+test_that("\u03b4 < 0 (retour r\u00e9el) : d\u00e9croissance nette", {
   fr <- get_i18n("fr")
-  r <- .mes249(production = list(delta_eur_ha_an = -12.5, part_volume_eur_ha_an = -12.5,
-                                 part_composition_eur_ha_an = 0, part_composition_pct = 0))
-  expect_match(.html249(.vr_prod_ui(r, fr)), "D\u00e9croissance nette", fixed = TRUE)
+  r <- .cas249("mesure_negative")
+  expect_lt(r$production$delta_eur_ha_an, 0)
+  h <- .html249(.vr_prod_ui(r, fr))
+  expect_match(h, "D\u00e9croissance nette", fixed = TRUE)
+  expect_match(h, "\u2212111,95", fixed = TRUE)
   expect_false(grepl("D\u00e9croissance nette", .html249(.vr_prod_ui(.mes249(), fr))))
 })
 
-test_that("NA : \u00ab non disponible \u00bb, jamais 0", {
+test_that("NA : \u00ab non disponible \u00bb, jamais 0 (taux de pr\u00e9l\u00e8vement NA du retour r\u00e9el)", {
   fr <- get_i18n("fr")
-  r <- .ref249(production = list(delta_eur_ha_an = 10, part_volume_eur_ha_an = NA_real_,
-                                 part_composition_eur_ha_an = NA_real_, part_composition_pct = NA_real_),
-               taux_fonctionnement = list(valeur = NA_real_, denominateur = NA, vc_eur_ha = NA_real_,
-                                          taux_r = NA_real_, source_taux_r = NA, ecart = NA_real_),
-               prelevement = list(taux_volume = NA_real_, taux_valeur = NA_real_, lecture = NA))
+  r <- .ref249()
+  expect_true(is.na(r$prelevement$taux_volume))
   h <- .html249(.vr_prod_ui(r, fr))
   expect_match(h, "non disponible", fixed = TRUE)
   expect_false(grepl(paste0("0,00", .nb, "\u20ac|0", .nb, "%"), h))
@@ -95,20 +92,19 @@ test_that("NA : \u00ab non disponible \u00bb, jamais 0", {
   expect_equal(.vr_prod_eur2(NA_real_, fr), "non disponible")
 })
 
-test_that("composition non mesurable : message de la grille, pas 0 %", {
+test_that("composition non mesurable (retour r\u00e9el) : message de la grille, pas 0 %", {
   fr <- get_i18n("fr")
-  r <- .mes249(statut = "indicatif", indicatif_raisons = "part_composition_non_mesurable",
-               production = list(delta_eur_ha_an = 50, part_volume_eur_ha_an = 50,
-                                 part_composition_eur_ha_an = NA_real_, part_composition_pct = NA_real_))
+  r <- .cas249("mesure_echantillon")
+  expect_true("part_composition_non_mesurable" %in% r$indicatif_raisons)
+  expect_true(is.na(r$production$part_composition_eur_ha_an))
   h <- .html249(.vr_prod_ui(r, fr))
   expect_match(h, "n'a pas de classes de diam\u00e8tre", fixed = TRUE)
   expect_false(grepl("0\\s*%", sub("100 %", "", h)))
 })
 
-test_that("sans table ni second inventaire : production non calculable", {
+test_that("sans table ni second inventaire (retour r\u00e9el) : production non calculable", {
   fr <- get_i18n("fr")
-  r <- list(statut = "sans_accroissement", mode = NA, production = list(delta_eur_ha_an = NA_real_),
-            avertissements = list(), avec_sommier = TRUE)
+  r <- .cas249("sans_accroissement")
   h <- .html249(.vr_prod_ui(r, fr))
   expect_match(h, "Production non calcul", fixed = TRUE)
   expect_match(h, "sans table d'accroissement", fixed = TRUE)
@@ -117,27 +113,34 @@ test_that("sans table ni second inventaire : production non calculable", {
 
 test_that("sans sommier : le dit ; tableaux : niveau, m\u00e9thode, variation nette", {
   fr <- get_i18n("fr")
-  expect_match(.html249(.vr_prod_ui(.mes249(avec_sommier = FALSE), fr)), "Sans sommier", fixed = TRUE)
+  sans <- .cas249("mesure_sans_sommier", sommier = FALSE)
+  expect_match(.html249(.vr_prod_ui(sans, fr)), "Sans sommier", fixed = TRUE)
   expect_false(grepl("Sans sommier", .html249(.vr_prod_ui(.mes249(), fr))))
   h <- .html249(.vr_prod_ui(.mes249(), fr))
   expect_match(h, "Niveau : arbre", fixed = TRUE)
   expect_match(h, "nette du retrait des ventes non exploit\u00e9es", fixed = TRUE)
   expect_match(h, "celle du bilan ci-dessus est brute", fixed = TRUE)
   expect_match(h, "Pas de parts de volume", fixed = TRUE)
-  cl <- .mes249(par_classe = data.frame(essence = "CHSE", classe_diametre_cm = 40,
-    delta_eur_ha_an = 1, niveau = "classe", methode_passage = "passage"))
+  cl <- .mes249()
+  cl$par_classe$niveau <- "classe"           # cas isole : on change seulement le niveau
+  cl$par_classe$methode_passage <- "passage"
   expect_match(.html249(.vr_prod_ui(cl, fr)), "pas comparable", fixed = TRUE)
 })
 
 test_that("effet des cours : pour m\u00e9moire, ou non mesur\u00e9 sans prix_t0 ; \u00e9cart seulement si deux modes", {
   fr <- get_i18n("fr")
-  expect_match(.html249(.vr_prod_ui(.mes249(), fr)), paste0("1", .nb, "234", .nb, "\u20ac"), fixed = TRUE)
-  expect_match(.html249(.vr_prod_ui(.ref249(), fr)), "Non mesur\u00e9", fixed = TRUE)
-  expect_false(grepl("Reference|R\u00e9f\u00e9rence \u2212 mesur", .html249(.vr_prod_ui(.mes249(), fr))))
-  deux <- .mes249(reference = list(), ecart_reference_mesure_eur_ha_an = 92.54,
-                  ecart_reference_mesure_causes = c("a", "b", "c"))
+  m <- .mes249()
+  expect_true(is.na(m$effet_des_cours$reevaluation_pour_memoire_eur))
+  expect_match(.html249(.vr_prod_ui(m, fr)), "Non mesur\u00e9", fixed = TRUE)
+  m$effet_des_cours$reevaluation_pour_memoire_eur <- 1234   # cas isole : avec prix_t0
+  expect_match(.html249(.vr_prod_ui(m, fr)), paste0("1", .nb, "234", .nb, "\u20ac"), fixed = TRUE)
+  expect_match(.html249(.vr_prod_ui(m, fr)), "Pour m\u00e9moire", fixed = TRUE)
+  expect_false(grepl("R\u00e9f\u00e9rence \u2212 mesur", .html249(.vr_prod_ui(.mes249(), fr))))
+  deux <- .cas249("mesure_et_reference")
+  expect_length(deux$ecart_reference_mesure_causes, 3)
   h <- .html249(.vr_prod_ui(deux, fr))
-  expect_match(h, "\u00c9cart r\u00e9f\u00e9rence \u2212 mesur\u00e9|\u00c9cart r\u00e9f\u00e9rence \u2212 mesur\u00e9")
+  expect_match(h, "\u00c9cart r\u00e9f\u00e9rence \u2212 mesur\u00e9", fixed = TRUE)
+  expect_match(h, paste0("\u221292,54", .nb, "\u20ac"), fixed = TRUE)
   expect_match(h, "vigueur des arbres sains", fixed = TRUE)
 })
 
@@ -146,6 +149,113 @@ test_that("r\u00e9f\u00e9rence : brut, arbres sains, non comparable \u00e0 l'IFN
   expect_match(.html249(.vr_prod_ui(.ref249(), fr)),
                "Brut, arbres sains, non comparable \u00e0 l'IFN", fixed = TRUE)
   expect_false(grepl("non comparable \u00e0 l'IFN", .html249(.vr_prod_ui(.mes249(), fr))))
+})
+
+# --- Reprise 1 : points de la relecture --------------------------------------
+
+test_that("1. sans_second_inventaire = mode de r\u00e9f\u00e9rence calcul\u00e9, sans r\u00e9serve (fr, en)", {
+  r <- .ref249()
+  expect_identical(r$statut, "sans_second_inventaire")
+  fr <- .vr_prod_statut_texte(r, get_i18n("fr"))
+  expect_match(fr, "sans r\u00e9serve", fixed = TRUE)
+  expect_false(grepl("non calculable", fr))
+  en <- .vr_prod_statut_texte(r, get_i18n("en"))
+  expect_match(en, "without reservation", fixed = TRUE)
+  expect_false(grepl("not computable", en))
+  expect_false(grepl("Statut : [^<]*non calculable", .html249(.vr_prod_ui(r, get_i18n("fr")))))
+})
+
+test_that("2. d\u00e9nominateur et source du taux r traduits, plus de code brut", {
+  for (lg in c("fr", "en")) {
+    i <- get_i18n(lg)
+    hm <- .html249(.vr_prod_ui(.mes249(), i))
+    hr <- .html249(.vr_prod_ui(.ref249(), i))
+    for (h in c(hm, hr)) {
+      expect_false(grepl("capital_moyen", h), info = lg)
+      expect_false(grepl("vc_t1", h), info = lg)
+    }
+    expect_match(hm, i$t("vr_prod_den_capital_moyen"), fixed = TRUE)   # mesure : capital moyen
+    expect_match(hr, i$t("vr_prod_den_vc_t1"), fixed = TRUE)           # reference : Vc t1
+    expect_false(grepl(i$t("vr_prod_den_capital_moyen"), hr, fixed = TRUE))
+    expect_match(hm, i$t("valeur_risque_taux_voc"), fixed = TRUE)      # source : vocation
+  }
+  prop <- .cas249("reference_taux_proprietaire")
+  expect_identical(prop$taux_fonctionnement$source_taux_r, "proprietaire")
+  for (lg in c("fr", "en")) {
+    i <- get_i18n(lg)
+    h <- .html249(.vr_prod_ui(prop, i))
+    expect_match(h, i$t("valeur_risque_taux_prop"), fixed = TRUE)
+    expect_false(grepl(">proprietaire<|: proprietaire", h))
+  }
+  # code inconnu : affiche tel quel plut\u00f4t que de le perdre
+  expect_equal(.vr_prod_denominateur("autre_code", get_i18n("fr")), "autre_code")
+  expect_equal(.vr_prod_denominateur(NA, get_i18n("fr")), "non disponible")
+})
+
+test_that("3. taux r par vocation \u00e0 plusieurs valeurs : fourchette min \u2013 max, jamais \u00ab non disponible \u00bb", {
+  r <- .cas249("reference_vocations")
+  expect_gt(length(unique(r$taux_fonctionnement$taux_r)), 1L)
+  fr <- get_i18n("fr")
+  attendu <- paste0("1", .nb, "% \u2013 3", .nb, "%")
+  expect_equal(.vr_prod_taux_r(r$taux_fonctionnement$taux_r, fr), attendu)
+  h <- .html249(.vr_prod_ui(r, fr))
+  expect_match(h, paste0("Taux r utilis\u00e9 : ", attendu), fixed = TRUE)
+  expect_false(grepl("Taux r utilis\u00e9 : non disponible", h, fixed = TRUE))
+  expect_equal(.vr_prod_taux_r(c(U1 = 0.03, U2 = NA), fr), paste0("3", .nb, "%"))   # NA ignore
+  expect_equal(.vr_prod_taux_r(c(U1 = NA_real_, U2 = NA), fr), "non disponible")
+  expect_equal(.vr_prod_taux_r(0.03, get_i18n("en")), paste0("3", .nb, "%"))
+})
+
+test_that("4. D89 : \u00ab net de la mortalit\u00e9 \u00bb en mode mesur\u00e9 seulement ; en r\u00e9f\u00e9rence, brut, arbres sains", {
+  for (lg in c("fr", "en")) {
+    i <- get_i18n(lg)
+    hm <- .html249(.vr_prod_ui(.mes249(), i))
+    hr <- .html249(.vr_prod_ui(.ref249(), i))
+    expect_match(hm, i$t("vr_prod_net_de"), fixed = TRUE)
+    expect_false(grepl(i$t("vr_prod_net_de"), hr, fixed = TRUE), info = lg)
+    expect_match(hr, i$t("vr_prod_brut_sain"), fixed = TRUE)
+    expect_false(grepl(i$t("vr_prod_brut_sain"), hm, fixed = TRUE), info = lg)
+  }
+  expect_match(.html249(.vr_prod_ui(.ref249(), get_i18n("fr"))),
+               "Brut, arbres sains (table de r\u00e9f\u00e9rence)", fixed = TRUE)
+  expect_match(.html249(.vr_prod_ui(.ref249(), get_i18n("en"))),
+               "Gross, healthy trees (reference table)", fixed = TRUE)
+})
+
+test_that("5a. aucune lecture de r$source_table ; 5b. statut indicatif sans raison : pas de tiret seul", {
+  fr <- get_i18n("fr")
+  r <- .ref249()
+  r$source_table <- "ne doit pas etre lu"
+  h <- .html249(.vr_prod_ui(r, fr))
+  expect_false(grepl("ne doit pas etre lu", h, fixed = TRUE))
+  expect_false(grepl("Table d'accroissement", h, fixed = TRUE))
+  i <- .cas249("mesure_echantillon")
+  i$indicatif_raisons <- character(0)
+  t <- .vr_prod_statut_texte(i, fr)
+  expect_equal(t, "Statut : indicatif.")
+  expect_false(grepl("\u2014\\s*$", t))
+  t_en <- .vr_prod_statut_texte(i, get_i18n("en"))
+  expect_false(grepl("\u2014\\s*$", t_en))
+  # avec raisons : la liste suit le tiret
+  expect_match(.vr_prod_statut_texte(.cas249("mesure_negative"), fr), "\u2014 ", fixed = TRUE)
+})
+
+test_that("5c. avertissements du lot 1 non relay\u00e9s deux fois : la vue ne montre que nemeton_vr_prod_*", {
+  fr <- get_i18n("fr")
+  lot1 <- list(classes = c("nemeton_vr_deflateur_annee_non_publiee", "warning", "condition"),
+               message = "english lot 1")
+  lot2 <- list(classes = c("nemeton_vr_prod_precomptage", "warning", "condition"),
+               message = "english lot 2")
+  for (cas in c("mesure", "sans_accroissement")) {
+    r <- .cas249(cas)
+    r$avertissements <- list(lot1, lot2)
+    h <- .html249(.vr_prod_ui(r, fr))
+    expect_match(h, "pr\u00e9comptage", fixed = TRUE)
+    expect_false(grepl(fr$t("valeur_risque_av_defl_ann"), h, fixed = TRUE), info = cas)
+    expect_false(grepl("english", h), info = cas)
+  }
+  expect_length(.vr_prod_avertissements(list(lot1, lot2)), 1L)
+  expect_length(.vr_prod_avertissements(NULL), 0L)
 })
 
 test_that("statuts et raisons traduits dans les deux langues", {
