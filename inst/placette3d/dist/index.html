@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Placette en 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #bandeau { background: #fff3cd; color: #5a4300; padding: 6px 10px; font-size: 13px; border-bottom: 1px solid #e0c36a; }
+  #barre { display: flex; gap: 12px; align-items: center; padding: 4px 10px; background: #f3f3f3; font-size: 13px; }
+  #vue { position: absolute; top: 74px; bottom: 22px; left: 0; right: 0; }
+  #fiche { position: absolute; right: 10px; top: 84px; background: rgba(255,255,255,.92); padding: 8px 10px; font-size: 13px; border-radius: 4px; z-index: 5; }
+  #sources { position: absolute; bottom: 0; left: 0; right: 0; height: 22px; font-size: 11px; color: #444; padding: 3px 10px; background: #f3f3f3; overflow: hidden; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="bandeau" role="note"></div>
+<div id="barre">
+  <strong id="titre"></strong>
+  <label>Couleur <select id="mode"><option value="hauteur">hauteur</option><option value="classe">classe</option></select></label>
+  <button id="mesurer" type="button">Mesurer une hauteur</button>
+  <span id="mesure"></span>
+  <span id="etat" style="margin-left:auto">chargement…</span>
+</div>
+<div id="vue"></div>
+<div id="fiche" hidden></div>
+<div id="sources"></div>
+<script type="module" src="./placette3d.js"></script>
+</body>
+</html>

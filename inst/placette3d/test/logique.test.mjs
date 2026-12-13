@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  lireNuage, couleurHauteur, couleurClasse, colorierNuage, couleurArbre,
+  hauteurArbre, rayonArbre, positionLocale, cercle, mesure, texteBandeau, ficheArbre,
+} from "../src/logique.mjs";
+
+function fabriquerNuage(points) {
+  const n = points.length;
+  const buf = new ArrayBuffer(4 + 13 * n);
+  const dv = new DataView(buf);
+  dv.setUint32(0, n, true);
+  points.forEach(([x, y, z, c], i) => {
+    dv.setFloat32(4 + 12 * i, x, true);
+    dv.setFloat32(8 + 12 * i, y, true);
+    dv.setFloat32(12 + 12 * i, z, true);
+    dv.setUint8(4 + 12 * n + i, c);
+  });
+  return buf;
+}
+
+test("lireNuage relit ce que R ecrit", () => {
+  const n = lireNuage(fabriquerNuage([[1, 2, 3, 2], [-1.5, 0, 20, 5]]));
+  assert.equal(n.n, 2);
+  assert.deepEqual([...n.xyz], [1, 2, 3, -1.5, 0, 20]);
+  assert.deepEqual([...n.classe], [2, 5]);
+});
+
+test("lireNuage refuse un fichier tronque", () => {
+  const b = fabriquerNuage([[0, 0, 0, 1]]).slice(0, 10);
+  assert.throws(() => lireNuage(b), /invalide/);
+});
+
+test("couleurHauteur : bornes et monotonie du rouge vers le haut", () => {
+  assert.deepEqual(couleurHauteur(-5), couleurHauteur(0));
+  assert.deepEqual(couleurHauteur(99), couleurHauteur(30));
+  assert.ok(couleurHauteur(30)[0] > couleurHauteur(10)[0]);
+});
+
+test("colorierNuage : une couleur par point, mode classe", () => {
+  const n = lireNuage(fabriquerNuage([[0, 0, 0, 2], [0, 0, 10, 5]]));
+  const rgb = colorierNuage(n, "classe");
+  assert.equal(rgb.length, 6);
+  assert.deepEqual([...rgb.slice(0, 3)].map((v) => +v.toFixed(2)), couleurClasse(2).map((v) => +v.toFixed(2)));
+});
+
+test("hauteur inconnue jamais presentee comme mesuree", () => {
+  assert.equal(hauteurArbre({ h_m: null }).connue, false);
+  assert.equal(hauteurArbre({ h_m: 18.5 }).connue, true);
+  assert.notDeepEqual(couleurArbre("aucune"), couleurArbre("mnh"));
+  assert.notDeepEqual(couleurArbre("mnh"), couleurArbre("mesuree"));
+});
+
+test("rayon, position, cercle, mesure", () => {
+  assert.equal(rayonArbre(24), 0.12);
+  assert.equal(rayonArbre(null), 0.05);
+  assert.deepEqual(positionLocale({ x: 10, y: 5 }, { x: 4, y: 1 }), { x: 6, y: 4 });
+  const c = cercle(3.79);
+  assert.ok(c.every(([x, y]) => Math.abs(Math.hypot(x, y) - 3.79) < 1e-9));
+  assert.ok(Math.hypot(c[0][0] - c.at(-1)[0], c[0][1] - c.at(-1)[1]) < 1e-9);
+  const m = mesure({ x: 0, y: 0, z: 0 }, { x: 3, y: 4, z: 12 });
+  assert.equal(m.dz, 12); assert.equal(m.dh, 5); assert.equal(m.d3, 13);
+});
+
+test("le bandeau dit l'imprecision, la derive et que la vue ne valide pas", () => {
+  const t = texteBandeau({ plot_id: "P067", precision_c0_m: 3.79, ecart_serveur_m: 7.7 });
+  assert.match(t, /imprécise/);
+  assert.match(t, /3,79/);
+  assert.match(t, /7,7/);
+  assert.match(t, /mnh/);
+  assert.match(t, /ne valide pas/);
+});
+
+test("fiche d'arbre", () => {
+  const f = Object.fromEntries(ficheArbre({ id: "1", dbh_cm: 24, h_m: null, h_source: "aucune" }));
+  assert.equal(f["Hauteur (m)"], "inconnue");
+  assert.equal(f["Diamètre (cm)"], 24);
+});

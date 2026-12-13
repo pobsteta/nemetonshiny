@@ -35,3 +35,6 @@
 ^tests/testthat/testthat-problems\.rds$
 ^briefs$
 ^pilotage$
+
+# Vue 3D (mission 254) : sources et outils JS hors du paquet R ; seule dist/ est livree
+^inst/placette3d/(node_modules|src|scripts|test|package\.json|package-lock\.json|README\.md)

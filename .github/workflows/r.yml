@@ -12,6 +12,28 @@ permissions:
   contents: read
 
 jobs:
+
+  # Vue 3D de la placette (mission 254) : la page livree sous inst/placette3d/dist
+  # doit etre exactement ce que produit la chaine JS figee par package-lock.json.
+  placette3d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dependances figees
+        working-directory: inst/placette3d
+        run: npm ci --no-audit --no-fund
+      - name: Tests de la logique (Node)
+        working-directory: inst/placette3d
+        run: npm test
+      - name: Construction reproductible
+        working-directory: inst/placette3d
+        run: npm run build
+      - name: dist/ a jour
+        run: git diff --exit-code -- inst/placette3d/dist
   # ============================================================
   # Job 0: cohérence des versions (DESCRIPTION = NEWS = CITATION)
   # Garde-fou : empêche le drift qui laissait p.ex. le badge à la traîne.

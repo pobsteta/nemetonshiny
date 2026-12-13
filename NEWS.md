@@ -1,5 +1,7 @@
 # nemetonshiny 2026.12.6.9000 (développement)
 
+- **Terrain > « Placette en 3D »** (mission 254). Nouveau sous-onglet à côté de l'inventaire vidéo : il prépare en R (`R/service_placette_3d.R`) le nuage LiDAR HD découpé autour du centre C0 (rayon + 10 m), les arbres, les houppiers et le MNT/MNH d'une placette, puis les montre dans une page **Giro3D** livrée sous `inst/placette3d/dist` (Lambert-93, altitudes IGN69) : nuage coloré par hauteur ou par classe, relief, arbres en cylindres (couleur selon `h_source` ; hauteur inconnue en gris, jamais présentée comme mesurée), centre C0 avec son cercle d'incertitude GNSS, orthophoto IGN facultative, fiche d'arbre au clic, mesure d'une hauteur (`DrawTool`). Un bandeau dit que la position est imprécise (C0 au téléphone, dérive relevée par le serveur Groma) et que la vue montre sans valider. Chaîne JavaScript figée (`package-lock.json`, `npm ci && npm test && npm run build`), tests Node + capture au navigateur, job CI `placette3d` (reconstruit la page, échoue si `dist/` diffère). Rien n'est publié.
+
 # nemetonshiny 2026.12.6 (2026-12-13)
 
 Résumé : l'onglet « Valeur & risque » montre la production de valeur du lot 2 (accroissement en valeur, effet de volume et effet de composition, taux de fonctionnement), sous le bilan du lot 1 (mission 249). Il demande le cœur **nemeton >= 2026.12.11**.
