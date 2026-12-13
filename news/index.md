@@ -2,6 +2,29 @@
 
 ## nemetonshiny 2026.12.5.9000 (développement)
 
+- **Valeur & risque : vue « Production de valeur »** (mission 249, spec
+  076 lot 2). Sous le bilan, la vue appelle
+  [`nemeton::production_valeur()`](https://pobsteta.github.io/nemeton/reference/production_valeur.html)
+  et affiche ce qu’elle rend, sans rien recalculer : accroissement net
+  (mesuré) ou de référence, fourchette, effet de volume et effet de
+  composition (bois mieux payés), taux de fonctionnement, taux de
+  prélèvement, écart référence − mesuré, effet des cours « pour mémoire
+  », tableaux par classe et par UGF. `NA` s’affiche « non disponible »,
+  jamais 0 ; statuts, raisons et conditions `nemeton_vr_prod_*` sont
+  traduits (fr/en). Sans table d’accroissement (aucune source avant le
+  lot 3) : « production non calculable ». Plancher
+  `nemeton (>= 2026.12.11)`. *Reprise 1 (relecture)* : le statut
+  `sans_second_inventaire` se lit « mode de référence calculé, sans
+  réserve » ; le dénominateur du taux de fonctionnement et la source du
+  taux r sont traduits (libellés du lot 1) ; un taux r par vocation à
+  plusieurs valeurs s’affiche en fourchette min – max ; « net de la
+  mortalité naturelle » seulement en mode mesuré (en référence : « brut,
+  arbres sains (table de référence) ») ; plus de lecture d’un champ
+  `source_table` que le cœur ne rend pas ; statut indicatif sans raison
+  sans tiret seul ; avertissements du lot 1 non relayés deux fois. Tests
+  sur les retours réels de `production_valeur()` (fixtures
+  enregistrées).
+
 ## nemetonshiny 2026.12.5 (2026-12-12)
 
 Résumé : l’onglet « Valeur & risque » dit juste et en français ce que
