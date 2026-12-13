@@ -1,5 +1,7 @@
 # Changelog
 
+## nemetonshiny 2026.12.6.9000 (développement)
+
 ## nemetonshiny 2026.12.6 (2026-12-13)
 
 Résumé : l’onglet « Valeur & risque » montre la production de valeur du
