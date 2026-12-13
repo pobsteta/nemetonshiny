@@ -144,6 +144,12 @@ app_ui <- function(request) {
             mod_inventaire_video_ui("inventaire_video")
           ),
           bslib::nav_panel(
+            title = i18n$t("tab_terrain_3d"),
+            value = "placette_3d",
+            icon = bsicons::bs_icon("badge-3d"),
+            mod_placette_3d_ui("placette_3d")
+          ),
+          bslib::nav_panel(
             title = i18n$t("tab_terrain_accessibilite"),
             value = "accessibility",
             icon = bsicons::bs_icon("signpost-split"),

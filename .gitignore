@@ -58,3 +58,6 @@ rsconnect/
 .env
 tests/testthat/_problems/
 tests/testthat/testthat-problems.rds
+
+# Vue 3D : dependances JS reconstruites par `npm ci`
+inst/placette3d/node_modules/

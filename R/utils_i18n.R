@@ -44,6 +44,31 @@ TRANSLATIONS <- list(
   # ============================================================
   tab_terrain_desserte = list(fr = "Desserte", en = "Road network"),
   tab_terrain_video = list(fr = "Inventaire vid\u00e9o", en = "Video inventory"),
+  tab_terrain_3d = list(fr = "Placette en 3D", en = "Plot in 3D"),
+  p3d_intro = list(
+    fr = "Montre en 3D une placette de l'inventaire vid\u00e9o (nuage LiDAR HD, relief, arbres). La vue montre ; elle ne valide pas l'inventaire.",
+    en = "Shows a video-inventory plot in 3D (LiDAR HD cloud, terrain, trees). The view shows; it does not validate the inventory."),
+  p3d_gpkg = list(fr = "GeoPackage de l'inventaire vid\u00e9o", en = "Video inventory GeoPackage"),
+  p3d_placette = list(fr = "Placette", en = "Plot"),
+  p3d_preparer = list(fr = "Pr\u00e9parer la vue 3D", en = "Prepare the 3D view"),
+  p3d_en_cours = list(fr = "Pr\u00e9paration de la vue 3D\u2026", en = "Preparing the 3D view\u2026"),
+  p3d_pret = list(fr = "Vue 3D pr\u00eate.", en = "3D view ready."),
+  p3d_erreur = list(fr = "Vue 3D impossible : %s", en = "3D view failed: %s"),
+  p3d_sans_projet = list(fr = "Ouvrez un projet pour y chercher le nuage LiDAR.", en = "Open a project to look up its LiDAR cloud."),
+  p3d_sans_nuage = list(fr = "Aucun nuage LiDAR HD dans le projet (cache/layers/lidar_nuage).", en = "No LiDAR HD cloud in the project (cache/layers/lidar_nuage)."),
+  p3d_sans_raster = list(fr = "MNT ou MNH de la placette introuvable (dossier rasters/ \u00e0 c\u00f4t\u00e9 du GeoPackage).", en = "Plot DTM or CHM not found (rasters/ folder next to the GeoPackage)."),
+  p3d_bandeau_position = list(
+    fr = "Position de %s impr\u00e9cise : centre relev\u00e9 au t\u00e9l\u00e9phone (\u00b1 %s m)%s.",
+    en = "Position of %s is imprecise: centre taken with the phone (\u00b1 %s m)%s."),
+  p3d_bandeau_derive = list(
+    fr = ", d\u00e9rive de %s m relev\u00e9e par le serveur Groma",
+    en = ", drift of %s m reported by the Groma server"),
+  p3d_bandeau_derive_nm = list(fr = ", d\u00e9rive non mesur\u00e9e", en = ", drift not measured"),
+  p3d_rapport = list(fr = "Rapport du serveur (facultatif)", en = "Server report (optional)"),
+  p3d_bandeau_hauteur = list(
+    fr = "La hauteur des arbres \u00ab mnh \u00bb vient du m\u00eame nuage LiDAR que celui affich\u00e9.",
+    en = "The height of \u201cmnh\u201d trees comes from the same LiDAR cloud as the one displayed."),
+  p3d_bandeau_role = list(fr = "La vue montre ; elle ne valide pas l'inventaire.", en = "The view shows; it does not validate the inventory."),
 
   # Infobulle d'une route creee (couche vectorielle " Lignes creees ").
   dess_ligne_label_fmt = list(
