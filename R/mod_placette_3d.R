@@ -13,11 +13,13 @@ mod_placette_3d_ui <- function(id) {
   htmltools::tagList(
     shiny::p(i18n$t("p3d_intro")),
     bslib::layout_columns(
-      col_widths = c(5, 3, 4),
+      col_widths = c(4, 3, 2, 3),
       # Chemin local : les rasters se lisent dans rasters/ a cote du fichier,
       # ce qu'un televersement ferait perdre (application lancee en local).
       shiny::textInput(ns("gpkg"), i18n$t("p3d_gpkg"),
                        placeholder = "/chemin/vers/inventaire_video.gpkg"),
+      shiny::textInput(ns("rapport"), i18n$t("p3d_rapport"),
+                       placeholder = "P067_rapport.json"),
       shiny::selectInput(ns("placette"), i18n$t("p3d_placette"), choices = character(0)),
       shiny::div(class = "pt-4",
                  shiny::actionButton(ns("preparer"), i18n$t("p3d_preparer"),
@@ -62,18 +64,16 @@ mod_placette_3d_server <- function(id, app_state) {
       shiny::withProgress(message = i18n$t("p3d_en_cours"), value = 0.5, {
         sortie <- file.path(tempdir(), paste0("p3d_", session$token))
         res <- tryCatch({
-          c0 <- sf::st_read(gpkg, "centres_mesures", quiet = TRUE)
-          .p3d_exporter(
-            gpkg, input$placette, nuage, r$mnt, r$mnh, sortie,
-            libelles = .p3d_libelles(i18n, input$placette,
-                                     max(c0$precision_h_m[c0$plot_id %in% input$placette], na.rm = TRUE)))
+          rapport <- .p3d_trouver_rapport(gpkg, input$placette, input$rapport)
+          .p3d_exporter(gpkg, input$placette, nuage, r$mnt, r$mnh, sortie,
+                        ecart_serveur_m = .p3d_lire_derive(rapport), i18n = i18n)
           NULL
         }, error = function(e) conditionMessage(e))
       })
       if (!is.null(res)) return(msg(sprintf(i18n$t("p3d_erreur"), res)))
       prefixe <- paste0("p3d_", session$token)
       shiny::addResourcePath(prefixe, sortie)
-      url_vue(sprintf("placette3d/index.html?donnees=/%s/", prefixe))
+      url_vue(sprintf("placette3d/index.html?donnees=../%s/", prefixe))
       msg(i18n$t("p3d_pret"), "message")
     })
 

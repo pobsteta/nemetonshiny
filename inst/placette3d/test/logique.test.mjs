@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   lireNuage, couleurHauteur, couleurClasse, colorierNuage, couleurArbre,
+  grilleSol, contoursHouppiers, centreAnneau, cercleIncertitude,
   hauteurArbre, rayonArbre, positionLocale, cercle, mesure, texteBandeau, ficheArbre,
 } from "../src/logique.mjs";
 
@@ -75,4 +76,49 @@ test("fiche d'arbre", () => {
   const f = Object.fromEntries(ficheArbre({ id: "1", dbh_cm: 24, h_m: null, h_source: "aucune" }));
   assert.equal(f["Hauteur (m)"], "inconnue");
   assert.equal(f["Diamètre (cm)"], 24);
+});
+
+test("grilleSol retrouve le pied d'un arbre comme un parcours complet", () => {
+  const pts = [];
+  for (let i = 0; i < 400; i++) pts.push([Math.cos(i) * 20, Math.sin(i * 1.3) * 20, i % 7 === 0 ? 5 : 0.01 * i, i % 3 === 0 ? 5 : 2]);
+  const n = lireNuage(fabriquerNuage(pts));
+  const g = grilleSol(n, 1);
+  for (const [x, y] of [[0, 0], [5, -3], [-12, 8], [19, 19]]) {
+    let ref = null, dmin = 1.5;
+    for (let k = 0; k < n.n; k++) {
+      if (n.classe[k] !== 2) continue;
+      const d = Math.hypot(n.xyz[3 * k] - x, n.xyz[3 * k + 1] - y);
+      if (d < dmin) { dmin = d; ref = n.xyz[3 * k + 2]; }
+    }
+    assert.equal(g.sol(x, y), ref);
+  }
+  assert.equal(g.sol(500, 500), null);
+});
+
+test("contours des houppiers en repere local, polygones et multipolygones", () => {
+  const gj = { features: [
+    { properties: { houppier_id: 3, h_max: 18.5 }, geometry: { type: "Polygon", coordinates: [[[110, 205], [112, 205], [112, 207], [110, 205]]] } },
+    { properties: { houppier_id: 4 }, geometry: { type: "MultiPolygon", coordinates: [[[[100, 200], [101, 200], [101, 201], [100, 200]]], [[[103, 200], [104, 200], [104, 201], [103, 200]]]] } },
+    { properties: {}, geometry: null },
+  ] };
+  const c = contoursHouppiers(gj, { x: 100, y: 200 });
+  assert.equal(c.length, 3);
+  assert.deepEqual(c[0].ring[0], [10, 5]);
+  assert.equal(c[0].h, 18.5);
+  assert.equal(c[1].h, null);
+  assert.deepEqual(centreAnneau([[0, 0], [2, 0], [2, 2], [0, 2]]), [1, 1]);
+  assert.deepEqual(contoursHouppiers(null, { x: 0, y: 0 }), []);
+});
+
+test("pas de cercle d'incertitude sans precision valide", () => {
+  assert.equal(cercleIncertitude(NaN), null);
+  assert.equal(cercleIncertitude(null), null);
+  assert.equal(cercleIncertitude(0), null);
+  assert.ok(cercleIncertitude(3.79).length > 10);
+});
+
+test("bandeau : derive absente = non mesuree, jamais inventee", () => {
+  const t = texteBandeau({ plot_id: "P067", precision_c0_m: 3.79, ecart_serveur_m: null });
+  assert.match(t, /d\u00e9rive non mesur\u00e9e/);
+  assert.doesNotMatch(t, /7,7/);
 });

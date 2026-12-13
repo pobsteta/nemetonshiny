@@ -63,6 +63,8 @@ TRANSLATIONS <- list(
   p3d_bandeau_derive = list(
     fr = ", d\u00e9rive de %s m relev\u00e9e par le serveur Groma",
     en = ", drift of %s m reported by the Groma server"),
+  p3d_bandeau_derive_nm = list(fr = ", d\u00e9rive non mesur\u00e9e", en = ", drift not measured"),
+  p3d_rapport = list(fr = "Rapport du serveur (facultatif)", en = "Server report (optional)"),
   p3d_bandeau_hauteur = list(
     fr = "La hauteur des arbres \u00ab mnh \u00bb vient du m\u00eame nuage LiDAR que celui affich\u00e9.",
     en = "The height of \u201cmnh\u201d trees comes from the same LiDAR cloud as the one displayed."),

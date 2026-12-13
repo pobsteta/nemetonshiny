@@ -95,7 +95,7 @@ export function texteBandeau(scene) {
     l.bandeau_position ??
       `Position de ${scene.plot_id} imprécise : centre relevé au téléphone` +
       (Number.isFinite(prec) ? ` (± ${prec.toLocaleString("fr-FR")} m)` : "") +
-      (Number.isFinite(ecart) ? `, dérive de ${ecart.toLocaleString("fr-FR")} m relevée par le serveur Groma` : "") + ".",
+      (Number.isFinite(ecart) ? `, dérive de ${ecart.toLocaleString("fr-FR")} m relevée par le serveur Groma` : ", dérive non mesurée") + ".",
     l.bandeau_hauteur ??
       "La hauteur des arbres « mnh » vient du même nuage LiDAR que celui affiché.",
     l.bandeau_role ?? "La vue montre ; elle ne valide pas l'inventaire.",
@@ -115,4 +115,64 @@ export function ficheArbre(arbre) {
     ["Azimut (°)", arbre.azimut ?? "—"],
     ["Distance au centre (m)", arbre.distance_m ?? "—"],
   ];
+}
+
+/**
+ * Grille de sol (classe 2) : la plus basse altitude par cellule, pour retrouver le pied d'un
+ * arbre sans parcourir tout le nuage. Renvoie { sol(x, y, rayon) -> z | null }.
+ */
+export function grilleSol(nuage, pas = 1) {
+  const cellules = new Map();
+  const cle = (i, j) => i * 100003 + j;
+  for (let k = 0; k < nuage.n; k++) {
+    if (nuage.classe[k] !== 2) continue;
+    const x = nuage.xyz[3 * k], y = nuage.xyz[3 * k + 1], z = nuage.xyz[3 * k + 2];
+    const c = cle(Math.floor(x / pas), Math.floor(y / pas));
+    const l = cellules.get(c);
+    if (l) l.push(x, y, z); else cellules.set(c, [x, y, z]);
+  }
+  return {
+    cellules: cellules.size,
+    sol(x, y, rayon = 1.5) {
+      const i0 = Math.floor((x - rayon) / pas), i1 = Math.floor((x + rayon) / pas);
+      const j0 = Math.floor((y - rayon) / pas), j1 = Math.floor((y + rayon) / pas);
+      let best = null, dmin = rayon;
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const l = cellules.get(cle(i, j));
+        if (!l) continue;
+        for (let k = 0; k < l.length; k += 3) {
+          const d = Math.hypot(l[k] - x, l[k + 1] - y);
+          if (d < dmin) { dmin = d; best = l[k + 2]; }
+        }
+      }
+      return best;
+    },
+  };
+}
+
+/** Contours des houppiers (GeoJSON Lambert-93) en repere local, hauteur h_max. */
+export function contoursHouppiers(geojson, centre) {
+  const out = [];
+  for (const f of geojson?.features ?? []) {
+    const g = f.geometry;
+    if (!g) continue;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const p of polys) {
+      const ring = p[0].map(([x, y]) => [x - centre.x, y - centre.y]);
+      const h = Number(f.properties?.h_max);
+      out.push({ id: f.properties?.houppier_id ?? null, h: Number.isFinite(h) ? h : null, ring });
+    }
+  }
+  return out;
+}
+
+/** Centre d'un anneau (moyenne des sommets). */
+export function centreAnneau(ring) {
+  const n = ring.length;
+  return [ring.reduce((s, p) => s + p[0], 0) / n, ring.reduce((s, p) => s + p[1], 0) / n];
+}
+
+/** Cercle d'incertitude : seulement si la precision est un nombre positif. */
+export function cercleIncertitude(precision) {
+  return Number.isFinite(precision) && precision > 0 ? cercle(precision) : null;
 }

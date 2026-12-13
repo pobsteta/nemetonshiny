@@ -1,17 +1,25 @@
 # Capture de la page Giro3D au navigateur (comme viewer-web de sylvigenese) :
-# la page se charge, lit un jeu synthetique et declare etre prete. Saute sans
-# Chrome / chromote / httpuv / sources du depot.
-test_that("la page 3D se charge au navigateur et lit les donnees d'une placette", {
-  skip_if_not_installed("chromote")
-  skip_if_not_installed("httpuv")
-  skip_if_not_installed("terra")
-  dist <- testthat::test_path("..", "..", "inst", "placette3d", "dist")
-  skip_if_not(file.exists(file.path(dist, "placette3d.js")), "page non livree")
-  chrome <- tryCatch(chromote::find_chrome(), error = function(e) NULL)
+# la page se charge, lit un jeu synthetique, declare etre prete, dessine les
+# houppiers et expose la couche MNH. Hors CI, saute sans Chrome / chromote /
+# httpuv / page livree ; en CI (CI=true), chaque absence fait ECHOUER le test.
+.p3d_exiger <- function(ok, raison) {
+  if (isTRUE(ok)) return(invisible(TRUE))
   if (identical(Sys.getenv("CI"), "true")) {
-    expect_true(!is.null(chrome) && nzchar(chrome), info = "Chrome absent en CI")
+    testthat::fail(paste("absent en CI :", raison))
+    return(invisible(FALSE))
   }
-  skip_if(is.null(chrome) || !nzchar(chrome), "Chrome absent")
+  testthat::skip(raison)
+}
+
+test_that("la page 3D se charge au navigateur et lit les donnees d'une placette", {
+  .p3d_exiger(requireNamespace("chromote", quietly = TRUE), "chromote")
+  .p3d_exiger(requireNamespace("httpuv", quietly = TRUE), "httpuv")
+  .p3d_exiger(requireNamespace("terra", quietly = TRUE), "terra")
+  dist <- system.file("placette3d", "dist", package = "nemetonshiny")
+  if (!nzchar(dist)) dist <- testthat::test_path("..", "..", "inst", "placette3d", "dist")
+  .p3d_exiger(file.exists(file.path(dist, "placette3d.js")), "page 3D non livree")
+  chrome <- tryCatch(chromote::find_chrome(), error = function(e) NULL)
+  .p3d_exiger(!is.null(chrome) && nzchar(chrome), "Chrome")
 
   d <- withr::local_tempdir()
   cx <- 849500; cy <- 6689500
@@ -28,6 +36,13 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
   terra::writeRaster(terra::rast(nrows = 10, ncols = 10, xmin = cx - 40, xmax = cx + 40,
                                  ymin = cy - 40, ymax = cy + 40, crs = "EPSG:2154", vals = 300),
                      file.path(d, "mnt.tif"))
+  terra::writeRaster(terra::rast(nrows = 10, ncols = 10, xmin = cx - 40, xmax = cx + 40,
+                                 ymin = cy - 40, ymax = cy + 40, crs = "EPSG:2154", vals = 12),
+                     file.path(d, "mnh.tif"))
+  sf::st_write(sf::st_sf(plot_id = "P1", houppier_id = 1:2, h_max = c(18, 9),
+                         geometry = sf::st_sfc(sf::st_buffer(sf::st_point(c(cx + 3, cy)), 2),
+                                               sf::st_buffer(sf::st_point(c(cx - 5, cy + 4)), 1.5), crs = 2154)),
+               file.path(d, "houppiers.geojson"), quiet = TRUE)
   jsonlite::write_json(list(
     plot_id = "P1", crs = "EPSG:2154", altitudes = "IGN69",
     centre = list(x = cx, y = cy, z = 300), rayon_m = 15, rayon_decoupe_m = 25,
@@ -57,12 +72,17 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     if (!identical(etat, "chargement\u2026") && nzchar(etat)) break
   }
   # Hors CI, un Chrome sans WebGL saute le test ; en CI il doit echouer.
-  if (grepl("WebGL", etat) && !identical(Sys.getenv("CI"), "true")) {
-    skip("WebGL indisponible dans ce Chrome")
-  }
+  if (grepl("WebGL", etat)) .p3d_exiger(FALSE, "WebGL indisponible dans ce Chrome")
   expect_identical(etat, "pr\u00eat")
   bandeau <- b$Runtime$evaluate("document.getElementById('bandeau').textContent")$result$value
   expect_match(bandeau, "ne valide pas")
   pts <- b$Runtime$evaluate("window.__placette3d.nuage")$result$value
   expect_equal(pts, n)
+  expect_equal(b$Runtime$evaluate("window.__placette3d.houppiers")$result$value, 2)
+  # la case MNH rend la couche visible
+  expect_false(b$Runtime$evaluate("window.__placette3d.mnh.visible")$result$value)
+  b$Runtime$evaluate("document.getElementById('mnh').click()")
+  expect_true(b$Runtime$evaluate("window.__placette3d.mnh.visible")$result$value)
+  b$Runtime$evaluate("document.getElementById('houppiers').click()")
+  expect_false(b$Runtime$evaluate("window.__placette3d.groupeHouppiers.visible")$result$value)
 })

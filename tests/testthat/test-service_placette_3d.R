@@ -57,7 +57,7 @@ test_that(".p3d_libelles dit l'imprecision et la derive (fr et en)", {
   expect_match(fr$bandeau_role, "ne valide pas")
   en <- .p3d_libelles(get_i18n("en"), "P067", 3.79, NA)
   expect_match(en$bandeau_position, "imprecise")
-  expect_false(grepl("drift", en$bandeau_position))
+  expect_match(en$bandeau_position, "drift not measured")
 })
 
 test_that("la page construite est livree avec le depot", {
@@ -67,49 +67,64 @@ test_that("la page construite est livree avec le depot", {
   expect_true(file.exists(file.path(racine, "placette3d.js")))
 })
 
-test_that(".p3d_exporter ecrit scene, arbres, nuage sur un mini jeu synthetique", {
-  skip_if_not_installed("lidR")
-  skip_if_not_installed("sf")
+test_that(".p3d_lire_derive lit fermeture_boucle_m et n'invente rien", {
   d <- withr::local_tempdir()
-  gpkg <- file.path(d, "inventaire_video.gpkg")
-  pt <- function(x, y) sf::st_sfc(sf::st_point(c(x, y)), crs = 2154)
-  sf::st_write(sf::st_sf(plot_id = "P1", rayon_m = 15, geometry = pt(849500, 6689500)),
-               gpkg, "placettes", quiet = TRUE)
-  sf::st_write(sf::st_sf(plot_id = "P1", qualite_gnss = "telephone", precision_h_m = 3.79,
-                         date_mesure = "2026-11-20", geometry = pt(849500, 6689500)),
-               gpkg, "centres_mesures", quiet = TRUE)
-  sf::st_write(sf::st_sf(plot_id = "P1", tree_id = "1", dbh_cm = 20, h_m = NA_real_,
-                         h_source = "aucune", espece = NA_character_, azimut = 0,
-                         distance_m = 3, geometry = pt(849503, 6689500)),
-               gpkg, "arbres", quiet = TRUE)
-  sf::st_write(sf::st_sf(plot_id = "P1", houppier_id = 1L, h_max = 10, surface_m2 = 5,
-                         x_sommet = 849500, y_sommet = 6689500,
-                         geometry = sf::st_sfc(sf::st_buffer(sf::st_point(c(849500, 6689500)), 2), crs = 2154)),
-               gpkg, "houppiers", quiet = TRUE)
-  # nuage synthetique : sol (classe 2) + points de canopee
-  set.seed(1)
-  n <- 400
-  data <- data.frame(X = 849500 + stats::runif(n, -20, 20), Y = 6689500 + stats::runif(n, -20, 20),
-                     Z = 300 + stats::runif(n, 0, 20),
-                     Classification = rep(c(2L, 5L), length.out = n))
-  data$Z[data$Classification == 2L] <- 300
-  dn <- file.path(d, "nuage"); dir.create(dn)
-  data[c("X", "Y", "Z")] <- lapply(data[c("X", "Y", "Z")], round, 2)
-  rlas::write.las(file.path(dn, "LHD_FXX_0849_6690_PTS_LAMB93_IGN69.laz"),
-                  rlas::header_create(data.frame(X = round(data$X, 2), Y = round(data$Y, 2), Z = round(data$Z, 2))), data)
-  r <- file.path(d, "r.tif")
-  terra::writeRaster(terra::rast(nrows = 2, ncols = 2, xmin = 849475, xmax = 849525,
-                                 ymin = 6689475, ymax = 6689525, crs = "EPSG:2154", vals = 300), r)
-  s <- .p3d_exporter(gpkg, "P1", dn, r, r, file.path(d, "out"), ecart_serveur_m = 7.7,
-                     libelles = list(bandeau_role = "x"))
+  f <- file.path(d, "P1_rapport.json")
+  writeLines('{"plot_id": "P1", "fermeture_boucle_m": 7.697}', f)
+  expect_equal(.p3d_lire_derive(f), 7.697)
+  writeLines('{"plot_id": "P1", "fermeture_boucle_m": null}', f)
+  expect_true(is.na(.p3d_lire_derive(f)))
+  writeLines('{"plot_id": "P1"}', f)
+  expect_true(is.na(.p3d_lire_derive(f)))
+  expect_true(is.na(.p3d_lire_derive(NA_character_)))
+  expect_true(is.na(.p3d_lire_derive(file.path(d, "absent.json"))))
+  g <- file.path(d, "iv.gpkg")
+  expect_true(is.na(.p3d_trouver_rapport(file.path(withr::local_tempdir(), "iv.gpkg"), "P1")))
+  writeLines("{}", f)
+  expect_equal(.p3d_trouver_rapport(g, "P1"), f)
+  expect_equal(.p3d_trouver_rapport(g, "P1", "/x/y.json"), "/x/y.json")
+})
+
+test_that(".p3d_date_vol convertit le temps GPS ajuste, sinon NA", {
+  t0 <- as.numeric(difftime(as.POSIXct("2024-06-10 12:00:00", tz = "UTC"),
+                            as.POSIXct("1980-01-06", tz = "UTC"), units = "secs")) - 1e9
+  expect_equal(.p3d_date_vol(c(t0, t0 + 80)), "2024-06-10")
+  expect_equal(.p3d_date_vol(c(t0, t0 + 86400 * 2)), "2024-06-10 / 2024-06-12")
+  expect_true(is.na(.p3d_date_vol(c(1000, 2000))))
+  expect_true(is.na(.p3d_date_vol(numeric(0))))
+})
+
+test_that(".p3d_exporter : meme C0 pour le cercle et le bandeau, derive dans scene.json", {
+  skip_if_not_installed("lidR")
+  d <- withr::local_tempdir()
+  j <- .p3d_jeu_synthetique(d)
+  s <- .p3d_exporter(j$gpkg, "P1", j$nuage, j$mnt, j$mnh, file.path(d, "out"),
+                     ecart_serveur_m = 7.697, i18n = get_i18n("fr"))
   expect_equal(s$crs, "EPSG:2154")
   expect_equal(s$rayon_decoupe_m, 25)
-  expect_equal(s$precision_c0_m, 3.79)
+  expect_equal(s$precision_c0_m, 3.79)             # la plus recente, pas max()
+  expect_equal(s$centre$x, 849500)
+  expect_equal(s$ecart_serveur_m, 7.697)
+  expect_match(s$libelles$bandeau_position, "3,79")
+  expect_match(s$libelles$bandeau_position, "7,697")
+  expect_false(grepl("9,5", s$libelles$bandeau_position))
+  expect_equal(s$sources$nuage$date_vol, "2024-06-10")
   expect_equal(s$n_arbres, 1L)
   expect_gt(s$n_points, 100)
   for (f in c("scene.json", "arbres.json", "nuage.bin", "nuage.laz", "houppiers.geojson", "mnt.tif", "mnh.tif")) {
     expect_true(file.exists(file.path(d, "out", f)), info = f)
   }
+  sj <- jsonlite::read_json(file.path(d, "out", "scene.json"))
+  expect_equal(sj$ecart_serveur_m, 7.697)
   expect_equal(file.size(file.path(d, "out", "nuage.bin")), 4 + 13 * s$n_points)
-  expect_error(.p3d_exporter(gpkg, "ABSENTE", dn, r, r, file.path(d, "o2")), "absente")
+  expect_error(.p3d_exporter(j$gpkg, "ABSENTE", j$nuage, j$mnt, j$mnh, file.path(d, "o2")), "absente")
+})
+
+test_that("sans rapport, le bandeau dit derive non mesuree", {
+  skip_if_not_installed("lidR")
+  d <- withr::local_tempdir()
+  j <- .p3d_jeu_synthetique(d)
+  s <- .p3d_exporter(j$gpkg, "P1", j$nuage, j$mnt, j$mnh, file.path(d, "out"), i18n = get_i18n("fr"))
+  expect_true(is.na(s$ecart_serveur_m))
+  expect_match(s$libelles$bandeau_position, "d\u00e9rive non mesur\u00e9e")
 })

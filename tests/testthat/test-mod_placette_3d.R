@@ -21,8 +21,26 @@ test_that("sans projet ouvert, la preparation previent au lieu de planter", {
   expect_equal(.p3d_placettes_ids(gpkg), "P1")
   app_state <- shiny::reactiveValues(current_project = NULL)
   shiny::testServer(mod_placette_3d_server, args = list(app_state = app_state), {
-    session$setInputs(gpkg = gpkg)
+    session$setInputs(gpkg = gpkg, rapport = "")
     session$setInputs(placette = "P1")
     expect_no_error(session$setInputs(preparer = 1))
+  })
+})
+
+test_that("dans l'application, la derive du rapport arrive dans scene.json et le bandeau", {
+  skip_if_not_installed("lidR")
+  d <- withr::local_tempdir()
+  j <- .p3d_jeu_synthetique(d)
+  writeLines('{"plot_id": "P1", "fermeture_boucle_m": 7.697}', file.path(d, "P1_rapport.json"))
+  testthat::local_mocked_bindings(get_project_path = function(id, ...) j$projet)
+  app_state <- shiny::reactiveValues(current_project = list(id = "p"))
+  shiny::testServer(mod_placette_3d_server, args = list(app_state = app_state), {
+    session$setInputs(gpkg = j$gpkg, placette = "P1", rapport = "")
+    session$setInputs(preparer = 1)
+    sj <- jsonlite::read_json(file.path(tempdir(), paste0("p3d_", session$token), "scene.json"))
+    expect_equal(sj$ecart_serveur_m, 7.697)
+    expect_match(sj$libelles$bandeau_position, "7,697")
+    expect_match(sj$libelles$bandeau_position, "3,79")
+    expect_match(url_vue(), "^placette3d/index.html\\?donnees=\\.\\./p3d_")
   })
 })

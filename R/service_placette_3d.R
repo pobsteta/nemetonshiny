@@ -112,11 +112,15 @@
 #' @param ecart_serveur_m Drift reported by the server, metres (or `NA`).
 #' @param date_lidar Date of the LiDAR flight, text, or `NA` if unknown.
 #' @param libelles Named list of viewer labels (from i18n).
+#' @param i18n Optional i18n object: when given, the labels (honesty banner
+#'   included) are built from the written C0 and drift, on the SAME C0 as the
+#'   uncertainty circle.
 #' @return Invisibly, the list written to `scene.json`.
 #' @noRd
 .p3d_exporter <- function(gpkg, plot_id, dossier_nuage, mnt, mnh, sortie,
                           marge = 10, ecart_serveur_m = NA_real_,
-                          date_lidar = NA_character_, libelles = list()) {
+                          date_lidar = NA_character_, libelles = list(),
+                          i18n = NULL) {
   for (p in c("sf", "lidR", "jsonlite")) {
     if (!requireNamespace(p, quietly = TRUE)) {
       cli::cli_abort("Le paquet {.pkg {p}} est requis pour la vue 3D.")
@@ -147,6 +151,7 @@
   z0 <- stats::median(d$Z[d$Classification == 2L], na.rm = TRUE)
   if (!is.finite(z0)) z0 <- stats::median(d$Z)
   centre <- c(xy0[1], xy0[2], z0)
+  if (is.na(date_lidar)) date_lidar <- .p3d_date_vol(d$gpstime)
   lidR::writeLAS(las, file.path(sortie, "nuage.laz"))
   .p3d_ecrire_bin(.p3d_nuage_local(d$X, d$Y, d$Z, d$Classification, centre),
                   file.path(sortie, "nuage.bin"))
@@ -161,11 +166,15 @@
   file.copy(mnt, file.path(sortie, "mnt.tif"), overwrite = TRUE)
   file.copy(mnh, file.path(sortie, "mnh.tif"), overwrite = TRUE)
 
+  precision <- as.numeric(c0$precision_h_m[1])
+  if (!is.null(i18n)) {
+    libelles <- .p3d_libelles(i18n, plot_id, precision, ecart_serveur_m)
+  }
   scene <- list(
     plot_id = plot_id, crs = "EPSG:2154", altitudes = "IGN69",
     centre = list(x = unname(centre[1]), y = unname(centre[2]), z = unname(centre[3])),
     rayon_m = rayon, rayon_decoupe_m = r_cut,
-    precision_c0_m = as.numeric(c0$precision_h_m[1]),
+    precision_c0_m = precision,
     qualite_gnss = as.character(c0$qualite_gnss[1]),
     ecart_serveur_m = as.numeric(ecart_serveur_m),
     n_points = nrow(d), n_arbres = nrow(arb),
@@ -192,7 +201,11 @@
 #' @noRd
 .p3d_libelles <- function(i18n, plot_id, precision_m = NA_real_, ecart_m = NA_real_) {
   nb <- function(x) format(x, decimal.mark = if (identical(i18n$language, "fr")) "," else ".")
-  derive <- if (is.finite(ecart_m)) sprintf(i18n$t("p3d_bandeau_derive"), nb(ecart_m)) else ""
+  derive <- if (is.finite(ecart_m)) {
+    sprintf(i18n$t("p3d_bandeau_derive"), nb(ecart_m))
+  } else {
+    i18n$t("p3d_bandeau_derive_nm")
+  }
   position <- if (is.finite(precision_m)) {
     sprintf(i18n$t("p3d_bandeau_position"), plot_id, nb(precision_m), derive)
   } else {
@@ -218,4 +231,47 @@
   mnt <- file.path(d, paste0(plot_id, "_mnt.tif"))
   mnh <- file.path(d, paste0(plot_id, "_mnh.tif"))
   if (file.exists(mnt) && file.exists(mnh)) list(mnt = mnt, mnh = mnh) else NULL
+}
+
+#' Drift of the video track reported by the Groma server
+#'
+#' The server writes `fermeture_boucle_m` (distance between the start and the
+#' end of the track) in `<plot>_rapport.json`. Nothing is invented: `NA` when
+#' the report or the field is missing.
+#'
+#' @param rapport Path to the report JSON (or `NA` / empty).
+#' @return Numeric scalar (metres) or `NA_real_`.
+#' @noRd
+.p3d_lire_derive <- function(rapport) {
+  if (length(rapport) != 1L || is.na(rapport) || !nzchar(rapport) || !file.exists(rapport)) {
+    return(NA_real_)
+  }
+  r <- tryCatch(jsonlite::fromJSON(rapport, simplifyVector = FALSE), error = function(e) NULL)
+  v <- suppressWarnings(as.numeric(r$fermeture_boucle_m %||% NA))
+  if (length(v) == 1L && is.finite(v)) v else NA_real_
+}
+
+#' Find the server report of a plot (explicit path, else next to the GeoPackage)
+#' @noRd
+.p3d_trouver_rapport <- function(gpkg, plot_id, chemin = "") {
+  if (length(chemin) == 1L && !is.na(chemin) && nzchar(chemin)) return(chemin)
+  f <- paste0(plot_id, "_rapport.json")
+  cand <- c(file.path(dirname(gpkg), f), file.path(dirname(gpkg), "resultats", f))
+  cand <- cand[file.exists(cand)]
+  if (length(cand)) cand[1] else NA_character_
+}
+
+#' Date(s) of the LiDAR flight from the GPS time of the points
+#'
+#' LiDAR HD stores Adjusted Standard GPS time (GPS seconds - 1e9). Returns
+#' `"AAAA-MM-JJ"` or `"AAAA-MM-JJ / AAAA-MM-JJ"` (first / last day), or `NA`
+#' when the values do not look like adjusted GPS time (week seconds).
+#' @noRd
+.p3d_date_vol <- function(gpstime) {
+  g <- suppressWarnings(range(gpstime, na.rm = TRUE))
+  if (!length(gpstime) || !all(is.finite(g)) || g[1] < 1e7) return(NA_character_)
+  jour <- function(t) format(as.Date(as.POSIXct((t + 1e9) + as.numeric(as.POSIXct("1980-01-06", tz = "UTC")),
+                                                origin = "1970-01-01", tz = "UTC")), "%Y-%m-%d")
+  j <- unique(jour(g))
+  paste(j, collapse = " / ")
 }

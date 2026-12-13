@@ -22,7 +22,7 @@ Suggests: shinyOAuth, knitr, rmarkdown, RPostgres, RSQLite, DBI, uuid,
     golem, cicerone, quarto, rappdirs,
     happign, lasR, lidR, leaflet.extras, curl, jpeg, maptiles, pkgload,
     png, viridisLite, reticulate, callr, shinytest2 (>= 0.3.0), webshot2,
-    meteoland, ecmwfr, mcptools, alphaearthnemeton
+    meteoland, ecmwfr, mcptools, alphaearthnemeton, chromote, httpuv
 Remotes: pobsteta/nemeton@*release, pobsteta/foretaccess@*release, r-lidar/lasR,
     pobsteta/alphaearthnemeton@*release
 VignetteBuilder: knitr
