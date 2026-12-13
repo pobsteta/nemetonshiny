@@ -1,0 +1,32 @@
+name: sonde-webgl
+on:
+  push:
+    branches: [ "mission/254" ]
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+        with:
+          chrome-version: stable
+      - name: Mesa
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers
+      - name: Sonde
+        run: |
+          C="${{ steps.chrome.outputs.chrome-path }}"
+          cat > /tmp/p.html <<'H'
+          <title>x</title><script>
+          let r="none";try{const c=document.createElement('canvas');const g=c.getContext('webgl2')||c.getContext('webgl');r=g?('OK '+g.getParameter(g.VERSION)):'NULL'}catch(e){r='ERR '+e}
+          document.title=r;document.body.textContent=r;</script>
+          H
+          i=0
+          for flags in "" "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader" "--use-angle=swiftshader-webgl --enable-unsafe-swiftshader --ignore-gpu-blocklist" "--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader --ignore-gpu-blocklist --disable-gpu-sandbox" "--enable-unsafe-swiftshader --ignore-gpu-blocklist --use-gl=egl"; do
+            echo "== flags: [$flags]"
+            for mode in "--headless=new" "--headless=old"; do
+              echo -n "$mode: "
+              timeout 60 "$C" $mode --no-sandbox $flags --dump-dom file:///tmp/p.html 2>/dev/null | grep -o "OK[^<]*\|NULL\|ERR[^<]*" | head -1 || true
+              echo
+            done
+          done
