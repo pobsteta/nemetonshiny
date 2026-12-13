@@ -1,5 +1,7 @@
 # nemetonshiny 2026.12.5.9000 (développement)
 
+- **Valeur & risque : vue « Production de valeur »** (mission 249, spec 076 lot 2). Sous le bilan, la vue appelle `nemeton::production_valeur()` et affiche ce qu'elle rend, sans rien recalculer : accroissement net (mesuré) ou de référence, fourchette, effet de volume et effet de composition (bois mieux payés), taux de fonctionnement, taux de prélèvement, écart référence − mesuré, effet des cours « pour mémoire », tableaux par classe et par UGF. `NA` s'affiche « non disponible », jamais 0 ; statuts, raisons et conditions `nemeton_vr_prod_*` sont traduits (fr/en). Sans table d'accroissement (aucune source avant le lot 3) : « production non calculable ». Plancher `nemeton (>= 2026.12.11)`.
+
 # nemetonshiny 2026.12.5 (2026-12-12)
 
 Résumé : l'onglet « Valeur & risque » dit juste et en français ce que rend le cœur (mission 231). Il demande toujours le cœur **nemeton >= 2026.12.8** ; avec nemeton 2026.12.10, la réévaluation n'entre plus dans l'identité du compte d'actifs (correctif du lot 1).

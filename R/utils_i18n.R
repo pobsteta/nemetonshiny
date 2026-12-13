@@ -9354,6 +9354,346 @@ TRANSLATIONS <- list(
   valeur_risque_err_autre = list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
     en = "The computation failed. Check the application logs."
+  ),
+  vr_prod_titre = list(
+    fr = "Production de valeur",
+    en = "Value production"
+  ),
+  vr_prod_mesure = list(
+    fr = "Accroissement net",
+    en = "Net increment"
+  ),
+  vr_prod_reference = list(
+    fr = "Accroissement de r\u00e9f\u00e9rence",
+    en = "Reference increment"
+  ),
+  vr_prod_source_table = list(
+    fr = "Table d'accroissement : %s",
+    en = "Increment table: %s"
+  ),
+  vr_prod_delta = list(
+    fr = "Production de valeur \u03b4",
+    en = "Value production \u03b4"
+  ),
+  vr_prod_unite = list(
+    fr = "\u20ac/ha/an",
+    en = "\u20ac/ha/yr"
+  ),
+  vr_prod_net_de = list(
+    fr = "Net de la mortalit\u00e9 naturelle et, tant que le lot 3 n'est pas l\u00e0, des pertes non observ\u00e9es.",
+    en = "Net of natural mortality and, until lot 3 is available, of unobserved losses."
+  ),
+  vr_prod_decroissance = list(
+    fr = "D\u00e9croissance nette : la valeur du capital diminue.",
+    en = "Net decline: the capital value is decreasing."
+  ),
+  vr_prod_fourchette = list(
+    fr = "Fourchette : %s (m\u00e9thode %s)",
+    en = "Range: %s (%s method)"
+  ),
+  vr_prod_non_calc = list(
+    fr = "Production non calculable",
+    en = "Production not computable"
+  ),
+  vr_prod_non_calc_acc = list(
+    fr = "Production de r\u00e9f\u00e9rence non calculable sans table d'accroissement.",
+    en = "Reference production not computable without an increment table."
+  ),
+  vr_prod_non_calc_un = list(
+    fr = "Un seul inventaire : seul le capital est calcul\u00e9.",
+    en = "A single inventory: only the capital is computed."
+  ),
+  vr_prod_non_dispo = list(
+    fr = "non disponible",
+    en = "not available"
+  ),
+  vr_prod_sans_sommier = list(
+    fr = "Sans sommier : \u03b4 est affich\u00e9 ; le taux de pr\u00e9l\u00e8vement mesur\u00e9 et les ventes sans lot d\u00e9pendent du sommier.",
+    en = "Without a ledger: \u03b4 is shown; the measured removal rate and sales without a lot depend on the ledger."
+  ),
+  vr_prod_info_p4 = list(
+    fr = "\u03b4 ne remplace pas p4_gain_valeur.",
+    en = "\u03b4 does not replace p4_gain_valeur."
+  ),
+  vr_prod_st_complet = list(
+    fr = "Statut : complet.",
+    en = "Status: complete."
+  ),
+  vr_prod_st_indicatif = list(
+    fr = "Statut : indicatif \u2014",
+    en = "Status: indicative \u2014"
+  ),
+  vr_prod_st_sans_second = list(
+    fr = "Statut : un seul inventaire, production non calculable.",
+    en = "Status: single inventory, production not computable."
+  ),
+  vr_prod_st_sans_accr = list(
+    fr = "Statut : sans table d'accroissement, production non calculable.",
+    en = "Status: no increment table, production not computable."
+  ),
+  vr_prod_st_croiss_nulle = list(
+    fr = "Statut : croissance nulle ou n\u00e9gative.",
+    en = "Status: zero or negative growth."
+  ),
+  vr_prod_st_autre = list(
+    fr = "Statut : non calculable.",
+    en = "Status: not computable."
+  ),
+  vr_prod_r_comp_non_mes = list(
+    fr = "la grille de prix n'a pas de classes de diam\u00e8tre",
+    en = "the price grid has no diameter classes"
+  ),
+  vr_prod_r_vente_sans_vol = list(
+    fr = "des ventes n'ont pas de volume",
+    en = "some sales have no volume"
+  ),
+  vr_prod_r_tarif_diff = list(
+    fr = "le tarif de cubage diff\u00e8re entre t0 et t1",
+    en = "the volume tariff differs between t0 and t1"
+  ),
+  vr_prod_r_precomptage = list(
+    fr = "le pr\u00e9comptage diff\u00e8re entre t0 et t1",
+    en = "the pre-count threshold differs between t0 and t1"
+  ),
+  vr_prod_r_coupes_apres = list(
+    fr = "des coupes ont eu lieu apr\u00e8s l'inventaire",
+    en = "cuts took place after the inventory"
+  ),
+  vr_prod_r_accr_neg = list(
+    fr = "l'accroissement net est n\u00e9gatif",
+    en = "the net increment is negative"
+  ),
+  vr_prod_r_recrutement = list(
+    fr = "recrutement non s\u00e9par\u00e9",
+    en = "recruitment not separated"
+  ),
+  vr_prod_r_defl_ann = list(
+    fr = "ann\u00e9e du d\u00e9flateur non publi\u00e9e",
+    en = "deflator year not published"
+  ),
+  vr_prod_r_gradient_neg = list(
+    fr = "le gradient de prix est n\u00e9gatif",
+    en = "the price gradient is negative"
+  ),
+  vr_prod_r_ecorce = list(
+    fr = "accroissement mesur\u00e9 sous \u00e9corce",
+    en = "increment measured under bark"
+  ),
+  vr_prod_r_prix_apres_t1 = list(
+    fr = "des prix sont dat\u00e9s apr\u00e8s t1",
+    en = "some prices are dated after t1"
+  ),
+  vr_prod_r_ess_nouvelle = list(
+    fr = "une essence est nouvelle depuis t0",
+    en = "a species is new since t0"
+  ),
+  vr_prod_r_ess_disparue = list(
+    fr = "une essence a disparu depuis t0",
+    en = "a species has disappeared since t0"
+  ),
+  vr_prod_r_tarif_absent = list(
+    fr = "tarif de cubage absent pour une essence",
+    en = "volume tariff missing for a species"
+  ),
+  vr_prod_r_prix_cl_suiv = list(
+    fr = "prix de la classe suivante absent",
+    en = "price of the next class missing"
+  ),
+  vr_prod_r_accr_absent = list(
+    fr = "accroissement absent pour une essence ou une classe",
+    en = "increment missing for a species or a class"
+  ),
+  vr_prod_t_effets = list(
+    fr = "Effet de volume et effet de composition",
+    en = "Volume effect and composition effect"
+  ),
+  vr_prod_volume = list(
+    fr = "Effet de volume",
+    en = "Volume effect"
+  ),
+  vr_prod_composition = list(
+    fr = "Effet de composition (bois mieux pay\u00e9s)",
+    en = "Composition effect (better-paid timber)"
+  ),
+  vr_prod_comp_indic = list(
+    fr = "indicatif (recrutement non s\u00e9par\u00e9)",
+    en = "indicative (recruitment not separated)"
+  ),
+  vr_prod_comp_non_mes = list(
+    fr = "La grille de prix n'a pas de classes de diam\u00e8tre : l'effet de composition n'est pas mesurable.",
+    en = "The price grid has no diameter classes: the composition effect cannot be measured."
+  ),
+  vr_prod_croissance = list(
+    fr = "Croissance de la valeur sur la p\u00e9riode : %s",
+    en = "Value growth over the period: %s"
+  ),
+  vr_prod_t_taux_fonct = list(
+    fr = "Taux de fonctionnement",
+    en = "Operating rate"
+  ),
+  vr_prod_taux_denom = list(
+    fr = "D\u00e9nominateur : %s (%s : capital moyen de la for\u00eat)",
+    en = "Denominator: %s (%s: mean capital of the forest)"
+  ),
+  vr_prod_taux_r = list(
+    fr = "Taux r utilis\u00e9 : %s (source : %s)",
+    en = "Rate r used: %s (source: %s)"
+  ),
+  vr_prod_taux_ecart = list(
+    fr = "\u00c9cart : %s",
+    en = "Gap: %s"
+  ),
+  vr_prod_avant_risque = list(
+    fr = "avant prise en compte du risque",
+    en = "before taking risk into account"
+  ),
+  vr_prod_t_prelevement = list(
+    fr = "Taux de pr\u00e9l\u00e8vement",
+    en = "Removal rate"
+  ),
+  vr_prod_prel_vol = list(
+    fr = "en volume",
+    en = "by volume"
+  ),
+  vr_prod_prel_val = list(
+    fr = "en valeur",
+    en = "by value"
+  ),
+  vr_prod_prel_repere = list(
+    fr = "rep\u00e8re : 100 %",
+    en = "benchmark: 100 %"
+  ),
+  vr_prod_prel_stable = list(
+    fr = "lecture : stable",
+    en = "reading: stable"
+  ),
+  vr_prod_prel_capital = list(
+    fr = "lecture : capitalisation",
+    en = "reading: capital build-up"
+  ),
+  vr_prod_prel_decap = list(
+    fr = "lecture : d\u00e9capitalisation",
+    en = "reading: capital depletion"
+  ),
+  vr_prod_prel_nature = list(
+    fr = "Brut, arbres sains, non comparable \u00e0 l'IFN.",
+    en = "Gross, healthy trees, not comparable to the NFI."
+  ),
+  vr_prod_prel_ref = list(
+    fr = "de r\u00e9f\u00e9rence",
+    en = "reference"
+  ),
+  vr_prod_t_ecart = list(
+    fr = "\u00c9cart r\u00e9f\u00e9rence \u2212 mesur\u00e9",
+    en = "Reference \u2212 measured gap"
+  ),
+  vr_prod_causes = list(
+    fr = "Causes : vigueur des arbres sains ; recrutement ; mortalit\u00e9.",
+    en = "Causes: vigour of healthy trees; recruitment; mortality."
+  ),
+  vr_prod_t_cours = list(
+    fr = "Effet des cours",
+    en = "Effect of price changes"
+  ),
+  vr_prod_cours_memoire = list(
+    fr = "Pour m\u00e9moire, hors du calcul : %s",
+    en = "For the record, outside the computation: %s"
+  ),
+  vr_prod_cours_non_mes = list(
+    fr = "Non mesur\u00e9 : pas de prix \u00e0 t0.",
+    en = "Not measured: no price at t0."
+  ),
+  vr_prod_t_classe = list(
+    fr = "Par classe de diam\u00e8tre",
+    en = "By diameter class"
+  ),
+  vr_prod_t_ugf = list(
+    fr = "Par unit\u00e9 de gestion",
+    en = "By management unit"
+  ),
+  vr_prod_niveau_arbre = list(
+    fr = "Niveau : arbre.",
+    en = "Level: tree."
+  ),
+  vr_prod_niveau_classe = list(
+    fr = "Niveau : classe de diam\u00e8tre ; ce \u03b4 n'est pas comparable \u00e0 un \u03b4 calcul\u00e9 \u00e0 l'arbre.",
+    en = "Level: diameter class; this \u03b4 is not comparable to a \u03b4 computed at tree level."
+  ),
+  vr_prod_meth_log = list(
+    fr = "M\u00e9thode : logarithmique.",
+    en = "Method: logarithmic."
+  ),
+  vr_prod_meth_passage = list(
+    fr = "M\u00e9thode : passage \u00e0 la classe.",
+    en = "Method: class transition."
+  ),
+  vr_prod_col_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  vr_prod_col_classe = list(
+    fr = "Classe (cm)",
+    en = "Class (cm)"
+  ),
+  vr_prod_col_ugf = list(
+    fr = "UGF",
+    en = "UGF"
+  ),
+  vr_prod_col_delta = list(
+    fr = "\u03b4 (\u20ac/ha/an)",
+    en = "\u03b4 (\u20ac/ha/yr)"
+  ),
+  vr_prod_col_variation = list(
+    fr = "Variation du capital, nette du retrait des ventes non exploit\u00e9es (\u20ac/ha/an)",
+    en = "Capital change, net of the removal of unharvested sales (\u20ac/ha/yr)"
+  ),
+  vr_prod_note_ugf_brut = list(
+    fr = "Cette variation est nette ; celle du bilan ci-dessus est brute.",
+    en = "This change is net; the one in the balance above is gross."
+  ),
+  vr_prod_note_pas_parts = list(
+    fr = "Pas de parts de volume ni de composition par classe ni par unit\u00e9.",
+    en = "No volume or composition shares by class or by unit."
+  ),
+  vr_prod_av_acc_absent = list(
+    fr = "L'accroissement manque pour une essence ou une classe : le r\u00e9sultat correspondant n'est pas disponible.",
+    en = "The increment is missing for a species or a class: the matching result is not available."
+  ),
+  vr_prod_av_cl_sans_prix = list(
+    fr = "Des classes de diam\u00e8tre n'ont pas de prix.",
+    en = "Some diameter classes have no price."
+  ),
+  vr_prod_av_ess_nouvelle = list(
+    fr = "Une essence est nouvelle depuis t0.",
+    en = "A species is new since t0."
+  ),
+  vr_prod_av_ess_hors_inv = list(
+    fr = "La table d'accroissement porte sur une essence absente de l'inventaire.",
+    en = "The increment table covers a species absent from the inventory."
+  ),
+  vr_prod_av_precomptage = list(
+    fr = "Le seuil de pr\u00e9comptage diff\u00e8re entre les deux inventaires.",
+    en = "The pre-count threshold differs between the two inventories."
+  ),
+  vr_prod_err_acc_colonne = list(
+    fr = "La table d'accroissement n'a pas toutes les colonnes obligatoires.",
+    en = "The increment table lacks some mandatory columns."
+  ),
+  vr_prod_err_acc_invalide = list(
+    fr = "La table d'accroissement contient une valeur n\u00e9gative, non finie ou hors \u00e9num\u00e9ration.",
+    en = "The increment table contains a negative, non-finite or out-of-list value."
+  ),
+  vr_prod_err_tarif = list(
+    fr = "Le tarif de cubage est invalide.",
+    en = "The volume tariff is invalid."
+  ),
+  vr_prod_err_coeur = list(
+    fr = "La production de valeur demande une version plus r\u00e9cente de nemeton (>= 2026.12.11).",
+    en = "Value production needs a newer version of nemeton (>= 2026.12.11)."
+  ),
+  vr_prod_err_autre = list(
+    fr = "Le calcul de la production de valeur a \u00e9chou\u00e9.",
+    en = "The value production computation failed."
   )
 )
 
