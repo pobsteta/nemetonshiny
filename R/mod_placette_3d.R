@@ -41,8 +41,12 @@ mod_placette_3d_server <- function(id, app_state) {
     if (nzchar(dist)) shiny::addResourcePath("placette3d", dist)
     url_vue <- shiny::reactiveVal(NULL)
     # Dossiers temporaires p3d_<token> : nettoyes a la fin de la session.
+    # Le chemin de ressource disparait avec le dossier (sinon un chemin mort reste
+    # enregistre et fait echouer addResourcePath ailleurs).
     session$onSessionEnded(function() {
-      unlink(file.path(tempdir(), paste0("p3d_", session$token)), recursive = TRUE)
+      prefixe <- paste0("p3d_", session$token)
+      if (prefixe %in% names(shiny::resourcePaths())) shiny::removeResourcePath(prefixe)
+      unlink(file.path(tempdir(), prefixe), recursive = TRUE)
     })
 
     shiny::observeEvent(input$gpkg, {

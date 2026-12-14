@@ -201,4 +201,4 @@ async function demarrer() {
   $("etat").textContent = t("etat_pret");
 }
 
-demarrer().catch((e) => { $("etat").textContent = `${$("etat").dataset.erreur ?? "error"} : ${e.message}`; console.error(e); });
+demarrer().catch((e) => { $("etat").textContent = `${$("etat").dataset.erreur ?? ""} : ${e.message}`; console.error(e); });

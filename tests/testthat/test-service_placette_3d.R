@@ -184,11 +184,12 @@ test_that(".p3d_trouver_rapport cherche d'abord la copie du projet, puis le chem
   for (x in c(saisi, cote)) writeLines("{}", x)
   expect_equal(.p3d_trouver_rapport(g, "P1", saisi, pp), saisi)   # pas de copie projet : le saisi
   writeLines("{}", proj)
-  expect_equal(.p3d_trouver_rapport(g, "P1", saisi, pp), proj)    # copie projet d'abord
+  expect_equal(.p3d_trouver_rapport(g, "P1", saisi, pp), saisi)   # saisi existant : il l'emporte
+  expect_equal(.p3d_trouver_rapport(g, "P1", "", pp), proj)       # sinon copie projet, avant les replis
+  expect_equal(.p3d_trouver_rapport(g, "P1", file.path(d, "faux.json"), pp), proj)  # saisi introuvable : copie projet
   expect_equal(.p3d_trouver_rapport(g, "P1", "", NULL), cote)     # repli a cote du gpkg
   expect_true(is.na(.p3d_trouver_rapport(g, "P2", "", pp)))
-  expect_true(is.na(.p3d_trouver_rapport(g, "P1", file.path(d, "faux.json"), file.path(d, "autre"))) ||
-                identical(.p3d_trouver_rapport(g, "P1", file.path(d, "faux.json"), file.path(d, "autre")), cote))
+  expect_equal(.p3d_trouver_rapport(g, "P1", file.path(d, "faux.json"), file.path(d, "autre")), cote)
 })
 
 test_that("l'import copie les rapports du serveur dans le projet, et la vue les trouve sans chemin saisi", {

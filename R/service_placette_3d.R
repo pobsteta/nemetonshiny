@@ -297,18 +297,18 @@
 
 #' Find the server report of a plot
 #'
-#' Order: the copy kept in the project by the video-inventory import
-#' (`data/inventaire_video/rapports/<plot>_rapport.json`), then the path typed
-#' in the form, then next to the GeoPackage, then its `resultats/` folder.
+#' Order: the path typed in the form when it exists, then the copy kept in the
+#' project by the video-inventory import
+#' (`data/inventaire_video/rapports/<plot>_rapport.json`), then next to the GeoPackage, then its `resultats/` folder.
 #' @return Path, or `NA_character_` (nothing is invented).
 #' @noRd
 .p3d_trouver_rapport <- function(gpkg, plot_id, chemin = "", project_path = NULL) {
   f <- paste0(plot_id, "_rapport.json")
   saisi <- if (length(chemin) == 1L && !is.na(chemin) && nzchar(chemin)) chemin
   cand <- c(
+    saisi,
     if (length(project_path) == 1L && !is.na(project_path))
       file.path(.p3d_dossier_rapports(project_path), f),
-    saisi,
     file.path(dirname(gpkg), f), file.path(dirname(gpkg), "resultats", f))
   cand <- cand[file.exists(cand)]
   if (length(cand)) cand[1] else NA_character_

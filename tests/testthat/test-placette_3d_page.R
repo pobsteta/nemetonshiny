@@ -67,11 +67,19 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
   withr::defer(b$close())
   b$Page$navigate(sprintf("http://127.0.0.1:%d/?sans_ortho&donnees=/data/", port))
   etat <- ""
-  for (i in 1:120) {
-    later::run_now(0.5)
-    etat <- b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''")$result$value
-    if (!identical(etat, "loading\u2026") && nzchar(etat)) break
+  lire_etat <- function() {
+    v <- b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''")$result$value
+    if (is.null(v)) "" else v
   }
+  # Attente active (jusqu'a 90 s) : la page charge nuage, rasters et WebGL logiciel.
+  fin <- Sys.time() + 90
+  while (Sys.time() < fin) {
+    later::run_now(0.5)
+    etat <- lire_etat()
+    if (nzchar(etat) && !identical(etat, "loading\u2026")) break
+  }
+  # Une erreur de la page fait echouer avec son message.
+  if (grepl("^error", etat) && !grepl("WebGL", etat)) fail(paste("page 3D :", etat))
   # Hors CI, un Chrome sans WebGL saute le test ; en CI il doit echouer.
   if (grepl("WebGL", etat)) .p3d_exiger(FALSE, "WebGL indisponible dans ce Chrome")
   expect_identical(etat, "ready")
