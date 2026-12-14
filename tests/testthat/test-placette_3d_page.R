@@ -28,11 +28,11 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
   .p3d_ecrire_bin(.p3d_nuage_local(cx + stats::runif(n, -20, 20), cy + stats::runif(n, -20, 20),
                                    300 + stats::runif(n, 0, 20), rep(c(2L, 5L), length.out = n),
                                    c(cx, cy, 300)), file.path(d, "nuage.bin"))
-  jsonlite::write_json(.p3d_arbres(sf::st_sf(
+  .p3d_ecrire_arbres(.p3d_arbres(sf::st_sf(
     plot_id = "P1", tree_id = "1", dbh_cm = 20, h_m = 15, h_source = "mesuree",
     espece = "chene", azimut = 0, distance_m = 3,
     geometry = sf::st_sfc(sf::st_point(c(cx + 3, cy)), crs = 2154)), "P1"),
-    file.path(d, "arbres.json"), auto_unbox = TRUE, na = "null")
+    file.path(d, "arbres.geojson"))
   terra::writeRaster(terra::rast(nrows = 10, ncols = 10, xmin = cx - 40, xmax = cx + 40,
                                  ymin = cy - 40, ymax = cy + 40, crs = "EPSG:2154", vals = 300),
                      file.path(d, "mnt.tif"))
@@ -48,7 +48,8 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     centre = list(x = cx, y = cy, z = 300), rayon_m = 15, rayon_decoupe_m = 25,
     precision_c0_m = 3.79, ecart_serveur_m = 7.7, n_points = n, n_arbres = 1,
     sources = list(nuage = list(fichiers = "synthetique", date_vol = NA, licence = "test")),
-    libelles = list()), file.path(d, "scene.json"), auto_unbox = TRUE, na = "null")
+    langue = "en",
+    libelles = .p3d_libelles(get_i18n("en"), "P1", 3.79, 7.697)), file.path(d, "scene.json"), auto_unbox = TRUE, na = "null")
 
   port <- httpuv::randomPort()
   srv <- httpuv::startServer("127.0.0.1", port, list(
@@ -69,13 +70,18 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
   for (i in 1:120) {
     later::run_now(0.5)
     etat <- b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''")$result$value
-    if (!identical(etat, "chargement\u2026") && nzchar(etat)) break
+    if (!identical(etat, "loading\u2026") && nzchar(etat)) break
   }
   # Hors CI, un Chrome sans WebGL saute le test ; en CI il doit echouer.
   if (grepl("WebGL", etat)) .p3d_exiger(FALSE, "WebGL indisponible dans ce Chrome")
-  expect_identical(etat, "pr\u00eat")
+  expect_identical(etat, "ready")
   bandeau <- b$Runtime$evaluate("document.getElementById('bandeau').textContent")$result$value
-  expect_match(bandeau, "ne valide pas")
+  expect_match(bandeau, "does not validate")
+  expect_match(bandeau, "7.7 m")
+  # tous les textes de la page viennent de R : ici en anglais, aucune page figee en francais
+  expect_equal(b$Runtime$evaluate("document.getElementById('mesurer').textContent")$result$value, "Measure a height")
+  expect_equal(b$Runtime$evaluate("document.documentElement.lang")$result$value, "en")
+  expect_equal(b$Runtime$evaluate("window.__placette3d.arbres")$result$value, 1)
   pts <- b$Runtime$evaluate("window.__placette3d.nuage")$result$value
   expect_equal(pts, n)
   expect_equal(b$Runtime$evaluate("window.__placette3d.houppiers")$result$value, 2)

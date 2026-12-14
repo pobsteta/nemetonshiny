@@ -20,7 +20,7 @@ import WmsSource from "@giro3d/giro3d/sources/WmsSource.js";
 import DrawTool from "@giro3d/giro3d/interactions/DrawTool.js";
 import {
   lireNuage, colorierNuage, couleurArbre, hauteurArbre, rayonArbre, positionLocale,
-  cercle, mesure, texteBandeau, ficheArbre, grilleSol, contoursHouppiers, centreAnneau, cercleIncertitude,
+  cercle, mesure, texteBandeau, ficheArbre, grilleSol, libelle, formater, nombre, lireArbres, contoursHouppiers, centreAnneau, cercleIncertitude,
 } from "./logique.mjs";
 
 const WKT_2154 = 'PROJCS["RGF93 v1 / Lambert-93",GEOGCS["RGF93 v1",DATUM["Reseau_Geodesique_Francais_1993_v1",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["latitude_of_origin",46.5],PARAMETER["central_meridian",3],PARAMETER["standard_parallel_1",49],PARAMETER["standard_parallel_2",44],PARAMETER["false_easting",700000],PARAMETER["false_northing",6600000],UNIT["metre",1],AXIS["Easting",EAST],AXIS["Northing",NORTH],AUTHORITY["EPSG","2154"]]';
@@ -31,7 +31,7 @@ const $ = (id) => document.getElementById(id);
 
 async function charger() {
   const scene = await (await fetch(base + "scene.json")).json();
-  const arbres = await (await fetch(base + "arbres.json")).json();
+  const arbres = lireArbres(await (await fetch(base + "arbres.geojson")).json());
   const houppiers = await (await fetch(base + "houppiers.geojson")).json().catch(() => null);
   const nuage = lireNuage(await (await fetch(base + "nuage.bin")).arrayBuffer());
   return { scene, arbres, nuage, houppiers };
@@ -45,9 +45,23 @@ function ligne(points, couleur) {
 async function demarrer() {
   const { scene: S, arbres, nuage, houppiers } = await charger();
   const c = S.centre;
+  const t = (cle) => libelle(S, cle);
+  const langue = S.langue ?? "fr";
+  // Tous les textes de la page viennent de R (i18n de l'application) via scene.json.
+  document.documentElement.lang = langue;
+  document.title = t("titre_page");
+  $("lib_couleur").textContent = t("couleur");
+  $("opt_hauteur").textContent = t("mode_hauteur");
+  $("opt_classe").textContent = t("mode_classe");
+  $("lib_houppiers").textContent = t("houppiers");
+  $("lib_mnh").textContent = t("mnh");
+  $("mesurer").textContent = t("mesurer");
+  $("etat").textContent = t("etat_chargement");
+  $("etat").dataset.erreur = t("etat_erreur");
   $("bandeau").textContent = texteBandeau(S);
-  $("titre").textContent = `${S.plot_id} — ${S.n_points.toLocaleString("fr-FR")} points, ${S.n_arbres} arbres`;
-  $("sources").textContent = `Nuage : ${[].concat(S.sources.nuage.fichiers).join(", ")} (vol : ${S.sources.nuage.date_vol ?? "date non renseignée"}), ${S.sources.nuage.licence}. ${S.crs}, altitudes ${S.altitudes}.`;
+  $("titre").textContent = formater(t("titre_vue"), S.plot_id, nombre(S.n_points, langue), S.n_arbres);
+  $("sources").textContent = formater(t("sources"), [].concat(S.sources.nuage.fichiers).join(", "),
+    S.sources.nuage.date_vol ?? t("date_inconnue"), S.sources.nuage.licence, S.crs, S.altitudes);
 
   const crs = CoordinateSystem.register(S.crs, WKT_2154);
   const instance = new Instance({ target: $("vue"), crs, backgroundColor: 0xdfe8f0 });
@@ -162,7 +176,7 @@ async function demarrer() {
     const fiche = $("fiche");
     if (!hit) { fiche.hidden = true; return; }
     fiche.hidden = false;
-    fiche.replaceChildren(...ficheArbre(hit.object.userData.arbre).map(([k, v]) => {
+    fiche.replaceChildren(...ficheArbre(hit.object.userData.arbre, S).map(([k, v]) => {
       const d = document.createElement("div"); d.textContent = `${k} : ${v}`; return d;
     }));
   });
@@ -172,19 +186,19 @@ async function demarrer() {
   const outil = new DrawTool({ instance });
   $("mesurer").addEventListener("click", async () => {
     mesurant = true; controls.enabled = false;
-    $("mesure").textContent = "Cliquez deux points…";
+    $("mesure").textContent = t("mesure_clic");
     const forme = await outil.createVerticalMeasure();
     mesurant = false; controls.enabled = true;
     if (forme && forme.points.length > 1) {
       const [a, b] = forme.points;
       const m = mesure(a, b);
-      $("mesure").textContent = `Hauteur : ${m.dz.toFixed(2)} m — horizontale : ${m.dh.toFixed(2)} m — oblique : ${m.d3.toFixed(2)} m`;
+      $("mesure").textContent = formater(t("mesure_resultat"), m.dz.toFixed(2), m.dh.toFixed(2), m.d3.toFixed(2));
     } else $("mesure").textContent = "";
   });
 
   window.__placette3d = { instance, houppiers: groupeHouppiers.children.length, mnh: mnhLayer, groupeHouppiers, nuage: nuage.n, arbres: arbres.length, pret: true };
   instance.notifyChange(cam);
-  $("etat").textContent = "prêt";
+  $("etat").textContent = t("etat_pret");
 }
 
-demarrer().catch((e) => { $("etat").textContent = "erreur : " + e.message; console.error(e); });
+demarrer().catch((e) => { $("etat").textContent = `${$("etat").dataset.erreur ?? "error"} : ${e.message}`; console.error(e); });

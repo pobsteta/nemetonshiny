@@ -86,34 +86,51 @@ export function mesure(p0, p1) {
   return { dz, dh, d3: Math.hypot(dh, dz) };
 }
 
-/** Texte du bandeau d'honnetete (libelles venus de R/i18n, avec valeurs par defaut). */
-export function texteBandeau(scene) {
-  const l = scene.libelles ?? {};
-  const prec = scene.precision_c0_m;
-  const ecart = scene.ecart_serveur_m;
-  const parties = [
-    l.bandeau_position ??
-      `Position de ${scene.plot_id} imprécise : centre relevé au téléphone` +
-      (Number.isFinite(prec) ? ` (± ${prec.toLocaleString("fr-FR")} m)` : "") +
-      (Number.isFinite(ecart) ? `, dérive de ${ecart.toLocaleString("fr-FR")} m relevée par le serveur Groma` : ", dérive non mesurée") + ".",
-    l.bandeau_hauteur ??
-      "La hauteur des arbres « mnh » vient du même nuage LiDAR que celui affiché.",
-    l.bandeau_role ?? "La vue montre ; elle ne valide pas l'inventaire.",
-  ];
-  return parties.join(" ");
+/** Libelle de la vue (fournis par R/i18n dans scene.json) ; la cle si absent, jamais un texte en dur. */
+export function libelle(scene, cle) {
+  return scene?.libelles?.[cle] ?? cle;
 }
 
-/** Fiche d'un arbre : lignes [libelle, valeur]. */
-export function ficheArbre(arbre) {
+/** Remplace les %s d'un gabarit, dans l'ordre. */
+export function formater(gabarit, ...valeurs) {
+  let i = 0;
+  return String(gabarit).replace(/%s/g, () => String(valeurs[i++] ?? ""));
+}
+
+/** Nombre a la locale de la scene (fr / en), sans separateur de milliers force. */
+export function nombre(valeur, langue = "fr") {
+  return Number(valeur).toLocaleString(langue === "en" ? "en-GB" : "fr-FR");
+}
+
+/** Texte du bandeau d'honnetete : trois phrases construites par R (i18n), jamais de texte en dur. */
+export function texteBandeau(scene) {
+  const l = scene.libelles ?? {};
+  return [l.bandeau_position, l.bandeau_hauteur, l.bandeau_role].filter(Boolean).join(" ");
+}
+
+/** Arbres de arbres.geojson (Lambert-93) : { id, x, y, ...proprietes }. */
+export function lireArbres(geojson) {
+  const out = [];
+  for (const f of geojson?.features ?? []) {
+    const c = f.geometry?.type === "Point" ? f.geometry.coordinates : null;
+    if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) continue;
+    out.push({ ...f.properties, x: c[0], y: c[1] });
+  }
+  return out;
+}
+
+/** Fiche d'un arbre : lignes [libelle, valeur], libelles venus de la scene. */
+export function ficheArbre(arbre, scene = {}) {
   const { h, connue } = hauteurArbre(arbre);
+  const t = (cle) => libelle(scene, cle);
   return [
-    ["Arbre", arbre.id],
-    ["Diamètre (cm)", arbre.dbh_cm ?? "—"],
-    ["Hauteur (m)", connue ? h : "inconnue"],
-    ["Origine hauteur", arbre.h_source || "—"],
-    ["Espèce", arbre.espece || "—"],
-    ["Azimut (°)", arbre.azimut ?? "—"],
-    ["Distance au centre (m)", arbre.distance_m ?? "—"],
+    [t("fiche_arbre"), arbre.id],
+    [t("fiche_diametre"), arbre.dbh_cm ?? "\u2014"],
+    [t("fiche_hauteur"), connue ? h : t("fiche_hauteur_inconnue")],
+    [t("fiche_origine"), arbre.h_source || "\u2014"],
+    [t("fiche_espece"), arbre.espece || "\u2014"],
+    [t("fiche_azimut"), arbre.azimut ?? "\u2014"],
+    [t("fiche_distance"), arbre.distance_m ?? "\u2014"],
   ];
 }
 

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Placette en 3D</title>
+<title>3D</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
@@ -17,12 +17,12 @@
 <div id="bandeau" role="note"></div>
 <div id="barre">
   <strong id="titre"></strong>
-  <label>Couleur <select id="mode"><option value="hauteur">hauteur</option><option value="classe">classe</option></select></label>
-  <label><input type="checkbox" id="houppiers" checked> Houppiers</label>
-  <label><input type="checkbox" id="mnh"> MNH</label>
-  <button id="mesurer" type="button">Mesurer une hauteur</button>
+  <label><span id="lib_couleur"></span> <select id="mode"><option id="opt_hauteur" value="hauteur"></option><option id="opt_classe" value="classe"></option></select></label>
+  <label><input type="checkbox" id="houppiers" checked> <span id="lib_houppiers"></span></label>
+  <label><input type="checkbox" id="mnh"> <span id="lib_mnh"></span></label>
+  <button id="mesurer" type="button"></button>
   <span id="mesure"></span>
-  <span id="etat" style="margin-left:auto">chargement…</span>
+  <span id="etat" style="margin-left:auto"></span>
 </div>
 <div id="vue"></div>
 <div id="fiche" hidden></div>

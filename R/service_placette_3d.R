@@ -157,8 +157,7 @@
                   file.path(sortie, "nuage.bin"))
 
   arb <- .p3d_arbres(lire("arbres"), plot_id)
-  jsonlite::write_json(arb, file.path(sortie, "arbres.json"), digits = NA,
-                       na = "null", auto_unbox = TRUE)
+  .p3d_ecrire_arbres(arb, file.path(sortie, "arbres.geojson"))
   houp <- lire("houppiers")
   houp <- houp[houp$plot_id %in% plot_id, ]
   sf::st_write(houp, file.path(sortie, "houppiers.geojson"), quiet = TRUE,
@@ -172,6 +171,7 @@
   }
   scene <- list(
     plot_id = plot_id, crs = "EPSG:2154", altitudes = "IGN69",
+    langue = if (!is.null(i18n)) i18n$language else "fr",
     centre = list(x = unname(centre[1]), y = unname(centre[2]), z = unname(centre[3])),
     rayon_m = rayon, rayon_decoupe_m = r_cut,
     precision_c0_m = precision,
@@ -191,7 +191,33 @@
   invisible(scene)
 }
 
+#' Trees as GeoJSON (Lambert-93 points, one property per column)
+#'
+#' Written by hand so that an empty plot still gives a valid, empty
+#' FeatureCollection; `NA` becomes `null` (never a made-up value).
+#'
+#' @param arb Data frame of [.p3d_arbres()].
+#' @param fichier Output `.geojson` path.
+#' @noRd
+.p3d_ecrire_arbres <- function(arb, fichier) {
+  props <- setdiff(names(arb), c("x", "y"))
+  traits <- lapply(seq_len(nrow(arb)), function(i) {
+    list(type = "Feature",
+         geometry = list(type = "Point", coordinates = c(arb$x[i], arb$y[i])),
+         properties = as.list(arb[i, props, drop = FALSE]))
+  })
+  jsonlite::write_json(
+    list(type = "FeatureCollection",
+         crs = list(type = "name", properties = list(name = "urn:ogc:def:crs:EPSG::2154")),
+         features = traits),
+    fichier, digits = NA, na = "null", auto_unbox = TRUE)
+  invisible(fichier)
+}
+
 #' Viewer labels (bilingual, from i18n) with the honesty banner filled in
+#'
+#' Every text of the 3D page comes from here (the page holds none): the page
+#' reads them from `scene.json`. The drift is rounded to the decimetre.
 #'
 #' @param i18n An i18n object from `get_i18n()`.
 #' @param plot_id Plot identifier.
@@ -200,9 +226,12 @@
 #' @return Named list for `.p3d_exporter(libelles = )`.
 #' @noRd
 .p3d_libelles <- function(i18n, plot_id, precision_m = NA_real_, ecart_m = NA_real_) {
-  nb <- function(x) format(x, decimal.mark = if (identical(i18n$language, "fr")) "," else ".")
+  marque <- if (identical(i18n$language, "fr")) "," else "."
+  nb <- function(x) format(x, decimal.mark = marque)
+  # Derive au decimetre : la mesure du serveur n'a pas la precision de ses decimales.
+  nb_dm <- function(x) format(round(x, 1), nsmall = 1, decimal.mark = marque)
   derive <- if (is.finite(ecart_m)) {
-    sprintf(i18n$t("p3d_bandeau_derive"), nb(ecart_m))
+    sprintf(i18n$t("p3d_bandeau_derive"), nb_dm(ecart_m))
   } else {
     i18n$t("p3d_bandeau_derive_nm")
   }
@@ -211,9 +240,17 @@
   } else {
     sprintf(i18n$t("p3d_bandeau_position"), plot_id, "?", derive)
   }
-  list(bandeau_position = position,
-       bandeau_hauteur = i18n$t("p3d_bandeau_hauteur"),
-       bandeau_role = i18n$t("p3d_bandeau_role"))
+  cles <- c("titre_page", "couleur", "mode_hauteur", "mode_classe", "houppiers",
+            "mnh", "mesurer", "etat_chargement", "etat_pret", "etat_erreur",
+            "mesure_clic", "mesure_resultat", "titre_vue", "sources",
+            "date_inconnue", "fiche_arbre", "fiche_diametre", "fiche_hauteur",
+            "fiche_hauteur_inconnue", "fiche_origine", "fiche_espece",
+            "fiche_azimut", "fiche_distance")
+  page <- stats::setNames(lapply(cles, function(k) i18n$t(paste0("p3d_ui_", k))), cles)
+  c(list(bandeau_position = position,
+         bandeau_hauteur = i18n$t("p3d_bandeau_hauteur"),
+         bandeau_role = i18n$t("p3d_bandeau_role")),
+    page)
 }
 
 #' Plot identifiers of a video-inventory GeoPackage
@@ -251,12 +288,28 @@
   if (length(v) == 1L && is.finite(v)) v else NA_real_
 }
 
-#' Find the server report of a plot (explicit path, else next to the GeoPackage)
+#' Project folder where the import keeps the server reports
+#' @param project_path Project directory.
 #' @noRd
-.p3d_trouver_rapport <- function(gpkg, plot_id, chemin = "") {
-  if (length(chemin) == 1L && !is.na(chemin) && nzchar(chemin)) return(chemin)
+.p3d_dossier_rapports <- function(project_path) {
+  file.path(video_dossier(project_path), "rapports")
+}
+
+#' Find the server report of a plot
+#'
+#' Order: the copy kept in the project by the video-inventory import
+#' (`data/inventaire_video/rapports/<plot>_rapport.json`), then the path typed
+#' in the form, then next to the GeoPackage, then its `resultats/` folder.
+#' @return Path, or `NA_character_` (nothing is invented).
+#' @noRd
+.p3d_trouver_rapport <- function(gpkg, plot_id, chemin = "", project_path = NULL) {
   f <- paste0(plot_id, "_rapport.json")
-  cand <- c(file.path(dirname(gpkg), f), file.path(dirname(gpkg), "resultats", f))
+  saisi <- if (length(chemin) == 1L && !is.na(chemin) && nzchar(chemin)) chemin
+  cand <- c(
+    if (length(project_path) == 1L && !is.na(project_path))
+      file.path(.p3d_dossier_rapports(project_path), f),
+    saisi,
+    file.path(dirname(gpkg), f), file.path(dirname(gpkg), "resultats", f))
   cand <- cand[file.exists(cand)]
   if (length(cand)) cand[1] else NA_character_
 }
