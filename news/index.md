@@ -2,6 +2,26 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **Placette en 3D : suite** (mission 256). (1) **Rapport Groma dans le
+  projet** : l’import des résultats de l’inventaire vidéo copie les
+  `<placette>_rapport.json` du serveur dans
+  `data/inventaire_video/rapports/` ; la vue 3D les y cherche
+  **d’abord** (puis le chemin saisi, à côté du GeoPackage, `resultats/`)
+  et trouve seule la dérive. Sans rapport : « dérive non mesurée ». (2)
+  Un chemin de rapport saisi qui n’existe pas déclenche une
+  **notification** (plus de dérive muette). (3) Dérive **arrondie au
+  décimètre** dans le bandeau (« 7,7 m »). (4) Texte de la licence
+  Apache-2.0 de `lerc` (avec l’avis Esri) joint dans
+  `dist/LICENCES-TIERCES.txt`. (5) **Tous les textes de la page 3D**
+  (barre, fiche d’arbre, mesure, état, sources) et les exemples de
+  champs passent par l’i18n (fr/en), fournis par R dans
+  `scene.json`. (6) Arbres écrits en **`arbres.geojson`** (au lieu de
+  `arbres.json`), lecteur JS testé. (7) Les dossiers temporaires
+  `p3d_<jeton>` sont supprimés à la fin de la session ; README à jour
+  (houppiers, MNH). *Reprise 1* : le chemin de ressource `p3d_<jeton>`
+  est retiré avec le dossier (il faisait échouer les tests e2e) ; un
+  rapport saisi et existant l’emporte sur la copie du projet ; test de
+  la page 3D à attente active.
 - **Terrain \> « Placette en 3D »** (mission 254). Nouveau sous-onglet à
   côté de l’inventaire vidéo : il prépare en R
   (`R/service_placette_3d.R`) le nuage LiDAR HD découpé autour du centre
