@@ -385,3 +385,113 @@ test_that("module : le bouton Charger l'IFN est dans la carte, jamais lanc\u00e9
   expect_match(paste(deparse(body(mod_valeur_risque_server)), collapse = "\n"),
                "input$ifn_charger", fixed = TRUE)
 })
+
+# --- Reprise 2 -------------------------------------------------------------------------
+
+# Vrai petit projet (ugs + indicators_sf), sans faux de p4_calculer() ni de p4_unites().
+.vrai_projet257 <- function(ndp = 3L) {
+  p <- .p4_projet_ref(ndp = ndp)
+  cols <- unlist(lapply(nemetonshiny:::INDICATOR_FAMILIES, function(f) f$column_names))
+  c5 <- nemetonshiny:::.p4_colonne_indicateur("R5", cols)
+  if (!is.na(c5)) p$indicators_sf[[c5]] <- 100 - c(60, 50, 70, 40, 55)   # R5_norm = 60, 50, ...
+  p$indicators_sf$species <- c("QURO", "FASY", "PIAB", "QURO", "FASY")
+  d <- withr::local_tempdir(.local_envir = parent.frame())
+  dir.create(file.path(d, "data"))
+  saveRDS(data.frame(ug_id = paste0("ug", 1:5), geom_hash = "x",
+                     ser = c("C20", "C20", "B11", "B11", "A10")), file.path(d, "data", "ugf_ser.rds"))
+  p$path <- d
+  p
+}
+
+test_that(".vr_ugf_risque sur un vrai projet : capital, R1..R5, essence, surface et SER arrivent", {
+  p <- .vrai_projet257()
+  u <- .vr_ugf_risque(p)
+  expect_identical(u$id_ugf, paste0("ug", 1:5))
+  expect_equal(u$capital, c(14000, 9000, 11000, 4000, 12000))
+  expect_equal(u$gain_valeur, c(750, 330, 380, 80, 150))
+  expect_equal(u$surface_ha, c(12, 18, 6, 3, 5))
+  expect_identical(u$essence, c("QURO", "FASY", "PIAB", "QURO", "FASY"))
+  expect_identical(u$ser, c("C20", "C20", "B11", "B11", "A10"))
+  expect_equal(u$R1_norm, c(70, 85, 75, 95, 85))
+  expect_equal(u$R4_norm, c(80, 50, 85, 60, 70))
+  expect_true("R5_norm" %in% names(u))
+  expect_equal(u$R5_norm, c(60, 50, 70, 40, 55))
+  expect_true(all(u$signal_seulement %in% c(TRUE, FALSE)))
+})
+
+test_that("service sur un vrai projet : le tableau envoy\u00e9 \u00e0 risque_valeur() est ce tableau, sans la colonne d'affichage", {
+  p <- .vrai_projet257()
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    .vr_lire_paquet = function(ch) list(paquet = NULL, avertissements = list()),
+    .vr_coeur = function(nom) switch(nom,
+      risque_valeur = function(ugf, ...) { vu$ugf <- ugf; list(statut = "x") },
+      temps_rotation_capital = function(...) list(statut = "x")))
+  sr <- service_risque_valeur(p)
+  expect_identical(vu$ugf$id_ugf, paste0("ug", 1:5))
+  expect_true(all(c("capital", "R5_norm", "essence", "surface_ha", "ser") %in% names(vu$ugf)))
+  expect_false("signal_seulement" %in% names(vu$ugf))
+  expect_identical(names(sr$signal_seulement), paste0("ug", 1:5))
+})
+
+test_that("sous NDP 3 : signal seulement, d\u00e9cision non affich\u00e9e et dit pourquoi ; NDP 3 : affich\u00e9e", {
+  sr <- .sr257("risque_sans_ifn", "rotation_p4", c("U1", "U2"))
+  sr$signal_seulement <- c(U1 = TRUE, U2 = FALSE)
+  fr <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  expect_match(fr, "sous NDP 3, les donn\u00e9es ne donnent qu'un signal", fixed = TRUE)
+  expect_equal(lengths(regmatches(fr, gregexpr("D\u00e9cision affich\u00e9e", fr, fixed = TRUE))), 1L)  # U2 seulement
+  expect_match(.html257(.vr_ri_ui(sr, .bilan257(), get_i18n("en"))), "only give a signal", fixed = TRUE)
+  # le vrai projet : NDP 2 => signal pour toutes les UGF
+  testthat::local_mocked_bindings(.vr_lire_paquet = function(ch) list(paquet = NULL, avertissements = list()))
+  s2 <- service_risque_valeur(.vrai_projet257(ndp = 2L))
+  expect_true(all(s2$signal_seulement))
+})
+
+test_that("IFN : \u00e9chec apr\u00e8s un cache valide => tables conserv\u00e9es dites, niveau de calage gard\u00e9", {
+  sr <- .sr257("risque_calee", "rotation_calee", "U1")
+  sr$ifn_erreur <- list(raison = "ifn_lecture_echec", message = "r\u00e9seau coup\u00e9")
+  sr$ifn_version <- "2026.12.12"
+  h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  expect_match(h, "tables pr\u00e9c\u00e9dentes conserv\u00e9es : r\u00e9seau coup\u00e9", fixed = TRUE)
+  expect_match(h, "niveau ser, niveau du fond ser", fixed = TRUE)
+  expect_match(h, "Tables IFN en cache dans le projet (nemeton 2026.12.12)", fixed = TRUE)
+  expect_false(grepl("lecture de l'IFN en \u00e9chec", h, fixed = TRUE))   # pas de raison substitu\u00e9e : le calage existe
+})
+
+test_that("IFN : cache p\u00e9rim\u00e9 (autre version de nemeton) dit, jamais \u00ab Aucun calage \u00bb muet", {
+  p <- .projet257()
+  saveRDS(list(mortalite = 1, accroissement = 2, version = "2020.1.1"), file.path(p$path, "data", "ifn_tables.rds"))
+  testthat::local_mocked_bindings(.vr_nemeton_version = function() "2026.12.12")
+  x <- .vr_ifn_tables(p)
+  expect_null(x$mortalite)
+  expect_identical(x$perime, "2020.1.1")
+  sr <- .sr257("risque_sans_ifn", "rotation_p4", "U1"); sr$ifn_perime <- "2020.1.1"
+  h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  expect_match(h, "vient de nemeton 2020.1.1 (install\u00e9 : 2026.12.12)", fixed = TRUE)
+  expect_false(grepl("Aucun calage IFN", h, fixed = TRUE))
+})
+
+test_that("messages conserv\u00e9s : \u00e9chec de rotation et erreur du c\u0153ur", {
+  p <- .projet257()
+  testthat::local_mocked_bindings(
+    p4_calculer = function(project, ...) list(units = project$units),
+    .vr_lire_paquet = function(ch) list(paquet = NULL, avertissements = list()),
+    .vr_coeur = function(nom) switch(nom, risque_valeur = function(...) list(statut = "x"),
+      temps_rotation_capital = function(ugf, ...) stop("table absente")))
+  sr <- service_risque_valeur(p)
+  expect_identical(unname(sr$rotation_messages[["U1"]]), "table absente")
+  sr2 <- modifyList(sr, list(risque = .reel257()$risque_sans_ifn, rotation = list(U1 = NULL, U2 = NULL),
+                             rotation_echecs = c("U1", "U2")))
+  h <- .html257(.vr_ri_ui(sr2, .bilan257(), get_i18n("fr")))
+  expect_match(h, "U1 (table absente)", fixed = TRUE)
+  expect_match(paste(deparse(body(mod_valeur_risque_server)), collapse = "\n"),
+               "conditionMessage(sr)", fixed = TRUE)
+})
+
+test_that("module : erreur d'IFN remise \u00e0 z\u00e9ro au changement de projet ; taux du bilan r\u00e9utilis\u00e9", {
+  src <- paste(deparse(body(mod_valeur_risque_server)), collapse = "\n")
+  expect_match(src, "observeEvent(app_state$current_project$path, ifn_erreur(NULL)", fixed = TRUE)
+  expect_match(src, "taux_utilise(taux)", fixed = TRUE)
+  expect_match(src, "isolate(taux_utilise())", fixed = TRUE)
+  expect_false(grepl(".vr_taux_saisi(input$taux_proprietaire)", src, fixed = TRUE))
+})

@@ -420,6 +420,7 @@ mod_valeur_risque_server <- function(id, app_state) {
     risque <- shiny::reactiveVal(NULL)           # risque_valeur() + temps de rotation (lot 3)
     risque_erreur <- shiny::reactiveVal(NULL)
     ifn_erreur <- shiny::reactiveVal(NULL)       # dernier echec de lecture de l'IFN
+    taux_utilise <- shiny::reactiveVal(NULL)     # taux du dernier calcul du bilan (meme source)
     ifn_version <- shiny::reactiveVal(0L)        # change quand l'IFN vient d'etre chargee
     erreur <- shiny::reactiveVal(NULL)
 
@@ -644,6 +645,7 @@ mod_valeur_risque_server <- function(id, app_state) {
       }
       taux <- input$taux_proprietaire
       if (is.null(taux) || length(taux) != 1L || is.na(taux)) taux <- NULL
+      taux_utilise(taux)
       px <- NULL
       if (length(cs)) {
         v <- vapply(cs, function(c) {
@@ -688,6 +690,9 @@ mod_valeur_risque_server <- function(id, app_state) {
     })
 
     # Vue "Risque" : un echec ici ne masque ni le bilan ni la production.
+    # Un autre projet : l'echec de lecture de l'IFN du precedent ne le concerne pas.
+    shiny::observeEvent(app_state$current_project$path, ifn_erreur(NULL), ignoreNULL = FALSE)
+
     shiny::observeEvent(input$ifn_charger, {
       projet <- projet_courant()
       if (is.null(projet)) return()
@@ -713,13 +718,13 @@ mod_valeur_risque_server <- function(id, app_state) {
       }
       codes_p <- shiny::isolate(codes())
       sr <- tryCatch(service_risque_valeur(projet, bilan = bilan,
-          taux_proprietaire = shiny::isolate(.vr_taux_saisi(input$taux_proprietaire)),
+          taux_proprietaire = shiny::isolate(taux_utilise()),
           statut_foret = .vr_statut_foret(projet, codes_p),
           ifn_erreur = ifn_erreur()),
                      error = function(e) e)
       if (inherits(sr, "error")) {
         risque(NULL)
-        risque_erreur(.vr_ri_erreur_cle(sr))
+        risque_erreur(list(cle = .vr_ri_erreur_cle(sr), message = conditionMessage(sr)))
       } else {
         risque(sr)
         risque_erreur(NULL)
@@ -732,7 +737,8 @@ mod_valeur_risque_server <- function(id, app_state) {
         return(htmltools::tagList(
           htmltools::tags$h5(i18n()$t("vr_ri_titre")),
           htmltools::tags$div(class = "alert alert-info", role = "alert",
-                              htmltools::tags$strong(i18n()$t("vr_ri_err_titre")), " ", i18n()$t(m))))
+                              htmltools::tags$strong(i18n()$t("vr_ri_err_titre")), " ", i18n()$t(m$cle),
+                              if (identical(m$cle, "vr_ri_err_autre")) paste0(" (", m$message, ")"))))
       }
       htmltools::tagList(
         shiny::actionButton(session$ns("ifn_charger"), i18n()$t("vr_ri_ifn_bouton"),

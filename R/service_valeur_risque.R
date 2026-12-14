@@ -543,7 +543,8 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
 #' (the drought-and-health hazard reads `min(R3, R5)`), SER of the unit. A unit
 #' without declared vocation is left out.
 #' @param projet Project list (as [load_project()]).
-#' @return A data.frame, or `NULL` when no unit can be handed over.
+#' @return A data.frame (column `signal_seulement` is for the display only and is
+#'   removed before the call to the core), or `NULL` when no unit can be handed over.
 #' @noRd
 .vr_ugf_risque <- function(projet) {
   p4 <- tryCatch(p4_calculer(projet), error = function(e) NULL)
@@ -560,6 +561,10 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
   }
   if ("species" %in% names(u)) out$essence <- as.character(u$species)
   out$ser <- .vr_ser_par_ugf(projet, out$id_ugf)
+  # Garde-fou de P4 (spec 072 par. 4) : "signal seulement" sous NDP 3 ; NA = signal.
+  out$signal_seulement <- if ("p4_signal_seulement" %in% names(u)) {
+    u$p4_signal_seulement %in% TRUE | is.na(u$p4_signal_seulement)
+  } else rep(TRUE, nrow(out))
   out
 }
 
@@ -580,11 +585,13 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
 #' @return A list `mortalite`, `accroissement`, `version` (all `NULL` without cache).
 #' @noRd
 .vr_ifn_tables <- function(projet) {
-  vide <- list(mortalite = NULL, accroissement = NULL, version = NULL)
+  vide <- list(mortalite = NULL, accroissement = NULL, version = NULL, perime = NULL)
   f <- .vr_ifn_cache(projet)
   if (!file.exists(f)) return(vide)
   x <- tryCatch(readRDS(f), error = function(e) NULL)
-  if (!is.list(x) || !identical(x$version, tryCatch(.vr_nemeton_version(), error = function(e) NA))) {
+  if (!is.list(x)) return(vide)
+  if (!identical(x$version, tryCatch(.vr_nemeton_version(), error = function(e) NA))) {
+    vide$perime <- as.character(x$version %||% NA)[1]    # cache d'une autre version : dit, pas utilise
     return(vide)
   }
   x
@@ -635,8 +642,10 @@ service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL
   if (is.null(f) || is.null(g)) {
     .vr_erreur("vr_coeur_absent", "nemeton::risque_valeur() is not available: update nemeton")
   }
-  ugf <- .vr_ugf_risque(projet)
-  if (is.null(ugf)) .vr_erreur("vr_risque_sans_ugf", "no unit can be handed to risque_valeur()")
+  ugf_aff <- .vr_ugf_risque(projet)
+  if (is.null(ugf_aff)) .vr_erreur("vr_risque_sans_ugf", "no unit can be handed to risque_valeur()")
+  signal <- stats::setNames(ugf_aff$signal_seulement %||% rep(TRUE, nrow(ugf_aff)), ugf_aff$id_ugf)
+  ugf <- ugf_aff[setdiff(names(ugf_aff), "signal_seulement")]
   ifn <- .vr_ifn_tables(projet)
   lu <- .vr_lire_paquet(chemin_paquet_flux(projet))
   sur <- projet$metadata$p4_parametres
@@ -645,20 +654,22 @@ service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL
                taux_proprietaire = taux_proprietaire, statut_foret = statut_foret)
   if (!is.null(lu$paquet)) args$sinistres <- lu$paquet
   col <- .vr_collecter(do.call(f, args))
-  rot <- list(); echecs <- character()
+  rot <- list(); echecs <- character(); msgs <- character()
   av <- c(lu$avertissements, col$avertissements)
   for (i in seq_len(nrow(ugf))) {
     id <- ugf$id_ugf[i]
     r <- tryCatch(.vr_collecter(g(ugf[i, , drop = FALSE], mortalite = ifn$mortalite,
                                   accroissement_diametre = ifn$accroissement,
                                   parametres = parametres)),
-                  error = function(e) NULL)
-    if (is.null(r)) { echecs <- c(echecs, id); rot[id] <- list(NULL) }
+                  error = function(e) e)
+    if (inherits(r, "error")) { echecs <- c(echecs, id); msgs[id] <- conditionMessage(r); rot[id] <- list(NULL) }
     else { rot[[id]] <- r$valeur; av <- c(av, r$avertissements) }
   }
   src <- if (is.data.frame(ifn$accroissement) && "source" %in% names(ifn$accroissement)) {
     unique(as.character(ifn$accroissement$source))
   } else character(0)
   list(risque = col$valeur, rotation = rot, rotation_echecs = echecs, ugf = ugf,
-       source_accroissement = src, ifn_erreur = ifn_erreur, avertissements = av)
+       rotation_messages = msgs, signal_seulement = signal, source_accroissement = src,
+       ifn_erreur = ifn_erreur, ifn_version = ifn$version, ifn_perime = ifn$perime,
+       avertissements = av)
 }

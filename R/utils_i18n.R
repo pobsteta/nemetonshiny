@@ -9786,6 +9786,18 @@ TRANSLATIONS <- list(
     fr = "Tables IFN en cache dans le projet (nemeton %s).",
     en = "NFI tables cached in the project (nemeton %s)."
   ),
+  vr_ri_decision_signal = list(
+    fr = "D\u00e9cision non affich\u00e9e : sous NDP 3, les donn\u00e9es ne donnent qu'un signal (m\u00eame garde-fou que P4).",
+    en = "Decision not shown: below NDP 3 the data only give a signal (same safeguard as P4)."
+  ),
+  vr_ri_ifn_echec_conserve = list(
+    fr = "Rechargement de l'IFN en \u00e9chec, tables pr\u00e9c\u00e9dentes conserv\u00e9es : %s",
+    en = "NFI reload failed, previous tables kept: %s"
+  ),
+  vr_ri_ifn_perime = list(
+    fr = "Le cache IFN du projet vient de nemeton %s (install\u00e9 : %s) : il n'est pas utilis\u00e9, rechargez l'IFN.",
+    en = "The project's NFI cache comes from nemeton %s (installed: %s): it is not used, reload the NFI."
+  ),
   vr_ri_rot_statut = list(
     fr = "Temps de rotation \u2014 statut : %s.",
     en = "Turnover time \u2014 status: %s."
