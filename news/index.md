@@ -2,21 +2,62 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **Valeur & risque : vue « Risque »** (mission 257, spec 076 lot 3).
+  Sous la production de valeur, la vue appelle
+  [`nemeton::risque_valeur()`](https://pobsteta.github.io/nemeton/reference/risque_valeur.html)
+  et
+  [`nemeton::temps_rotation_capital()`](https://pobsteta.github.io/nemeton/reference/temps_rotation_capital.html)
+  (une fois par UGF) et affiche ce qu’ils rendent, sans rien recalculer
+  : perte si sinistre par aléa avec sa portée (systémique / localisée),
+  ℓ en fourchette bas / central / haut avec le niveau de calage IFN,
+  décision et son incertitude (fourchette, mode de δ), pertes du compte
+  d’actifs (`NA` = non connu, jamais 0), temps de rotation en volume
+  (brut, net du fond, net du risque) et en valeur (référence, mesuré,
+  net). `NA` s’affiche « non disponible » avec sa raison traduite ;
+  statuts et raisons (dont `prix_classe_non_applique`,
+  `second_inventaire_absent`, `qualite_non_ventilee`,
+  `mortalite_ignoree_mode_p4`) sont traduits fr/en, avec un libellé de
+  repli pour une raison inconnue. Hypothèse répétée à l’écran : « Les
+  aléas et les années sont supposés indépendants » ; statut indicatif
+  dit tant que les paramètres sont provisoires. En mode `p4`, les deux
+  jeux de ℓ (ceux de `risque_valeur()`, calés, et ceux du temps net en
+  valeur, non calés) sont dits distincts et jamais mélangés. L’IFN est
+  obtenue **par le cœur** (`ifn_mortalite()` et
+  `ifn_accroissement_diametre()`) sur clic du bouton « Charger l’IFN »
+  (téléchargement volumineux annoncé, jamais automatique), mise en cache
+  dans `data/ifn_tables.rds` (invalidée si la version de nemeton change)
+  ; un échec de lecture est nommé (`ifn_lecture_echec`) avec le message
+  du cœur, jamais « IFN absente ». Sans IFN, les ℓ ne sont pas calés
+  (raison dite). Le cœur reçoit aussi R1 à R5, la SER de chaque UGF, le
+  taux du propriétaire, le statut de la forêt et les surcharges P4 du
+  projet, comme le bilan. Une décision `NA` s’affiche « non disponible »
+  avec sa raison. Sous NDP 3 (« signal seulement », même garde-fou que
+  P4, spec 072 § 4), la décision n’est pas affichée et l’écran dit
+  pourquoi. Un échec de rechargement de l’IFN après un cache valide
+  garde les tables précédentes et le niveau de calage ; un cache d’une
+  autre version de nemeton est signalé ; les messages d’erreur du cœur
+  (rotation, risque) sont conservés ; le taux du propriétaire est celui
+  du dernier calcul du bilan. Le graphique de la traîne relève du lot 4.
+  Plancher `nemeton (>= 2026.12.12)`. *Reports* : rappel de la méthode
+  log / passage de la vue du lot 2 déjà en place (`vr_prod_meth_*`).
+  Documentation de la mission 256 : ordre de recherche du rapport Groma
+  corrigé ci-dessous ; titre d’un test mis en accord avec ses
+  assertions.
 - **Placette en 3D : suite** (mission 256). (1) **Rapport Groma dans le
   projet** : l’import des résultats de l’inventaire vidéo copie les
   `<placette>_rapport.json` du serveur dans
-  `data/inventaire_video/rapports/` ; la vue 3D les y cherche
-  **d’abord** (puis le chemin saisi, à côté du GeoPackage, `resultats/`)
-  et trouve seule la dérive. Sans rapport : « dérive non mesurée ». (2)
-  Un chemin de rapport saisi qui n’existe pas déclenche une
-  **notification** (plus de dérive muette). (3) Dérive **arrondie au
-  décimètre** dans le bandeau (« 7,7 m »). (4) Texte de la licence
-  Apache-2.0 de `lerc` (avec l’avis Esri) joint dans
-  `dist/LICENCES-TIERCES.txt`. (5) **Tous les textes de la page 3D**
-  (barre, fiche d’arbre, mesure, état, sources) et les exemples de
-  champs passent par l’i18n (fr/en), fournis par R dans
-  `scene.json`. (6) Arbres écrits en **`arbres.geojson`** (au lieu de
-  `arbres.json`), lecteur JS testé. (7) Les dossiers temporaires
+  `data/inventaire_video/rapports/` ; la vue 3D cherche le rapport dans
+  cet ordre : le **chemin saisi** s’il existe, puis la **copie du
+  projet**, puis à côté du GeoPackage, puis `resultats/` ; elle trouve
+  seule la dérive. Sans rapport : « dérive non mesurée ». (2) Un chemin
+  de rapport saisi qui n’existe pas déclenche une **notification** (plus
+  de dérive muette). (3) Dérive **arrondie au décimètre** dans le
+  bandeau (« 7,7 m »). (4) Texte de la licence Apache-2.0 de `lerc`
+  (avec l’avis Esri) joint dans `dist/LICENCES-TIERCES.txt`. (5) **Tous
+  les textes de la page 3D** (barre, fiche d’arbre, mesure, état,
+  sources) et les exemples de champs passent par l’i18n (fr/en), fournis
+  par R dans `scene.json`. (6) Arbres écrits en **`arbres.geojson`** (au
+  lieu de `arbres.json`), lecteur JS testé. (7) Les dossiers temporaires
   `p3d_<jeton>` sont supprimés à la fin de la session ; README à jour
   (houppiers, MNH). *Reprise 1* : le chemin de ressource `p3d_<jeton>`
   est retiré avec le dossier (il faisait échouer les tests e2e) ; un
