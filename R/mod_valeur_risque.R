@@ -389,6 +389,7 @@ mod_valeur_risque_ui <- function(id) {
                 shiny::uiOutput(ns("fourchette_panel")),
                 shiny::uiOutput(ns("deflateur_affiche"))),
     bslib::card(shiny::uiOutput(ns("production_panel"))),
+    bslib::card(shiny::uiOutput(ns("risque_panel"))),
     bslib::layout_columns(
       col_widths = c(6, 6),
       bslib::card(shiny::uiOutput(ns("affouage_panel"))),
@@ -416,6 +417,11 @@ mod_valeur_risque_server <- function(id, app_state) {
     resultat <- shiny::reactiveVal(NULL)
     production <- shiny::reactiveVal(NULL)       # production_valeur() (lot 2)
     production_erreur <- shiny::reactiveVal(NULL)
+    risque <- shiny::reactiveVal(NULL)           # risque_valeur() + temps de rotation (lot 3)
+    risque_erreur <- shiny::reactiveVal(NULL)
+    ifn_erreur <- shiny::reactiveVal(NULL)       # dernier echec de lecture de l'IFN
+    taux_utilise <- shiny::reactiveVal(NULL)     # taux du dernier calcul du bilan (meme source)
+    ifn_version <- shiny::reactiveVal(0L)        # change quand l'IFN vient d'etre chargee
     erreur <- shiny::reactiveVal(NULL)
 
     maj_import <- shiny::reactiveVal(0L)
@@ -639,6 +645,7 @@ mod_valeur_risque_server <- function(id, app_state) {
       }
       taux <- input$taux_proprietaire
       if (is.null(taux) || length(taux) != 1L || is.na(taux)) taux <- NULL
+      taux_utilise(taux)
       px <- NULL
       if (length(cs)) {
         v <- vapply(cs, function(c) {
@@ -659,6 +666,8 @@ mod_valeur_risque_server <- function(id, app_state) {
         resultat(NULL)
         production(NULL)
         production_erreur(NULL)
+        risque(NULL)
+        risque_erreur(NULL)
         erreur(message_pour(res))
       } else {
         resultat(res)
@@ -678,6 +687,65 @@ mod_valeur_risque_server <- function(id, app_state) {
           production_erreur(NULL)
         }
       }
+    })
+
+    # Vue "Risque" : un echec ici ne masque ni le bilan ni la production.
+    # Un autre projet : l'echec de lecture de l'IFN du precedent ne le concerne pas.
+    shiny::observeEvent(app_state$current_project$path, ifn_erreur(NULL), ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$ifn_charger, {
+      projet <- projet_courant()
+      if (is.null(projet)) return()
+      shiny::showNotification(i18n()$t("vr_ri_ifn_en_cours"), id = "vr_ifn", duration = NULL, type = "message")
+      on.exit(shiny::removeNotification("vr_ifn"), add = TRUE)
+      res <- service_ifn_charger(projet)
+      if (isTRUE(res$ok)) {
+        ifn_erreur(NULL)
+        shiny::showNotification(i18n()$t("vr_ri_ifn_ok"), type = "message")
+      } else {
+        ifn_erreur(res$erreur)
+      }
+      ifn_version(ifn_version() + 1L)
+    })
+
+    shiny::observeEvent(list(resultat(), ifn_version()), {
+      bilan <- resultat()
+      projet <- projet_courant()
+      if (is.null(bilan) || is.null(projet)) {
+        risque(NULL)
+        risque_erreur(NULL)
+        return()
+      }
+      codes_p <- shiny::isolate(codes())
+      sr <- tryCatch(service_risque_valeur(projet, bilan = bilan,
+          taux_proprietaire = shiny::isolate(taux_utilise()),
+          statut_foret = .vr_statut_foret(projet, codes_p),
+          ifn_erreur = ifn_erreur()),
+                     error = function(e) e)
+      if (inherits(sr, "error")) {
+        risque(NULL)
+        risque_erreur(list(cle = .vr_ri_erreur_cle(sr), message = conditionMessage(sr)))
+      } else {
+        risque(sr)
+        risque_erreur(NULL)
+      }
+    }, ignoreNULL = FALSE)
+
+    output$risque_panel <- shiny::renderUI({
+      m <- risque_erreur()
+      if (!is.null(m)) {
+        return(htmltools::tagList(
+          htmltools::tags$h5(i18n()$t("vr_ri_titre")),
+          htmltools::tags$div(class = "alert alert-info", role = "alert",
+                              htmltools::tags$strong(i18n()$t("vr_ri_err_titre")), " ", i18n()$t(m$cle),
+                              if (identical(m$cle, "vr_ri_err_autre")) paste0(" (", m$message, ")"))))
+      }
+      htmltools::tagList(
+        shiny::actionButton(session$ns("ifn_charger"), i18n()$t("vr_ri_ifn_bouton"),
+                            class = "btn-outline-secondary btn-sm",
+                            icon = bsicons::bs_icon("cloud-download")),
+        htmltools::tags$span(class = "text-muted small ms-2", i18n()$t("vr_ri_ifn_aide")),
+        .vr_ri_ui(risque(), resultat(), i18n()))
     })
 
     output$production_panel <- shiny::renderUI({
