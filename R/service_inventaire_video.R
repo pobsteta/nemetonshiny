@@ -212,6 +212,7 @@ video_integrer <- function(gpkg, resultats, project_path, terrain = NULL) {
   data_dir <- file.path(project_path, "data")
   dir.create(data_dir, recursive = TRUE, showWarnings = FALSE)
   dest <- file.path(data_dir, "field_data.gpkg")
+  video_copier_rapports(resultats, project_path)
   if (length(resultats)) resultats <- resultats[grepl("\\.gpkg$", resultats,
                                                       ignore.case = TRUE)]
   args <- list(gpkg = gpkg,
@@ -229,6 +230,34 @@ video_integrer <- function(gpkg, resultats, project_path, terrain = NULL) {
   res <- as.list(res)
   res$field_data_gpkg <- dest
   res
+}
+
+#' Keep the Groma server reports in the project
+#'
+#' Copies every `<plot>_rapport.json` found next to the downloaded results (and
+#' in the project's server download folder) to
+#' `data/inventaire_video/rapports/`, where the 3D plot view looks for the
+#' drift (`fermeture_boucle_m`) first. An existing copy is overwritten (the
+#' server's latest report wins); no report found = nothing written.
+#'
+#' @param resultats Paths of the downloaded results (any file type), or `NULL`.
+#' @param project_path Project directory.
+#' @return Invisibly, the paths of the copies.
+#' @noRd
+video_copier_rapports <- function(resultats, project_path) {
+  dossiers <- unique(c(dirname(as.character(resultats)),
+                       file.path(video_dossier(project_path), "serveur")))
+  dossiers <- dossiers[dir.exists(dossiers)]
+  trouves <- unlist(lapply(dossiers, list.files, pattern = "_rapport\\.json$",
+                           full.names = TRUE, recursive = TRUE), use.names = FALSE)
+  if (!length(trouves)) return(invisible(character(0)))
+  dest <- .p3d_dossier_rapports(project_path)
+  dir.create(dest, recursive = TRUE, showWarnings = FALSE)
+  # Un dossier peut garder un rapport plus ancien d'une autre copie : le plus recent gagne.
+  trouves <- trouves[order(file.mtime(trouves))]
+  copies <- file.path(dest, basename(trouves))
+  ok <- file.copy(trouves, copies, overwrite = TRUE)
+  invisible(copies[ok])
 }
 
 #' Default generation settings of the video inventory

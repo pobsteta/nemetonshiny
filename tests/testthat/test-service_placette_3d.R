@@ -82,7 +82,7 @@ test_that(".p3d_lire_derive lit fermeture_boucle_m et n'invente rien", {
   expect_true(is.na(.p3d_trouver_rapport(file.path(withr::local_tempdir(), "iv.gpkg"), "P1")))
   writeLines("{}", f)
   expect_equal(.p3d_trouver_rapport(g, "P1"), f)
-  expect_equal(.p3d_trouver_rapport(g, "P1", "/x/y.json"), "/x/y.json")
+  expect_equal(.p3d_trouver_rapport(g, "P1", "/x/y.json"), f)   # chemin saisi inexistant : repli, le module le signale
 })
 
 test_that(".p3d_date_vol convertit le temps GPS ajuste, sinon NA", {
@@ -106,12 +106,14 @@ test_that(".p3d_exporter : meme C0 pour le cercle et le bandeau, derive dans sce
   expect_equal(s$centre$x, 849500)
   expect_equal(s$ecart_serveur_m, 7.697)
   expect_match(s$libelles$bandeau_position, "3,79")
-  expect_match(s$libelles$bandeau_position, "7,697")
+  expect_match(s$libelles$bandeau_position, "7,7 m")       # derive au decimetre
+  expect_false(grepl("7,697|7,69", s$libelles$bandeau_position))
   expect_false(grepl("9,5", s$libelles$bandeau_position))
+  expect_equal(s$langue, "fr")
   expect_equal(s$sources$nuage$date_vol, "2024-06-10")
   expect_equal(s$n_arbres, 1L)
   expect_gt(s$n_points, 100)
-  for (f in c("scene.json", "arbres.json", "nuage.bin", "nuage.laz", "houppiers.geojson", "mnt.tif", "mnh.tif")) {
+  for (f in c("scene.json", "arbres.geojson", "nuage.bin", "nuage.laz", "houppiers.geojson", "mnt.tif", "mnh.tif")) {
     expect_true(file.exists(file.path(d, "out", f)), info = f)
   }
   sj <- jsonlite::read_json(file.path(d, "out", "scene.json"))
@@ -127,4 +129,91 @@ test_that("sans rapport, le bandeau dit derive non mesuree", {
   s <- .p3d_exporter(j$gpkg, "P1", j$nuage, j$mnt, j$mnh, file.path(d, "out"), i18n = get_i18n("fr"))
   expect_true(is.na(s$ecart_serveur_m))
   expect_match(s$libelles$bandeau_position, "d\u00e9rive non mesur\u00e9e")
+})
+
+test_that("la derive est arrondie au decimetre (fr et en)", {
+  expect_match(.p3d_libelles(get_i18n("fr"), "P1", 3.79, 7.697)$bandeau_position, "7,7 m")
+  expect_match(.p3d_libelles(get_i18n("en"), "P1", 3.79, 7.74)$bandeau_position, "7\\.7 m")
+  expect_match(.p3d_libelles(get_i18n("fr"), "P1", 3.79, 8)$bandeau_position, "8,0 m")
+})
+
+test_that("les textes de la page 3D viennent tous de l'i18n (fr et en)", {
+  fr <- .p3d_libelles(get_i18n("fr"), "P1", 3.79, 7.7)
+  en <- .p3d_libelles(get_i18n("en"), "P1", 3.79, 7.7)
+  attendu <- c("titre_page", "couleur", "houppiers", "mnh", "mesurer", "etat_chargement",
+               "etat_pret", "etat_erreur", "mesure_clic", "mesure_resultat", "titre_vue",
+               "sources", "fiche_arbre", "fiche_hauteur_inconnue")
+  expect_true(all(attendu %in% names(fr)))
+  expect_identical(names(fr), names(en))
+  for (k in attendu) {
+    expect_true(nzchar(fr[[k]]), info = k)
+    expect_false(grepl("^p3d_ui_", fr[[k]]), info = k)   # pas de cle brute (traduction absente)
+  }
+  expect_false(identical(fr$mesurer, en$mesurer))
+  expect_equal(en$etat_pret, "ready")
+})
+
+test_that("arbres.geojson : points Lambert-93, NA = null, placette vide valide", {
+  skip_if_not_installed("jsonlite")
+  d <- withr::local_tempdir()
+  a <- sf::st_sf(plot_id = "P1", tree_id = "1", dbh_cm = 24, h_m = NA_real_,
+                 h_source = "aucune", espece = NA_character_, azimut = 10, distance_m = 3,
+                 geometry = sf::st_sfc(sf::st_point(c(849663, 6689240)), crs = 2154))
+  f <- file.path(d, "arbres.geojson")
+  .p3d_ecrire_arbres(.p3d_arbres(a, "P1"), f)
+  gj <- jsonlite::read_json(f)
+  expect_equal(gj$type, "FeatureCollection")
+  expect_length(gj$features, 1L)
+  expect_equal(unlist(gj$features[[1]]$geometry$coordinates), c(849663, 6689240))
+  expect_null(gj$features[[1]]$properties$h_m)
+  expect_equal(gj$features[[1]]$properties$h_source, "aucune")
+  expect_equal(sf::st_read(f, quiet = TRUE)$dbh_cm, 24)       # lisible par un SIG
+  .p3d_ecrire_arbres(.p3d_arbres(NULL, "P1"), f)
+  expect_length(jsonlite::read_json(f)$features, 0L)
+})
+
+test_that(".p3d_trouver_rapport cherche d'abord la copie du projet, puis le chemin saisi", {
+  d <- withr::local_tempdir()
+  g <- file.path(d, "iv", "inventaire_video.gpkg")
+  dir.create(dirname(g))
+  pp <- file.path(d, "projet")
+  dir.create(.p3d_dossier_rapports(pp), recursive = TRUE)
+  proj <- file.path(.p3d_dossier_rapports(pp), "P1_rapport.json")
+  saisi <- file.path(d, "saisi.json")
+  cote <- file.path(dirname(g), "P1_rapport.json")
+  for (x in c(saisi, cote)) writeLines("{}", x)
+  expect_equal(.p3d_trouver_rapport(g, "P1", saisi, pp), saisi)   # pas de copie projet : le saisi
+  writeLines("{}", proj)
+  expect_equal(.p3d_trouver_rapport(g, "P1", saisi, pp), saisi)   # saisi existant : il l'emporte
+  expect_equal(.p3d_trouver_rapport(g, "P1", "", pp), proj)       # sinon copie projet, avant les replis
+  expect_equal(.p3d_trouver_rapport(g, "P1", file.path(d, "faux.json"), pp), proj)  # saisi introuvable : copie projet
+  expect_equal(.p3d_trouver_rapport(g, "P1", "", NULL), cote)     # repli a cote du gpkg
+  expect_true(is.na(.p3d_trouver_rapport(g, "P2", "", pp)))
+  expect_equal(.p3d_trouver_rapport(g, "P1", file.path(d, "faux.json"), file.path(d, "autre")), cote)
+})
+
+test_that("l'import copie les rapports du serveur dans le projet, et la vue les trouve sans chemin saisi", {
+  pp <- withr::local_tempdir()
+  srv <- file.path(withr::local_tempdir(), "resultats_serveur")
+  dir.create(srv)
+  gp <- file.path(srv, "P001_inventaire_video.gpkg")
+  file.create(gp)
+  writeLines('{"plot_id": "P001", "fermeture_boucle_m": 7.697}', file.path(srv, "P001_rapport.json"))
+  writeLines('{"plot_id": "P002", "fermeture_boucle_m": null}', file.path(srv, "P002_rapport.json"))
+  writeLines("<html></html>", file.path(srv, "P001_rapport.html"))
+  testthat::local_mocked_bindings(.video_appeler = function(nom, ...) list(ndp = 2L))
+  video_integrer(NULL, gp, pp, terrain = file.path(pp, "P001_terrain.zip"))
+  rap <- .p3d_dossier_rapports(pp)
+  expect_setequal(list.files(rap), c("P001_rapport.json", "P002_rapport.json"))   # le HTML n'est pas copie
+  expect_match(rap, "data/inventaire_video/rapports$")                             # emplacement stable
+  # la vue le trouve sans chemin saisi ni rapport a cote du GeoPackage
+  g <- file.path(withr::local_tempdir(), "inventaire_video.gpkg")
+  expect_equal(.p3d_lire_derive(.p3d_trouver_rapport(g, "P001", "", pp)), 7.697)
+  expect_true(is.na(.p3d_lire_derive(.p3d_trouver_rapport(g, "P002", "", pp))))   # champ null : non mesuree
+  expect_true(is.na(.p3d_trouver_rapport(g, "P003", "", pp)))                      # absent : rien d'invente
+  # sans rapport au telechargement : rien n'est cree
+  pp2 <- withr::local_tempdir()
+  vide <- withr::local_tempdir()
+  expect_length(video_copier_rapports(file.path(vide, "x.gpkg"), pp2), 0L)
+  expect_false(dir.exists(.p3d_dossier_rapports(pp2)))
 })

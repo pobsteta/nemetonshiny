@@ -4,6 +4,7 @@ import {
   lireNuage, couleurHauteur, couleurClasse, colorierNuage, couleurArbre,
   grilleSol, contoursHouppiers, centreAnneau, cercleIncertitude,
   hauteurArbre, rayonArbre, positionLocale, cercle, mesure, texteBandeau, ficheArbre,
+  lireArbres, libelle, formater, nombre,
 } from "../src/logique.mjs";
 
 function fabriquerNuage(points) {
@@ -63,19 +64,41 @@ test("rayon, position, cercle, mesure", () => {
   assert.equal(m.dz, 12); assert.equal(m.dh, 5); assert.equal(m.d3, 13);
 });
 
-test("le bandeau dit l'imprecision, la derive et que la vue ne valide pas", () => {
-  const t = texteBandeau({ plot_id: "P067", precision_c0_m: 3.79, ecart_serveur_m: 7.7 });
-  assert.match(t, /imprécise/);
+test("le bandeau reprend les phrases construites par R, sans texte en dur", () => {
+  const libelles = { bandeau_position: "Position imprécise (± 3,79 m), dérive de 7,7 m.", bandeau_hauteur: "Hauteur mnh.", bandeau_role: "La vue ne valide pas." };
+  const t = texteBandeau({ plot_id: "P067", libelles });
   assert.match(t, /3,79/);
-  assert.match(t, /7,7/);
-  assert.match(t, /mnh/);
+  assert.match(t, /7,7 m/);
   assert.match(t, /ne valide pas/);
+  assert.equal(texteBandeau({ plot_id: "P067" }), "");
+});
+
+test("libelle : la cle si absent ; formater remplace les %s dans l'ordre ; nombre suit la langue", () => {
+  assert.equal(libelle({ libelles: { a: "A" } }, "a"), "A");
+  assert.equal(libelle({}, "mesurer"), "mesurer");
+  assert.equal(formater("%s — %s points, %s arbres", "P1", "500", 3), "P1 — 500 points, 3 arbres");
+  assert.equal(nombre(1234.5, "en"), "1,234.5");
+  assert.match(nombre(0.5, "fr"), /0,5/);
+});
+
+test("lireArbres lit arbres.geojson : coordonnees Lambert-93 et proprietes", () => {
+  const gj = { type: "FeatureCollection", features: [
+    { type: "Feature", geometry: { type: "Point", coordinates: [849663, 6689240] }, properties: { id: "1", dbh_cm: 24, h_m: null, h_source: "aucune" } },
+    { type: "Feature", geometry: null, properties: { id: "2" } },
+  ] };
+  const a = lireArbres(gj);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].x, 849663); assert.equal(a[0].y, 6689240);
+  assert.equal(a[0].h_m, null);
+  assert.equal(hauteurArbre(a[0]).connue, false);
+  assert.deepEqual(lireArbres(null), []);
 });
 
 test("fiche d'arbre", () => {
-  const f = Object.fromEntries(ficheArbre({ id: "1", dbh_cm: 24, h_m: null, h_source: "aucune" }));
-  assert.equal(f["Hauteur (m)"], "inconnue");
-  assert.equal(f["Diamètre (cm)"], 24);
+  const scene = { libelles: { fiche_hauteur: "Height (m)", fiche_hauteur_inconnue: "unknown", fiche_diametre: "Diameter (cm)" } };
+  const f = Object.fromEntries(ficheArbre({ id: "1", dbh_cm: 24, h_m: null, h_source: "aucune" }, scene));
+  assert.equal(f["Height (m)"], "unknown");
+  assert.equal(f["Diameter (cm)"], 24);
 });
 
 test("grilleSol retrouve le pied d'un arbre comme un parcours complet", () => {
@@ -115,10 +138,4 @@ test("pas de cercle d'incertitude sans precision valide", () => {
   assert.equal(cercleIncertitude(null), null);
   assert.equal(cercleIncertitude(0), null);
   assert.ok(cercleIncertitude(3.79).length > 10);
-});
-
-test("bandeau : derive absente = non mesuree, jamais inventee", () => {
-  const t = texteBandeau({ plot_id: "P067", precision_c0_m: 3.79, ecart_serveur_m: null });
-  assert.match(t, /d\u00e9rive non mesur\u00e9e/);
-  assert.doesNotMatch(t, /7,7/);
 });

@@ -20,13 +20,26 @@ for (const entree of Object.keys(res.metafile.inputs)) {
   const m = entree.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//g);
   if (m) paquets.add(m.at(-1).replace(/^node_modules\//, "").replace(/\/$/, ""));
 }
-const blocs = [...paquets].sort().map((nom) => {
+const lireLicence = (nom) => {
   const dossier = join(racine, "node_modules", nom);
   const pkg = JSON.parse(readFileSync(join(dossier, "package.json"), "utf8"));
   const fichier = readdirSync(dossier).find((f) => /^(licen[cs]e|copying|notice)(\.|$)/i.test(f));
-  const texte = fichier ? readFileSync(join(dossier, fichier), "utf8").trim() : "(aucun fichier de licence dans le paquet ; licence declaree ci-dessus)";
   const lic = typeof pkg.license === "string" ? pkg.license : JSON.stringify(pkg.license ?? pkg.licenses);
-  return `==== ${nom} ${pkg.version} — ${lic}\n\n${texte}\n`;
+  return { pkg, lic, texte: fichier ? readFileSync(join(dossier, fichier), "utf8").trim() : null };
+};
+// Paquets qui ne livrent pas leur texte de licence : avis de droits d'auteur (en-tete de leur source)
+// + texte standard de la licence declaree, repris d'un autre paquet embarque qui le livre.
+const AVIS_DROITS = { lerc: "Copyright 2015-2021 Esri (avis en tete de LercDecode.js)" };
+const infos = Object.fromEntries([...paquets].map((nom) => [nom, lireLicence(nom)]));
+const blocs = [...paquets].sort().map((nom) => {
+  const { pkg, lic, texte } = infos[nom];
+  let corps = texte;
+  if (!corps) {
+    const autre = Object.values(infos).find((i) => i.texte && i.lic === lic);
+    if (!autre || !AVIS_DROITS[nom]) throw new Error(`Aucun texte de licence ${lic} pour ${nom} : l'ajouter a scripts/build.mjs`);
+    corps = `${AVIS_DROITS[nom]}\n\nTexte de la licence ${lic} (le paquet ne le livre pas ; texte standard) :\n\n${autre.texte}`;
+  }
+  return `==== ${nom} ${pkg.version} — ${lic}\n\n${corps}\n`;
 });
 writeFileSync(join(racine, "dist/LICENCES-TIERCES.txt"),
   `Licences des paquets embarques dans placette3d.js (genere par scripts/build.mjs).\n\n${blocs.join("\n")}`);

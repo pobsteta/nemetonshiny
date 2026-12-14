@@ -17,9 +17,9 @@ mod_placette_3d_ui <- function(id) {
       # Chemin local : les rasters se lisent dans rasters/ a cote du fichier,
       # ce qu'un televersement ferait perdre (application lancee en local).
       shiny::textInput(ns("gpkg"), i18n$t("p3d_gpkg"),
-                       placeholder = "/chemin/vers/inventaire_video.gpkg"),
+                       placeholder = i18n$t("p3d_ph_gpkg")),
       shiny::textInput(ns("rapport"), i18n$t("p3d_rapport"),
-                       placeholder = "P067_rapport.json"),
+                       placeholder = i18n$t("p3d_ph_rapport")),
       shiny::selectInput(ns("placette"), i18n$t("p3d_placette"), choices = character(0)),
       shiny::div(class = "pt-4",
                  shiny::actionButton(ns("preparer"), i18n$t("p3d_preparer"),
@@ -40,6 +40,14 @@ mod_placette_3d_server <- function(id, app_state) {
     dist <- system.file("placette3d", "dist", package = "nemetonshiny")
     if (nzchar(dist)) shiny::addResourcePath("placette3d", dist)
     url_vue <- shiny::reactiveVal(NULL)
+    # Dossiers temporaires p3d_<token> : nettoyes a la fin de la session.
+    # Le chemin de ressource disparait avec le dossier (sinon un chemin mort reste
+    # enregistre et fait echouer addResourcePath ailleurs).
+    session$onSessionEnded(function() {
+      prefixe <- paste0("p3d_", session$token)
+      if (prefixe %in% names(shiny::resourcePaths())) shiny::removeResourcePath(prefixe)
+      unlink(file.path(tempdir(), prefixe), recursive = TRUE)
+    })
 
     shiny::observeEvent(input$gpkg, {
       ids <- if (file.exists(input$gpkg)) {
@@ -64,7 +72,11 @@ mod_placette_3d_server <- function(id, app_state) {
       shiny::withProgress(message = i18n$t("p3d_en_cours"), value = 0.5, {
         sortie <- file.path(tempdir(), paste0("p3d_", session$token))
         res <- tryCatch({
-          rapport <- .p3d_trouver_rapport(gpkg, input$placette, input$rapport)
+          rapport <- .p3d_trouver_rapport(gpkg, input$placette, input$rapport, pp)
+          # Chemin saisi qui n'existe pas : on le dit (pas de derive muette).
+          if (nzchar(input$rapport %||% "") && !file.exists(input$rapport)) {
+            msg(sprintf(i18n$t("p3d_rapport_introuvable"), input$rapport), "warning")
+          }
           .p3d_exporter(gpkg, input$placette, nuage, r$mnt, r$mnh, sortie,
                         ecart_serveur_m = .p3d_lire_derive(rapport), i18n = i18n)
           NULL
