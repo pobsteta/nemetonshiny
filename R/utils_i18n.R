@@ -9718,6 +9718,422 @@ TRANSLATIONS <- list(
     fr = "Pas de parts de volume ni de composition par classe ni par unit\u00e9.",
     en = "No volume or composition shares by class or by unit."
   ),
+  vr_ri_rot_statut = list(
+    fr = "Temps de rotation \u2014 statut : %s.",
+    en = "Turnover time \u2014 status: %s."
+  ),
+  vr_ri_titre = list(
+    fr = "Risque",
+    en = "Risk"
+  ),
+  vr_ri_indep = list(
+    fr = "Les al\u00e9as et les ann\u00e9es sont suppos\u00e9s ind\u00e9pendants.",
+    en = "Hazards and years are assumed independent."
+  ),
+  vr_ri_indicatif = list(
+    fr = "Statut indicatif tant que les param\u00e8tres de risque (vr_risque_parametres.yml) sont provisoires.",
+    en = "Indicative status while the risk parameters (vr_risque_parametres.yml) are provisional."
+  ),
+  vr_ri_statut = list(
+    fr = "Statut du risque : %s.",
+    en = "Risk status: %s."
+  ),
+  vr_ri_statut_complet = list(
+    fr = "complet",
+    en = "complete"
+  ),
+  vr_ri_statut_indicatif = list(
+    fr = "indicatif",
+    en = "indicative"
+  ),
+  vr_ri_statut_autre = list(
+    fr = "autre",
+    en = "other"
+  ),
+  vr_ri_non_dispo = list(
+    fr = "non disponible",
+    en = "not available"
+  ),
+  vr_ri_non_dispo_raison = list(
+    fr = "non disponible (%s)",
+    en = "not available (%s)"
+  ),
+  vr_ri_t_perte = list(
+    fr = "Perte si sinistre",
+    en = "Loss if a claim occurs"
+  ),
+  vr_ri_t_ell = list(
+    fr = "Part du capital perdue par an (\u2113), en fourchette",
+    en = "Share of capital lost per year (\u2113), as a range"
+  ),
+  vr_ri_t_decision = list(
+    fr = "D\u00e9cision et son incertitude",
+    en = "Decision and its uncertainty"
+  ),
+  vr_ri_t_comptes = list(
+    fr = "Pertes du compte d'actifs",
+    en = "Losses in the asset account"
+  ),
+  vr_ri_t_rotation = list(
+    fr = "Temps de rotation du capital",
+    en = "Capital turnover time"
+  ),
+  vr_ri_col_ugf = list(
+    fr = "UGF",
+    en = "Unit"
+  ),
+  vr_ri_col_alea = list(
+    fr = "Al\u00e9a",
+    en = "Hazard"
+  ),
+  vr_ri_col_portee = list(
+    fr = "Port\u00e9e",
+    en = "Scope"
+  ),
+  vr_ri_col_perte_ha = list(
+    fr = "Perte (\u20ac/ha)",
+    en = "Loss (\u20ac/ha)"
+  ),
+  vr_ri_col_perte_foret = list(
+    fr = "Perte pour la for\u00eat (\u20ac)",
+    en = "Loss for the forest (\u20ac)"
+  ),
+  vr_ri_col_bas = list(
+    fr = "Bas",
+    en = "Low"
+  ),
+  vr_ri_col_central = list(
+    fr = "Central",
+    en = "Central"
+  ),
+  vr_ri_col_haut = list(
+    fr = "Haut",
+    en = "High"
+  ),
+  vr_ri_col_mesure = list(
+    fr = "Temps",
+    en = "Time"
+  ),
+  vr_ri_al_incendie = list(
+    fr = "Incendie",
+    en = "Fire"
+  ),
+  vr_ri_al_tempete = list(
+    fr = "Temp\u00eate",
+    en = "Storm"
+  ),
+  vr_ri_al_secheresse_sanitaire = list(
+    fr = "S\u00e9cheresse et sanitaire",
+    en = "Drought and health"
+  ),
+  vr_ri_al_abroutissement = list(
+    fr = "Abroutissement",
+    en = "Browsing"
+  ),
+  vr_ri_portee_systemique = list(
+    fr = "syst\u00e9mique (toute la for\u00eat)",
+    en = "systemic (whole forest)"
+  ),
+  vr_ri_portee_localisee = list(
+    fr = "localis\u00e9e (une UGF)",
+    en = "localised (one unit)"
+  ),
+  vr_ri_calage = list(
+    fr = "Calage IFN : niveau %s, niveau du fond %s.",
+    en = "NFI calibration: level %s, background level %s."
+  ),
+  vr_ri_calage_non = list(
+    fr = "Aucun calage IFN : \u2113 non cal\u00e9 sur la mortalit\u00e9 observ\u00e9e.",
+    en = "No NFI calibration: \u2113 is not calibrated on observed mortality."
+  ),
+  vr_ri_niveau_inconnu = list(
+    fr = "non pr\u00e9cis\u00e9",
+    en = "not stated"
+  ),
+  vr_ri_sommier = list(
+    fr = "Calage sur le sommier rendu \u00e0 c\u00f4t\u00e9, non inject\u00e9 dans \u2113 ni dans la d\u00e9cision.",
+    en = "Ledger calibration returned alongside, not injected into \u2113 nor the decision."
+  ),
+  vr_ri_p4_deux_jeux = list(
+    fr = "En mode p4, risque_valeur() cale toujours \u2113 sur l'IFN ; les \u2113 du temps net en valeur (ci-dessous) ne sont pas cal\u00e9s. Ce sont deux jeux distincts, \u00e0 ne pas m\u00e9langer.",
+    en = "In p4 mode, risque_valeur() always calibrates \u2113 on the NFI; the \u2113 of the net time in value (below) are not calibrated. They are two separate sets, not to be mixed."
+  ),
+  vr_ri_decision_affichee = list(
+    fr = "D\u00e9cision affich\u00e9e : %s.",
+    en = "Decision shown: %s."
+  ),
+  vr_ri_decision_fourchette = list(
+    fr = "Selon \u2113 bas / central / haut : %s / %s / %s.",
+    en = "With \u2113 low / central / high: %s / %s / %s."
+  ),
+  vr_ri_decision_incertaine = list(
+    fr = "La d\u00e9cision change selon \u2113 : elle est incertaine.",
+    en = "The decision changes with \u2113: it is uncertain."
+  ),
+  vr_ri_decision_stable = list(
+    fr = "La d\u00e9cision ne change pas sur toute la fourchette de \u2113.",
+    en = "The decision does not change over the whole range of \u2113."
+  ),
+  vr_ri_decision_ecart = list(
+    fr = "\u00c9cart de rendement net par rapport au taux exig\u00e9 (bas / central / haut) : %s.",
+    en = "Net yield gap to the required rate (low / central / high): %s."
+  ),
+  vr_ri_mode_p4 = list(
+    fr = "Mode de \u03b4 : p4 (gain de P4).",
+    en = "Mode of \u03b4: p4 (P4 gain)."
+  ),
+  vr_ri_mode_reference = list(
+    fr = "Mode de \u03b4 : r\u00e9f\u00e9rence (table d'accroissement).",
+    en = "Mode of \u03b4: reference (increment table)."
+  ),
+  vr_ri_mode_mesure_avec_sinistres = list(
+    fr = "Mode de \u03b4 : mesur\u00e9, sinistres compris dans le flux.",
+    en = "Mode of \u03b4: measured, claims included in the flow."
+  ),
+  vr_ri_mode_mesure_sans_sinistres = list(
+    fr = "Mode de \u03b4 : mesur\u00e9, sans fichier de sinistres (borne favorable).",
+    en = "Mode of \u03b4: measured, without a claims file (favourable bound)."
+  ),
+  vr_ri_pertes_cata = list(
+    fr = "Pertes catastrophiques",
+    en = "Catastrophic losses"
+  ),
+  vr_ri_pertes_nat = list(
+    fr = "Pertes naturelles",
+    en = "Natural losses"
+  ),
+  vr_ri_pertes_source = list(
+    fr = "Source des pertes naturelles : %s.",
+    en = "Source of natural losses: %s."
+  ),
+  vr_ri_src_observe = list(
+    fr = "observ\u00e9es (sinistres)",
+    en = "observed (claims)"
+  ),
+  vr_ri_src_estime_ifn = list(
+    fr = "estim\u00e9es sur l'IFN",
+    en = "estimated from the NFI"
+  ),
+  vr_ri_src_aucune = list(
+    fr = "non connue",
+    en = "unknown"
+  ),
+  vr_ri_pertes_nd = list(
+    fr = "Non connu : jamais pr\u00e9sent\u00e9 comme z\u00e9ro.",
+    en = "Unknown: never shown as zero."
+  ),
+  vr_ri_limite_d99 = list(
+    fr = "Limite connue : un sinistre sans UGF rend la croissance de chaque UGF non disponible.",
+    en = "Known limit: a claim without a unit makes the growth of each unit not available."
+  ),
+  vr_ri_vol = list(
+    fr = "En volume (ans)",
+    en = "In volume (years)"
+  ),
+  vr_ri_val = list(
+    fr = "En valeur (ans)",
+    en = "In value (years)"
+  ),
+  vr_ri_vol_brut = list(
+    fr = "Brut",
+    en = "Gross"
+  ),
+  vr_ri_vol_net_fond = list(
+    fr = "Net du fond",
+    en = "Net of background mortality"
+  ),
+  vr_ri_vol_net_risque = list(
+    fr = "Net du risque",
+    en = "Net of risk"
+  ),
+  vr_ri_val_reference = list(
+    fr = "R\u00e9f\u00e9rence",
+    en = "Reference"
+  ),
+  vr_ri_val_mesure = list(
+    fr = "Mesur\u00e9",
+    en = "Measured"
+  ),
+  vr_ri_val_net = list(
+    fr = "Net du risque",
+    en = "Net of risk"
+  ),
+  vr_ri_rot_ugf = list(
+    fr = "UGF %s",
+    en = "Unit %s"
+  ),
+  vr_ri_rot_aleas = list(
+    fr = "Al\u00e9as retir\u00e9s du temps de rotation : %s.",
+    en = "Hazards withdrawn from the turnover time: %s."
+  ),
+  vr_ri_rot_abroutissement = list(
+    fr = "Hors mode p4, l'abroutissement est exclu de la rotation par d\u00e9faut.",
+    en = "Outside p4 mode, browsing is excluded from the turnover by default."
+  ),
+  vr_ri_rot_p4_aleas = list(
+    fr = "En mode p4, tous les al\u00e9as sont retir\u00e9s du temps net, abroutissement compris.",
+    en = "In p4 mode, all hazards are withdrawn from the net time, browsing included."
+  ),
+  vr_ri_rot_p4_val = list(
+    fr = "En mode p4, les \u2113 du temps net en valeur sont non cal\u00e9s m\u00eame si l'IFN est fournie ; le temps en volume, le fond (m_fond) et le niveau restent cal\u00e9s.",
+    en = "In p4 mode, the \u2113 of the net time in value are not calibrated even if the NFI is supplied; the time in volume, the background mortality (m_fond) and the level stay calibrated."
+  ),
+  vr_ri_rot_mfond = list(
+    fr = "Mortalit\u00e9 de fond retir\u00e9e : %s par an (niveau %s).",
+    en = "Background mortality withdrawn: %s per year (level %s)."
+  ),
+  vr_ri_rot_prix_classe = list(
+    fr = "Prix de classe par qualit\u00e9 non appliqu\u00e9 : le temps de r\u00e9f\u00e9rence est calcul\u00e9 au delta et au capital de l'UGF, sans le prix pond\u00e9r\u00e9.",
+    en = "Class price by quality not applied: the reference time is computed at the unit's delta and capital, without the weighted price."
+  ),
+  vr_ri_rot_source_acc = list(
+    fr = "Table d'accroissement : %s.",
+    en = "Increment table: %s."
+  ),
+  vr_ri_err_titre = list(
+    fr = "Risque non calculable",
+    en = "Risk not computable"
+  ),
+  vr_ri_err_coeur = list(
+    fr = "Le c\u0153ur nemeton install\u00e9 est trop ancien pour le risque (il faut nemeton >= 2026.12.12) : mettez-le \u00e0 jour.",
+    en = "The installed nemeton core is too old for risk (nemeton >= 2026.12.12 is needed): update it."
+  ),
+  vr_ri_err_sans_ugf = list(
+    fr = "Aucune UGF ne d\u00e9clare de vocation avec un capital et un gain : le risque n'est pas calculable.",
+    en = "No unit declares a vocation with a capital and a gain: risk is not computable."
+  ),
+  vr_ri_err_autre = list(
+    fr = "Le calcul du risque a \u00e9chou\u00e9.",
+    en = "The risk computation failed."
+  ),
+  vr_ri_err_rotation = list(
+    fr = "Le temps de rotation n'a pas pu \u00eatre calcul\u00e9 pour : %s.",
+    en = "The turnover time could not be computed for: %s."
+  ),
+  vr_ri_raison_inconnue = list(
+    fr = "raison non traduite (%s)",
+    en = "untranslated reason (%s)"
+  ),
+  vr_ri_r_prix_classe_non_applique = list(
+    fr = "prix de classe par qualit\u00e9 non appliqu\u00e9",
+    en = "class price by quality not applied"
+  ),
+  vr_ri_r_second_inventaire_absent = list(
+    fr = "un seul inventaire : pas de temps mesur\u00e9",
+    en = "only one inventory: no measured time"
+  ),
+  vr_ri_r_qualite_non_ventilee = list(
+    fr = "volumes non ventil\u00e9s par qualit\u00e9",
+    en = "volumes not split by quality"
+  ),
+  vr_ri_r_table_accroissement_absente = list(
+    fr = "pas de table d'accroissement",
+    en = "no increment table"
+  ),
+  vr_ri_r_mercuriale_classe_qualite_absente = list(
+    fr = "mercuriale par classe et qualit\u00e9 absente",
+    en = "price list by class and quality missing"
+  ),
+  vr_ri_r_mercuriale_colonnes_absentes = list(
+    fr = "colonnes de la mercuriale absentes",
+    en = "price list columns missing"
+  ),
+  vr_ri_r_prix_mercuriale_differents = list(
+    fr = "prix de la mercuriale diff\u00e9rents de ceux de la production",
+    en = "price list differs from the production prices"
+  ),
+  vr_ri_r_delta_reference_absent = list(
+    fr = "\u03b4 de r\u00e9f\u00e9rence absent",
+    en = "reference \u03b4 missing"
+  ),
+  vr_ri_r_donnee_absente = list(
+    fr = "donn\u00e9e absente",
+    en = "missing data"
+  ),
+  vr_ri_r_rotation_infinie = list(
+    fr = "rotation infinie (flux nul)",
+    en = "infinite turnover (zero flow)"
+  ),
+  vr_ri_r_production_absente = list(
+    fr = "production absente",
+    en = "production missing"
+  ),
+  vr_ri_r_volume_absent = list(
+    fr = "volume absent",
+    en = "volume missing"
+  ),
+  vr_ri_r_ugf_sans_volume = list(
+    fr = "UGF sans volume",
+    en = "unit without volume"
+  ),
+  vr_ri_r_ugf_sans_risque = list(
+    fr = "UGF sans risque calcul\u00e9",
+    en = "unit without computed risk"
+  ),
+  vr_ri_r_part_perdue_volume_absente = list(
+    fr = "part perdue en volume absente (la part en valeur sert de borne haute)",
+    en = "loss share in volume missing (the share in value is an upper bound)"
+  ),
+  vr_ri_r_production_synthetique = list(
+    fr = "production synth\u00e9tique",
+    en = "synthetic production"
+  ),
+  vr_ri_r_accroissement_sains_borne_haute = list(
+    fr = "accroissement des arbres sains : borne haute",
+    en = "increment of healthy trees: upper bound"
+  ),
+  vr_ri_r_pertes_catastrophiques_dans_delta = list(
+    fr = "pertes catastrophiques d\u00e9j\u00e0 dans \u03b4",
+    en = "catastrophic losses already in \u03b4"
+  ),
+  vr_ri_r_mortalite_ignoree_mode_p4 = list(
+    fr = "mortalit\u00e9 ignor\u00e9e en mode p4 (\u2113 du temps net en valeur non cal\u00e9s)",
+    en = "mortality ignored in p4 mode (\u2113 of the net time in value not calibrated)"
+  ),
+  vr_ri_r_ifn_mortalite_absente = list(
+    fr = "table de mortalit\u00e9 IFN absente",
+    en = "NFI mortality table missing"
+  ),
+  vr_ri_r_lambda_provisoire = list(
+    fr = "fr\u00e9quences \u03bb provisoires",
+    en = "provisional frequencies \u03bb"
+  ),
+  vr_ri_r_essence_sans_correspondance = list(
+    fr = "essence sans correspondance ESPAR",
+    en = "species without ESPAR match"
+  ),
+  vr_ri_r_ser_inconnue = list(
+    fr = "SER inconnue",
+    en = "unknown SER"
+  ),
+  vr_ri_r_calage_absent = list(
+    fr = "calage absent",
+    en = "calibration missing"
+  ),
+  vr_ri_r_calage_non_injecte_dans_ell = list(
+    fr = "calage du sommier non inject\u00e9 dans \u2113",
+    en = "ledger calibration not injected into \u2113"
+  ),
+  vr_ri_r_r_ref_provisoire = list(
+    fr = "vuln\u00e9rabilit\u00e9 de r\u00e9f\u00e9rence provisoire (R_ref = 50)",
+    en = "provisional reference vulnerability (R_ref = 50)"
+  ),
+  vr_ri_r_delta_reference_brut = list(
+    fr = "\u03b4 de r\u00e9f\u00e9rence brut",
+    en = "gross reference \u03b4"
+  ),
+  vr_ri_r_delta_absent = list(
+    fr = "\u03b4 absent",
+    en = "\u03b4 missing"
+  ),
+  vr_ri_r_periode_observation_absente = list(
+    fr = "p\u00e9riode d'observation absente",
+    en = "observation period missing"
+  ),
+  vr_ri_r_fichier_non_exhaustif = list(
+    fr = "fichier de sinistres non exhaustif",
+    en = "claims file not exhaustive"
+  ),
   vr_prod_av_acc_absent = list(
     fr = "L'accroissement manque pour une essence ou une classe : le r\u00e9sultat correspondant n'est pas disponible.",
     en = "The increment is missing for a species or a class: the matching result is not available."

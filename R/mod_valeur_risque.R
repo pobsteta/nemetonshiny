@@ -389,6 +389,7 @@ mod_valeur_risque_ui <- function(id) {
                 shiny::uiOutput(ns("fourchette_panel")),
                 shiny::uiOutput(ns("deflateur_affiche"))),
     bslib::card(shiny::uiOutput(ns("production_panel"))),
+    bslib::card(shiny::uiOutput(ns("risque_panel"))),
     bslib::layout_columns(
       col_widths = c(6, 6),
       bslib::card(shiny::uiOutput(ns("affouage_panel"))),
@@ -416,6 +417,8 @@ mod_valeur_risque_server <- function(id, app_state) {
     resultat <- shiny::reactiveVal(NULL)
     production <- shiny::reactiveVal(NULL)       # production_valeur() (lot 2)
     production_erreur <- shiny::reactiveVal(NULL)
+    risque <- shiny::reactiveVal(NULL)           # risque_valeur() + temps de rotation (lot 3)
+    risque_erreur <- shiny::reactiveVal(NULL)
     erreur <- shiny::reactiveVal(NULL)
 
     maj_import <- shiny::reactiveVal(0L)
@@ -659,6 +662,8 @@ mod_valeur_risque_server <- function(id, app_state) {
         resultat(NULL)
         production(NULL)
         production_erreur(NULL)
+        risque(NULL)
+        risque_erreur(NULL)
         erreur(message_pour(res))
       } else {
         resultat(res)
@@ -678,6 +683,37 @@ mod_valeur_risque_server <- function(id, app_state) {
           production_erreur(NULL)
         }
       }
+    })
+
+    # Vue "Risque" : un echec ici ne masque ni le bilan ni la production.
+    shiny::observeEvent(resultat(), {
+      bilan <- resultat()
+      projet <- projet_courant()
+      if (is.null(bilan) || is.null(projet)) {
+        risque(NULL)
+        risque_erreur(NULL)
+        return()
+      }
+      sr <- tryCatch(service_risque_valeur(projet, bilan = bilan),
+                     error = function(e) e)
+      if (inherits(sr, "error")) {
+        risque(NULL)
+        risque_erreur(.vr_ri_erreur_cle(sr))
+      } else {
+        risque(sr)
+        risque_erreur(NULL)
+      }
+    }, ignoreNULL = FALSE)
+
+    output$risque_panel <- shiny::renderUI({
+      m <- risque_erreur()
+      if (!is.null(m)) {
+        return(htmltools::tagList(
+          htmltools::tags$h5(i18n()$t("vr_ri_titre")),
+          htmltools::tags$div(class = "alert alert-info", role = "alert",
+                              htmltools::tags$strong(i18n()$t("vr_ri_err_titre")), " ", i18n()$t(m))))
+      }
+      .vr_ri_ui(risque(), resultat(), i18n())
     })
 
     output$production_panel <- shiny::renderUI({

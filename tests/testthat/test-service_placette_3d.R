@@ -172,7 +172,7 @@ test_that("arbres.geojson : points Lambert-93, NA = null, placette vide valide",
   expect_length(jsonlite::read_json(f)$features, 0L)
 })
 
-test_that(".p3d_trouver_rapport cherche d'abord la copie du projet, puis le chemin saisi", {
+test_that(".p3d_trouver_rapport prend le chemin saisi s'il existe, puis la copie du projet, puis les replis", {
   d <- withr::local_tempdir()
   g <- file.path(d, "iv", "inventaire_video.gpkg")
   dir.create(dirname(g))

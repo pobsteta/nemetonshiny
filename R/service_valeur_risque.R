@@ -509,3 +509,95 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
   if (length(s) != 1L) return(NULL)
   if (s == "foret_privee") "privee" else "publique"
 }
+
+# ---------------------------------------------------------------------------
+# Vue "Risque" (spec 076, lot 3, mission 257). Le service rassemble les
+# entrees et appelle nemeton::risque_valeur() et nemeton::temps_rotation_capital() ;
+# aucun calcul de risque ici.
+# ---------------------------------------------------------------------------
+
+#' UGF table handed to `risque_valeur()`
+#'
+#' Built from the P4 units of the project ([p4_calculer()]): identifier, vocation,
+#' capital and gain actually used by P4, area, normalised risk scores. A unit
+#' without declared vocation is left out.
+#' @param projet Project list (as [load_project()]).
+#' @return A data.frame, or `NULL` when no unit can be handed over.
+#' @noRd
+.vr_ugf_risque <- function(projet) {
+  p4 <- tryCatch(p4_calculer(projet), error = function(e) NULL)
+  u <- p4$units
+  if (!is.data.frame(u) || !all(c("p4_capital", "p4_gain_valeur") %in% names(u))) return(NULL)
+  u <- u[!is.na(u$vocation), , drop = FALSE]
+  if (!nrow(u)) return(NULL)
+  out <- data.frame(id_ugf = as.character(u$ug_id), vocation = as.character(u$vocation),
+                    capital = as.numeric(u$p4_capital), gain_valeur = as.numeric(u$p4_gain_valeur),
+                    surface_ha = as.numeric(u$surface_ha), stringsAsFactors = FALSE)
+  for (k in paste0("R", 1:4, "_norm")) out[[k]] <- if (k %in% names(u)) as.numeric(u[[k]]) else NA_real_
+  if ("species" %in% names(u)) out$essence <- as.character(u$species)
+  out
+}
+
+#' IFN tables (mortality, increment) from the project's tree export, cached
+#'
+#' `<project>/valeur_risque/ifn_arbres.csv` (open format, long ARBRE table of
+#' the IFN export). The two tables are cached next to it and rebuilt only when
+#' the export is newer. No export: both `NULL` (reason `ifn_mortalite_absente`
+#' is then said by the core). A core error leaves the table `NULL`.
+#' @noRd
+.vr_ifn_tables <- function(projet) {
+  src <- file.path(.vr_dossier(projet), "ifn_arbres.csv")
+  vide <- list(mortalite = NULL, accroissement = NULL)
+  if (!file.exists(src)) return(vide)
+  cache <- file.path(.vr_dossier(projet), "ifn_tables.rds")
+  if (file.exists(cache) && file.mtime(cache) >= file.mtime(src)) {
+    x <- tryCatch(readRDS(cache), error = function(e) NULL)
+    if (is.list(x)) return(x)
+  }
+  a <- tryCatch(utils::read.csv(src, stringsAsFactors = FALSE, fileEncoding = "UTF-8"),
+                error = function(e) NULL)
+  if (is.null(a)) return(vide)
+  fm <- .vr_coeur("ifn_mortalite"); fa <- .vr_coeur("ifn_accroissement_diametre")
+  out <- list(
+    mortalite = if (is.null(fm)) NULL else tryCatch(suppressWarnings(fm(arbres = a)), error = function(e) NULL),
+    accroissement = if (is.null(fa)) NULL else tryCatch(suppressWarnings(fa(arbres = a)), error = function(e) NULL))
+  try(saveRDS(out, cache), silent = TRUE)
+  out
+}
+
+#' Risk view of a project: `risque_valeur()` and `temps_rotation_capital()`
+#'
+#' @param projet Project list.
+#' @param bilan Result of [service_valeur_risque()] (its losses feed the core), or `NULL`.
+#' @return A list: `risque`, `rotation` (named list by UGF, a `try-error`-free
+#'   list: a failed UGF holds `NULL`), `rotation_echecs` (UGF ids), `ugf`,
+#'   `avertissements`.
+#' @noRd
+service_risque_valeur <- function(projet, bilan = NULL) {
+  f <- .vr_coeur("risque_valeur"); g <- .vr_coeur("temps_rotation_capital")
+  if (is.null(f) || is.null(g)) {
+    .vr_erreur("vr_coeur_absent", "nemeton::risque_valeur() is not available: update nemeton")
+  }
+  ugf <- .vr_ugf_risque(projet)
+  if (is.null(ugf)) .vr_erreur("vr_risque_sans_ugf", "no unit can be handed to risque_valeur()")
+  ifn <- .vr_ifn_tables(projet)
+  lu <- .vr_lire_paquet(chemin_paquet_flux(projet))
+  args <- list(ugf = ugf, mortalite = ifn$mortalite, bilan = bilan)
+  if (!is.null(lu$paquet)) args$sinistres <- lu$paquet
+  col <- .vr_collecter(do.call(f, args))
+  rot <- list(); echecs <- character()
+  av <- c(lu$avertissements, col$avertissements)
+  for (i in seq_len(nrow(ugf))) {
+    id <- ugf$id_ugf[i]
+    r <- tryCatch(.vr_collecter(g(ugf[i, , drop = FALSE], mortalite = ifn$mortalite,
+                                  accroissement_diametre = ifn$accroissement)),
+                  error = function(e) NULL)
+    if (is.null(r)) { echecs <- c(echecs, id); rot[id] <- list(NULL) }
+    else { rot[[id]] <- r$valeur; av <- c(av, r$avertissements) }
+  }
+  src <- if (is.data.frame(ifn$accroissement) && "source" %in% names(ifn$accroissement)) {
+    unique(as.character(ifn$accroissement$source))
+  } else character(0)
+  list(risque = col$valeur, rotation = rot, rotation_echecs = echecs, ugf = ugf,
+       source_accroissement = src, avertissements = av)
+}
