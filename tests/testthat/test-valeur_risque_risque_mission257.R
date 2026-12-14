@@ -5,6 +5,14 @@
 # fixtures/valeur_risque_lot3/genere.R puis enregistres dans retours.rds. Aucun
 # chiffre ecrit a la main ; un test ne change un champ que pour isoler un cas, et le dit.
 
+
+# Source du module (garde habituelle : sauter si R/ n'est pas lisible, comme sous covr ou en paquet installe).
+.src_module257 <- function() {
+  f <- testthat::test_path("..", "..", "R", "mod_valeur_risque.R")
+  testthat::skip_if_not(file.exists(f), "sources R/ absentes")
+  paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+}
+
 .html257 <- function(x) paste(as.character(htmltools::as.tags(x)), collapse = " ")
 .reel257 <- function() readRDS(testthat::test_path("fixtures", "valeur_risque_lot3", "retours.rds"))
 
@@ -382,7 +390,7 @@ test_that("IFN : un \u00e9chec de lecture est nomm\u00e9 avec le message du c\u0
 
 test_that("module : le bouton Charger l'IFN est dans la carte, jamais lanc\u00e9 sans clic", {
   expect_false(is.null(TRANSLATIONS$vr_ri_ifn_bouton))
-  expect_match(paste(deparse(body(mod_valeur_risque_server)), collapse = "\n"),
+  expect_match(.src_module257(),
                "input$ifn_charger", fixed = TRUE)
 })
 
@@ -484,12 +492,12 @@ test_that("messages conserv\u00e9s : \u00e9chec de rotation et erreur du c\u0153
                              rotation_echecs = c("U1", "U2")))
   h <- .html257(.vr_ri_ui(sr2, .bilan257(), get_i18n("fr")))
   expect_match(h, "U1 (table absente)", fixed = TRUE)
-  expect_match(paste(deparse(body(mod_valeur_risque_server)), collapse = "\n"),
+  expect_match(.src_module257(),
                "conditionMessage(sr)", fixed = TRUE)
 })
 
 test_that("module : erreur d'IFN remise \u00e0 z\u00e9ro au changement de projet ; taux du bilan r\u00e9utilis\u00e9", {
-  src <- paste(deparse(body(mod_valeur_risque_server)), collapse = "\n")
+  src <- .src_module257()
   expect_match(src, "observeEvent(app_state$current_project$path, ifn_erreur(NULL)", fixed = TRUE)
   expect_match(src, "taux_utilise(taux)", fixed = TRUE)
   expect_match(src, "isolate(taux_utilise())", fixed = TRUE)
