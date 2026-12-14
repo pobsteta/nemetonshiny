@@ -516,10 +516,31 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
 # aucun calcul de risque ici.
 # ---------------------------------------------------------------------------
 
+#' SER of each unit of the project (cache `data/ugf_ser.rds` of the app)
+#'
+#' One code per unit, read from the cache written by [ensure_ugf_ser()]; a unit
+#' missing from the cache takes the majority SER of the project
+#' ([.vr_ser_projet()]), `NA` when none is known (never guessed).
+#' @noRd
+.vr_ser_par_ugf <- function(projet, ids) {
+  f <- file.path(projet$path %||% "", "data", "ugf_ser.rds")
+  c1 <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL) else NULL
+  ser <- rep(NA_character_, length(ids))
+  if (is.data.frame(c1) && all(c("ug_id", "ser") %in% names(c1))) {
+    ser <- as.character(c1$ser[match(ids, as.character(c1$ug_id))])
+  }
+  if (anyNA(ser)) {
+    d <- tryCatch(.vr_ser_projet(projet), error = function(e) NULL)
+    if (!is.null(d)) ser[is.na(ser)] <- d
+  }
+  ser
+}
+
 #' UGF table handed to `risque_valeur()`
 #'
 #' Built from the P4 units of the project ([p4_calculer()]): identifier, vocation,
-#' capital and gain actually used by P4, area, normalised risk scores. A unit
+#' capital and gain actually used by P4, area, normalised risk scores R1 to R5
+#' (the drought-and-health hazard reads `min(R3, R5)`), SER of the unit. A unit
 #' without declared vocation is left out.
 #' @param projet Project list (as [load_project()]).
 #' @return A data.frame, or `NULL` when no unit can be handed over.
@@ -533,47 +554,83 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
   out <- data.frame(id_ugf = as.character(u$ug_id), vocation = as.character(u$vocation),
                     capital = as.numeric(u$p4_capital), gain_valeur = as.numeric(u$p4_gain_valeur),
                     surface_ha = as.numeric(u$surface_ha), stringsAsFactors = FALSE)
-  for (k in paste0("R", 1:4, "_norm")) out[[k]] <- if (k %in% names(u)) as.numeric(u[[k]]) else NA_real_
+  for (k in paste0("R", 1:5, "_norm")) {
+    if (k %in% names(u)) out[[k]] <- as.numeric(u[[k]])
+    else if (!identical(k, "R5_norm")) out[[k]] <- NA_real_
+  }
   if ("species" %in% names(u)) out$essence <- as.character(u$species)
+  out$ser <- .vr_ser_par_ugf(projet, out$id_ugf)
   out
 }
 
-#' IFN tables (mortality, increment) from the project's tree export, cached
+#' Loader of the IFN tables of the core (indirection for the tests)
+#' @param nom `"ifn_mortalite"` or `"ifn_accroissement_diametre"`.
+#' @return A function.
+#' @noRd
+.vr_ifn_fn <- function(nom) getExportedValue("nemeton", nom)
+
+.vr_ifn_cache <- function(projet) file.path(projet$path %||% "", "data", "ifn_tables.rds")
+
+.vr_nemeton_version <- function() as.character(utils::packageVersion("nemeton"))
+
+#' IFN tables cached in the project (read only, never downloads)
 #'
-#' `<project>/valeur_risque/ifn_arbres.csv` (open format, long ARBRE table of
-#' the IFN export). The two tables are cached next to it and rebuilt only when
-#' the export is newer. No export: both `NULL` (reason `ifn_mortalite_absente`
-#' is then said by the core). A core error leaves the table `NULL`.
+#' The cache is valid for the installed version of nemeton only: another version
+#' may compute other tables, so the cache is then ignored.
+#' @return A list `mortalite`, `accroissement`, `version` (all `NULL` without cache).
 #' @noRd
 .vr_ifn_tables <- function(projet) {
-  src <- file.path(.vr_dossier(projet), "ifn_arbres.csv")
-  vide <- list(mortalite = NULL, accroissement = NULL)
-  if (!file.exists(src)) return(vide)
-  cache <- file.path(.vr_dossier(projet), "ifn_tables.rds")
-  if (file.exists(cache) && file.mtime(cache) >= file.mtime(src)) {
-    x <- tryCatch(readRDS(cache), error = function(e) NULL)
-    if (is.list(x)) return(x)
+  vide <- list(mortalite = NULL, accroissement = NULL, version = NULL)
+  f <- .vr_ifn_cache(projet)
+  if (!file.exists(f)) return(vide)
+  x <- tryCatch(readRDS(f), error = function(e) NULL)
+  if (!is.list(x) || !identical(x$version, tryCatch(.vr_nemeton_version(), error = function(e) NA))) {
+    return(vide)
   }
-  a <- tryCatch(utils::read.csv(src, stringsAsFactors = FALSE, fileEncoding = "UTF-8"),
-                error = function(e) NULL)
-  if (is.null(a)) return(vide)
-  fm <- .vr_coeur("ifn_mortalite"); fa <- .vr_coeur("ifn_accroissement_diametre")
-  out <- list(
-    mortalite = if (is.null(fm)) NULL else tryCatch(suppressWarnings(fm(arbres = a)), error = function(e) NULL),
-    accroissement = if (is.null(fa)) NULL else tryCatch(suppressWarnings(fa(arbres = a)), error = function(e) NULL))
-  try(saveRDS(out, cache), silent = TRUE)
-  out
+  x
+}
+
+#' Load the IFN through the core and cache the result in the project
+#'
+#' Explicit user action only (heavy download). The core reads the IFN export
+#' itself: `nemeton::ifn_mortalite()` and `nemeton::ifn_accroissement_diametre()`.
+#' An error is never hidden: it comes back as `erreur` (`raison`
+#' `ifn_lecture_echec` and the core message).
+#' @param projet Project list.
+#' @return A list `ok`, `erreur` (`NULL` or `list(raison, message)`), `tables`.
+#' @noRd
+service_ifn_charger <- function(projet) {
+  run <- function(nom) tryCatch(list(v = suppressWarnings(.vr_ifn_fn(nom)())),
+                                error = function(e) list(e = conditionMessage(e)))
+  m <- run("ifn_mortalite")
+  a <- run("ifn_accroissement_diametre")
+  if (!is.null(m$e) || !is.null(a$e)) {
+    msg <- paste(c(if (!is.null(m$e)) paste0("ifn_mortalite: ", m$e),
+                   if (!is.null(a$e)) paste0("ifn_accroissement_diametre: ", a$e)), collapse = " ; ")
+    return(list(ok = FALSE, erreur = list(raison = "ifn_lecture_echec", message = msg), tables = NULL))
+  }
+  tab <- list(mortalite = m$v, accroissement = a$v, version = .vr_nemeton_version())
+  f <- .vr_ifn_cache(projet)
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  saved <- tryCatch({ saveRDS(tab, f); TRUE }, error = function(e) FALSE)
+  list(ok = TRUE, erreur = NULL, tables = tab, en_cache = saved)
 }
 
 #' Risk view of a project: `risque_valeur()` and `temps_rotation_capital()`
 #'
+#' The owner rate, the funding status and the P4 overrides of the project are
+#' handed to the core, so the decision follows the settings of the balance.
+#'
 #' @param projet Project list.
 #' @param bilan Result of [service_valeur_risque()] (its losses feed the core), or `NULL`.
-#' @return A list: `risque`, `rotation` (named list by UGF, a `try-error`-free
-#'   list: a failed UGF holds `NULL`), `rotation_echecs` (UGF ids), `ugf`,
+#' @param taux_proprietaire,statut_foret As for [service_valeur_risque()].
+#' @param ifn_erreur `NULL` or `list(raison, message)` of the last IFN loading failure.
+#' @return A list: `risque`, `rotation` (named list by UGF; a failed UGF holds
+#'   `NULL`), `rotation_echecs`, `ugf`, `source_accroissement`, `ifn_erreur`,
 #'   `avertissements`.
 #' @noRd
-service_risque_valeur <- function(projet, bilan = NULL) {
+service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL,
+                                  statut_foret = NULL, ifn_erreur = NULL) {
   f <- .vr_coeur("risque_valeur"); g <- .vr_coeur("temps_rotation_capital")
   if (is.null(f) || is.null(g)) {
     .vr_erreur("vr_coeur_absent", "nemeton::risque_valeur() is not available: update nemeton")
@@ -582,7 +639,10 @@ service_risque_valeur <- function(projet, bilan = NULL) {
   if (is.null(ugf)) .vr_erreur("vr_risque_sans_ugf", "no unit can be handed to risque_valeur()")
   ifn <- .vr_ifn_tables(projet)
   lu <- .vr_lire_paquet(chemin_paquet_flux(projet))
-  args <- list(ugf = ugf, mortalite = ifn$mortalite, bilan = bilan)
+  sur <- projet$metadata$p4_parametres
+  parametres <- if (!is.null(sur) && length(sur)) list(p4 = sur) else NULL
+  args <- list(ugf = ugf, mortalite = ifn$mortalite, bilan = bilan, parametres = parametres,
+               taux_proprietaire = taux_proprietaire, statut_foret = statut_foret)
   if (!is.null(lu$paquet)) args$sinistres <- lu$paquet
   col <- .vr_collecter(do.call(f, args))
   rot <- list(); echecs <- character()
@@ -590,7 +650,8 @@ service_risque_valeur <- function(projet, bilan = NULL) {
   for (i in seq_len(nrow(ugf))) {
     id <- ugf$id_ugf[i]
     r <- tryCatch(.vr_collecter(g(ugf[i, , drop = FALSE], mortalite = ifn$mortalite,
-                                  accroissement_diametre = ifn$accroissement)),
+                                  accroissement_diametre = ifn$accroissement,
+                                  parametres = parametres)),
                   error = function(e) NULL)
     if (is.null(r)) { echecs <- c(echecs, id); rot[id] <- list(NULL) }
     else { rot[[id]] <- r$valeur; av <- c(av, r$avertissements) }
@@ -599,5 +660,5 @@ service_risque_valeur <- function(projet, bilan = NULL) {
     unique(as.character(ifn$accroissement$source))
   } else character(0)
   list(risque = col$valeur, rotation = rot, rotation_echecs = echecs, ugf = ugf,
-       source_accroissement = src, avertissements = av)
+       source_accroissement = src, ifn_erreur = ifn_erreur, avertissements = av)
 }

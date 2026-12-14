@@ -29,45 +29,45 @@ test_that("les fixtures sont de vrais retours du coeur", {
   expect_identical(dim(x$risque_sans_ifn$ell$central), c(2L, 4L))
 })
 
-test_that("libellés imposés, fr et en : indépendance, indicatif, hypothèses", {
+test_that("libell\u00e9s impos\u00e9s, fr et en : ind\u00e9pendance, indicatif, hypoth\u00e8ses", {
   sr <- .sr257("risque_sans_ifn", "rotation_p4", c("U1", "U2"))
   fr <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  expect_match(fr, "Les aléas et les années sont supposés indépendants", fixed = TRUE)
+  expect_match(fr, "Les al\u00e9as et les ann\u00e9es sont suppos\u00e9s ind\u00e9pendants", fixed = TRUE)
   expect_match(fr, "Statut indicatif", fixed = TRUE)
   expect_match(fr, "Perte si sinistre", fixed = TRUE)
   en <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("en")))
   expect_match(en, "Hazards and years are assumed independent", fixed = TRUE)
   expect_match(en, "Indicative status", fixed = TRUE)
-  expect_false(grepl("aléas", en, fixed = TRUE))
+  expect_false(grepl("al\u00e9as", en, fixed = TRUE))
 })
 
-test_that("perte par aléa et sa portée ; ℓ en fourchette (valeurs du coeur)", {
+test_that("perte par al\u00e9a et sa port\u00e9e ; \u2113 en fourchette (valeurs du coeur)", {
   x <- .reel257()$risque_sans_ifn
   sr <- .sr257("risque_sans_ifn", "rotation_p4", c("U1", "U2"))
   h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  nb <- " "
-  expect_match(h, paste0("5", nb, "760", nb, "€"), fixed = TRUE)   # perte_si_sinistre incendie U1
-  expect_match(h, paste0("57", nb, "600", nb, "€"), fixed = TRUE)  # pour la forêt
-  expect_match(h, "systémique", fixed = TRUE)
-  expect_match(h, "localisée", fixed = TRUE)
-  expect_match(h, "0,24", fixed = TRUE)     # ℓ bas incendie U1 = 0,0024
-  expect_match(h, "0,96", fixed = TRUE)     # ℓ haut incendie U1 = 0,0096
+  nb <- "\u00a0"
+  expect_match(h, paste0("5", nb, "760", nb, "\u20ac"), fixed = TRUE)   # perte_si_sinistre incendie U1
+  expect_match(h, paste0("57", nb, "600", nb, "\u20ac"), fixed = TRUE)  # pour la for\u00eat
+  expect_match(h, "syst\u00e9mique", fixed = TRUE)
+  expect_match(h, "localis\u00e9e", fixed = TRUE)
+  expect_match(h, "0,24", fixed = TRUE)     # \u2113 bas incendie U1 = 0,0024
+  expect_match(h, "0,96", fixed = TRUE)     # \u2113 haut incendie U1 = 0,0096
   expect_equal(x$ell$central[1, "incendie"][[1]], 0.0048)
 })
 
-test_that("sans IFN : aucun calage affiché, raison traduite, jamais de clé brute", {
+test_that("sans IFN : aucun calage affich\u00e9, raison traduite, jamais de cl\u00e9 brute", {
   sr <- .sr257("risque_sans_ifn", "rotation_p4", c("U1", "U2"))
   h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
   expect_match(h, "Aucun calage IFN", fixed = TRUE)
-  expect_match(h, "table de mortalité IFN absente", fixed = TRUE)
+  expect_match(h, "table de mortalit\u00e9 IFN absente", fixed = TRUE)
   expect_false(grepl("ifn_mortalite_absente", h, fixed = TRUE))
 })
 
-test_that("avec IFN : niveau de calage et du fond affichés", {
+test_that("avec IFN : niveau de calage et du fond affich\u00e9s", {
   sr <- .sr257("risque_calee", "rotation_calee", "U1")
   h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  expect_match(h, "niveau SER, niveau du fond SER", fixed = TRUE)
-  expect_match(h, "mortalité de fond retirée|Mortalité de fond retirée")
+  expect_match(h, "niveau ser, niveau du fond ser", fixed = TRUE)
+  expect_match(h, "mortalit\u00e9 de fond retir\u00e9e|Mortalit\u00e9 de fond retir\u00e9e")
 })
 
 test_that("NA = non disponible avec sa raison, jamais 0 (temps de rotation)", {
@@ -95,42 +95,42 @@ test_that("pertes du compte d'actifs : NA = non connu, jamais 0 ; sources tradui
   expect_match(h, "Pertes catastrophiques</span>\\s*<strong>non disponible</strong>")
   expect_match(h, "Pertes naturelles</span>\\s*<strong>non disponible</strong>")
   expect_false(grepl("Pertes catastrophiques</span>\\s*<strong>0", h))
-  expect_match(h, "jamais présenté comme zéro", fixed = TRUE)
+  expect_match(h, "jamais pr\u00e9sent\u00e9 comme z\u00e9ro", fixed = TRUE)
   expect_match(h, "un sinistre sans UGF", fixed = TRUE)   # limite D99
   h2 <- .html257(.vr_ri_ui(sr, .bilan257(1200, 300, "estime_ifn"), fr))
-  expect_match(h2, "estimées sur l'IFN", fixed = TRUE)
-  expect_match(h2, paste0("1", " ", "200", " ", "€"), fixed = TRUE)
+  expect_match(h2, "estim\u00e9es sur l'IFN", fixed = TRUE)
+  expect_match(h2, paste0("1", "\u00a0", "200", "\u00a0", "\u20ac"), fixed = TRUE)
   h3 <- .html257(.vr_ri_ui(sr, .bilan257(0, 0, "observe"), fr))
-  expect_match(h3, paste0("0", " ", "€"), fixed = TRUE)   # un vrai zéro reste un zéro
+  expect_match(h3, paste0("0", "\u00a0", "\u20ac"), fixed = TRUE)   # un vrai z\u00e9ro reste un z\u00e9ro
 })
 
-test_that("mode p4 : deux jeux de ℓ dits, jamais mélangés ; tous les aléas retirés", {
+test_that("mode p4 : deux jeux de \u2113 dits, jamais m\u00e9lang\u00e9s ; tous les al\u00e9as retir\u00e9s", {
   sr <- .sr257("risque_calee", "rotation_p4_calee", "U1")
-  sr$risque$decision$mode_delta <- "p4"      # cas isolé : le retour réel de risque_calee est en reference
+  sr$risque$decision$mode_delta <- "p4"      # cas isol\u00e9 : le retour r\u00e9el de risque_calee est en reference
   h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  expect_match(h, "risque_valeur() cale toujours", fixed = TRUE)
+  expect_match(h, "ci-dessus sont cal\u00e9s sur l'IFN", fixed = TRUE)
   expect_match(h, "deux jeux distincts", fixed = TRUE)
-  expect_match(h, "non calés|non calés")
-  expect_match(h, "tous les aléas sont retirés", fixed = TRUE)
-  expect_match(h, "mortalité ignorée en mode p4", fixed = TRUE)
-  expect_false(grepl("exclu de la rotation par défaut", h, fixed = TRUE))
+  expect_match(h, "non cal\u00e9s|non cal\u00e9s")
+  expect_match(h, "tous les al\u00e9as sont retir\u00e9s", fixed = TRUE)
+  expect_match(h, "mortalit\u00e9 ignor\u00e9e en mode p4", fixed = TRUE)
+  expect_false(grepl("exclu de la rotation par d\u00e9faut", h, fixed = TRUE))
 })
 
-test_that("hors p4 : l'abroutissement est exclu de la rotation par défaut, pas de bandeau p4", {
+test_that("hors p4 : l'abroutissement est exclu de la rotation par d\u00e9faut, pas de bandeau p4", {
   sr <- .sr257("risque_calee", "rotation_calee", "U1")
   h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  expect_match(h, "exclu de la rotation par défaut", fixed = TRUE)
+  expect_match(h, "exclu de la rotation par d\u00e9faut", fixed = TRUE)
   expect_false(grepl("deux jeux distincts", h, fixed = TRUE))
 })
 
-test_that("prix de classe non appliqué : le dit (D43)", {
+test_that("prix de classe non appliqu\u00e9 : le dit (D43)", {
   sr <- .sr257("risque_sans_ifn", "rotation_p4", "U1")
   sr$rotation$U1$indicatif_raisons <- c(sr$rotation$U1$indicatif_raisons, "prix_classe_non_applique")
   h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  expect_match(h, "sans le prix pondéré", fixed = TRUE)
+  expect_match(h, "sans le prix pond\u00e9r\u00e9", fixed = TRUE)
 })
 
-test_that("raison inconnue : libellé de repli, pas de plantage", {
+test_that("raison inconnue : libell\u00e9 de repli, pas de plantage", {
   fr <- get_i18n("fr")
   expect_match(.vr_ri_raisons("raison_future_du_coeur", fr), "raison non traduite (raison_future_du_coeur)", fixed = TRUE)
   expect_length(.vr_ri_raisons(NULL, fr), 0L)
@@ -139,7 +139,7 @@ test_that("raison inconnue : libellé de repli, pas de plantage", {
   expect_no_error(.html257(.vr_ri_ui(sr, .bilan257(), fr)))
 })
 
-test_that("traductions : toutes les raisons et statuts du brief ont une clé fr et en", {
+test_that("traductions : toutes les raisons et statuts du brief ont une cl\u00e9 fr et en", {
   brief <- c("prix_classe_non_applique", "second_inventaire_absent", "qualite_non_ventilee",
     "table_accroissement_absente", "mercuriale_classe_qualite_absente", "mercuriale_colonnes_absentes",
     "prix_mercuriale_differents", "delta_reference_absent", "donnee_absente", "rotation_infinie",
@@ -159,7 +159,7 @@ test_that("traductions : toutes les raisons et statuts du brief ont une clé fr 
   for (k in ri) expect_true(all(c("fr", "en") %in% names(TRANSLATIONS[[k]])), info = k)
 })
 
-test_that("échantillons du brief : chacun rend la vue sans NA littéral ni 0 pour un NA", {
+test_that("\u00e9chantillons du brief : chacun rend la vue sans NA litt\u00e9ral ni 0 pour un NA", {
   skip_if_not(is.function(.vr_coeur("risque_valeur")) && is.function(.vr_coeur("temps_rotation_capital")))
   ech <- c(chene_sessile = "03", epicea = "EPC", pin_maritime = "PM", hetre_frene = "HET")
   ugf <- data.frame(id_ugf = names(ech), vocation = "production", capital = c(12000, 9000, 7000, 8000),
@@ -174,12 +174,12 @@ test_that("échantillons du brief : chacun rend la vue sans NA littéral ni 0 po
   for (lg in c("fr", "en")) {
     h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n(lg)))
     for (id in ugf$id_ugf) expect_match(h, id, fixed = TRUE)
-    expect_false(grepl(">NA<|NA %|NA ", h), info = lg)
+    expect_false(grepl(">NA<|NA %|NA\u00a0", h), info = lg)
     expect_false(grepl("vr_ri_", h, fixed = TRUE), info = lg)
   }
 })
 
-test_that("service : cœur trop ancien et projet sans UGF => erreurs typées traduites", {
+test_that("service : c\u0153ur trop ancien et projet sans UGF => erreurs typ\u00e9es traduites", {
   testthat::local_mocked_bindings(.vr_coeur = function(nom) NULL)
   e <- tryCatch(service_risque_valeur(list(path = tempdir())), error = function(e) e)
   expect_s3_class(e, "vr_coeur_absent")
@@ -193,7 +193,7 @@ test_that("service : cœur trop ancien et projet sans UGF => erreurs typées tra
   }
 })
 
-test_that("service : appelle le cœur par UGF, un échec de rotation est isolé et dit", {
+test_that("service : appelle le c\u0153ur par UGF, un \u00e9chec de rotation est isol\u00e9 et dit", {
   ugf <- data.frame(id_ugf = c("A", "B"), stringsAsFactors = FALSE)
   appels <- list()
   testthat::local_mocked_bindings(
@@ -202,8 +202,8 @@ test_that("service : appelle le cœur par UGF, un échec de rotation est isolé 
     .vr_lire_paquet = function(ch) list(paquet = NULL, avertissements = list()),
     chemin_paquet_flux = function(p) NULL,
     .vr_coeur = function(nom) switch(nom,
-      risque_valeur = function(ugf, mortalite, bilan) list(statut = "indicatif", ugf = ugf, mortalite = mortalite),
-      temps_rotation_capital = function(ugf, mortalite, accroissement_diametre) {
+      risque_valeur = function(ugf, mortalite, bilan, ...) list(statut = "indicatif", ugf = ugf, mortalite = mortalite),
+      temps_rotation_capital = function(ugf, mortalite, accroissement_diametre, ...) {
         if (ugf$id_ugf == "B") stop("boum")
         list(vol = "ok", mortalite = mortalite)
       }))
@@ -214,25 +214,174 @@ test_that("service : appelle le cœur par UGF, un échec de rotation est isolé 
   expect_identical(sr$rotation_echecs, "B")
   h <- .html257(.vr_ri_ui(modifyList(sr, list(risque = .reel257()$risque_sans_ifn,
         rotation = list(A = .reel257()$rotation_p4, B = NULL))), .bilan257(), get_i18n("fr")))
-  expect_match(h, "n'a pas pu être calculé pour : B", fixed = TRUE)
-})
-
-test_that("tables IFN : sans export, rien ; avec export, mortalité lue par le cœur et mise en cache", {
-  d <- withr::local_tempdir()
-  p <- list(path = d)
-  expect_null(.vr_ifn_tables(p)$mortalite)
-  dir.create(file.path(d, "valeur_risque"))
-  utils::write.csv(data.frame(a = 1), file.path(d, "valeur_risque", "ifn_arbres.csv"), row.names = FALSE)
-  n <- 0L
-  testthat::local_mocked_bindings(.vr_coeur = function(nom) function(arbres) { n <<- n + 1L; data.frame(m = nom) })
-  x <- .vr_ifn_tables(p)
-  expect_identical(x$mortalite$m, "ifn_mortalite")
-  expect_identical(x$accroissement$m, "ifn_accroissement_diametre")
-  .vr_ifn_tables(p)
-  expect_identical(n, 2L)   # deuxième appel : lu dans le cache
+  expect_match(h, "n'a pas pu \u00eatre calcul\u00e9 pour : B", fixed = TRUE)
 })
 
 test_that("module : la carte Risque est dans l'UI", {
   h <- .html257(mod_valeur_risque_ui("vr"))
   expect_match(h, "vr-risque_panel", fixed = TRUE)
+})
+
+# --- Reprise 1 -------------------------------------------------------------------------
+
+test_that("d\u00e9cision NA : \u00ab non disponible \u00bb avec la raison du c\u0153ur, jamais \u00ab stable \u00bb", {
+  sr <- .sr257("risque_sans_ifn", "rotation_p4", c("U1", "U2"))
+  sr$risque$decision$decision_incertaine <- c(NA, FALSE)   # cas isol\u00e9 : U1 sans d\u00e9cision
+  sr$risque$decision$affichee <- c(NA, "recolter")
+  sr$risque$indicatif_raisons <- c(sr$risque$indicatif_raisons, "delta_absent")
+  h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  expect_match(h, "D\u00e9cision non disponible (\u03b4 absent)", fixed = TRUE)
+  expect_equal(lengths(regmatches(h, gregexpr("ne change pas sur toute la fourchette", h, fixed = TRUE))), 1L)  # U2 seulement
+  hn <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("en")))
+  expect_match(hn, "Decision not available (", fixed = TRUE)
+})
+
+test_that("d\u00e9cision inconnue du c\u0153ur et source de pertes inconnue : repli avec rep\u00e8re", {
+  sr <- .sr257("risque_sans_ifn", "rotation_p4", "U1")
+  sr$risque$decision$affichee <- "nouvelle_decision"
+  h <- .html257(.vr_ri_ui(sr, .bilan257(1, 1, "source_future"), get_i18n("fr")))
+  expect_match(h, "d\u00e9cision non traduite (nouvelle_decision)", fixed = TRUE)
+  expect_match(h, "source non reconnue (source_future)", fixed = TRUE)
+})
+
+test_that("message des deux jeux de \u2113 : seulement avec un calage IFN, sans nom de fonction", {
+  p4 <- function(nom_r, nom_rot) {
+    sr <- .sr257(nom_r, nom_rot, "U1"); sr$risque$decision$mode_delta <- "p4"
+    .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  }
+  expect_false(grepl("deux jeux distincts", p4("risque_sans_ifn", "rotation_p4"), fixed = TRUE))
+  h <- p4("risque_calee", "rotation_p4_calee")
+  expect_match(h, "deux jeux distincts", fixed = TRUE)
+  expect_false(grepl("risque_valeur", h, fixed = TRUE))
+})
+
+test_that("sortie du chargement IFN en \u00e9chec : raison nomm\u00e9e et message, jamais \u00ab IFN absente \u00bb", {
+  sr <- .sr257("risque_sans_ifn", "rotation_p4", "U1")
+  sr$ifn_erreur <- list(raison = "ifn_lecture_echec", message = "t\u00e9l\u00e9chargement impossible")
+  fr <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  expect_match(fr, "ifn_lecture_echec", fixed = TRUE)
+  expect_match(fr, "t\u00e9l\u00e9chargement impossible", fixed = TRUE)
+  expect_match(fr, "lecture de l'IFN en \u00e9chec", fixed = TRUE)
+  expect_false(grepl("table de mortalit\u00e9 IFN absente|Aucun calage IFN", fr))
+  en <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("en")))
+  expect_match(en, "NFI reading failed", fixed = TRUE)
+})
+
+test_that("pertes en m\u00b3 et calage du sommier (statut traduit, valeurs principales)", {
+  sr <- .sr257("risque_sans_ifn", "rotation_p4", "U1")
+  b <- .bilan257(1200, 300, "observe")
+  b$comptes_actifs$pertes_naturelles_m3 <- 42; b$comptes_actifs$pertes_catastrophiques_m3 <- 7
+  sr$risque$calage_sommier$statut <- c("calage_non_injecte_dans_ell", "sans_sinistres")
+  h <- .html257(.vr_ri_ui(sr, b, get_i18n("fr")))
+  expect_match(h, "soit 42 m\u00b3", fixed = TRUE)
+  expect_match(h, "soit 7 m\u00b3", fixed = TRUE)
+  expect_match(h, "aucun sinistre observ\u00e9", fixed = TRUE)
+  sr$risque$calage_sommier$n_evenements <- 3L; sr$risque$calage_sommier$d_obs <- 0.4
+  sr$risque$calage_sommier$lambda_obs <- 0.02
+  h2 <- .html257(.vr_ri_ui(sr, b, get_i18n("fr")))
+  expect_match(h2, "gravit\u00e9 d_obs 40", fixed = TRUE)
+  expect_match(h2, "3 \u00e9v\u00e9nement", fixed = TRUE)
+})
+
+test_that("texte du temps net : p4 retire tous les al\u00e9as du temps en valeur seulement", {
+  sr <- .sr257("risque_calee", "rotation_p4_calee", "U1"); sr$risque$decision$mode_delta <- "p4"
+  h <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
+  expect_match(h, "temps net en valeur, abroutissement compris", fixed = TRUE)
+  expect_match(h, "le temps en volume retire", fixed = TRUE)
+})
+
+# Chemin reel projet -> coeur : p4_calculer() simule, tout le reste est reel.
+.projet257 <- function(r5 = TRUE, p4_param = NULL) {
+  d <- withr::local_tempdir(.local_envir = parent.frame())
+  dir.create(file.path(d, "data"))
+  saveRDS(data.frame(ug_id = c("U1", "U2"), geom_hash = "x", ser = c("C20", "B11")), file.path(d, "data", "ugf_ser.rds"))
+  u <- data.frame(ug_id = c("U1", "U2"), vocation = c("production", NA), p4_capital = c(12000, 8000),
+    p4_gain_valeur = c(300, 200), surface_ha = c(10, 5), R1_norm = c(40, 60), R2_norm = c(50, 55),
+    R3_norm = c(30, 70), R4_norm = c(80, 90), species = c("CHSE", "EPC"), stringsAsFactors = FALSE)
+  u$vocation[2] <- "production"
+  if (r5) u$R5_norm <- c(5, 5)
+  list(path = d, units = u, metadata = list(p4_parametres = p4_param))
+}
+
+test_that(".vr_ugf_risque (chemin r\u00e9el) transmet R1..R5, la SER de chaque UGF et ignore les UGF sans vocation", {
+  p <- .projet257()
+  testthat::local_mocked_bindings(p4_calculer = function(project, ...) list(units = project$units))
+  u <- .vr_ugf_risque(p)
+  expect_identical(u$id_ugf, c("U1", "U2"))
+  expect_true("R5_norm" %in% names(u))
+  expect_equal(u$R5_norm, c(5, 5))
+  expect_identical(u$ser, c("C20", "B11"))
+  expect_equal(u$capital, c(12000, 8000))
+  p$units$vocation[2] <- NA
+  expect_identical(.vr_ugf_risque(p)$id_ugf, "U1")
+  p$units$R5_norm <- NULL
+  expect_false("R5_norm" %in% names(.vr_ugf_risque(p)))
+})
+
+test_that("R5 change d et \u2113 de la s\u00e9cheresse (retour r\u00e9el du c\u0153ur)", {
+  x <- .reel257()
+  expect_false(isTRUE(all.equal(x$risque_sans_ifn$ell$central[, "secheresse_sanitaire"],
+                                x$risque_avec_r5$ell$central[, "secheresse_sanitaire"])))
+  expect_false(isTRUE(all.equal(x$risque_sans_ifn$d[, "secheresse_sanitaire"],
+                                x$risque_avec_r5$d[, "secheresse_sanitaire"])))
+  expect_equal(x$risque_sans_ifn$ell$central[, "incendie"], x$risque_avec_r5$ell$central[, "incendie"])
+})
+
+test_that("service : taux, statut de for\u00eat, surcharges P4 et SER arrivent au c\u0153ur (risque et rotation)", {
+  p <- .projet257(p4_param = list(prix = 1))
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    p4_calculer = function(project, ...) list(units = project$units),
+    .vr_lire_paquet = function(ch) list(paquet = NULL, avertissements = list()),
+    .vr_coeur = function(nom) switch(nom,
+      risque_valeur = function(...) { vu$r <- list(...); list(statut = "x") },
+      temps_rotation_capital = function(...) { vu$t <- list(...); list(statut = "x") }))
+  service_risque_valeur(p, bilan = NULL, taux_proprietaire = 0.03, statut_foret = "privee")
+  expect_equal(vu$r$taux_proprietaire, 0.03)
+  expect_identical(vu$r$statut_foret, "privee")
+  expect_identical(vu$r$parametres, list(p4 = list(prix = 1)))
+  expect_true(all(c("R5_norm", "ser") %in% names(vu$r$ugf)))
+  expect_identical(vu$t$parametres, list(p4 = list(prix = 1)))
+  expect_identical(vu$t[[1]]$ser, "B11")   # derniere UGF appelee
+  service_risque_valeur(.projet257(), bilan = NULL)
+  expect_null(vu$r$parametres)
+})
+
+test_that("IFN : charg\u00e9e par le c\u0153ur sur action, mise en cache dans le projet, jamais automatique", {
+  p <- .projet257()
+  expect_null(.vr_ifn_tables(p)$mortalite)                  # rien sans action : pas de t\u00e9l\u00e9chargement
+  appels <- character()
+  testthat::local_mocked_bindings(
+    .vr_ifn_fn = function(nom) function() { appels <<- c(appels, nom); data.frame(m = nom, source = "IFN 2016") },
+    .vr_nemeton_version = function() "2026.12.12")
+  r <- service_ifn_charger(p)
+  expect_true(r$ok)
+  expect_setequal(appels, c("ifn_mortalite", "ifn_accroissement_diametre"))
+  x <- .vr_ifn_tables(p)
+  expect_identical(x$mortalite$m, "ifn_mortalite")
+  expect_identical(x$accroissement$m, "ifn_accroissement_diametre")
+  expect_file_exists <- file.exists(file.path(p$path, "data", "ifn_tables.rds"))
+  expect_true(expect_file_exists)
+  expect_false(file.exists(file.path(p$path, "valeur_risque", "ifn_arbres.csv")))
+  # un autre nemeton : cache ignor\u00e9
+  testthat::local_mocked_bindings(.vr_nemeton_version = function() "2099.1.1")
+  expect_null(.vr_ifn_tables(p)$mortalite)
+})
+
+test_that("IFN : un \u00e9chec de lecture est nomm\u00e9 avec le message du c\u0153ur et ne cr\u00e9e pas de cache", {
+  p <- .projet257()
+  testthat::local_mocked_bindings(
+    .vr_ifn_fn = function(nom) function() stop("pas de r\u00e9seau"),
+    .vr_nemeton_version = function() "2026.12.12")
+  r <- service_ifn_charger(p)
+  expect_false(r$ok)
+  expect_identical(r$erreur$raison, "ifn_lecture_echec")
+  expect_match(r$erreur$message, "pas de r\u00e9seau", fixed = TRUE)
+  expect_false(file.exists(file.path(p$path, "data", "ifn_tables.rds")))
+})
+
+test_that("module : le bouton Charger l'IFN est dans la carte, jamais lanc\u00e9 sans clic", {
+  expect_false(is.null(TRANSLATIONS$vr_ri_ifn_bouton))
+  expect_match(paste(deparse(body(mod_valeur_risque_server)), collapse = "\n"),
+               "input$ifn_charger", fixed = TRUE)
 })

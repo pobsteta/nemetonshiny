@@ -83,7 +83,11 @@
               i18n$t("vr_ri_col_central"), i18n$t("vr_ri_col_haut")), lignes)
 }
 
-.vr_ri_calage <- function(r, i18n) {
+.vr_ri_calage <- function(r, i18n, ifn_erreur = NULL) {
+  if (!is.null(ifn_erreur)) {
+    return(htmltools::tags$div(class = "text-danger small",
+      sprintf(i18n$t("vr_ri_ifn_echec"), ifn_erreur$message %||% "")))
+  }
   cal <- r$calage
   src <- as.character(cal$source %||% NA)[1]
   if (is.na(src)) return(htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_calage_non")))
@@ -99,21 +103,28 @@
   d <- r$decision
   lib <- function(x) if (.vr_na(x)) i18n$t("vr_ri_non_dispo") else {
     k <- paste0("p4_decision_", x)
-    if (!is.null(TRANSLATIONS[[k]])) i18n$t(k) else as.character(x)
+    if (!is.null(TRANSLATIONS[[k]])) i18n$t(k) else sprintf(i18n$t("vr_ri_decision_non_traduite"), as.character(x))
   }
+  raisons_nd <- .vr_ri_raisons(setdiff(as.character(unlist(r$indicatif_raisons)),
+                                       c("lambda_provisoire", "ifn_mortalite_absente")), i18n)
   mode <- as.character(d$mode_delta %||% NA)[1]
   blocs <- lapply(seq_along(ids), function(i) {
-    inc <- isTRUE(d$decision_incertaine[i])
+    inc <- d$decision_incertaine[i]
+    nd <- .vr_na(inc) || .vr_na(d$affichee[i])
     ec <- d$ecart
     ecart <- if (!is.null(ec)) paste(vapply(c("bas", "central", "haut"), function(b)
       .vr_ri_pct(as.numeric(ec[[b]])[i], i18n), ""), collapse = " / ")
     htmltools::tags$div(class = "mb-2",
       htmltools::tags$strong(sprintf(i18n$t("vr_ri_rot_ugf"), ids[i])), " \u2014 ",
-      sprintf(i18n$t("vr_ri_decision_affichee"), lib(d$affichee[i])),
-      htmltools::tags$div(class = "small",
-        sprintf(i18n$t("vr_ri_decision_fourchette"), lib(d$bas[i]), lib(d$central[i]), lib(d$haut[i]))),
-      htmltools::tags$div(class = if (inc) "small text-warning" else "small text-muted",
-        i18n$t(if (inc) "vr_ri_decision_incertaine" else "vr_ri_decision_stable")),
+      if (nd) {
+        htmltools::tags$span(sprintf(i18n$t("vr_ri_decision_nd"),
+          if (length(raisons_nd)) paste0(" (", paste(raisons_nd, collapse = " ; "), ")") else ""))
+      } else htmltools::tagList(
+        sprintf(i18n$t("vr_ri_decision_affichee"), lib(d$affichee[i])),
+        htmltools::tags$div(class = "small",
+          sprintf(i18n$t("vr_ri_decision_fourchette"), lib(d$bas[i]), lib(d$central[i]), lib(d$haut[i]))),
+        htmltools::tags$div(class = if (isTRUE(inc)) "small text-warning" else "small text-muted",
+          i18n$t(if (isTRUE(inc)) "vr_ri_decision_incertaine" else "vr_ri_decision_stable"))),
       if (!is.null(ecart)) htmltools::tags$div(class = "small text-muted",
         sprintf(i18n$t("vr_ri_decision_ecart"), ecart)))
   })
@@ -126,17 +137,22 @@
   if (is.null(ca)) return(NULL)
   src <- as.character(ca$pertes_naturelles_source %||% NA)[1]
   src_txt <- switch(if (is.na(src)) "aucune" else src, observe = i18n$t("vr_ri_src_observe"),
-                    estime_ifn = i18n$t("vr_ri_src_estime_ifn"), i18n$t("vr_ri_src_aucune"))
+                    estime_ifn = i18n$t("vr_ri_src_estime_ifn"), aucune = i18n$t("vr_ri_src_aucune"),
+                    sprintf(i18n$t("vr_ri_src_code_inconnu"), src))
+  m3 <- function(x) if (.vr_na(x)) NULL else
+    htmltools::tags$div(class = "text-muted small", sprintf(i18n$t("vr_ri_pertes_m3"), .vr_num(x, i18n, 0)))
   nd <- .vr_na(ca$pertes_catastrophiques) || .vr_na(ca$pertes_naturelles)
   htmltools::tagList(
     .vr_ligne(i18n$t("vr_ri_pertes_cata"), .vr_ri_eur(ca$pertes_catastrophiques, i18n)),
+    m3(ca$pertes_catastrophiques_m3),
     .vr_ligne(i18n$t("vr_ri_pertes_nat"), .vr_ri_eur(ca$pertes_naturelles, i18n)),
+    m3(ca$pertes_naturelles_m3),
     htmltools::tags$div(class = "text-muted small", sprintf(i18n$t("vr_ri_pertes_source"), src_txt)),
     if (nd) htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_pertes_nd")),
     htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_limite_d99")))
 }
 
-.vr_ri_rotation_ugf <- function(id, rot, i18n) {
+.vr_ri_rotation_ugf <- function(id, rot, i18n, ifn_erreur = NULL) {
   if (is.null(rot)) return(NULL)
   p4 <- "mortalite_ignoree_mode_p4" %in% as.character(unlist(rot$indicatif_raisons))
   ligne <- function(lib, t) c(list(lib), .vr_ri_temps(t, i18n))
@@ -153,7 +169,8 @@
                         ligne(i18n$t("vr_ri_val_net"), rot$val$net))),
     htmltools::tags$div(class = "text-muted small",
       sprintf(i18n$t("vr_ri_rot_statut"), paste0(.vr_ri_trad("statut", rot$statut %||% NA, i18n),
-        if (length(rs <- .vr_ri_raisons(rot$indicatif_raisons, i18n))) paste0(" \u2014 ", paste(rs, collapse = " ; "))))),
+        if (length(rs <- .vr_ri_raisons(if (is.null(ifn_erreur)) rot$indicatif_raisons else
+          setdiff(as.character(unlist(rot$indicatif_raisons)), "ifn_mortalite_absente"), i18n))) paste0(" \u2014 ", paste(rs, collapse = " ; "))))),
     if (!is.na(rot$m_fond %||% NA)) htmltools::tags$div(class = "text-muted small",
       sprintf(i18n$t("vr_ri_rot_mfond"), .vr_pct(rot$m_fond, i18n),
               paste(unique(stats::na.omit(as.character(unlist(rot$niveau)))), collapse = ", "))),
@@ -170,7 +187,8 @@
   r <- sr$risque
   ids <- as.character(sr$ugf$id_ugf)
   st <- as.character(r$statut %||% NA)[1]
-  raisons <- .vr_ri_raisons(r$indicatif_raisons, i18n)
+  raisons <- .vr_ri_raisons(if (is.null(sr$ifn_erreur)) r$indicatif_raisons else
+    c(setdiff(as.character(unlist(r$indicatif_raisons)), "ifn_mortalite_absente"), "ifn_lecture_echec"), i18n)
   statut <- paste0(sprintf(i18n$t("vr_ri_statut"), .vr_ri_trad("statut", st, i18n)),
                    if (length(raisons)) paste0(" ", paste(raisons, collapse = " ; ")))
   p4 <- identical(as.character(r$decision$mode_delta[1] %||% NA), "p4")
@@ -178,19 +196,18 @@
   rot_aleas <- unique(unlist(lapply(rots, function(x) x$aleas_rotation)))
   rot_av <- unique(unlist(lapply(rots, function(x) as.character(unlist(x$indicatif_raisons)))))
   prix_cl <- "prix_classe_non_applique" %in% c(rot_av, as.character(unlist(r$indicatif_raisons)))
-  rot_html <- lapply(names(rots), function(id) .vr_ri_rotation_ugf(id, rots[[id]], i18n))
+  rot_html <- lapply(names(rots), function(id) .vr_ri_rotation_ugf(id, rots[[id]], i18n, sr$ifn_erreur))
   htmltools::tagList(
     htmltools::tags$h5(i18n$t("vr_ri_titre")),
     htmltools::tags$div(class = "fw-bold", i18n$t("vr_ri_indep")),
     if (isTRUE(r$parametres_provisoires)) htmltools::tags$div(class = "text-warning", i18n$t("vr_ri_indicatif")),
     htmltools::tags$div(class = "text-muted", statut),
     htmltools::tags$h6(i18n$t("vr_ri_t_perte")), .vr_ri_t_perte(r, ids, i18n),
-    htmltools::tags$h6(i18n$t("vr_ri_t_ell")), .vr_ri_t_ell(r, ids, i18n), .vr_ri_calage(r, i18n),
-    if (p4) htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_p4_deux_jeux")),
-    if (!is.null(r$calage_sommier) && length(r$calage_sommier$statut) &&
-        !identical(r$calage_sommier$statut, "absent")) {
-      htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_sommier"))
+    htmltools::tags$h6(i18n$t("vr_ri_t_ell")), .vr_ri_t_ell(r, ids, i18n), .vr_ri_calage(r, i18n, sr$ifn_erreur),
+    if (p4 && !is.na(as.character(r$calage$source %||% NA)[1])) {
+      htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_p4_deux_jeux"))
     },
+    .vr_ri_sommier(r$calage_sommier, i18n),
     htmltools::tags$h6(i18n$t("vr_ri_t_decision")), .vr_ri_decision(r, ids, i18n),
     htmltools::tags$h6(i18n$t("vr_ri_t_comptes")), .vr_ri_comptes(bilan, i18n),
     htmltools::tags$h6(i18n$t("vr_ri_t_rotation"),
@@ -208,9 +225,27 @@
                                     sr$avertissements), i18n))
 }
 
+# Calage sur le sommier : statuts traduits et valeurs principales (rendu, non injecte).
+.vr_ri_sommier <- function(cs, i18n) {
+  st <- as.character(unlist(cs$statut))
+  if (is.null(cs) || !length(st) || identical(st, "absent")) return(NULL)
+  htmltools::tagList(
+    htmltools::tags$div(class = "text-muted small", i18n$t("vr_ri_sommier")),
+    htmltools::tags$div(class = "text-muted small",
+      sprintf(i18n$t("vr_ri_cs_statut"), paste(.vr_ri_raisons(st, i18n), collapse = " ; "))),
+    if (!.vr_na(cs$n_evenements) && cs$n_evenements > 0) htmltools::tags$div(class = "text-muted small",
+      sprintf(i18n$t("vr_ri_cs_valeurs"), .vr_ri_pct(cs$d_obs, i18n), .vr_ri_pct(cs$lambda_obs, i18n),
+              as.character(cs$n_evenements))))
+}
+
 # Message d'erreur traduit de la vue Risque.
 .vr_ri_erreur_cle <- function(e) {
   if (inherits(e, "vr_coeur_absent")) "vr_ri_err_coeur"
   else if (inherits(e, "vr_risque_sans_ugf")) "vr_ri_err_sans_ugf"
   else "vr_ri_err_autre"
+}
+
+# Taux saisi du proprietaire : NULL si absent ou invalide (meme regle que le bilan).
+.vr_taux_saisi <- function(x) {
+  if (is.null(x) || length(x) != 1L || is.na(x)) NULL else x
 }

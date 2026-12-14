@@ -9718,6 +9718,74 @@ TRANSLATIONS <- list(
     fr = "Pas de parts de volume ni de composition par classe ni par unit\u00e9.",
     en = "No volume or composition shares by class or by unit."
   ),
+  vr_ri_r_sans_sinistres = list(
+    fr = "aucun sinistre observ\u00e9 (calage du sommier sans objet)",
+    en = "no observed claim (ledger calibration not applicable)"
+  ),
+  vr_ri_r_bilan_absent = list(
+    fr = "bilan absent pour le calage du sommier",
+    en = "balance missing for the ledger calibration"
+  ),
+  vr_ri_r_foret_assuree = list(
+    fr = "for\u00eat assur\u00e9e : pertes nettes de l'indemnit\u00e9",
+    en = "insured forest: losses net of compensation"
+  ),
+  vr_ri_r_absent = list(
+    fr = "pas de calage du sommier",
+    en = "no ledger calibration"
+  ),
+  vr_ri_r_ifn_lecture_echec = list(
+    fr = "lecture de l'IFN en \u00e9chec",
+    en = "NFI reading failed"
+  ),
+  vr_ri_decision_nd = list(
+    fr = "D\u00e9cision non disponible%s.",
+    en = "Decision not available%s."
+  ),
+  vr_ri_decision_non_traduite = list(
+    fr = "d\u00e9cision non traduite (%s)",
+    en = "untranslated decision (%s)"
+  ),
+  vr_ri_src_code_inconnu = list(
+    fr = "source non reconnue (%s)",
+    en = "unrecognised source (%s)"
+  ),
+  vr_ri_cs_valeurs = list(
+    fr = "Sinistres observ\u00e9s : gravit\u00e9 d_obs %s, fr\u00e9quence \u03bb_obs %s, %s \u00e9v\u00e9nement(s).",
+    en = "Observed claims: severity d_obs %s, frequency \u03bb_obs %s, %s event(s)."
+  ),
+  vr_ri_cs_statut = list(
+    fr = "Calage sur le sommier : %s.",
+    en = "Ledger calibration: %s."
+  ),
+  vr_ri_pertes_m3 = list(
+    fr = "soit %s m\u00b3",
+    en = "i.e. %s m\u00b3"
+  ),
+  vr_ri_ifn_bouton = list(
+    fr = "Charger l'IFN",
+    en = "Load the NFI"
+  ),
+  vr_ri_ifn_aide = list(
+    fr = "T\u00e9l\u00e9charge l'export de l'IFN (archive volumineuse) pour caler \u2113 sur la mortalit\u00e9 observ\u00e9e ; jamais lanc\u00e9 automatiquement.",
+    en = "Downloads the NFI export (large archive) to calibrate \u2113 on observed mortality; never started automatically."
+  ),
+  vr_ri_ifn_en_cours = list(
+    fr = "Chargement de l'IFN en cours (t\u00e9l\u00e9chargement volumineux)\u2026",
+    en = "Loading the NFI (large download)\u2026"
+  ),
+  vr_ri_ifn_ok = list(
+    fr = "IFN charg\u00e9e : mortalit\u00e9 et accroissement mis en cache dans le projet.",
+    en = "NFI loaded: mortality and increment cached in the project."
+  ),
+  vr_ri_ifn_echec = list(
+    fr = "Lecture de l'IFN en \u00e9chec (ifn_lecture_echec) : %s",
+    en = "NFI reading failed (ifn_lecture_echec): %s"
+  ),
+  vr_ri_ifn_cache = list(
+    fr = "Tables IFN en cache dans le projet (nemeton %s).",
+    en = "NFI tables cached in the project (nemeton %s)."
+  ),
   vr_ri_rot_statut = list(
     fr = "Temps de rotation \u2014 statut : %s.",
     en = "Turnover time \u2014 status: %s."
@@ -9855,8 +9923,8 @@ TRANSLATIONS <- list(
     en = "Ledger calibration returned alongside, not injected into \u2113 nor the decision."
   ),
   vr_ri_p4_deux_jeux = list(
-    fr = "En mode p4, risque_valeur() cale toujours \u2113 sur l'IFN ; les \u2113 du temps net en valeur (ci-dessous) ne sont pas cal\u00e9s. Ce sont deux jeux distincts, \u00e0 ne pas m\u00e9langer.",
-    en = "In p4 mode, risque_valeur() always calibrates \u2113 on the NFI; the \u2113 of the net time in value (below) are not calibrated. They are two separate sets, not to be mixed."
+    fr = "En mode p4, les \u2113 ci-dessus sont cal\u00e9s sur l'IFN ; ceux du temps net en valeur (ci-dessous) ne le sont pas. Ce sont deux jeux distincts, \u00e0 ne pas m\u00e9langer.",
+    en = "In p4 mode, the \u2113 above are calibrated on the NFI; those of the net time in value (below) are not. They are two separate sets, not to be mixed."
   ),
   vr_ri_decision_affichee = list(
     fr = "D\u00e9cision affich\u00e9e : %s.",
@@ -9971,8 +10039,8 @@ TRANSLATIONS <- list(
     en = "Outside p4 mode, browsing is excluded from the turnover by default."
   ),
   vr_ri_rot_p4_aleas = list(
-    fr = "En mode p4, tous les al\u00e9as sont retir\u00e9s du temps net, abroutissement compris.",
-    en = "In p4 mode, all hazards are withdrawn from the net time, browsing included."
+    fr = "En mode p4, tous les al\u00e9as sont retir\u00e9s du temps net en valeur, abroutissement compris ; le temps en volume retire les al\u00e9as de la rotation (sans l'abroutissement par d\u00e9faut).",
+    en = "In p4 mode, all hazards are withdrawn from the net time in value, browsing included; the time in volume withdraws the rotation hazards (browsing excluded by default)."
   ),
   vr_ri_rot_p4_val = list(
     fr = "En mode p4, les \u2113 du temps net en valeur sont non cal\u00e9s m\u00eame si l'IFN est fournie ; le temps en volume, le fond (m_fond) et le niveau restent cal\u00e9s.",
