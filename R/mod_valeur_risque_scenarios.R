@@ -200,8 +200,8 @@
 
 # Volume de la simulation (m3/ha, ans) : toujours rendu a cote de la valeur quand le coeur le calcule.
 # Jamais 0 pour un champ absent ; la borne haute (part perdue en volume non mesuree) est dite.
-.vr_sc_volume_ui <- function(vo, i18n) {
-  brut <- as.character(unlist(vo$raisons %||% vo$raison))
+.vr_sc_volume_ui <- function(vo, i18n, raisons_sim = NULL) {
+  brut <- c(as.character(unlist(vo$raisons %||% vo$raison)), intersect(as.character(unlist(raisons_sim)), "gain_volume_nul"))
   borne <- identical(as.character(vo$borne %||% "")[1], "part_perdue_borne_haute") ||
     any(c("part_perdue_borne_haute", "part_perdue_volume_absente") %in% brut)
   raisons <- .vr_sc_raisons(setdiff(brut, c("part_perdue_borne_haute", "part_perdue_volume_absente")), i18n)
@@ -244,7 +244,7 @@
               .vr_sc_p(v$valeur$perte_annuelle_moyenne, i18n))),
     if (vol_nd) htmltools::tags$div(class = "text-muted small", paste0(.vr_sc_t("sim_volume_nd", i18n),
       " (", paste(.vr_sc_raisons(v$volume$raison %||% "volume_non_disponible", i18n), collapse = " ; "), ")")),
-    if (is.list(v$volume) && !vol_nd) .vr_sc_volume_ui(v$volume, i18n),
+    if (is.list(v$volume) && !vol_nd) .vr_sc_volume_ui(v$volume, i18n, statut$indicatif_raisons),
     if ("mesure_sans_sinistres_non_simule" %in% as.character(unlist(statut$indicatif_raisons))) htmltools::tags$div(
       class = "text-muted small", paste(.vr_sc_t("sim_non_simule", i18n),
         sprintf(.vr_sc_t("sim_borne_fav", i18n), .vr_sc_n(v$T_sans_sinistre, i18n, 1)))))
@@ -330,12 +330,21 @@
     }))
 }
 
-# Valeur de l'action pour le climat : "valeur pour la collectivite", jamais un revenu ; NA = dit + raison.
-.vr_sc_vac <- function(v, i18n) {
-  if (!is.list(v) || .vr_na(v$valeur_edition)) return(paste0(.vr_sc_t("prix_collectivite_nd", i18n),
-    if (is.list(v) && length(v$raison)) paste0(" (", paste(.vr_sc_raisons(v$raison, i18n), collapse = " ; "), ")") else ""))
-  sprintf(.vr_sc_t("prix_collectivite", i18n), .vr_sc_n(v$valeur_edition, i18n, 0), as.character(v$euros_annee %||% NA),
-          .vr_sc_e(v$valeur_carbone_eur, i18n))
+# Valeur de l'action pour le climat : "valeur pour la collectivite", jamais un revenu. Le prix est dit en euros de
+# l'annee de l'edition, le montant en euros de l'annee du bilan : chaque annee est nommee, jamais melangees.
+# NA = "non disponible" avec la raison traduite (celle de la valeur, sinon celles du bilan, ex. deflateur_manquant).
+.vr_sc_vac <- function(v, i18n, annee_bilan = NA, raisons_bilan = NULL) {
+  raisons <- unique(c(as.character(unlist(v$raison)),
+                      intersect(as.character(unlist(raisons_bilan)), c("annee_absente", "deflateur_manquant"))))
+  raisons <- raisons[!is.na(raisons) & nzchar(raisons)]
+  txt_r <- function() if (length(raisons)) paste0(" (", paste(.vr_sc_raisons(raisons, i18n), collapse = " ; "), ")") else ""
+  if (!is.list(v) || .vr_na(v$valeur_edition)) return(paste0(.vr_sc_t("prix_collectivite_nd", i18n), txt_r()))
+  prix <- sprintf(.vr_sc_t("prix_collectivite", i18n), .vr_sc_n(v$valeur_edition, i18n, 0), as.character(v$euros_annee %||% NA))
+  if (.vr_na(v$valeur_carbone_eur)) return(paste0(prix, " ", .vr_sc_t("prix_collectivite_montant_nd", i18n), txt_r()))
+  if (.vr_na(annee_bilan)) return(paste(prix, sprintf(.vr_sc_t("prix_collectivite_montant_sans_annee", i18n),
+                                                       .vr_sc_e(v$valeur_carbone_eur, i18n))))
+  paste(prix, sprintf(.vr_sc_t("prix_collectivite_montant", i18n), .vr_sc_e(v$valeur_carbone_eur, i18n),
+                      as.character(annee_bilan)))
 }
 
 .vr_sc_bilan_ui <- function(be, i18n, bilan_dispo = TRUE) {
@@ -375,7 +384,7 @@
         .vr_sc_n(ref$lbc$plage_forestiere[1], i18n, 0), .vr_sc_n(ref$lbc$plage_forestiere[2], i18n, 0))),
       if (!.vr_na(ref$lbc$part_porteur)) htmltools::tags$li(sprintf(.vr_sc_t("prix_porteur", i18n),
         .vr_sc_p(ref$lbc$part_porteur, i18n))),
-      htmltools::tags$li(.vr_sc_vac(c$valeur_action_climat, i18n)),
+      htmltools::tags$li(.vr_sc_vac(c$valeur_action_climat, i18n, c$euros_annee_resultat, c$raisons)),
       htmltools::tags$li(sprintf(.vr_sc_t("prix_ets", i18n), as.character(ref$eu_ets$date %||% NA),
         .vr_sc_n(ref$eu_ets$valeur, i18n, 1)))),
     if (length(res_l) && nzchar(res_l)) htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("reservoirs", i18n), res_l)),

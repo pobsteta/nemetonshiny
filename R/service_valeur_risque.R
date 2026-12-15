@@ -626,8 +626,9 @@ service_ifn_charger <- function(projet) {
 #' Volume inputs of the core from the real production of the project (mission 265)
 #'
 #' Adds to the UGF table `volume_m3_ha` (volume of the last inventory of the UGF over its area) and
-#' `production_m3_ha_an` (gross growth in volume of the UGF, `delta_volume_m3_ha_an` of the
-#' production). Nothing is invented: a UGF the production does not cover stays `NA`, and the core
+#' `production_m3_ha_an` (growth in volume of the UGF as the production gives it: the measured net
+#' growth in measure mode, the reference growth in reference mode; `delta_volume_m3_ha_an` of the
+#' production, summed over the rows of `par_classe` when `par_ugf` lacks it). Nothing is invented: a UGF the production does not cover stays `NA`, and the core
 #' then names the reason (`volume_capital_absent`, `production_volume_absente`).
 #' @param ugf Data frame of the UGF handed to the core (`id_ugf`, `surface_ha`).
 #' @param production Result of [service_production_valeur()] or `NULL`.
@@ -661,6 +662,17 @@ service_ifn_charger <- function(projet) {
   if (is.data.frame(pu) && all(c("id_ugf", "delta_volume_m3_ha_an") %in% names(pu))) {
     m <- match(ids, as.character(pu$id_ugf))
     ugf$production_m3_ha_an <- as.numeric(pu$delta_volume_m3_ha_an)[m]
+  } else {
+    # Mode reference : `par_ugf` n'a pas la colonne ; le coeur repartit l'accroissement de reference par ligne
+    # de `par_classe` (deja divise par la surface de l'UGF) : la somme des lignes est celle de l'UGF.
+    # Une ligne NA rend l'UGF NA, jamais 0.
+    pc <- production$par_classe
+    if (is.data.frame(pc) && all(c("id_ugf", "delta_volume_m3_ha_an") %in% names(pc))) {
+      for (i in seq_len(n)) {
+        d <- pc[as.character(pc$id_ugf) %in% ids[i], , drop = FALSE]
+        if (nrow(d) && !anyNA(d$delta_volume_m3_ha_an)) ugf$production_m3_ha_an[i] <- sum(d$delta_volume_m3_ha_an)
+      }
+    }
   }
   ugf
 }

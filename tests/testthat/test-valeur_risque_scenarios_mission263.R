@@ -14,7 +14,7 @@
   testthat::skip_if_not(exists("risque_valeur", asNamespace("nemeton")), "coeur sans lot 4")
 }
 
-test_that("les fixtures sont de vrais retours du coeur 2026.12.15", {
+test_that("les fixtures sont de vrais retours du coeur 2026.12.16", {
   x <- .reel263()
   expect_true(all(c("valeurs", "statut", "hypotheses") %in% names(x$climat$tendance_observee)))
   expect_equal(x$climat$tendance_observee$valeurs$k_climat, 0.96)
@@ -511,11 +511,16 @@ test_that("265 la borne haute et le gain nul sont dits", {
     h <- .html263(.vr_sc_sim_ui(x$simulation, .i263(l)))
     expect_match(h, .i263(l)$t("vr_sc_sim_volume_borne"), fixed = TRUE)
   }
-  v <- list(volume_non_disponible = FALSE, perte_annuelle_moyenne_m3_ha = 1, perte_annuelle_moyenne = 0.01,
-            capital_m3_ha = 100, mediane = Inf, T_sans_sinistre = Inf, T_prudence = list(valeur = Inf, libelle = "> 100"),
-            raisons = "gain_volume_nul")
-  h <- .html263(.vr_sc_volume_ui(v, .i263()))
-  expect_match(h, .i263()$t("vr_sc_r_gain_volume_nul"), fixed = TRUE)
+  # Vraie sortie du coeur : production nulle => `gain_volume_nul` dans `indicatif_raisons` de la simulation.
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  u <- x$ugf[1, ]; u$production_m3_ha_an <- 0
+  sim <- nemeton::simulation_rotation(nemeton::risque_valeur(u), n_tirages = 200, graine = 265)
+  expect_true("gain_volume_nul" %in% sim$indicatif_raisons)
+  expect_false(isTRUE(sim$valeurs$volume$volume_non_disponible))
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_sim_ui(sim, .i263(l)))
+    expect_match(h, .i263(l)$t("vr_sc_r_gain_volume_nul"), fixed = TRUE)
+  }
 })
 
 test_that("265 D112 : la table pi est celle du coeur (plus de copie locale)", {
@@ -527,9 +532,9 @@ test_that("265 D112 : la table pi est celle du coeur (plus de copie locale)", {
 
 test_that("265 prix du carbone : defaut Label bas carbone, valeur collectivite et ETS a cote, edition au choix", {
   testthat::skip_if_not_installed("nemeton", "2026.12.16")
-  b0 <- nemeton::bilan_elargi(list(), volumes = .reel263()$bilan_fs2025 |> (\(z) list(
-    t0 = data.frame(essence = "03", volume_m3_ha = 200), t1 = data.frame(essence = "03", volume_m3_ha = 220),
-    surface_ha = 10, duree_ans = 5, annee = 2025))())
+  vol <- list(t0 = data.frame(essence = "03", volume_m3_ha = 200), t1 = data.frame(essence = "03", volume_m3_ha = 220),
+              surface_ha = 10, duree_ans = 5, annee = 2025)
+  b0 <- nemeton::bilan_elargi(list(), volumes = vol)
   expect_equal(b0$carbone$prix$valeur_edition, 33)
   expect_null(.vr_sc_prix_edition("lbc"))
   expect_identical(.vr_sc_prix_edition("fs_2019"), list(edition = "fs_2019"))
@@ -559,7 +564,7 @@ test_that("265 i18n : les raisons de volume du coeur sont traduites dans les deu
   }
 })
 
-test_that("265 cas NDP 3 : sur un vrai projet, la decision est affichee (signal seulement sous NDP 2)", {
+test_that("265 cas NDP 3 : sur le projet de reference des tests (`.p4_projet_ref`, fictif), la decision est affichee (signal seulement sous NDP 2)", {
   .garde263()
   sr3 <- .sr_reel263(.vrai_projet263(ndp = 3L))
   sr2 <- .sr_reel263(.vrai_projet263(ndp = 2L))
@@ -596,4 +601,42 @@ test_that("265 testServer : la production calculee arrive a service_risque_valeu
     session$flushReact()
     expect_identical(recu$production, prod)
   }, args = list(app_state = as))
+})
+
+test_that("265 B1 mode reference : le volume est rendu (production sommee par classe), NA jamais 0", {
+  .garde263()
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  ref <- readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))$reference
+  expect_false("delta_volume_m3_ha_an" %in% names(ref$par_ugf))
+  ids <- paste0("ug", 1:5)
+  rep_id <- function(d) do.call(rbind, lapply(ids, function(i) { d <- d[!is.na(d$id_ugf), ]; d$id_ugf <- i; d }))
+  ref$par_classe <- rep_id(ref$par_classe); ref$capital$par_classe <- rep_id(ref$capital$par_classe)
+  u <- data.frame(id_ugf = c("ug1", "ugX"), surface_ha = 10)
+  r <- .vr_volume_entrees(u, ref)
+  expect_equal(r$production_m3_ha_an[1], sum(ref$par_classe$delta_volume_m3_ha_an[ref$par_classe$id_ugf == "ug1"]))
+  expect_true(r$production_m3_ha_an[1] > 0)
+  expect_true(is.na(r$production_m3_ha_an[2]) && is.na(r$volume_m3_ha[2]))
+  ref$par_classe$delta_volume_m3_ha_an[1] <- NA
+  expect_true(is.na(.vr_volume_entrees(u, ref)$production_m3_ha_an[1]))
+  ref$par_classe$delta_volume_m3_ha_an[1] <- 0.002301457
+  sr <- .sr_reel263(.vrai_projet263(), production = ref)
+  vol <- service_scenarios_simulation(sr, n_tirages = 200, graine = 265)$valeurs$volume
+  expect_false(isTRUE(vol$volume_non_disponible))
+  expect_true(is.finite(vol$perte_annuelle_moyenne_m3_ha))
+})
+
+test_that("265 valeur pour la collectivite : chaque annee nommee, montant NA = non disponible + raison", {
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  vol <- list(t0 = data.frame(essence = "03", volume_m3_ha = 200), t1 = data.frame(essence = "03", volume_m3_ha = 220),
+              surface_ha = 10, duree_ans = 5, annee = 2025)
+  b <- nemeton::bilan_elargi(list(), volumes = vol)
+  for (l in c("fr", "en")) {
+    t <- paste(as.character(.vr_sc_vac(b$carbone$valeur_action_climat, .i263(l), 2025, b$carbone$raisons)))
+    expect_match(t, as.character(b$carbone$valeur_action_climat$euros_annee), fixed = TRUE)
+    expect_match(t, "2025", fixed = TRUE)
+  }
+  v <- b$carbone$valeur_action_climat; v$valeur_carbone_eur <- NA_real_
+  t <- .vr_sc_vac(v, .i263(), NA, "deflateur_manquant")
+  expect_match(t, .i263()$t("vr_sc_prix_collectivite_montant_nd"), fixed = TRUE)
+  expect_match(t, .i263()$t("vr_sc_r_deflateur_manquant"), fixed = TRUE)
 })

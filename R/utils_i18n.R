@@ -10655,10 +10655,6 @@ TRANSLATIONS <- list(
     fr = "Trois prix du carbone, trois sens",
     en = "Three carbon prices, three meanings"
   ),
-  vr_sc_prix_action = list(
-    fr = "Valeur de l'action pour le climat (%s) : %s \u20ac/tCO\u2082, en euros de %s. Prix fictif d'aide \u00e0 la d\u00e9cision, pas une taxe.",
-    en = "Value of climate action (%s): %s \u20ac/tCO\u2082, in %s euros. A notional decision-support price, not a tax."
-  ),
   vr_sc_prix_lbc = list(
     fr = "Label bas-carbone : %s \u20ac/tCO\u2082 en moyenne, de %s \u00e0 %s en for\u00eat.",
     en = "Low-carbon label: %s \u20ac/tCO\u2082 on average, %s to %s in forests."
@@ -10675,10 +10671,6 @@ TRANSLATIONS <- list(
     fr = "Label bas-carbone (par d\u00e9faut)",
     en = "Low-carbon label (default)"
   ),
-  vr_sc_ed_lbc_note = list(
-    fr = "prix moyen des ventes, ce que le propri\u00e9taire peut esp\u00e9rer toucher",
-    en = "average sales price, what the owner can hope to receive"
-  ),
   vr_sc_prix_espere = list(
     fr = "Ce que le propri\u00e9taire peut esp\u00e9rer toucher : %s \u20ac/tCO\u2082 (Label bas-carbone, prix retenu par d\u00e9faut).",
     en = "What the owner can hope to receive: %s \u20ac/tCO\u2082 (low-carbon label, default price)."
@@ -10692,8 +10684,8 @@ TRANSLATIONS <- list(
     en = "Share going to the project holder: %s of the low-carbon label price."
   ),
   vr_sc_prix_collectivite = list(
-    fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : %s \u20ac/tCO\u2082, en euros de %s, soit %s sur la p\u00e9riode. Ce n'est pas un revenu du propri\u00e9taire.",
-    en = "Value for the community (climate action): %s \u20ac/tCO\u2082, in %s euros, i.e. %s over the period. Not an income for the owner."
+    fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : %s \u20ac/tCO\u2082, en euros de %s.",
+    en = "Value for the community (climate action): %s \u20ac/tCO\u2082, in %s euros."
   ),
   vr_sc_prix_collectivite_nd = list(
     fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : non disponible",
@@ -10722,6 +10714,18 @@ TRANSLATIONS <- list(
   vr_sc_r_gain_volume_nul = list(
     fr = "gain en volume nul ou n\u00e9gatif : rotation infinie",
     en = "zero or negative volume gain: infinite rotation"
+  ),
+  vr_sc_prix_collectivite_montant = list(
+    fr = "Sur la p\u00e9riode : %s, en euros de %s. Ce n'est pas un revenu du propri\u00e9taire.",
+    en = "Over the period: %s, in %s euros. Not an income for the owner."
+  ),
+  vr_sc_prix_collectivite_montant_nd = list(
+    fr = "Montant sur la p\u00e9riode : non disponible.",
+    en = "Amount over the period: not available."
+  ),
+  vr_sc_prix_collectivite_montant_sans_annee = list(
+    fr = "Sur la p\u00e9riode : %s (ann\u00e9e des euros non connue). Ce n'est pas un revenu du propri\u00e9taire.",
+    en = "Over the period: %s (year of the euros not known). Not an income for the owner."
   ),
   vr_sc_ed_fs_2025 = list(
     fr = "France Strat\u00e9gie, mars 2025",
@@ -11038,14 +11042,6 @@ TRANSLATIONS <- list(
   vr_sc_carbone_stock_un = list(
     fr = "Stock a\u00e9rien (inventaire unique) : %s tC/ha.",
     en = "Above-ground stock (single inventory): %s tC/ha."
-  ),
-  vr_sc_ed_note_fs_2025 = list(
-    fr = "\u00e9dition de mars 2025, valeur pour la collectivit\u00e9",
-    en = "March 2025 edition, value for the community"
-  ),
-  vr_sc_ed_note_fs_2019 = list(
-    fr = "alternative historique",
-    en = "historical alternative"
   )
 )
 
