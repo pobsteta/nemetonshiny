@@ -2,6 +2,81 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **Valeur & risque : vue « Scénarios »** (mission 263, spec 076 lot 4).
+  Sous la vue Risque, la vue appelle
+  [`nemeton::coefficient_climatique()`](https://pobsteta.github.io/nemeton/reference/coefficient_climatique.html),
+  `test_de_crise()`, `simulation_rotation()`, `tableau_regret()` et
+  `bilan_elargi()` et affiche ce qu’ils rendent, sans rien recalculer.
+  Les entrées sont celles de la vue Risque (mêmes UGF issues de P4,
+  mêmes réglages : taux du propriétaire, statut de la forêt, surcharges
+  P4, SER) et de la production de valeur (classes de diamètre,
+  volumes). (1) **k_climat** en deux scénarios (tendance 0,96, dégradé
+  0,8) à côté du central : gain × k, écart, décision, temps net, k de
+  bascule. (2) **Test de crise** : perte physique et effet des cours
+  **séparés, jamais additionnés** ; durée de la baisse, temps de
+  reconstitution, sensibilité (2 et 6 ans), carbone du sinistre si
+  fourni. (3) **Traîne** : histogramme par tranches de 5 ans (dernière «
+  70 ans et plus »), repères sans sinistre / médiane / seuil de prudence
+  (neuf fois sur dix, « \> 100 » tel que rendu par le cœur), explication
+  en trois phrases, tableau nombre de sinistres / part des histoires /
+  rotation médiane, graine, nombre de tirages et erreur de Monte-Carlo,
+  fourchette bas / central / haut ; la simulation est **en valeur**, «
+  volume non disponible » quand le cœur le dit. La simulation (10 000
+  histoires) **ne part que sur le bouton** ; la graine, tirée si elle
+  n’est pas saisie, est rendue et affichée. (4) **Regret** :
+  information, jamais recommandation ; le minimax dépend des options
+  proposées ; une entrée manquante laisse toute la matrice `NA` avec la
+  classe et l’entrée nommées. (5) **Bilan élargi** : trois prix du
+  carbone avec leur sens (valeur de l’action pour le climat, édition au
+  choix ; Label bas-carbone ; quota européen daté), valeur en euros de
+  l’année du bilan (valeur avant déflateur en info-bulle), réservoirs
+  exclus dits, contrôle IGN non bloquant ; biodiversité en deux groupes,
+  une ligne par indicateur, raisons traduites, ni euro ni total. `NA`
+  s’affiche « non disponible » avec sa raison traduite, jamais 0 ;
+  toutes les raisons, statuts et périmètres du brief sont traduits (fr,
+  en) avec un repli « raison non traduite (clé) » ; hypothèses répétées
+  (aléas indépendants y compris vis-à-vis du climat, carbone aérien
+  seul, biodiversité non monétisée), statut indicatif dit. Une erreur
+  typée du cœur s’affiche, elle ne plante pas l’app. *Limites* : le
+  projet ne porte qu’une date d’indicateurs de biodiversité (valeur
+  actuelle transmise, évolution absente avec sa raison par le cœur) ; la
+  perte retirée par classe applique à chaque classe le taux de perte de
+  la UGF de la vue Risque, pondéré par la surface (D113) ; **le regret
+  prend π = 0,30 par défaut du cœur (pas de π par essence)**, limite
+  connue ; le cœur 2026.12.15 ne rend pas `capital$par_ugf` dans la
+  production : les poids sont les surfaces des UGF de la vue Risque
+  (repli sur `surface_ugf_ha` si le cœur le rend un jour). Plancher
+  `nemeton (>= 2026.12.15)`. *Reprise 1 (relecture de la PR
+  [\#405](https://github.com/pobsteta/nemetonshiny/issues/405),
+  décisions de l’orchestrateur)* : (1) **k_climat** reçoit les mêmes
+  entrées que la décision du lot 3 : lecture de l’écart négatif et seuil
+  de décision de la vocation, surcharges P4 du projet, taux du
+  propriétaire ; à k = 1 la décision redonne celle de la vue Risque, le
+  contrôle du cœur (`k_egal_1_redonne_lot3`) est dit à l’écran, et dit
+  s’il échoue. (2) Garde-fou **NDP 3** : pas de décision par UGF «
+  signal seulement » dans Scénarios. (3) **D112** : l’essence P4 de
+  l’UGF est traduite en groupe de baisse des cours du cœur par une table
+  de l’app, sourcée et testée (PIAB → épicéa, ABAL → sapin, FASY →
+  hêtre, QUPE/QURO/QUPU → chêne, PSME/PIPI/PISY/PINI et, pour les codes
+  de la BD Forêt, LADE/PIHA/PIUN/CONIFER_GENUS → autres résineux, sinon
+  `NA` : π provisoire dit par le cœur) ; les surcharges P4 sont
+  transmises au test de crise. Cette correspondance devrait à terme
+  vivre dans le cœur (rapport pour nemeton). (4) **D113** : le regret
+  est en euros par hectare **de forêt** (gain et perte retirée de chaque
+  classe = somme sur les UGF pondérée par la surface ; r et d = moyennes
+  pondérées par la surface), hypothèses d’allocation affichées sous le
+  tableau. (5) **D114** : les indicateurs de biodiversité du projet
+  (valeur actuelle, moyenne pondérée par la surface) sont transmis à
+  `bilan_elargi()` ; avec une seule date, le cœur dit l’évolution
+  absente avec sa raison. Aussi : raisons du lot 3 reprises par la
+  simulation traduites avec le traducteur de la vue Risque ; borne
+  favorable lue sur la raison `mesure_sans_sinistres_non_simule` ;
+  carbone du sinistre lu sur les vrais champs du cœur ; texte du prix
+  selon l’édition choisie ; graine et case « fourchette » conservées,
+  changer l’édition du prix ne touche pas la simulation ; stock d’un
+  inventaire unique étiqueté comme tel ; 0,96, 0,8 et 10 000 lus dans le
+  fichier de paramètres du cœur.
+
 - **Valeur & risque : vue « Risque »** (mission 257, spec 076 lot 3).
   Sous la production de valeur, la vue appelle
   [`nemeton::risque_valeur()`](https://pobsteta.github.io/nemeton/reference/risque_valeur.html)
@@ -43,6 +118,7 @@
   Documentation de la mission 256 : ordre de recherche du rapport Groma
   corrigé ci-dessous ; titre d’un test mis en accord avec ses
   assertions.
+
 - **Placette en 3D : suite** (mission 256). (1) **Rapport Groma dans le
   projet** : l’import des résultats de l’inventaire vidéo copie les
   `<placette>_rapport.json` du serveur dans
@@ -63,6 +139,7 @@
   est retiré avec le dossier (il faisait échouer les tests e2e) ; un
   rapport saisi et existant l’emporte sur la copie du projet ; test de
   la page 3D à attente active.
+
 - **Terrain \> « Placette en 3D »** (mission 254). Nouveau sous-onglet à
   côté de l’inventaire vidéo : il prépare en R
   (`R/service_placette_3d.R`) le nuage LiDAR HD découpé autour du centre
