@@ -390,6 +390,7 @@ mod_valeur_risque_ui <- function(id) {
                 shiny::uiOutput(ns("deflateur_affiche"))),
     bslib::card(shiny::uiOutput(ns("production_panel"))),
     bslib::card(shiny::uiOutput(ns("risque_panel"))),
+    bslib::card(shiny::uiOutput(ns("scenarios_panel"))),
     bslib::layout_columns(
       col_widths = c(6, 6),
       bslib::card(shiny::uiOutput(ns("affouage_panel"))),
@@ -419,6 +420,9 @@ mod_valeur_risque_server <- function(id, app_state) {
     production_erreur <- shiny::reactiveVal(NULL)
     risque <- shiny::reactiveVal(NULL)           # risque_valeur() + temps de rotation (lot 3)
     risque_erreur <- shiny::reactiveVal(NULL)
+    scenarios <- shiny::reactiveVal(NULL)        # lot 4 : climat, crise, regret, bilan elargi (rapides)
+    simulation <- shiny::reactiveVal(NULL)       # lot 4 : simulation de la rotation (sur action seulement)
+    simulation_erreur <- shiny::reactiveVal(NULL)
     ifn_erreur <- shiny::reactiveVal(NULL)       # dernier echec de lecture de l'IFN
     taux_utilise <- shiny::reactiveVal(NULL)     # taux du dernier calcul du bilan (meme source)
     ifn_version <- shiny::reactiveVal(0L)        # change quand l'IFN vient d'etre chargee
@@ -730,6 +734,50 @@ mod_valeur_risque_server <- function(id, app_state) {
         risque_erreur(NULL)
       }
     }, ignoreNULL = FALSE)
+
+    # Vue "Scenarios" (lot 4) : les calculs rapides suivent la vue Risque ; la simulation
+    # (10 000 histoires) ne part que sur le bouton.
+    shiny::observeEvent(list(risque(), production(), input$sc_edition), {
+      sr <- risque(); bilan <- resultat()
+      simulation(NULL); simulation_erreur(NULL)
+      if (is.null(sr) || is.null(bilan)) { scenarios(NULL); return() }
+      scenarios(service_scenarios_tout(sr, bilan, production(), shiny::isolate(taux_utilise()),
+                                       prix_carbone = .vr_sc_prix_edition(input$sc_edition)))
+    }, ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$sc_simuler, {
+      sr <- risque()
+      if (is.null(sr)) return()
+      shiny::showNotification(i18n()$t("vr_sc_sim_en_cours"), id = "vr_sc_sim", type = "message", duration = NULL)
+      shiny::updateActionButton(session, "sc_simuler", disabled = TRUE)
+      on.exit({ shiny::removeNotification("vr_sc_sim"); shiny::updateActionButton(session, "sc_simuler", disabled = FALSE) }, add = TRUE)
+      g <- suppressWarnings(as.integer(input$sc_graine))
+      res <- tryCatch(service_scenarios_simulation(sr, graine = if (length(g) && !is.na(g)) g else NULL,
+                                                   fourchette = isTRUE(input$sc_fourchette)),
+                      error = function(e) e)
+      if (inherits(res, "error")) { simulation(NULL); simulation_erreur(res) }
+      else { simulation(res); simulation_erreur(NULL) }
+    })
+
+    output$scenarios_panel <- shiny::renderUI({
+      sc <- scenarios()
+      sr <- risque()
+      if (is.null(sc) || is.null(sr)) {
+        return(.vr_sc_ui(NULL, NULL, i18n()))
+      }
+      htmltools::tagList(
+        htmltools::tags$div(class = "d-flex align-items-end gap-3 flex-wrap mb-2",
+          shiny::actionButton(session$ns("sc_simuler"), i18n()$t("vr_sc_sim_bouton"), class = "btn-primary",
+                              icon = bsicons::bs_icon("play-fill")),
+          shiny::numericInput(session$ns("sc_graine"), i18n()$t("vr_sc_sim_graine"), value = NA, min = 1, step = 1, width = "220px"),
+          shiny::checkboxInput(session$ns("sc_fourchette"), i18n()$t("vr_sc_sim_fourchette"), value = FALSE),
+          shiny::selectInput(session$ns("sc_edition"), i18n()$t("vr_sc_prix_edition"),
+            choices = stats::setNames(c("fs_2025", "fs_2019"), c(i18n()$t("vr_sc_ed_fs_2025"), i18n()$t("vr_sc_ed_fs_2019"))),
+            selected = shiny::isolate(input$sc_edition) %||% "fs_2025", width = "260px")),
+        if (!is.null(simulation_erreur())) htmltools::tags$div(class = "text-warning small",
+          .vr_sc_erreur_txt(simulation_erreur(), i18n())),
+        .vr_sc_ui(sc, simulation(), i18n(), ids = as.character(sr$ugf$id_ugf)))
+    })
 
     output$risque_panel <- shiny::renderUI({
       m <- risque_erreur()

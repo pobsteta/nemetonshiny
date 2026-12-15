@@ -10253,6 +10253,719 @@ TRANSLATIONS <- list(
   vr_prod_err_autre = list(
     fr = "Le calcul de la production de valeur a \u00e9chou\u00e9.",
     en = "The value production computation failed."
+  ),
+  # --- Valeur & risque : vue Scenarios (spec 076 lot 4, mission 263) ---
+  vr_sc_titre = list(
+    fr = "Sc\u00e9narios",
+    en = "Scenarios"
+  ),
+  vr_sc_indep = list(
+    fr = "Les al\u00e9as et les ann\u00e9es sont suppos\u00e9s ind\u00e9pendants, y compris vis-\u00e0-vis du climat.",
+    en = "Hazards and years are assumed independent, including with respect to climate."
+  ),
+  vr_sc_indicatif = list(
+    fr = "Statut indicatif : les param\u00e8tres du sc\u00e9nario sont provisoires.",
+    en = "Indicative status: the scenario parameters are provisional."
+  ),
+  vr_sc_statut = list(
+    fr = "Statut : %s.",
+    en = "Status: %s."
+  ),
+  vr_sc_non_dispo = list(
+    fr = "non disponible",
+    en = "not available"
+  ),
+  vr_sc_non_dispo_raison = list(
+    fr = "non disponible (%s)",
+    en = "not available (%s)"
+  ),
+  vr_sc_raison_inconnue = list(
+    fr = "raison non traduite (%s)",
+    en = "untranslated reason (%s)"
+  ),
+  vr_sc_sans_risque = list(
+    fr = "Les sc\u00e9narios partent de la vue Risque : calculez d'abord le bilan et le risque.",
+    en = "Scenarios start from the Risk view: compute the balance and the risk first."
+  ),
+  vr_sc_err_titre = list(
+    fr = "Sc\u00e9nario non calculable.",
+    en = "Scenario not computable."
+  ),
+  vr_sc_err_coeur = list(
+    fr = "Le c\u0153ur nemeton install\u00e9 est trop ancien (2026.12.15 requis).",
+    en = "The installed nemeton core is too old (2026.12.15 required)."
+  ),
+  vr_sc_err_autre = list(
+    fr = "Le c\u0153ur a refus\u00e9 l'entr\u00e9e : %s",
+    en = "The core rejected the input: %s"
+  ),
+  vr_sc_col_ugf = list(
+    fr = "UGF",
+    en = "Unit"
+  ),
+  vr_sc_col_mesure = list(
+    fr = "Mesure",
+    en = "Measure"
+  ),
+  vr_sc_col_valeur = list(
+    fr = "Valeur",
+    en = "Value"
+  ),
+  vr_sc_t_climat = list(
+    fr = "Climat : k_climat en deux sc\u00e9narios",
+    en = "Climate: k_climat in two scenarios"
+  ),
+  vr_sc_climat_expl = list(
+    fr = "k_climat ne touche que la croissance : ni les prix, ni la fr\u00e9quence des al\u00e9as, ni leur gravit\u00e9.",
+    en = "k_climat only affects growth: neither prices, nor hazard frequency, nor severity."
+  ),
+  vr_sc_sc_central = list(
+    fr = "central (k = 1)",
+    en = "central (k = 1)"
+  ),
+  vr_sc_sc_tendance_observee = list(
+    fr = "tendance observ\u00e9e",
+    en = "observed trend"
+  ),
+  vr_sc_sc_climat_degrade = list(
+    fr = "climat d\u00e9grad\u00e9",
+    en = "degraded climate"
+  ),
+  vr_sc_sc_crise = list(
+    fr = "crise",
+    en = "crisis"
+  ),
+  vr_sc_sc_tendance_aide = list(
+    fr = "Tendance observ\u00e9e (0,96) : d\u00e9riv\u00e9e de deux communiqu\u00e9s de l'IGN (2023 et 2024), m\u00eame producteur, donc pas deux sources ind\u00e9pendantes ; valeur nationale, toutes essences.",
+    en = "Observed trend (0.96): derived from two IGN releases (2023 and 2024), same producer, hence not two independent sources; national value, all species."
+  ),
+  vr_sc_sc_degrade_aide = list(
+    fr = "Climat d\u00e9grad\u00e9 (0,8) : provisoire, sans source, r\u00e9glable.",
+    en = "Degraded climate (0.8): provisional, unsourced, adjustable."
+  ),
+  vr_sc_col_scenario = list(
+    fr = "Sc\u00e9nario",
+    en = "Scenario"
+  ),
+  vr_sc_col_k = list(
+    fr = "k_climat",
+    en = "k_climat"
+  ),
+  vr_sc_col_delta_k = list(
+    fr = "Gain \u00d7 k (\u20ac/ha/an)",
+    en = "Gain \u00d7 k (\u20ac/ha/yr)"
+  ),
+  vr_sc_col_ecart = list(
+    fr = "\u00c9cart",
+    en = "Gap"
+  ),
+  vr_sc_col_decision = list(
+    fr = "D\u00e9cision",
+    en = "Decision"
+  ),
+  vr_sc_col_tnet = list(
+    fr = "Temps net (ans)",
+    en = "Net time (yrs)"
+  ),
+  vr_sc_col_kbascule = list(
+    fr = "k de bascule (capitaliser / r\u00e9colter)",
+    en = "Switch k (capitalise / harvest)"
+  ),
+  vr_sc_t_crise = list(
+    fr = "Test de crise : sinistre et baisse des cours",
+    en = "Crisis test: disaster and price drop"
+  ),
+  vr_sc_crise_sep = list(
+    fr = "La perte physique et l'effet des cours sont s\u00e9par\u00e9s et ne s'additionnent jamais.",
+    en = "The physical loss and the effect of prices are separate and never added."
+  ),
+  vr_sc_crise_alea = list(
+    fr = "Al\u00e9a retenu : %s (%s), part emport\u00e9e d = %s.",
+    en = "Hazard used: %s (%s), share lost d = %s."
+  ),
+  vr_sc_crise_perte_phys = list(
+    fr = "Perte physique (bois emport\u00e9, \u20ac/ha)",
+    en = "Physical loss (wood lost, \u20ac/ha)"
+  ),
+  vr_sc_crise_effet_cours = list(
+    fr = "Effet des cours (bois sain restant, temporaire, \u20ac/ha)",
+    en = "Effect of prices (sound wood left, temporary, \u20ac/ha)"
+  ),
+  vr_sc_crise_pi = list(
+    fr = "Baisse des cours \u03c0",
+    en = "Price drop \u03c0"
+  ),
+  vr_sc_crise_duree_pi = list(
+    fr = "Dur\u00e9e de la baisse (ans)",
+    en = "Duration of the drop (yrs)"
+  ),
+  vr_sc_crise_manque = list(
+    fr = "Manque \u00e0 gagner sur la croissance (\u20ac/ha)",
+    en = "Growth shortfall (\u20ac/ha)"
+  ),
+  vr_sc_crise_reconst = list(
+    fr = "Temps de reconstitution (ans)",
+    en = "Reconstitution time (yrs)"
+  ),
+  vr_sc_crise_sens = list(
+    fr = "Sensibilit\u00e9 \u00e0 la dur\u00e9e de la baisse",
+    en = "Sensitivity to the duration of the drop"
+  ),
+  vr_sc_crise_sens_ligne = list(
+    fr = "%s ans : manque \u00e0 gagner %s",
+    en = "%s yrs: shortfall %s"
+  ),
+  vr_sc_crise_carbone = list(
+    fr = "Carbone du sinistre (tCO\u2082/ha)",
+    en = "Disaster carbon (tCO\u2082/ha)"
+  ),
+  vr_sc_portee_systemique = list(
+    fr = "syst\u00e9mique",
+    en = "systemic"
+  ),
+  vr_sc_portee_localisee = list(
+    fr = "localis\u00e9e",
+    en = "localised"
+  ),
+  vr_sc_t_traine = list(
+    fr = "Dur\u00e9e de rotation simul\u00e9e : la tra\u00eene",
+    en = "Simulated rotation time: the tail"
+  ),
+  vr_sc_sim_bouton = list(
+    fr = "Lancer la simulation",
+    en = "Run the simulation"
+  ),
+  vr_sc_sim_en_cours = list(
+    fr = "Simulation en cours (10 000 histoires)\u2026",
+    en = "Simulation running (10,000 histories)\u2026"
+  ),
+  vr_sc_sim_graine = list(
+    fr = "Graine (vide = tir\u00e9e au hasard)",
+    en = "Seed (empty = random)"
+  ),
+  vr_sc_sim_fourchette = list(
+    fr = "Fourchette bas / central / haut",
+    en = "Low / central / high range"
+  ),
+  vr_sc_sim_attente = list(
+    fr = "La simulation ne part pas seule : lancez-la avec le bouton.",
+    en = "The simulation does not start by itself: run it with the button."
+  ),
+  vr_sc_sim_graine_aff = list(
+    fr = "Graine : %s \u2014 %s histoires \u2014 erreur de Monte-Carlo sur la moyenne : %s ans.",
+    en = "Seed: %s \u2014 %s histories \u2014 Monte Carlo error on the mean: %s yrs."
+  ),
+  vr_sc_sim_exp1 = list(
+    fr = "Chaque histoire tire les sinistres ann\u00e9e apr\u00e8s ann\u00e9e.",
+    en = "Each history draws disasters year after year."
+  ),
+  vr_sc_sim_exp2 = list(
+    fr = "La m\u00e9diane est la dur\u00e9e atteinte une fois sur deux ; le seuil de prudence est la dur\u00e9e tenue neuf fois sur dix.",
+    en = "The median is the duration reached one time in two; the prudence threshold is the duration held nine times in ten."
+  ),
+  vr_sc_sim_exp3 = list(
+    fr = "La queue \u00e0 droite, ce sont les histoires aux sinistres r\u00e9p\u00e9t\u00e9s.",
+    en = "The right-hand tail is the histories with repeated disasters."
+  ),
+  vr_sc_sim_axe_x = list(
+    fr = "Dur\u00e9e de rotation (ans)",
+    en = "Rotation time (yrs)"
+  ),
+  vr_sc_sim_axe_y = list(
+    fr = "Histoires",
+    en = "Histories"
+  ),
+  vr_sc_sim_repere_sans = list(
+    fr = "sans sinistre",
+    en = "no disaster"
+  ),
+  vr_sc_sim_repere_mediane = list(
+    fr = "m\u00e9diane",
+    en = "median"
+  ),
+  vr_sc_sim_repere_prudence = list(
+    fr = "seuil de prudence (9 fois sur 10)",
+    en = "prudence threshold (9 times in 10)"
+  ),
+  vr_sc_sim_repere_ligne = list(
+    fr = "%s : %s ans",
+    en = "%s: %s yrs"
+  ),
+  vr_sc_sim_queue = list(
+    fr = "70 ans et plus",
+    en = "70 years and over"
+  ),
+  vr_sc_sim_censure = list(
+    fr = "Part des histoires sans rotation avant l'horizon : %s.",
+    en = "Share of histories without rotation before the horizon: %s."
+  ),
+  vr_sc_sim_sans_syst = list(
+    fr = "Part sans sinistre syst\u00e9mique : %s (intervalle de Wilson %s \u2013 %s).",
+    en = "Share without systemic disaster: %s (Wilson interval %s \u2013 %s)."
+  ),
+  vr_sc_col_nb_sin = list(
+    fr = "Nombre de sinistres",
+    en = "Number of disasters"
+  ),
+  vr_sc_col_part = list(
+    fr = "Part des histoires",
+    en = "Share of histories"
+  ),
+  vr_sc_col_rot_med = list(
+    fr = "Rotation m\u00e9diane (ans)",
+    en = "Median rotation (yrs)"
+  ),
+  vr_sc_sim_valeur = list(
+    fr = "Valeur : perte annuelle moyenne %s (%s du capital par an).",
+    en = "Value: mean annual loss %s (%s of capital per year)."
+  ),
+  vr_sc_sim_volume_nd = list(
+    fr = "Volume non disponible : la valeur n'est jamais pr\u00e9sent\u00e9e sous le libell\u00e9 volume.",
+    en = "Volume not available: the value is never shown under the volume label."
+  ),
+  vr_sc_sim_borne_fav = list(
+    fr = "Seule la borne favorable T = K/G est rendue : %s ans.",
+    en = "Only the favourable bound T = K/G is returned: %s yrs."
+  ),
+  vr_sc_sim_non_simule = list(
+    fr = "Mesure sans sinistres : non simul\u00e9e.",
+    en = "Measure without disasters: not simulated."
+  ),
+  vr_sc_sim_fourchette_t = list(
+    fr = "Fourchette (\u00e9cart des jeux bas / central / haut)",
+    en = "Range (low / central / high sets)"
+  ),
+  vr_sc_sim_jeu = list(
+    fr = "Jeu %s : m\u00e9diane %s, seuil de prudence %s",
+    en = "Set %s: median %s, prudence threshold %s"
+  ),
+  vr_sc_sim_jeu_bas = list(
+    fr = "bas",
+    en = "low"
+  ),
+  vr_sc_sim_jeu_central = list(
+    fr = "central",
+    en = "central"
+  ),
+  vr_sc_sim_jeu_haut = list(
+    fr = "haut",
+    en = "high"
+  ),
+  vr_sc_t_regret = list(
+    fr = "Tableau de regret",
+    en = "Regret table"
+  ),
+  vr_sc_regret_info = list(
+    fr = "Le regret est une information, pas une recommandation. Le minimax d\u00e9pend des options propos\u00e9es : ajouter une option peut changer le classement des autres.",
+    en = "Regret is information, not a recommendation. The minimax depends on the options proposed: adding an option can change the ranking of the others."
+  ),
+  vr_sc_regret_ignore = list(
+    fr = "Frais de vente, imp\u00f4ts, reboisement et am\u00e9nit\u00e9s sont ignor\u00e9s.",
+    en = "Selling costs, taxes, reforestation and amenities are ignored."
+  ),
+  vr_sc_regret_h = list(
+    fr = "Richesse \u00e0 l'horizon de %s ans (\u20ac/ha) ; regret = ce que l'on perd par rapport \u00e0 la meilleure option du sc\u00e9nario.",
+    en = "Wealth at the %s-year horizon (\u20ac/ha); regret = what is lost against the best option of the scenario."
+  ),
+  vr_sc_regret_w = list(
+    fr = "Richesse W",
+    en = "Wealth W"
+  ),
+  vr_sc_regret_r = list(
+    fr = "Regret",
+    en = "Regret"
+  ),
+  vr_sc_col_option = list(
+    fr = "Option",
+    en = "Option"
+  ),
+  vr_sc_col_regret_max = list(
+    fr = "Regret maximal",
+    en = "Maximum regret"
+  ),
+  vr_sc_regret_min = list(
+    fr = "Option de regret maximal le plus faible : %s.",
+    en = "Option with the lowest maximum regret: %s."
+  ),
+  vr_sc_regret_ex = list(
+    fr = "Ex \u00e6quo : %s.",
+    en = "Tie: %s."
+  ),
+  vr_sc_regret_nc = list(
+    fr = "Matrice non calculable : toute la matrice est non disponible (%s).",
+    en = "Matrix not computable: the whole matrix is not available (%s)."
+  ),
+  vr_sc_regret_sans_classes = list(
+    fr = "Aucune classe de diam\u00e8tre avec capital dans la production de valeur : tableau non calculable.",
+    en = "No diameter class with capital in the value production: table not computable."
+  ),
+  vr_sc_regret_hyp = list(
+    fr = "Hypoth\u00e8ses : taux r = %s, part emport\u00e9e par le sinistre d = %s.",
+    en = "Assumptions: rate r = %s, share lost to the disaster d = %s."
+  ),
+  vr_sc_opt_capitaliser = list(
+    fr = "tout garder (capitaliser)",
+    en = "keep everything (capitalise)"
+  ),
+  vr_sc_opt_recolter_tout = list(
+    fr = "tout r\u00e9colter",
+    en = "harvest everything"
+  ),
+  vr_sc_opt_recolter = list(
+    fr = "r\u00e9colter la classe %s",
+    en = "harvest class %s"
+  ),
+  vr_sc_opt_mixte = list(
+    fr = "mixte (part r\u00e9colt\u00e9e %s)",
+    en = "mixed (harvested share %s)"
+  ),
+  vr_sc_t_bilan = list(
+    fr = "Bilan \u00e9largi : carbone et biodiversit\u00e9",
+    en = "Extended balance: carbon and biodiversity"
+  ),
+  vr_sc_bilan_note = list(
+    fr = "Le bilan bois ne change pas ; le carbone et la biodiversit\u00e9 ne s'additionnent \u00e0 rien.",
+    en = "The timber balance is unchanged; carbon and biodiversity add up to nothing."
+  ),
+  vr_sc_carbone_aerien = list(
+    fr = "Carbone a\u00e9rien seul : sol, lani\u00e8re et racines exclus ; les arbres vivants ne font que 45 % du carbone de l'\u00e9cosyst\u00e8me.",
+    en = "Above-ground carbon only: soil, litter and roots excluded; living trees are only 45% of ecosystem carbon."
+  ),
+  vr_sc_carbone_stock = list(
+    fr = "Stock a\u00e9rien : %s tC/ha au d\u00e9but, %s tC/ha \u00e0 la fin.",
+    en = "Above-ground stock: %s tC/ha at start, %s tC/ha at end."
+  ),
+  vr_sc_carbone_dc = list(
+    fr = "Variation \u0394C : %s tCO\u2082.",
+    en = "Change \u0394C: %s tCO\u2082."
+  ),
+  vr_sc_carbone_valeur = list(
+    fr = "Valeur de r\u00e9f\u00e9rence : %s en euros de %s.",
+    en = "Reference value: %s in %s euros."
+  ),
+  vr_sc_carbone_valeur_info = list(
+    fr = "Valeur avant d\u00e9flateur : %s. Ce n'est pas un revenu.",
+    en = "Value before deflator: %s. This is not income."
+  ),
+  vr_sc_carbone_ign = list(
+    fr = "Contr\u00f4le IGN : %s du stock de r\u00e9f\u00e9rence de %s tC/ha (jamais bloquant).",
+    en = "IGN check: %s of the reference stock of %s tC/ha (never blocking)."
+  ),
+  vr_sc_t_prix = list(
+    fr = "Trois prix du carbone, trois sens",
+    en = "Three carbon prices, three meanings"
+  ),
+  vr_sc_prix_action = list(
+    fr = "Valeur de l'action pour le climat (d\u00e9faut, \u00e9dition %s, provisoire) : %s \u20ac/tCO\u2082, en euros de %s. Prix fictif d'aide \u00e0 la d\u00e9cision, pas une taxe.",
+    en = "Value of climate action (default, edition %s, provisional): %s \u20ac/tCO\u2082, in %s euros. A notional decision-support price, not a tax."
+  ),
+  vr_sc_prix_lbc = list(
+    fr = "Label bas-carbone : %s \u20ac/tCO\u2082 en moyenne, de %s \u00e0 %s en for\u00eat.",
+    en = "Low-carbon label: %s \u20ac/tCO\u2082 on average, %s to %s in forests."
+  ),
+  vr_sc_prix_ets = list(
+    fr = "Quota europ\u00e9en (observation du %s) : %s \u20ac/tCO\u2082, pour m\u00e9moire : la for\u00eat est hors march\u00e9.",
+    en = "EU quota (observation of %s): %s \u20ac/tCO\u2082, for reference: forests are outside the market."
+  ),
+  vr_sc_prix_edition = list(
+    fr = "\u00c9dition du prix du carbone",
+    en = "Carbon price edition"
+  ),
+  vr_sc_ed_fs_2025 = list(
+    fr = "France Strat\u00e9gie, mars 2025",
+    en = "France Strat\u00e9gie, March 2025"
+  ),
+  vr_sc_ed_fs_2019 = list(
+    fr = "France Strat\u00e9gie, f\u00e9vrier 2019",
+    en = "France Strat\u00e9gie, February 2019"
+  ),
+  vr_sc_reservoirs = list(
+    fr = "R\u00e9servoirs : %s.",
+    en = "Pools: %s."
+  ),
+  vr_sc_res_arbres_vivants = list(
+    fr = "arbres vivants",
+    en = "living trees"
+  ),
+  vr_sc_res_arbres_morts = list(
+    fr = "arbres morts",
+    en = "dead trees"
+  ),
+  vr_sc_res_litiere = list(
+    fr = "lani\u00e8re",
+    en = "litter"
+  ),
+  vr_sc_res_sol_30_cm = list(
+    fr = "sol (30 cm)",
+    en = "soil (30 cm)"
+  ),
+  vr_sc_res_ligne = list(
+    fr = "%s %s (%s)",
+    en = "%s %s (%s)"
+  ),
+  vr_sc_pe_part_aerienne_seule_incluse = list(
+    fr = "inclus (part a\u00e9rienne seule)",
+    en = "included (above-ground share only)"
+  ),
+  vr_sc_pe_exclu = list(
+    fr = "exclu",
+    en = "excluded"
+  ),
+  vr_sc_t_bio = list(
+    fr = "Biodiversit\u00e9 (non mon\u00e9tis\u00e9e)",
+    en = "Biodiversity (not monetised)"
+  ),
+  vr_sc_bio_msg = list(
+    fr = "La biodiversit\u00e9 n'est pas mon\u00e9tis\u00e9e ; elle ne s'ajoute ni au bilan bois ni au carbone.",
+    en = "Biodiversity is not monetised; it adds to neither the timber balance nor carbon."
+  ),
+  vr_sc_bio_sensibles = list(
+    fr = "Sensibles \u00e0 la gestion",
+    en = "Sensitive to management"
+  ),
+  vr_sc_bio_contexte = list(
+    fr = "Contexte",
+    en = "Context"
+  ),
+  vr_sc_col_indic = list(
+    fr = "Indicateur",
+    en = "Indicator"
+  ),
+  vr_sc_col_t0 = list(
+    fr = "D\u00e9but",
+    en = "Start"
+  ),
+  vr_sc_col_t1 = list(
+    fr = "Fin",
+    en = "End"
+  ),
+  vr_sc_col_diff = list(
+    fr = "Diff\u00e9rence",
+    en = "Difference"
+  ),
+  vr_sc_col_sens = list(
+    fr = "Sens",
+    en = "Direction"
+  ),
+  vr_sc_col_raisons = list(
+    fr = "Raisons",
+    en = "Reasons"
+  ),
+  vr_sc_sens_hausse = list(
+    fr = "hausse",
+    en = "increase"
+  ),
+  vr_sc_sens_baisse = list(
+    fr = "baisse",
+    en = "decrease"
+  ),
+  vr_sc_sens_stable = list(
+    fr = "stable",
+    en = "stable"
+  ),
+  vr_sc_bio_vide = list(
+    fr = "Aucun indicateur de biodiversit\u00e9 fourni \u00e0 cette vue.",
+    en = "No biodiversity indicator provided to this view."
+  ),
+  vr_sc_bilan_sans_volumes = list(
+    fr = "Bilan \u00e9largi non calculable : volumes par essence absents de la production de valeur.",
+    en = "Extended balance not computable: volumes per species missing from the value production."
+  ),
+  vr_sc_st_complet = list(
+    fr = "complet",
+    en = "complete"
+  ),
+  vr_sc_st_indicatif = list(
+    fr = "indicatif",
+    en = "indicative"
+  ),
+  vr_sc_st_p4_absent = list(
+    fr = "P4 absent",
+    en = "P4 absent"
+  ),
+  vr_sc_hyp_titre = list(
+    fr = "Hypoth\u00e8ses",
+    en = "Assumptions"
+  ),
+  vr_sc_hyp_aerien = list(
+    fr = "Carbone a\u00e9rien seul.",
+    en = "Above-ground carbon only."
+  ),
+  vr_sc_hyp_bio = list(
+    fr = "La biodiversit\u00e9 n'est pas mon\u00e9tis\u00e9e.",
+    en = "Biodiversity is not monetised."
+  ),
+  vr_sc_r_parametres_provisoires = list(
+    fr = "param\u00e8tres provisoires",
+    en = "provisional parameters"
+  ),
+  vr_sc_r_pi_provisoire = list(
+    fr = "baisse des cours \u03c0 provisoire",
+    en = "provisional price drop \u03c0"
+  ),
+  vr_sc_r_duree_pi_provisoire = list(
+    fr = "dur\u00e9e de la baisse provisoire",
+    en = "provisional duration of the drop"
+  ),
+  vr_sc_r_k_superieur_a_1 = list(
+    fr = "k_climat sup\u00e9rieur \u00e0 1 (accept\u00e9)",
+    en = "k_climat above 1 (accepted)"
+  ),
+  vr_sc_r_crise_apres_horizon = list(
+    fr = "crise apr\u00e8s l'horizon",
+    en = "crisis after the horizon"
+  ),
+  vr_sc_r_d_absent = list(
+    fr = "part emport\u00e9e d absente",
+    en = "share lost d missing"
+  ),
+  vr_sc_r_r_absent = list(
+    fr = "taux r absent",
+    en = "rate r missing"
+  ),
+  vr_sc_r_delta_absent = list(
+    fr = "gain en valeur absent",
+    en = "value gain missing"
+  ),
+  vr_sc_r_duree_absente = list(
+    fr = "dur\u00e9e absente",
+    en = "duration missing"
+  ),
+  vr_sc_r_duree_nulle = list(
+    fr = "dur\u00e9e nulle",
+    en = "zero duration"
+  ),
+  vr_sc_r_capital_nul = list(
+    fr = "capital nul",
+    en = "zero capital"
+  ),
+  vr_sc_r_surface_absente = list(
+    fr = "surface absente",
+    en = "area missing"
+  ),
+  vr_sc_r_pertes_retirees_absentes = list(
+    fr = "pertes retir\u00e9es absentes",
+    en = "removed losses missing"
+  ),
+  vr_sc_r_gain_nul = list(
+    fr = "gain nul",
+    en = "zero gain"
+  ),
+  vr_sc_r_rotation_infinie = list(
+    fr = "rotation infinie (jamais atteinte)",
+    en = "infinite rotation (never reached)"
+  ),
+  vr_sc_r_seuil_decision_defaut = list(
+    fr = "seuil de d\u00e9cision par d\u00e9faut",
+    en = "default decision threshold"
+  ),
+  vr_sc_r_stock_carbone_absent = list(
+    fr = "stock de carbone absent",
+    en = "carbon stock missing"
+  ),
+  vr_sc_r_part_perdue_volume_absente = list(
+    fr = "part perdue en volume absente",
+    en = "share lost in volume missing"
+  ),
+  vr_sc_r_part_perdue_volume_absente_d_utilise = list(
+    fr = "part perdue en volume absente : d utilis\u00e9 (borne haute)",
+    en = "share lost in volume missing: d used (upper bound)"
+  ),
+  vr_sc_r_part_perdue_borne_haute = list(
+    fr = "part perdue : borne haute",
+    en = "share lost: upper bound"
+  ),
+  vr_sc_r_volume_non_disponible = list(
+    fr = "volume non disponible",
+    en = "volume not available"
+  ),
+  vr_sc_r_valeur_non_disponible = list(
+    fr = "valeur non disponible",
+    en = "value not available"
+  ),
+  vr_sc_r_mesure_sans_sinistres_non_simule = list(
+    fr = "mesure sans sinistres : non simul\u00e9e",
+    en = "measure without disasters: not simulated"
+  ),
+  vr_sc_r_ugf_ecartees = list(
+    fr = "UGF \u00e9cart\u00e9es",
+    en = "units set aside"
+  ),
+  vr_sc_r_p4_absent = list(
+    fr = "P4 absent",
+    en = "P4 absent"
+  ),
+  vr_sc_r_regret_minimal_ex_aequo = list(
+    fr = "regret minimal ex \u00e6quo",
+    en = "tie for minimal regret"
+  ),
+  vr_sc_r_regret_non_calculable = list(
+    fr = "regret non calculable",
+    en = "regret not computable"
+  ),
+  vr_sc_r_une_seule_option = list(
+    fr = "une seule option",
+    en = "a single option"
+  ),
+  vr_sc_r_entree_manquante = list(
+    fr = "entr\u00e9e manquante : classe %s, entr\u00e9e %s",
+    en = "missing input: class %s, input %s"
+  ),
+  vr_sc_r_second_inventaire_absent = list(
+    fr = "un seul inventaire : variation du carbone non disponible",
+    en = "single inventory: carbon change not available"
+  ),
+  vr_sc_r_volumes_absents = list(
+    fr = "volumes absents",
+    en = "volumes missing"
+  ),
+  vr_sc_r_methode_differente = list(
+    fr = "m\u00e9thode diff\u00e9rente entre les deux inventaires",
+    en = "method differs between the two inventories"
+  ),
+  vr_sc_r_lidar_sous_echantillonne = list(
+    fr = "LiDAR : sous-\u00e9tage sous-\u00e9chantillonn\u00e9",
+    en = "LiDAR: understorey under-sampled"
+  ),
+  vr_sc_r_proxy_teledetection = list(
+    fr = "indicateur de t\u00e9l\u00e9d\u00e9tection (proxy)",
+    en = "remote-sensing indicator (proxy)"
+  ),
+  vr_sc_r_indicateur_absent = list(
+    fr = "indicateur absent",
+    en = "indicator missing"
+  ),
+  vr_sc_r_deflateur_manquant = list(
+    fr = "indice de prix absent : valeur non disponible",
+    en = "price index missing: value not available"
+  ),
+  vr_sc_r_annee_absente = list(
+    fr = "ann\u00e9e absente",
+    en = "year missing"
+  ),
+  vr_sc_r_capital_absent = list(
+    fr = "capital absent",
+    en = "capital missing"
+  ),
+  vr_sc_r_fraction_par_defaut = list(
+    fr = "fraction de carbone par d\u00e9faut",
+    en = "default carbon fraction"
+  ),
+  vr_sc_r_fraction_par_groupe = list(
+    fr = "fraction de carbone par groupe d'essences",
+    en = "carbon fraction per species group"
+  ),
+  vr_sc_r_annee_hors_trajectoire = list(
+    fr = "ann\u00e9e hors de la trajectoire publi\u00e9e",
+    en = "year outside the published trajectory"
+  ),
+  vr_sc_r_lambda_provisoire = list(
+    fr = "fr\u00e9quence des al\u00e9as provisoire",
+    en = "provisional hazard frequency"
+  ),
+  vr_sc_r_ifn_mortalite_absente = list(
+    fr = "mortalit\u00e9 IFN absente",
+    en = "NFI mortality missing"
   )
 )
 
