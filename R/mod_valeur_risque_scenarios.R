@@ -226,7 +226,7 @@
       " (", .vr_sc_raison(v$volume$raison %||% "volume_non_disponible", i18n), ")")),
     if ("mesure_sans_sinistres_non_simule" %in% as.character(unlist(statut$indicatif_raisons))) htmltools::tags$div(
       class = "text-muted small", paste(.vr_sc_t("sim_non_simule", i18n),
-        sprintf(.vr_sc_t("sim_borne_fav", i18n), .vr_sc_n(v$borne_favorable %||% v$T_sans_sinistre, i18n, 1)))))
+        sprintf(.vr_sc_t("sim_borne_fav", i18n), .vr_sc_n(v$T_sans_sinistre, i18n, 1)))))
 }
 
 .vr_sc_sim_ui <- function(sim, i18n) {

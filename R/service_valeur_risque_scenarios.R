@@ -93,7 +93,9 @@ service_scenarios_climat <- function(sr, taux_proprietaire = sr$taux_proprietair
 .vr_sc_groupes_pi <- c(
   PIAB = "epicea", ABAL = "sapin", FASY = "hetre",
   QUPE = "chene", QURO = "chene", QUPU = "chene",
-  PSME = "resineux_autres", PIPI = "resineux_autres", PISY = "resineux_autres", PINI = "resineux_autres")
+  PSME = "resineux_autres", PIPI = "resineux_autres", PISY = "resineux_autres", PINI = "resineux_autres",
+  # codes donnes par la BD Foret via nemeton:::enrich_parcels_bdforet() (.BDFORET_ESSENCE_RULES) :
+  LADE = "resineux_autres", PIHA = "resineux_autres", PIUN = "resineux_autres", CONIFER_GENUS = "resineux_autres")
 
 .vr_sc_groupe_pi <- function(code) {
   code <- toupper(as.character(code))
@@ -154,6 +156,13 @@ service_scenarios_simulation <- function(sr, n_tirages = .vr_sc_defauts()$n_tira
   if (!is.data.frame(cap) || !all(c("classe_diametre_cm", "valeur_eur") %in% names(cap))) return(NULL)
   u <- sr$ugf
   surf_u <- stats::setNames(as.numeric(u$surface_ha), as.character(u$id_ugf))
+  # Surface des UGF de la production (meme source que les classes de l'inventaire) si le coeur la rend ;
+  # le coeur 2026.12.15 ne rend que `capital$par_classe` : repli sur les surfaces des UGF de la vue Risque.
+  pu <- production$capital$par_ugf
+  if (is.data.frame(pu) && all(c("id_ugf", "surface_ugf_ha") %in% names(pu))) {
+    sp <- stats::setNames(as.numeric(pu$surface_ugf_ha), as.character(pu$id_ugf))
+    surf_u[names(surf_u) %in% names(sp)] <- sp[names(surf_u)[names(surf_u) %in% names(sp)]]
+  }
   S <- sum(surf_u, na.rm = TRUE)
   if (!is.finite(S) || S <= 0 || anyNA(surf_u)) {
     S <- suppressWarnings(as.numeric(production$capital$surface_ha %||% NA)[1])

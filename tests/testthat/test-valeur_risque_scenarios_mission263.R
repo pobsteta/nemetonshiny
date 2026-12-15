@@ -370,15 +370,41 @@ test_that("raisons du lot 3 reprises par la simulation : traduites avec le tradu
   }
 })
 
-test_that("mesure sans sinistres : raison + borne favorable, sans champ inexistant", {
-  x <- .reel263()
-  sim <- x$simulation
-  sim$indicatif_raisons <- c(sim$indicatif_raisons, "mesure_sans_sinistres_non_simule")
-  sim$valeurs$borne_favorable <- 41.5
+test_that("mesure sans sinistres : forme REELLE du coeur (drapeau borne_favorable, duree T_sans_sinistre)", {
+  .garde263()
+  u <- data.frame(id_ugf = "U1", vocation = "production", capital = 12000, gain_valeur = 300, surface_ha = 10,
+                  R1_norm = 40, R2_norm = 50, R3_norm = 30, R4_norm = 80, essence = "hetre", ser = "C20",
+                  mode_delta = "mesure_sans_sinistres", stringsAsFactors = FALSE)
+  sim <- nemeton::simulation_rotation(nemeton::risque_valeur(u), n_tirages = 100, graine = 1)
+  expect_true(isTRUE(sim$valeurs$borne_favorable))              # un drapeau, pas une duree
+  expect_true("mesure_sans_sinistres_non_simule" %in% sim$indicatif_raisons)
   h <- .html263(.vr_sc_sim_ui(sim, .i263()))
   expect_match(h, .i263()$t("vr_sc_sim_non_simule"), fixed = TRUE)
-  expect_match(h, "41,5", fixed = TRUE)
-  expect_false(grepl(.i263()$t("vr_sc_sim_non_simule"), .html263(.vr_sc_sim_ui(x$simulation, .i263())), fixed = TRUE))
+  expect_match(h, .vr_sc_n(sim$valeurs$T_sans_sinistre, .i263(), 1), fixed = TRUE)   # la duree, jamais TRUE / 1
+  expect_false(grepl("borne_favorable|TRUE", h))
+  expect_false(grepl("non traduite", h, fixed = TRUE))
+  expect_false(grepl(.i263()$t("vr_sc_sim_non_simule"), .html263(.vr_sc_sim_ui(.reel263()$simulation, .i263())), fixed = TRUE))
+})
+
+test_that("D112 : chaque code essence donne par la BD Foret a un groupe ou un NA voulu", {
+  attendu <- c(PSME = "resineux_autres", ABAL = "sapin", PIAB = "epicea", LADE = "resineux_autres", PIPI = "resineux_autres",
+               PISY = "resineux_autres", PINI = "resineux_autres", PIHA = "resineux_autres", PIUN = "resineux_autres",
+               CONIFER_GENUS = "resineux_autres", BROADLEAF_GENUS = NA, QURO = "chene", QUPU = "chene", QUPE = "chene",
+               FASY = "hetre", CASA = NA, POSP = NA)
+  expect_identical(.vr_sc_groupe_pi(names(attendu)), unname(attendu))
+  regles <- tryCatch(getFromNamespace(".BDFORET_ESSENCE_RULES", "nemeton"), error = function(e) NULL)
+  testthat::skip_if(is.null(regles), "regles BD Foret non accessibles")
+  codes <- setdiff(unique(vapply(regles, function(r) r[[2]], "")), "-")
+  expect_true(all(codes %in% names(attendu)))                   # aucun code du coeur oublie
+})
+
+test_that("D113 : les surfaces de la production, si le coeur les rend, ponderent les classes", {
+  sr <- .sr_deux263(); prod <- .prod_deux263()
+  prod$capital$par_ugf <- data.frame(id_ugf = c("U1", "U2"), surface_ugf_ha = c(20, 10))   # deux fois plus : meme poids relatif
+  prod$capital$surface_ha <- 30
+  cl <- .vr_sc_classes(prod, sr)
+  expect_equal(cl$capital, 13000 / 30)
+  expect_equal(cl$gain_valeur, (2 * 20 + 5 * 10) / 30)
 })
 
 test_that("carbone du sinistre : champs reels du coeur", {
