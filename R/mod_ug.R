@@ -391,7 +391,7 @@ mod_ug_table_actions_bar <- function(id) {
       class = "mb-3",
       shiny::selectInput(
         ns("sel_groupe"),
-        label = i18n$t("ug_group"),
+        label = .ug_label_info(i18n$t("ug_group"), "ug_info_groupe", i18n),
         choices = c(
           "---" = "",
           "AMETS" = "AMETS", "AMER" = "AMER", "IRR" = "IRR",
@@ -417,7 +417,7 @@ mod_ug_table_actions_bar <- function(id) {
       class = "mb-3",
       shiny::selectInput(
         ns("sel_type_gestion"),
-        label = i18n$t("ug_gestion"),
+        label = .ug_label_info(i18n$t("ug_gestion"), "ug_info_gestion", i18n),
         choices = .ug_gestion_choix(i18n),
         selected = UG_TYPE_GESTION_DEFAUT
       ),
@@ -438,13 +438,13 @@ mod_ug_table_actions_bar <- function(id) {
       class = "mb-3",
       shiny::selectInput(
         ns("sel_vocation"),
-        label = i18n$t("ug_vocation"),
+        label = .ug_label_info(i18n$t("ug_vocation"), "ug_info_vocation", i18n),
         choices = .ug_vocation_choix(i18n),
         selected = ""
       ),
       shiny::numericInput(
         ns("num_perte_saisie"),
-        label = i18n$t("ug_perte_saisie"),
+        label = .ug_label_info(i18n$t("ug_perte_saisie"), "ug_info_perte", i18n),
         value = NA, min = 0, max = 100, step = 0.1
       ),
       shiny::actionButton(
@@ -611,6 +611,42 @@ mod_ug_table_actions_bar <- function(id) {
 }
 
 
+#' Libelle + "i" d'information (popover) d'un champ de l'onglet UGF
+#'
+#' Le "i" est le motif unique de l'application (`info_popover_in_label()` : un
+#' clic dessus n'active pas le champ). `cle` est une cle i18n `ug_info_*`.
+#' @noRd
+.ug_label_info <- function(texte, cle, i18n) {
+  htmltools::tagList(texte, " ", info_popover_in_label(i18n$t(cle), placement = "right"))
+}
+
+
+#' En-tete du tableau UGF avec un "i" a cote des titres expliques
+#'
+#' Un conteneur `<table>` pour `DT::datatable(container = )` : le "i" est place
+#' dans le `<th>` (les cellules restent echappees par DT). Le clic sur le "i"
+#' ne declenche pas le tri de la colonne (`stopPropagation`, souris et clavier).
+#' @param noms Noms des colonnes de `.ug_table_affichage()`.
+#' @param infos Liste nommee : nom de colonne -> cle i18n `ug_info_*`.
+#' @noRd
+.ug_table_entete <- function(noms, infos, i18n) {
+  ths <- lapply(noms, function(n) {
+    cle <- infos[[n]]
+    if (is.null(cle)) return(htmltools::tags$th(n))
+    htmltools::tags$th(
+      n, " ",
+      htmltools::tags$span(onclick = "event.stopPropagation();",
+                           onkeydown = "event.stopPropagation();",
+                           info_popover(i18n$t(cle), placement = "bottom"))
+    )
+  })
+  htmltools::tags$table(
+    class = "display",
+    htmltools::tags$thead(htmltools::tags$tr(ths))
+  )
+}
+
+
 #' Choix du selecteur de type de gestion (cle stable -> libelle i18n)
 #' @noRd
 .ug_gestion_choix <- function(i18n) {
@@ -621,7 +657,7 @@ mod_ug_table_actions_bar <- function(id) {
 #' Table d'affichage des UGF (onglet UGF)
 #'
 #' Fonction pure, testable hors Shiny. La colonne Vocation suit la colonne
-#' du groupe et est toujours presente : sans vocation declaree, "---" (P4
+#' du type de gestion (lui-meme apres le groupe) et est toujours presente : sans vocation declaree, "---" (P4
 #' absent pour l'UGF). Le libelle vient de la cle i18n `p4_vocation_<cle>`.
 #' @param listing Data.frame de `ug_list()`.
 #' @param i18n Objet i18n (`get_i18n()`).
@@ -640,10 +676,22 @@ mod_ug_table_actions_bar <- function(id) {
     i18n$t(paste0("p4_vocation_", k))
   }, character(1), USE.NAMES = FALSE)
 
+  ges <- as.character(listing$type_gestion %||% rep(NA_character_, nrow(listing)))
+  ges_lib <- vapply(ges, function(k) {
+    if (is.na(k) || !nzchar(k)) return("---")
+    i18n$t(paste0("ug_gestion_", k))
+  }, character(1), USE.NAMES = FALSE)
+  # Stockee en proportion par an (0-1), affichee en % par an.
+  perte <- suppressWarnings(as.numeric(listing$perte_saisie %||%
+                                         rep(NA_real_, nrow(listing))))
+  perte_pct <- round(perte * 100, 2)
+
   display_df <- data.frame(
     `Label UGF` = listing$label,
     `__groupe__` = ifelse(is.na(listing$groupe), "---", listing$groupe),
+    `__gestion__` = ges_lib,
     `__vocation__` = voc_lib,
+    `__perte__` = perte_pct,
     Tenements = listing$n_tenements,
     `Surface cadastrale (ha)` = round(listing$surface_m2 / 10000, 2),
     `Surface SIG (ha)` = sig_col,
@@ -651,7 +699,9 @@ mod_ug_table_actions_bar <- function(id) {
     stringsAsFactors = FALSE
   )
   names(display_df)[names(display_df) == "__groupe__"] <- groupe_col
+  names(display_df)[names(display_df) == "__gestion__"] <- i18n$t("ug_col_gestion")
   names(display_df)[names(display_df) == "__vocation__"] <- i18n$t("ug_col_vocation")
+  names(display_df)[names(display_df) == "__perte__"] <- i18n$t("ug_col_perte")
 
   # Foret et parcelle ONF : colonnes affichees seulement quand le projet en
   # porte, sinon deux colonnes vides pour une foret privee.
@@ -776,7 +826,8 @@ mod_ug_server <- function(id, app_state) {
       shiny::updateSelectInput(
         session,
         "sel_groupe",
-        label = get_groupes_field_label(pk, lang = lang()),
+        label = .ug_label_info(get_groupes_field_label(pk, lang = lang()),
+                               "ug_info_groupe", i18n()),
         choices = get_groupes_choices(pk, lang = lang(), include_empty = TRUE)
       )
     })
@@ -785,7 +836,7 @@ mod_ug_server <- function(id, app_state) {
     shiny::observe({
       shiny::updateSelectInput(
         session, "sel_type_gestion",
-        label = i18n()$t("ug_gestion"),
+        label = .ug_label_info(i18n()$t("ug_gestion"), "ug_info_gestion", i18n()),
         choices = .ug_gestion_choix(i18n()),
         selected = shiny::isolate(input$sel_type_gestion) %||% UG_TYPE_GESTION_DEFAUT
       )
@@ -795,9 +846,13 @@ mod_ug_server <- function(id, app_state) {
     shiny::observe({
       shiny::updateSelectInput(
         session, "sel_vocation",
-        label = i18n()$t("ug_vocation"),
+        label = .ug_label_info(i18n()$t("ug_vocation"), "ug_info_vocation", i18n()),
         choices = .ug_vocation_choix(i18n()),
         selected = shiny::isolate(input$sel_vocation) %||% ""
+      )
+      shiny::updateNumericInput(
+        session, "num_perte_saisie",
+        label = .ug_label_info(i18n()$t("ug_perte_saisie"), "ug_info_perte", i18n())
       )
     })
 
@@ -1894,8 +1949,13 @@ mod_ug_server <- function(id, app_state) {
       }, character(1))
       display_df <- .ug_table_affichage(listing, i18n(), groupe_col, refs)
 
+      infos <- stats::setNames(
+        list("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte"),
+        c(groupe_col, i18n()$t("ug_col_gestion"), i18n()$t("ug_col_vocation"),
+          i18n()$t("ug_col_perte")))
       DT::datatable(
         display_df,
+        container = .ug_table_entete(names(display_df), infos, i18n()),
         selection = "multiple",
         rownames = FALSE,
         options = list(
