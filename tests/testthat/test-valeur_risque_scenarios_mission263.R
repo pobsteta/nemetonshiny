@@ -616,9 +616,10 @@ test_that("265 B1 mode reference : le volume est rendu (production sommee par cl
   expect_equal(r$production_m3_ha_an[1], sum(ref$par_classe$delta_volume_m3_ha_an[ref$par_classe$id_ugf == "ug1"]))
   expect_true(r$production_m3_ha_an[1] > 0)
   expect_true(is.na(r$production_m3_ha_an[2]) && is.na(r$volume_m3_ha[2]))
+  d0 <- ref$par_classe$delta_volume_m3_ha_an[1]
   ref$par_classe$delta_volume_m3_ha_an[1] <- NA
   expect_true(is.na(.vr_volume_entrees(u, ref)$production_m3_ha_an[1]))
-  ref$par_classe$delta_volume_m3_ha_an[1] <- 0.002301457
+  ref$par_classe$delta_volume_m3_ha_an[1] <- d0
   sr <- .sr_reel263(.vrai_projet263(), production = ref)
   vol <- service_scenarios_simulation(sr, n_tirages = 200, graine = 265)$valeurs$volume
   expect_false(isTRUE(vol$volume_non_disponible))
@@ -631,12 +632,26 @@ test_that("265 valeur pour la collectivite : chaque annee nommee, montant NA = n
               surface_ha = 10, duree_ans = 5, annee = 2025)
   b <- nemeton::bilan_elargi(list(), volumes = vol)
   for (l in c("fr", "en")) {
-    t <- paste(as.character(.vr_sc_vac(b$carbone$valeur_action_climat, .i263(l), 2025, b$carbone$raisons)))
+    t <- paste(as.character(.vr_sc_vac(b$carbone$valeur_action_climat, .i263(l), vol$annee, b$carbone$raisons)))
     expect_match(t, as.character(b$carbone$valeur_action_climat$euros_annee), fixed = TRUE)
-    expect_match(t, "2025", fixed = TRUE)
+    expect_match(t, as.character(vol$annee), fixed = TRUE)
   }
   v <- b$carbone$valeur_action_climat; v$valeur_carbone_eur <- NA_real_
   t <- .vr_sc_vac(v, .i263(), NA, "deflateur_manquant")
   expect_match(t, .i263()$t("vr_sc_prix_collectivite_montant_nd"), fixed = TRUE)
   expect_match(t, .i263()$t("vr_sc_r_deflateur_manquant"), fixed = TRUE)
+})
+
+test_that("265 B2 : sur le chemin par defaut (LBC) l'annee du bilan est dite, fr et en", {
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  prod <- .prod265()
+  be <- service_scenarios_bilan_elargi(list(), prod)           # prix_carbone = NULL : defaut du coeur
+  expect_equal(be$carbone$prix$valeur_edition, 33)
+  expect_true(is.na(be$carbone$euros_annee_resultat))          # le coeur ne rend pas l'annee dans ce cas
+  an <- as.character(as.integer(format(prod$periode$t1, "%Y")))
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_bilan_ui(be, .i263(l)))
+    expect_match(h, an, fixed = TRUE)
+    expect_false(grepl(c(fr = "ann\u00e9e des euros non connue", en = "year of the euros not known")[[l]], h, fixed = TRUE))
+  }
 })

@@ -384,7 +384,7 @@
         .vr_sc_n(ref$lbc$plage_forestiere[1], i18n, 0), .vr_sc_n(ref$lbc$plage_forestiere[2], i18n, 0))),
       if (!.vr_na(ref$lbc$part_porteur)) htmltools::tags$li(sprintf(.vr_sc_t("prix_porteur", i18n),
         .vr_sc_p(ref$lbc$part_porteur, i18n))),
-      htmltools::tags$li(.vr_sc_vac(c$valeur_action_climat, i18n, c$euros_annee_resultat, c$raisons)),
+      htmltools::tags$li(.vr_sc_vac(c$valeur_action_climat, i18n, if (.vr_na(c$euros_annee_resultat)) be$annee_bilan else c$euros_annee_resultat, c$raisons)),
       htmltools::tags$li(sprintf(.vr_sc_t("prix_ets", i18n), as.character(ref$eu_ets$date %||% NA),
         .vr_sc_n(ref$eu_ets$valeur, i18n, 1)))),
     if (length(res_l) && nzchar(res_l)) htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("reservoirs", i18n), res_l)),

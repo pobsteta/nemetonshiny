@@ -262,7 +262,11 @@ service_scenarios_bilan_elargi <- function(bilan, production, prix_carbone = NUL
   volumes$surface_ha <- surf
   volumes$duree_ans <- as.numeric(per$duree_ans %||% NA)[1]
   volumes$annee <- annee
-  f(bilan, volumes = volumes, biodiversite = biodiversite, prix_carbone = prix_carbone)
+  res <- f(bilan, volumes = volumes, biodiversite = biodiversite, prix_carbone = prix_carbone)
+  # Le coeur ne rend pas l'annee du bilan quand le prix est pris tel quel (defaut Label bas carbone) alors que
+  # `valeur_action_climat$valeur_carbone_eur` est en euros de cette annee : on garde celle transmise au coeur.
+  if (is.list(res)) res$annee_bilan <- annee
+  res
 }
 
 # Edition du prix du carbone choisie a l'ecran : NULL = defaut du coeur (Label bas carbone, 33 EUR/tCO2).
