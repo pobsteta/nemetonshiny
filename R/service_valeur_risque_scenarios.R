@@ -85,23 +85,12 @@ service_scenarios_climat <- function(sr, taux_proprietaire = sr$taux_proprietair
   list(central = f(x, 1), tendance_observee = f(x, d$k_tendance), climat_degrade = f(x, d$k_degrade))
 }
 
-# D112 : code essence P4 de l'UGF -> groupe de baisse des cours pi du coeur.
-# Source : groupes de `pi_par_groupe` du coeur (vr_scenarios_parametres.yml : epicea, sapin, hetre, chene,
-# resineux_autres) et codes du referentiel P4 du coeur (inst/extdata/p4_prix_essences.csv : QURO, QUPE, FASY,
-# FREX, CASA, PSME, PIAB, ABAL, PIPI, PISY, POSP, PINI) ; QUPU (chene pubescent) ajoute. Hors table : NA, le
-# coeur applique alors le pi provisoire avec sa raison. A terme, cette correspondance devrait vivre dans le coeur.
-.vr_sc_groupes_pi <- c(
-  PIAB = "epicea", ABAL = "sapin", FASY = "hetre",
-  QUPE = "chene", QURO = "chene", QUPU = "chene",
-  PSME = "resineux_autres", PIPI = "resineux_autres", PISY = "resineux_autres", PINI = "resineux_autres",
-  # codes donnes par la BD Foret via nemeton:::enrich_parcels_bdforet() (.BDFORET_ESSENCE_RULES) :
-  LADE = "resineux_autres", PIHA = "resineux_autres", PIUN = "resineux_autres", CONIFER_GENUS = "resineux_autres")
-
+# D112 : code essence P4 de l'UGF -> groupe de baisse des cours pi, lu dans le coeur
+# (`nemeton::vr_groupe_pi()`, nemeton >= 2026.12.16). Hors table : NA, le coeur applique alors
+# le pi provisoire avec sa raison.
 .vr_sc_groupe_pi <- function(code) {
-  code <- toupper(as.character(code))
-  g <- unname(.vr_sc_groupes_pi[code])
-  g[is.na(code)] <- NA_character_
-  g
+  f <- .vr_sc_f("vr_groupe_pi")
+  as.character(f(code))
 }
 
 #' Crisis test, one call per UGF (the core takes the species of one unit)
@@ -137,8 +126,8 @@ service_scenarios_simulation <- function(sr, n_tirages = .vr_sc_defauts()$n_tira
   res <- f(sr$risque, rotation = rot, n_tirages = as.integer(n_tirages),
            graine = as.integer(graine), fourchette = isTRUE(fourchette))
   # Les 10 000 durees brutes ne servent pas a l'ecran.
-  if (is.list(res$valeurs)) res$valeurs$T <- NULL
-  if (is.list(res$central)) res$central$valeurs$T <- NULL
+  if (is.list(res$valeurs)) { res$valeurs$T <- NULL; if (is.list(res$valeurs$volume)) res$valeurs$volume$T <- NULL }
+  if (is.list(res$central)) { res$central$valeurs$T <- NULL; if (is.list(res$central$valeurs$volume)) res$central$valeurs$volume$T <- NULL }
   res
 }
 
@@ -273,10 +262,14 @@ service_scenarios_bilan_elargi <- function(bilan, production, prix_carbone = NUL
   volumes$surface_ha <- surf
   volumes$duree_ans <- as.numeric(per$duree_ans %||% NA)[1]
   volumes$annee <- annee
-  f(bilan, volumes = volumes, biodiversite = biodiversite, prix_carbone = prix_carbone)
+  res <- f(bilan, volumes = volumes, biodiversite = biodiversite, prix_carbone = prix_carbone)
+  # Le coeur ne rend pas l'annee du bilan quand le prix est pris tel quel (defaut Label bas carbone) alors que
+  # `valeur_action_climat$valeur_carbone_eur` est en euros de cette annee : on garde celle transmise au coeur.
+  if (is.list(res)) res$annee_bilan <- annee
+  res
 }
 
-# Edition du prix du carbone choisie a l'ecran : NULL = defaut du coeur (mars 2025).
+# Edition du prix du carbone choisie a l'ecran : NULL = defaut du coeur (Label bas carbone, 33 EUR/tCO2).
 .vr_sc_prix_edition <- function(ed) {
   if (is.null(ed) || length(ed) != 1L || !ed %in% c("fs_2025", "fs_2019")) return(NULL)
   list(edition = ed)

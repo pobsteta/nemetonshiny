@@ -14,7 +14,7 @@
   testthat::skip_if_not(exists("risque_valeur", asNamespace("nemeton")), "coeur sans lot 4")
 }
 
-test_that("les fixtures sont de vrais retours du coeur 2026.12.15", {
+test_that("les fixtures sont de vrais retours du coeur 2026.12.16", {
   x <- .reel263()
   expect_true(all(c("valeurs", "statut", "hypotheses") %in% names(x$climat$tendance_observee)))
   expect_equal(x$climat$tendance_observee$valeurs$k_climat, 0.96)
@@ -78,10 +78,12 @@ test_that("traine : histogramme par tranches de 5 ans, derniere tranche, reperes
 
 test_that("volume non disponible : dit, jamais la valeur sous le libelle volume", {
   x <- .reel263()
-  expect_true(isTRUE(x$simulation$valeurs$volume$volume_non_disponible))
-  h <- .html263(.vr_sc_sim_ui(x$simulation, .i263()))
+  sv <- x$simulation_sans_volume     # coeur 2026.12.16, sans volume_m3_ha ni production : le coeur le dit
+  expect_true(isTRUE(sv$valeurs$volume$volume_non_disponible))
+  h <- .html263(.vr_sc_sim_ui(sv, .i263()))
   expect_match(h, .i263()$t("vr_sc_sim_volume_nd"), fixed = TRUE)
-  expect_match(h, .i263()$t("vr_sc_r_part_perdue_volume_absente"), fixed = TRUE)
+  expect_match(h, .i263()$t("vr_sc_r_volume_capital_absent"), fixed = TRUE)
+  expect_match(h, .i263()$t("vr_sc_r_production_volume_absente"), fixed = TRUE)
 })
 
 test_that("fourchette : trois jeux montres, pas un seul chiffre", {
@@ -122,8 +124,8 @@ test_that("bilan elargi : trois prix, euros de l'annee, reservoirs exclus, biodi
   h <- .html263(.vr_sc_bilan_ui(x$bilan, .i263()))
   expect_match(h, "Label bas-carbone", fixed = TRUE)
   expect_match(h, "Quota europ", fixed = TRUE)
-  expect_match(h, "Valeur de l'action pour le climat", fixed = TRUE)
-  expect_match(h, "2025", fixed = TRUE)
+  expect_match(h, "Valeur pour la collectivit", fixed = TRUE)
+  expect_match(h, "2023", fixed = TRUE)
   expect_match(h, "sol \\(30 cm\\)", fixed = FALSE)
   expect_match(h, "exclu", fixed = TRUE)
   expect_match(h, .i263()$t("vr_sc_bio_msg"), fixed = TRUE)
@@ -250,10 +252,6 @@ test_that("D112 : le code essence P4 donne le groupe pi du coeur (table sourcee)
   g <- .vr_sc_groupe_pi(c("PIAB", "ABAL", "FASY", "QUPE", "QURO", "QUPU", "PSME", "PIPI", "PISY", "PINI", "FREX", "CASA", "POSP", NA, "piab"))
   expect_identical(g, c("epicea", "sapin", "hetre", "chene", "chene", "chene", "resineux_autres", "resineux_autres",
                         "resineux_autres", "resineux_autres", NA, NA, NA, NA, "epicea"))
-  f <- system.file("extdata", "p4_prix_essences.csv", package = "nemeton")
-  testthat::skip_if(!nzchar(f), "referentiel du coeur absent")
-  codes <- unique(utils::read.csv(f)$code_p4)
-  expect_true(all(codes %in% c(names(.vr_sc_groupes_pi), "FREX", "CASA", "POSP")))
 })
 
 test_that("D112, vrai chemin : une pessiere en code P4 obtient pi = 0,22 sans pi_provisoire ; hors table : provisoire", {
@@ -355,10 +353,10 @@ test_that("D114 : les indicateurs de biodiversite du projet arrivent au bilan el
 
 test_that("textes : prix selon l'edition, sans code brut ; inventaire unique etiquete juste", {
   x <- .reel263()
-  h25 <- .html263(.vr_sc_bilan_ui(x$bilan, .i263()))
+  h25 <- .html263(.vr_sc_bilan_ui(x$bilan_fs2025, .i263()))
   h19 <- .html263(.vr_sc_bilan_ui(x$bilan_2019, .i263()))
-  expect_match(h25, "mars 2025, édition par défaut, provisoire", fixed = TRUE)
-  expect_match(h19, "février 2019, alternative historique", fixed = TRUE)
+  expect_match(h25, "France Strat\u00e9gie, mars 2025", fixed = TRUE)
+  expect_match(h19, "France Strat\u00e9gie, f\u00e9vrier 2019", fixed = TRUE)
   for (h in c(h25, h19)) { expect_false(grepl("fs_20", h, fixed = TRUE)); expect_false(grepl("[a-z]  [a-z]", h)) }
   hu <- .html263(.vr_sc_bilan_ui(x$bilan_un_inventaire, .i263()))
   expect_match(hu, "inventaire unique", fixed = TRUE)
@@ -457,4 +455,203 @@ test_that("module : rien ne part sans le bouton ; graine transmise ; l'edition n
     expect_false(is.null(simulation()))
   })
   rlang::inject(shiny::testServer(nemetonshiny:::mod_valeur_risque_server, !!q, args = list(app_state = as)))
+})
+
+# --- Mission 265 : volume, table pi du coeur, prix du carbone, i18n ------------------------------
+.prod265 <- function(ids = "ug1") {
+  x <- readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))$mesure
+  rep_id <- function(d) do.call(rbind, lapply(ids, function(i) { d$id_ugf <- i; d }))
+  x$par_ugf <- rep_id(x$par_ugf)
+  x$capital$par_classe <- rep_id(x$capital$par_classe)
+  x
+}
+
+test_that("265 volume : les entrees de volume viennent de la production reelle, NA jamais 0", {
+  u <- data.frame(id_ugf = c("ug1", "ug9"), surface_ha = c(10, 4))
+  r <- .vr_volume_entrees(u, .prod265())
+  t1 <- sum(.prod265()$capital$par_classe$volume_m3[.prod265()$capital$par_classe$inventaire == "t1"])
+  expect_equal(r$volume_m3_ha[1], t1 / 10)
+  expect_equal(r$production_m3_ha_an[1], .prod265()$par_ugf$delta_volume_m3_ha_an)
+  expect_true(is.na(r$volume_m3_ha[2]) && is.na(r$production_m3_ha_an[2]))
+  r0 <- .vr_volume_entrees(u, NULL)
+  expect_true(all(is.na(r0$volume_m3_ha)) && all(is.na(r0$production_m3_ha_an)))
+})
+
+test_that("265 vrai chemin projet -> coeur : le volume est rendu, et l'ecran l'affiche en fr et en", {
+  .garde263()
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  sr <- .sr_reel263(.vrai_projet263(), production = .prod265(paste0("ug", 1:5)))
+  vol <- sr$risque$volume
+  expect_false(is.null(vol))
+  expect_true(is.finite(vol$capital_m3_ha[1]))
+  sim <- service_scenarios_simulation(sr, n_tirages = 500, graine = 265)
+  v <- sim$valeurs$volume
+  expect_false(isTRUE(v$volume_non_disponible))
+  expect_true(is.finite(v$perte_annuelle_moyenne_m3_ha))
+  expect_null(v$T)
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_sim_ui(sim, .i263(l)))
+    expect_match(h, .i263(l)$t("vr_sc_sim_volume_t"), fixed = TRUE)
+    expect_false(grepl("vr_sc_", h, fixed = TRUE))
+  }
+  # sans production : volume non disponible, raison du coeur traduite, jamais 0
+  sr0 <- .sr_reel263(.vrai_projet263())
+  sim0 <- service_scenarios_simulation(sr0, n_tirages = 200, graine = 265)
+  expect_true(isTRUE(sim0$valeurs$volume$volume_non_disponible))
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_sim_ui(sim0, .i263(l)))
+    expect_match(h, .i263(l)$t("vr_sc_r_volume_capital_absent"), fixed = TRUE)
+  }
+})
+
+test_that("265 la borne haute et le gain nul sont dits", {
+  x <- .reel263()
+  expect_identical(x$simulation$valeurs$volume$borne, "part_perdue_borne_haute")
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_sim_ui(x$simulation, .i263(l)))
+    expect_match(h, .i263(l)$t("vr_sc_sim_volume_borne"), fixed = TRUE)
+  }
+  # Vraie sortie du coeur : production nulle => `gain_volume_nul` dans `indicatif_raisons` de la simulation.
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  u <- x$ugf[1, ]; u$production_m3_ha_an <- 0
+  sim <- nemeton::simulation_rotation(nemeton::risque_valeur(u), n_tirages = 200, graine = 265)
+  expect_true("gain_volume_nul" %in% sim$indicatif_raisons)
+  expect_false(isTRUE(sim$valeurs$volume$volume_non_disponible))
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_sim_ui(sim, .i263(l)))
+    expect_match(h, .i263(l)$t("vr_sc_r_gain_volume_nul"), fixed = TRUE)
+  }
+})
+
+test_that("265 D112 : la table pi est celle du coeur (plus de copie locale)", {
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  expect_false(exists(".vr_sc_groupes_pi"))
+  expect_identical(.vr_sc_groupe_pi(c("PIAB", "piab", "FASY", "ZZZZ", NA)),
+                   c("epicea", "epicea", "hetre", NA, NA))
+})
+
+test_that("265 prix du carbone : defaut Label bas carbone, valeur collectivite et ETS a cote, edition au choix", {
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  vol <- list(t0 = data.frame(essence = "03", volume_m3_ha = 200), t1 = data.frame(essence = "03", volume_m3_ha = 220),
+              surface_ha = 10, duree_ans = 5, annee = 2025)
+  b0 <- nemeton::bilan_elargi(list(), volumes = vol)
+  expect_equal(b0$carbone$prix$valeur_edition, 33)
+  expect_null(.vr_sc_prix_edition("lbc"))
+  expect_identical(.vr_sc_prix_edition("fs_2019"), list(edition = "fs_2019"))
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_bilan_ui(b0, .i263(l)))
+    expect_match(h, sprintf(.i263(l)$t("vr_sc_prix_espere"), "33"), fixed = TRUE)
+    expect_match(h, substr(.i263(l)$t("vr_sc_prix_collectivite"), 1, 25), fixed = TRUE)
+    expect_match(h, substr(.i263(l)$t("vr_sc_prix_ets"), 1, 15), fixed = TRUE)
+    expect_false(grepl("vr_sc_", h, fixed = TRUE))
+  }
+  h2 <- .html263(.vr_sc_bilan_ui(.reel263()$bilan_fs2025, .i263()))
+  expect_match(h2, "France Strat", fixed = TRUE)
+  b0$carbone$valeur_action_climat <- list(valeur_edition = NA_real_, raison = "annee_absente")
+  h3 <- .html263(.vr_sc_bilan_ui(b0, .i263()))
+  expect_match(h3, .i263()$t("vr_sc_prix_collectivite_nd"), fixed = TRUE)
+  expect_match(h3, .i263()$t("vr_sc_r_annee_absente"), fixed = TRUE)
+})
+
+test_that("265 i18n : les raisons de volume du coeur sont traduites dans les deux langues", {
+  for (k in c("volume_capital_absent", "production_volume_absente", "gain_volume_nul",
+              "part_perdue_volume_absente", "part_perdue_borne_haute", "annee_absente", "deflateur_manquant")) {
+    for (l in c("fr", "en")) {
+      cle <- paste0("vr_sc_r_", k)
+      expect_false(is.null(TRANSLATIONS[[cle]][[l]]), info = paste(cle, l))
+      expect_false(grepl("raison_inconnue", .vr_sc_raison(k, .i263(l))), info = paste(k, l))
+    }
+  }
+})
+
+test_that("265 cas NDP 3 : sur le projet de reference des tests (`.p4_projet_ref`, fictif), la decision est affichee (signal seulement sous NDP 2)", {
+  .garde263()
+  sr3 <- .sr_reel263(.vrai_projet263(ndp = 3L))
+  sr2 <- .sr_reel263(.vrai_projet263(ndp = 2L))
+  expect_true(all(sr2$signal_seulement))
+  expect_length(sr3$signal_seulement, nrow(sr3$ugf))
+  expect_false(any(sr3$signal_seulement))      # NDP 3 : decision affichee (signal seulement sous NDP 2)
+})
+
+test_that("265 aucune chaine non ASCII dans le code R (service et module)", {
+  for (f in c("service_valeur_risque.R", "mod_valeur_risque_scenarios.R", "service_valeur_risque_scenarios.R")) {
+    p <- testthat::test_path("..", "..", "R", f)
+    testthat::skip_if_not(file.exists(p), "sources R/ absentes")
+    expect_false(any(grepl("[^\x01-\x7F]", readLines(p, encoding = "UTF-8"), perl = TRUE)), info = f)
+  }
+})
+
+test_that("265 testServer : la production calculee arrive a service_risque_valeur() (vrai observateur du module)", {
+  testthat::skip_if_not_installed("shiny")
+  prod <- .prod265(); recu <- new.env()
+  as <- shiny::reactiveValues(current_project = list(id = "p", path = tempfile("vr")))
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    lire_inventaire_valeur_risque = function(projet) list(t1 = data.frame(essence = "CHSE"), t0 = NULL, info = NULL),
+    p4_prix_lire = function(project, ...) data.frame(code = "CHSE", prix = NA_real_, source = "saisi"),
+    service_valeur_risque = function(projet, ...) list(postes = "x"),
+    service_production_valeur = function(projet, ...) prod,
+    service_risque_valeur = function(projet, bilan = NULL, ..., production = NULL) {
+      recu$production <- production
+      stop("arret apres capture")
+    },
+    .package = "nemetonshiny")
+  shiny::testServer(nemetonshiny:::mod_valeur_risque_server, {
+    session$setInputs(calculer = 1)
+    session$flushReact()
+    expect_identical(recu$production, prod)
+  }, args = list(app_state = as))
+})
+
+test_that("265 B1 mode reference : le volume est rendu (production sommee par classe), NA jamais 0", {
+  .garde263()
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  ref <- readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))$reference
+  expect_false("delta_volume_m3_ha_an" %in% names(ref$par_ugf))
+  ids <- paste0("ug", 1:5)
+  rep_id <- function(d) do.call(rbind, lapply(ids, function(i) { d <- d[!is.na(d$id_ugf), ]; d$id_ugf <- i; d }))
+  ref$par_classe <- rep_id(ref$par_classe); ref$capital$par_classe <- rep_id(ref$capital$par_classe)
+  u <- data.frame(id_ugf = c("ug1", "ugX"), surface_ha = 10)
+  r <- .vr_volume_entrees(u, ref)
+  expect_equal(r$production_m3_ha_an[1], sum(ref$par_classe$delta_volume_m3_ha_an[ref$par_classe$id_ugf == "ug1"]))
+  expect_true(r$production_m3_ha_an[1] > 0)
+  expect_true(is.na(r$production_m3_ha_an[2]) && is.na(r$volume_m3_ha[2]))
+  d0 <- ref$par_classe$delta_volume_m3_ha_an[1]
+  ref$par_classe$delta_volume_m3_ha_an[1] <- NA
+  expect_true(is.na(.vr_volume_entrees(u, ref)$production_m3_ha_an[1]))
+  ref$par_classe$delta_volume_m3_ha_an[1] <- d0
+  sr <- .sr_reel263(.vrai_projet263(), production = ref)
+  vol <- service_scenarios_simulation(sr, n_tirages = 200, graine = 265)$valeurs$volume
+  expect_false(isTRUE(vol$volume_non_disponible))
+  expect_true(is.finite(vol$perte_annuelle_moyenne_m3_ha))
+})
+
+test_that("265 valeur pour la collectivite : chaque annee nommee, montant NA = non disponible + raison", {
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  vol <- list(t0 = data.frame(essence = "03", volume_m3_ha = 200), t1 = data.frame(essence = "03", volume_m3_ha = 220),
+              surface_ha = 10, duree_ans = 5, annee = 2025)
+  b <- nemeton::bilan_elargi(list(), volumes = vol)
+  for (l in c("fr", "en")) {
+    t <- paste(as.character(.vr_sc_vac(b$carbone$valeur_action_climat, .i263(l), vol$annee, b$carbone$raisons)))
+    expect_match(t, as.character(b$carbone$valeur_action_climat$euros_annee), fixed = TRUE)
+    expect_match(t, as.character(vol$annee), fixed = TRUE)
+  }
+  v <- b$carbone$valeur_action_climat; v$valeur_carbone_eur <- NA_real_
+  t <- .vr_sc_vac(v, .i263(), NA, "deflateur_manquant")
+  expect_match(t, .i263()$t("vr_sc_prix_collectivite_montant_nd"), fixed = TRUE)
+  expect_match(t, .i263()$t("vr_sc_r_deflateur_manquant"), fixed = TRUE)
+})
+
+test_that("265 B2 : sur le chemin par defaut (LBC) l'annee du bilan est dite, fr et en", {
+  testthat::skip_if_not_installed("nemeton", "2026.12.16")
+  prod <- .prod265()
+  be <- service_scenarios_bilan_elargi(list(), prod)           # prix_carbone = NULL : defaut du coeur
+  expect_equal(be$carbone$prix$valeur_edition, 33)
+  expect_true(is.na(be$carbone$euros_annee_resultat))          # le coeur ne rend pas l'annee dans ce cas
+  an <- as.character(as.integer(format(prod$periode$t1, "%Y")))
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_bilan_ui(be, .i263(l)))
+    expect_match(h, an, fixed = TRUE)
+    expect_false(grepl(c(fr = "ann\u00e9e des euros non connue", en = "year of the euros not known")[[l]], h, fixed = TRUE))
+  }
 })
