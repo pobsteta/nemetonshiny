@@ -2,6 +2,46 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **Valeur & risque : volume dans « Scénarios », table π du cœur, prix
+  du carbone par défaut** (mission 265, nemeton 2026.12.16). (1)
+  **Volume** : `service_risque_valeur()` reçoit la production de valeur
+  du projet et passe au cœur les vraies entrées de volume :
+  `volume_m3_ha` par UGF (volume du dernier inventaire / surface de
+  l’UGF) et `production_m3_ha_an` (`delta_volume_m3_ha_an` de la
+  production, D116 : croissance mesurée nette en mode mesure,
+  accroissement de référence en mode référence, sommé sur les lignes de
+  `par_classe` quand `par_ugf` n’a pas la colonne). La simulation
+  affiche le volume à côté de la valeur : perte annuelle moyenne en
+  m³/ha, capital en volume, rotation sans sinistre / médiane / prudence
+  en années, **borne haute** dite quand la part perdue en volume n’est
+  pas mesurée, `gain_volume_nul` ; « volume non disponible » seulement
+  quand le cœur le dit, avec sa raison traduite
+  (`volume_capital_absent`, `production_volume_absente`). Une UGF que la
+  production ne couvre pas reste `NA` (jamais 0) : le cœur nomme alors
+  la raison pour l’ensemble. (2) **D112** : la table d’essences de l’app
+  (`.vr_sc_groupes_pi`) est supprimée,
+  [`nemeton::vr_groupe_pi()`](https://pobsteta.github.io/nemeton/reference/vr_groupe_pi.html)
+  la remplace. (3) **Prix du carbone** : le défaut est le Label
+  bas-carbone (33 €/tCO₂), affiché comme « ce que le propriétaire peut
+  espérer toucher » avec sa plage forestière et la part du porteur ; la
+  valeur de l’action pour le climat est à côté, « valeur pour la
+  collectivité » (jamais un revenu ; l’année des euros du prix et celle
+  du montant sont dites, « non disponible » avec la raison traduite si
+  `NA`, ex. `deflateur_manquant`) ; le quota européen reste pour
+  mémoire. Le sélecteur propose Label bas-carbone (défaut), France
+  Stratégie 2025 et 2019. (4) i18n fr/en des raisons de volume du
+  cœur. (5) Reliquats : coquille « de la UGF » corrigée ; cas NDP 3
+  vérifié sur le projet de référence des tests (fictif : le dépôt n’a
+  pas de projet réel en fixture) ; fixtures régénérées avec le cœur
+  2026.12.16 (`genere.R`). Plancher `nemeton (>= 2026.12.16)`. *Limite*
+  : si une seule UGF n’a pas de volume, le cœur rend le volume non
+  disponible pour l’ensemble. *Reporté (D119)* : le remplacement des
+  tests de texte source des missions 257 et 263 par des `testServer` est
+  renvoyé à une mission suivante (un seul `testServer` ajouté ici).
+  *Connu* : le cœur retire `m_fond × V` du volume quel que soit le mode
+  alors que la valeur ne le retire qu’en mode référence ; corrigé côté
+  nemeton par une mission suivante, non contourné ici.
+
 - **Valeur & risque : vue « Scénarios »** (mission 263, spec 076 lot 4).
   Sous la vue Risque, la vue appelle
   [`nemeton::coefficient_climatique()`](https://pobsteta.github.io/nemeton/reference/coefficient_climatique.html),
@@ -41,7 +81,7 @@
   projet ne porte qu’une date d’indicateurs de biodiversité (valeur
   actuelle transmise, évolution absente avec sa raison par le cœur) ; la
   perte retirée par classe applique à chaque classe le taux de perte de
-  la UGF de la vue Risque, pondéré par la surface (D113) ; **le regret
+  l’UGF de la vue Risque, pondéré par la surface (D113) ; **le regret
   prend π = 0,30 par défaut du cœur (pas de π par essence)**, limite
   connue ; le cœur 2026.12.15 ne rend pas `capital$par_ugf` dans la
   production : les poids sont les surfaces des UGF de la vue Risque
