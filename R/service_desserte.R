@@ -1511,7 +1511,11 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
   if (!any(is.finite(suppressWarnings(as.numeric(parcelles[[volume_col]]))))) {
     return(list(status = "error", reason = "desserte_typage_no_volume"))
   }
-  if (identical(voie, "ifn") && !prep$has_species) {
+  # Voie " ifn " : taux du DOMAINE (`taux_mode = "domaine"`, toutes essences) ;
+  # l'essence n'est pas lue, donc son absence ne bloque plus (mission 270). La
+  # garde `desserte_typage_no_species` reste pour le mode essence.
+  taux_mode <- if (identical(voie, "ifn")) "domaine" else "essence"
+  if (identical(taux_mode, "essence") && identical(voie, "ifn") && !prep$has_species) {
     return(list(status = "error", reason = "desserte_typage_no_species"))
   }
 
@@ -1530,6 +1534,7 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
                                 unite = "m3_total",
                                 taux_prelevement = taux_prelevement,
                                 horizon_ans = horizon_ans,
+                                taux_mode = taux_mode,
                                 espar_field = "species",
                                 ser = if (identical(voie, "ifn")) prep$ser),
     error = function(e) structure(list(msg = conditionMessage(e)), class = "acc_err"))
@@ -1570,7 +1575,10 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
       .compter(attr(parc_vol, "niveau_prelevement")),
     volume_source = volume_source,
     ser = prep$ser,
-    n_essences_non_resolues = if (identical(voie, "ifn") || !is.null(volume_source))
+    taux_mode = taux_mode,
+    # Mode domaine : l'essence n'entre plus dans le taux, une essence non
+    # reconnue ne vide plus le volume mobilise ; seul le comblement de P1 la lit.
+    n_essences_non_resolues = if (!is.null(volume_source))
       prep$n_non_resolues else 0L)
   # Sidecar, comme les quatre autres actions du panneau. Le typage etait le seul
   # a n'en avoir aucun : on rouvrait le projet, `typage_<moteur>.gpkg` etait bien

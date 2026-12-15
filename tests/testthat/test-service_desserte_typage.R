@@ -185,7 +185,7 @@ test_that("run_desserte_typage no longer reports no_volume for a persisted P1", 
     .package = "foretaccess", code)
 }
 
-test_that("voie IFN : taux NULL, essence et SER transmises, echelon remonte", {
+test_that("voie IFN : taux NULL, mode domaine, SER transmise, echelon remonte", {
   skip_if_not_installed("foretaccess")
   skip_if_not_installed("terra")
   cache <- withr::local_tempdir()
@@ -197,9 +197,9 @@ test_that("voie IFN : taux NULL, essence et SER transmises, echelon remonte", {
     .typage_preparer_ifn = function(parcelles, project_path)
       list(parcelles = parcelles, has_species = TRUE, ser = "C20", n_non_resolues = 2L))
   testthat::local_mocked_bindings(
-    volume_mobilisable = function(units, taux_prelevement = NULL, espar_field = NULL,
+    volume_mobilisable = function(units, taux_prelevement = NULL, taux_mode = NULL,
                                   ser = NULL, ...) {
-      vu$taux <- taux_prelevement; vu$espar <- espar_field; vu$ser <- ser
+      vu$taux <- taux_prelevement; vu$mode <- taux_mode; vu$ser <- ser
       units$volume_mobilisable <- 10
       structure(units, niveau_prelevement = "ser")
     },
@@ -208,24 +208,92 @@ test_that("voie IFN : taux NULL, essence et SER transmises, echelon remonte", {
     res <- nemetonshiny:::run_desserte_typage(cache, parc, 0.5, 30, voie = "ifn")
     expect_identical(res$status, "success")
     expect_null(vu$taux)                         # le taux saisi est ignore
-    expect_identical(vu$espar, "species")
+    expect_identical(vu$mode, "domaine")
     expect_identical(vu$ser, "C20")
     expect_identical(res$niveau_prelevement, c(ser = 1L))
-    expect_identical(res$n_essences_non_resolues, 2L)
+    expect_identical(res$taux_mode, "domaine")
+    # Mode domaine : l'essence n'entre pas dans le taux, plus d'avertissement.
+    expect_identical(res$n_essences_non_resolues, 0L)
   })
 })
 
-test_that("voie IFN sans essence lisible : refus explicite", {
-  skip_if_not_installed("foretaccess")
-  skip_if_not_installed("terra")
-  cache <- withr::local_tempdir()
+# Vraies sorties du coeur (nemeton::volume_mobilisable, taux_mode = "domaine") :
+# seul foretaccess est simule, pour recuperer les parcelles dont le volume
+# mobilisable est calcule.
+.typage_volume_reel <- function(species, ser = "C20", voie = "ifn", taux = 0.5) {
+  cache <- withr::local_tempdir(.local_envir = parent.frame())
   .typage_write_reseau_obj(cache)
+  n <- length(species %||% 1L)
+  poly <- function(i) sf::st_polygon(list(cbind(
+    c(0, 100, 100, 0, 0) + 200 * i, c(0, 0, 100, 100, 0) + 6500000)))
+  parc <- sf::st_sf(P1 = rep(200, n),
+                    geometry = sf::st_sfc(lapply(seq_len(n), poly), crs = 2154))
+  if (!is.null(species)) parc$species <- species
   testthat::local_mocked_bindings(
     .typage_preparer_ifn = function(parcelles, project_path)
-      list(parcelles = parcelles, has_species = FALSE, ser = NULL, n_non_resolues = 0L))
-  expect_identical(
-    nemetonshiny:::run_desserte_typage(cache, .typage_parcelles(), NA, 30, voie = "ifn")$reason,
-    "desserte_typage_no_species")
+      list(parcelles = parcelles, has_species = !is.null(species), ser = ser,
+           n_non_resolues = 0L),
+    .env = parent.frame())
+  vu <- new.env()
+  troncons <- sf::st_sf(type = "primaire", geometry = sf::st_sfc(
+    sf::st_linestring(rbind(c(900000, 6500000), c(900040, 6500040))), crs = 2154))
+  res <- testthat::with_mocked_bindings(
+    nemetonshiny:::run_desserte_typage(cache, parc, taux, 10, voie = voie),
+    vectoriser_reseau = function(reseau) list(troncons = troncons),
+    calculer_flux = function(graphe, parcelles, ...) { vu$parc <- parcelles; graphe },
+    typer_desserte = function(graphe, seuils_flux, ...) list(
+      troncons = troncons, recap = data.frame(type = "primaire", longueur = 1000)),
+    .package = "foretaccess")
+  list(res = res, parc = vu$parc)
+}
+
+test_that("voie IFN, vrai coeur : hetre = taux du domaine, Feuillus recoit un volume", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  skip_if_not("taux_mode" %in% names(formals(nemeton::volume_mobilisable)),
+              "nemeton sans taux_mode")
+  out <- .typage_volume_reel(c("FASY", "Feuillus"))
+  expect_identical(out$res$status, "success")
+  v <- out$parc$volume_mobilisable
+  # 1 ha, 10 ans, ~3 m3/ha/an : de l'ordre de 33 m3 (et non 2,5 m3 par essence),
+  # plafonne par P1 (200 m3).
+  expect_true(all(is.finite(v)))
+  expect_gt(v[1], 15); expect_lt(v[1], 60); expect_lte(v[1], 200)
+  # Le taux est celui du domaine : l'essence ne change rien.
+  expect_equal(v[1], v[2])
+  expect_identical(out$res$taux_mode, "domaine")
+  expect_true(all(names(out$res$niveau_prelevement) %in% c("ser", "greco", "national")))
+})
+
+test_that("voie IFN, vrai coeur : sans colonne d'essence, le typage passe", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  skip_if_not("taux_mode" %in% names(formals(nemeton::volume_mobilisable)),
+              "nemeton sans taux_mode")
+  out <- .typage_volume_reel(NULL)
+  expect_identical(out$res$status, "success")
+  expect_true(is.finite(out$parc$volume_mobilisable))
+})
+
+test_that("voie saisi, vrai coeur : taux saisi inchange (0,5 x 200 m3 sur 10 ans plafonne)", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  out <- .typage_volume_reel("FASY", voie = "saisi", taux = 0.5)
+  expect_identical(out$res$status, "success")
+  expect_identical(out$res$taux_mode, "essence")
+  expect_null(out$res$niveau_prelevement)
+  expect_true(is.finite(out$parc$volume_mobilisable))
+})
+
+test_that("le texte du taux du domaine s'affiche en voie IFN, pas en voie saisi", {
+  for (l in c("fr", "en")) {
+    i18n <- get_i18n(l)
+    ui <- function(res) as.character(nemetonshiny:::.typage_provenance_ui(res, i18n))
+    expect_match(ui(list(taux_mode = "domaine", niveau_prelevement = c(ser = 1L))),
+                 i18n$t("dess_typage_taux_domaine"), fixed = TRUE)
+    expect_identical(ui(list(taux_mode = "essence")), character(0))
+  }
+  expect_match(get_i18n("fr")$t("dess_typage_taux_domaine"), "toutes essences")
 })
 
 test_that("P1 vide en NDP 0 : comble par la reference IFN, provenance comptee", {

@@ -81,12 +81,16 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
         sprintf(i18n$t("dess_typage_volume_ifn"), ifn, sum(src)))
     }
   }
+  note <- if (identical(res$taux_mode, "domaine")) {
+    htmltools::tags$small(class = "text-muted d-block mt-1",
+                          i18n$t("dess_typage_taux_domaine"))
+  }
   warn <- if (n_nr > 0) {
     htmltools::div(class = "alert alert-warning py-1 px-2 small mt-2 mb-0",
       sprintf(i18n$t("dess_typage_essences_nr"), n_nr))
   }
-  if (is.null(badge) && is.null(vol) && is.null(warn)) return(NULL)
-  htmltools::tagList(badge, vol, warn)
+  if (is.null(badge) && is.null(vol) && is.null(warn) && is.null(note)) return(NULL)
+  htmltools::tagList(badge, note, vol, warn)
 }
 
 #' @noRd

@@ -428,6 +428,7 @@ TRANSLATIONS <- list(
   dess_typage_voie_ifn = list(fr = "R\u00e9f\u00e9rentiel IFN (par essence)", en = "IFN reference (per species)"),
   dess_typage_taux_regional = list(fr = "Taux IFN r\u00e9gional (SER %s)", en = "Regional IFN rate (SER %s)"),
   dess_typage_taux_mixte = list(fr = "Taux IFN r\u00e9gional pour %d parcelles sur %d", en = "Regional IFN rate for %d parcels out of %d"),
+  dess_typage_taux_domaine = list(fr = "Le taux est le pr\u00e9l\u00e8vement moyen du domaine, toutes essences (pas celui de l'essence de la parcelle).", en = "The rate is the mean removal of the domain, all species (not that of the parcel's species)."),
   dess_typage_taux_national = list(fr = "Taux IFN national (pas de r\u00e9f\u00e9rence r\u00e9gionale)", en = "National IFN rate (no regional reference)"),
   dess_typage_volume_ifn = list(fr = "Volume sur pied : r\u00e9f\u00e9rence IFN r\u00e9gionale pour %d parcelles sur %d (pas de mesure).", en = "Standing volume: IFN regional reference for %d parcels out of %d (no measurement)."),
   dess_typage_essences_nr = list(fr = "%d parcelles portent une essence non reconnue par l'IFN : leur volume mobilis\u00e9 reste vide.", en = "%d parcels carry a species the IFN does not recognise: their mobilised volume stays empty."),

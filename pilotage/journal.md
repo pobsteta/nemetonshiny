@@ -433,3 +433,6 @@ Rscript -e 'pkgload::load_all(".", quiet = TRUE); tous <- sub("^test-(.*)\\.R$",
 
 ## 2026-12-15 - mission 269, reprise 1
 Relecture de la PR #407 : « hors production » retire du texte du groupe (effet inexistant dans l'app), titre exact `eg_title` cite pour le type de gestion, vocation d'apres la spec 072 (taux exige, marge, P4 seulement si vocation declaree), Entree/Espace sur le « i » de l'en-tete ne trient plus (onkeydown), tests du panneau fr/en et du maintien du « i » apres mise a jour du libelle (test de source, faute de moyen sous testServer). Pour defaire : git revert.
+
+## 2026-12-15 - mission 270
+Voie « ifn » du typage desserte passée à `taux_mode = "domaine"` (cœur 2026.12.18). Choix tranchés (délégation du 2026-11-18) : garde `desserte_typage_no_species` conservée mais inatteignable depuis l'app (mode essence non appelé) ; avertissement « essences non reconnues » limité au comblement de P1 ; `PLAN.md` de `nemeton` non touché (règle 12 : session app seule), à reporter par une instance cœur. Tests sur vraie sortie du cœur (hêtre ≈ 29 m³ en SER C20, Feuillus idem, sans essence OK) ; mutation réelle (retrait de `taux_mode`) : 9 échecs, restaurée.
