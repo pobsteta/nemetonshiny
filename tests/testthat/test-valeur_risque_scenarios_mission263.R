@@ -99,7 +99,12 @@ test_that("regret : information, jamais recommandation ; NA nomme la classe et l
   hn <- .html263(.vr_sc_regret_ui(x$regret_na, .i263()))
   expect_match(hn, sprintf(.i263()$t("vr_sc_r_entree_manquante"), "BM", "gain_valeur"), fixed = TRUE)
   expect_match(hn, "non disponible", fixed = TRUE)
-  expect_false(grepl(">0 &euro;|>0 €|>0,00", hn))      # NA jamais 0
+  cellules <- trimws(gsub("[\u00a0\u202f]", " ", regmatches(hn, gregexpr("<td>[^<]*</td>", hn))[[1]]))
+  cellules <- sub("</td>$", "", sub("^<td>", "", cellules))
+  zero <- grepl("^0([,.]0+)?( ?(\u20ac|%))?$", cellules)
+  expect_true(length(cellules) > 0)
+  expect_false(any(zero))      # NA jamais 0 : aucune cellule ne vaut 0, 0 EUR ou 0 %
+  expect_true(any(cellules == "non disponible"))
   he <- .html263(.vr_sc_regret_ui(x$regret_na, .i263("en")))
   expect_match(he, "class BM", fixed = TRUE)
   expect_match(he, "gain_valeur", fixed = TRUE)
@@ -172,50 +177,258 @@ test_that("aucune chaine non ASCII dans le code R de la vue (hors fichiers de tr
   }
 })
 
-# --- Vrai chemin projet -> coeur, SANS faux ---------------------------------------------------
-.sr_reel263 <- function() {
-  p <- .p4_projet_ref(ndp = 3L)
-  p$indicators_sf$species <- c("QURO", "FASY", "PIAB", "QURO", "FASY")
-  u <- .vr_ugf_risque(p)
-  testthat::skip_if(is.null(u), "aucune UGF a vocation")
-  ugf <- u[setdiff(names(u), "signal_seulement")]
-  list(risque = nemeton::risque_valeur(ugf), ugf = ugf, rotation = list(), avertissements = list())
+# --- Vrai chemin projet -> service_risque_valeur() -> coeur, SANS faux ----------------------------
+# Petit vrai projet (P4 : capital, R1..R5, essence, surface, SER, vocations, B2 pour la biodiversite).
+.vrai_projet263 <- function(ndp = 3L, essences = c("QURO", "FASY", "PIAB", "QURO", "FASY")) {
+  p <- .p4_projet_ref(ndp = ndp)
+  cols <- unlist(lapply(nemetonshiny:::INDICATOR_FAMILIES, function(f) f$column_names))
+  c5 <- nemetonshiny:::.p4_colonne_indicateur("R5", cols)
+  if (!is.na(c5)) p$indicators_sf[[c5]] <- 100 - c(60, 50, 70, 40, 55)
+  cb2 <- nemetonshiny:::.p4_colonne_indicateur("B2", cols)
+  if (!is.na(cb2)) p$indicators_sf[[cb2]] <- c(10, 20, 30, 40, 50)
+  p$indicators_sf$species <- essences
+  d <- withr::local_tempdir(.local_envir = parent.frame())
+  dir.create(file.path(d, "data"))
+  saveRDS(data.frame(ug_id = paste0("ug", 1:5), geom_hash = "x",
+                     ser = c("C20", "C20", "B11", "B11", "A10")), file.path(d, "data", "ugf_ser.rds"))
+  p$path <- d
+  p
 }
 
-test_that("vrai chemin : UGF de P4 -> risque_valeur() -> coefficient_climatique(), test_de_crise(), simulation", {
+.sr_reel263 <- function(p = .vrai_projet263(), ...) {
+  testthat::local_mocked_bindings(
+    .vr_lire_paquet = function(ch) list(paquet = NULL, avertissements = list()),
+    .env = parent.frame())
+  service_risque_valeur(p, ...)
+}
+
+test_that("vrai chemin : k = 1 redonne la decision de la vue Risque, protection a ecart negatif = surveiller", {
+  .garde263()
+  p <- .vrai_projet263()
+  p$indicators_sf$gain_valeur[4] <- 0          # UGF 4 (protection) : gain nul => ecart negatif
+  sr <- .sr_reel263(p)
+  cl <- service_scenarios_climat(sr)
+  expect_equal(cl$tendance_observee$valeurs$k_climat, .vr_sc_defauts()$k_tendance)
+  expect_identical(cl$central$valeurs$decision, unname(sr$risque$decision$central))
+  expect_true(isTRUE(cl$central$controle$k_egal_1_redonne_lot3))
+  prot <- which(sr$ugf$vocation == "protection" & sr$risque$decision$ecart$central < 0)
+  expect_true(length(prot) >= 1L)
+  expect_true(all(sr$risque$decision$central[prot] == "surveiller"))
+  expect_true(all(cl$central$valeurs$decision[prot] == "surveiller"))
+  h <- .html263(.vr_sc_climat_ui(cl, as.character(sr$ugf$id_ugf), .i263()))
+  expect_match(h, .i263()$t("vr_sc_k1_redonne"), fixed = TRUE)
+  cl$central$controle$k_egal_1_redonne_lot3 <- FALSE
+  expect_match(.html263(.vr_sc_climat_ui(cl, as.character(sr$ugf$id_ugf), .i263())), .i263()$t("vr_sc_k1_non_redonne"), fixed = TRUE)
+})
+
+test_that("vrai chemin : surcharges P4 et taux du proprietaire du projet suivent dans k_climat", {
+  .garde263()
+  p <- .vrai_projet263()
+  p$metadata$p4_parametres <- list(vocations = list(protection = list(si_ecart_negatif = "recolter")))
+  sr <- .sr_reel263(p, taux_proprietaire = 0.05)
+  expect_identical(sr$taux_proprietaire, 0.05)
+  expect_false(is.null(sr$p4_surcharge))
+  expect_true(all(.vr_sc_taux(sr) == 0.05))
+  expect_true(all(.vr_sc_lecture(sr)[sr$ugf$vocation == "protection"] == "recolter"))
+  cl <- service_scenarios_climat(sr)
+  expect_identical(cl$central$valeurs$decision, unname(sr$risque$decision$central))
+})
+
+test_that("signal seulement (NDP 3) : pas de decision par UGF dans Scenarios", {
+  x <- .reel263()
+  ids <- c("U1", "U2")
+  h <- .html263(.vr_sc_climat_ui(x$climat, ids, .i263(), signal = c(U1 = TRUE, U2 = FALSE)))
+  expect_equal(lengths(regmatches(h, gregexpr(.i263()$t("vr_ri_decision_signal"), h, fixed = TRUE))), 3L)
+  h2 <- .html263(.vr_sc_climat_ui(x$climat, ids, .i263(), signal = NULL))
+  expect_false(grepl(.i263()$t("vr_ri_decision_signal"), h2, fixed = TRUE))
+  .garde263()
+  sr <- .sr_reel263(.vrai_projet263(ndp = 2L))
+  expect_true(all(sr$signal_seulement))
+})
+
+test_that("D112 : le code essence P4 donne le groupe pi du coeur (table sourcee)", {
+  g <- .vr_sc_groupe_pi(c("PIAB", "ABAL", "FASY", "QUPE", "QURO", "QUPU", "PSME", "PIPI", "PISY", "PINI", "FREX", "CASA", "POSP", NA, "piab"))
+  expect_identical(g, c("epicea", "sapin", "hetre", "chene", "chene", "chene", "resineux_autres", "resineux_autres",
+                        "resineux_autres", "resineux_autres", NA, NA, NA, NA, "epicea"))
+  f <- system.file("extdata", "p4_prix_essences.csv", package = "nemeton")
+  testthat::skip_if(!nzchar(f), "referentiel du coeur absent")
+  codes <- unique(utils::read.csv(f)$code_p4)
+  expect_true(all(codes %in% c(names(.vr_sc_groupes_pi), "FREX", "CASA", "POSP")))
+})
+
+test_that("D112, vrai chemin : une pessiere en code P4 obtient pi = 0,22 sans pi_provisoire ; hors table : provisoire", {
+  .garde263()
+  sr <- .sr_reel263(.vrai_projet263(essences = c("PIAB", "PIAB", "PIAB", "PIAB", "FREX")))
+  cr <- service_scenarios_crise(sr)
+  expect_false(any(vapply(cr, inherits, NA, "error")))
+  expect_equal(unname(cr$ug1$valeurs$pi[1]), 0.22)
+  expect_false("pi_provisoire" %in% cr$ug1$indicatif_raisons)
+  expect_true("pi_provisoire" %in% cr$ug5$indicatif_raisons)
+})
+
+test_that("D112 : les surcharges P4 du projet sont transmises au test de crise", {
+  .garde263()
+  sr <- .sr_reel263(.vrai_projet263())
+  sr$p4_surcharge <- list(seuil_decision = 0.02)
+  vu <- new.env(); vu$par <- list()
+  testthat::local_mocked_bindings(.vr_coeur = function(nom) function(...) { a <- list(...); vu$par[[length(vu$par) + 1L]] <- a$parametres; list(valeurs = list()) })
+  service_scenarios_crise(sr)
+  expect_identical(vu$par[[1]], list(p4 = list(seuil_decision = 0.02)))
+})
+
+test_that("vrai chemin : simulation depuis service_risque_valeur() ; graine rendue ; defauts lus dans le coeur", {
   .garde263()
   sr <- .sr_reel263()
-  cl <- service_scenarios_climat(sr)
-  expect_equal(cl$tendance_observee$valeurs$k_climat, 0.96)
-  expect_length(cl$central$valeurs$delta_k, nrow(sr$ugf))
-  # k = 1 redonne la decision de la vue Risque (le coeur le controle ; la vue l'a branche)
-  expect_false(identical(cl$central$controle$k_egal_1_redonne_lot3, FALSE))
-  cr <- service_scenarios_crise(sr)
-  expect_identical(names(cr), as.character(sr$ugf$id_ugf))
-  expect_false(any(vapply(cr, inherits, NA, "error")))
-  expect_true(all(is.finite(vapply(cr, function(z) z$valeurs$perte_physique, 0))))
   sim <- service_scenarios_simulation(sr, n_tirages = 200L, graine = 7L)
   expect_identical(sim$graine, 7L)
   expect_identical(sum(sim$valeurs$histogramme$n), 200L)
   expect_null(sim$valeurs$T)
-  # la graine est tiree et rendue quand elle n'est pas donnee
   expect_true(is.integer(service_scenarios_simulation(sr, n_tirages = 100L)$graine))
-  h <- .html263(.vr_sc_ui(list(climat = cl, crise = cr, erreurs = list()), sim, .i263(), ids = as.character(sr$ugf$id_ugf)))
+  d <- .vr_sc_defauts()
+  expect_equal(c(d$k_tendance, d$k_degrade, d$n_tirages), c(0.96, 0.8, 10000))
+  h <- .html263(.vr_sc_ui(list(climat = service_scenarios_climat(sr), crise = service_scenarios_crise(sr), erreurs = list()),
+                          sim, .i263(), ids = as.character(sr$ugf$id_ugf)))
   expect_match(h, "7", fixed = TRUE)
 })
 
-test_that("vrai chemin : classes de la production reelle du lot 2 -> tableau_regret() -> bilan_elargi()", {
+.sr_deux263 <- function() list(
+  ugf = data.frame(id_ugf = c("U1", "U2"), capital = c(1000, 600), gain_valeur = c(30, 20),
+                   surface_ha = c(10, 5), vocation = "production", stringsAsFactors = FALSE),
+  risque = list(perte_attendue_annuelle = list(central = c(20, 30))), taux_proprietaire = 0.02)
+.prod_deux263 <- function() list(
+  capital = list(surface_ha = 15, par_classe = data.frame(id_ugf = c("U1", "U2"), inventaire = "t1",
+                 essence = "X", classe_diametre_cm = 40, valeur_eur = c(10000, 3000))),
+  par_classe = data.frame(id_ugf = c("U1", "U2"), essence = "X", classe_diametre_cm = 40, delta_eur_ha_an = c(2, 5)))
+
+test_that("D113 : classes en euros par hectare de foret, ponderees par la surface (2 UGF de surfaces inegales)", {
+  sr <- .sr_deux263(); prod <- .prod_deux263()
+  cl <- .vr_sc_classes(prod, sr)
+  # S = 15 ha ; capital = (10000 + 3000) / 15 ; gain = (2 x 10 + 5 x 5) / 15 = 3 ;
+  # taux de perte U1 = 20/1000 = 0,02, U2 = 30/600 = 0,05 ; perte = (0,02 x 10000 + 0,05 x 3000) / 15
+  expect_equal(cl$capital, 13000 / 15)
+  expect_equal(cl$gain_valeur, 3)
+  expect_equal(cl$pertes_retirees, (0.02 * 10000 + 0.05 * 3000) / 15)
+  sr$ugf$surface_ha[2] <- NA
+  expect_true(is.na(.vr_sc_classes(prod, sr)$gain_valeur))
+})
+
+test_that("D113, regret reel : W de 'capitaliser' = capital (1 + g)^h, valeur verifiee a la main", {
+  .garde263()
+  crise <- list(U1 = list(valeurs = list(d = 0.2)), U2 = list(valeurs = list(d = 0.5)))
+  tr <- service_scenarios_regret(.prod_deux263(), .sr_deux263(), crise = crise)
+  cap <- 13000 / 15; g <- (3 - (0.02 * 10000 + 0.05 * 3000) / 15) / cap
+  expect_equal(tr$controle$parametres$r, 0.02)
+  expect_equal(tr$controle$parametres$d, (0.2 * 10 + 0.5 * 5) / 15)
+  expect_equal(unname(tr$valeurs$W["capitaliser", "central"]), cap * (1 + g)^20, tolerance = 1e-9)
+  expect_equal(unname(tr$valeurs$W["recolter_tout", "central"]), cap * 1.02^20, tolerance = 1e-9)
+  expect_match(.html263(.vr_sc_regret_ui(tr, .i263())), .i263()$t("vr_sc_regret_alloc"), fixed = TRUE)
+})
+
+test_that("vrai chemin : classes de la production reelle du lot 2 -> regret et bilan elargi", {
   .garde263()
   prod <- readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))$reference
   sr <- .sr_reel263()
-  cl <- .vr_sc_classes(prod, sr)
-  expect_true(is.data.frame(cl) && nrow(cl) > 1L)
-  expect_true(all(c("classe", "capital", "gain_valeur", "pertes_retirees") %in% names(cl)))
-  tr <- service_scenarios_regret(prod, sr, taux_proprietaire = 0.02, crise = service_scenarios_crise(sr))
-  expect_true(is.matrix(tr$valeurs$regret))   # matrice, calculee ou NA nommee : jamais une erreur
-  expect_false(is.null(tr))
+  sr$ugf$id_ugf <- c("U1", rep("x", 4)); sr$ugf$surface_ha[1] <- 12
+  tr <- service_scenarios_regret(prod, sr, crise = service_scenarios_crise(sr))
+  expect_true(is.matrix(tr$valeurs$regret))
   be <- service_scenarios_bilan_elargi(list(), prod)
   expect_true(is.list(be$carbone))
-  expect_null(service_scenarios_regret(list(), sr))        # sans classe : NULL, dit a l'ecran
+  expect_null(service_scenarios_regret(list(), sr))
   expect_match(.html263(.vr_sc_regret_ui(NULL, .i263())), .i263()$t("vr_sc_regret_sans_classes"), fixed = TRUE)
+})
+
+test_that("D114 : les indicateurs de biodiversite du projet arrivent au bilan elargi (une date : evolution absente)", {
+  .garde263()
+  p <- .vrai_projet263()
+  bio <- .vr_sc_biodiversite(p)
+  expect_true("B2" %in% bio$indicateur)
+  expect_equal(bio$t0[bio$indicateur == "B2"], (10 * 12 + 20 * 18 + 30 * 6 + 40 * 3 + 50 * 5) / 44)
+  expect_true(all(is.na(bio$t1)))
+  prod <- readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))$reference
+  be <- service_scenarios_bilan_elargi(list(), prod, biodiversite = bio)
+  ligne <- be$biodiversite$sensibles[be$biodiversite$sensibles$indicateur == "B2", ]
+  expect_equal(ligne$t0, bio$t0[bio$indicateur == "B2"])
+  expect_true(is.na(ligne$difference))
+  expect_match(.html263(.vr_sc_bilan_ui(be, .i263())), "B2", fixed = TRUE)
+  expect_null(.vr_sc_biodiversite(list()))
+})
+
+test_that("textes : prix selon l'edition, sans code brut ; inventaire unique etiquete juste", {
+  x <- .reel263()
+  h25 <- .html263(.vr_sc_bilan_ui(x$bilan, .i263()))
+  h19 <- .html263(.vr_sc_bilan_ui(x$bilan_2019, .i263()))
+  expect_match(h25, "mars 2025, édition par défaut, provisoire", fixed = TRUE)
+  expect_match(h19, "février 2019, alternative historique", fixed = TRUE)
+  for (h in c(h25, h19)) { expect_false(grepl("fs_20", h, fixed = TRUE)); expect_false(grepl("[a-z]  [a-z]", h)) }
+  hu <- .html263(.vr_sc_bilan_ui(x$bilan_un_inventaire, .i263()))
+  expect_match(hu, "inventaire unique", fixed = TRUE)
+})
+
+test_that("raisons du lot 3 reprises par la simulation : traduites avec le traducteur de la vue Risque", {
+  for (r in c("lambda_provisoire", "mortalite_ignoree_mode_p4", "prix_classe_non_applique")) {
+    expect_false(grepl("non traduite", .vr_sc_raison(r, .i263()), fixed = TRUE), info = r)
+  }
+})
+
+test_that("mesure sans sinistres : raison + borne favorable, sans champ inexistant", {
+  x <- .reel263()
+  sim <- x$simulation
+  sim$indicatif_raisons <- c(sim$indicatif_raisons, "mesure_sans_sinistres_non_simule")
+  sim$valeurs$borne_favorable <- 41.5
+  h <- .html263(.vr_sc_sim_ui(sim, .i263()))
+  expect_match(h, .i263()$t("vr_sc_sim_non_simule"), fixed = TRUE)
+  expect_match(h, "41,5", fixed = TRUE)
+  expect_false(grepl(.i263()$t("vr_sc_sim_non_simule"), .html263(.vr_sc_sim_ui(x$simulation, .i263())), fixed = TRUE))
+})
+
+test_that("carbone du sinistre : champs reels du coeur", {
+  .garde263()
+  u <- data.frame(capital = 12000, gain_valeur = 300, essence = "epicea", R1_norm = 40, R2_norm = 50, R3_norm = 30, R4_norm = 80)
+  z <- nemeton::test_de_crise(u, stock_carbone = 80, prix_carbone = 250)
+  h <- .html263(.vr_sc_crise_ugf("U1", z, .i263()))
+  expect_match(h, .vr_sc_n(z$valeurs$carbone$dC_tCO2_ha, .i263(), 1), fixed = TRUE)
+  expect_match(h, .i263()$t("vr_sc_crise_carbone_eur"), fixed = TRUE)
+})
+
+test_that("module : rien ne part sans le bouton ; graine transmise ; l'edition ne change pas la simulation", {
+  .garde263()
+  testthat::skip_if_not_installed("shiny")
+  prod <- readRDS(testthat::test_path("fixtures", "valeur_risque_lot2", "production_valeur.rds"))$reference
+  sr <- .sr_reel263()
+  appels <- new.env(); appels$sim <- list(); appels$prix <- list()
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    lire_inventaire_valeur_risque = function(projet) list(t1 = data.frame(essence = "CHSE"), t0 = NULL),
+    p4_prix_lire = function(project, ...) data.frame(code = "CHSE", prix = NA_real_, source = "foret_privee"),
+    service_valeur_risque = function(...) list(statut = "complet"),
+    service_production_valeur = function(...) prod,
+    service_risque_valeur = function(...) sr,
+    service_scenarios_simulation = function(sr, n_tirages = 10L, graine = NULL, fourchette = FALSE) {
+      appels$sim[[length(appels$sim) + 1L]] <- list(graine = graine, fourchette = fourchette)
+      list(valeurs = list(histogramme = data.frame(borne_inf = 0, borne_sup = Inf, libelle = "x", n = 1L)),
+           statut = "indicatif", graine = if (is.null(graine)) 42L else graine, controle = list(n_tirages = 1L))
+    },
+    service_scenarios_tout = function(sr, bilan, production, taux_proprietaire = NULL, prix_carbone = NULL, projet = NULL) {
+      appels$prix[[length(appels$prix) + 1L]] <- prix_carbone
+      list(climat = NULL, crise = NULL, regret = NULL, bilan = NULL, erreurs = list())
+    })
+  as <- shiny::reactiveValues(current_project = list(id = "p", path = tempfile("vr")))
+  q <- rlang::quo({
+    session$setInputs(calculer = 1)
+    expect_length(appels$sim, 0L)
+    session$setInputs(sc_graine = NA, sc_fourchette = TRUE, sc_edition = "fs_2025")
+    session$setInputs(sc_simuler = 1)
+    expect_length(appels$sim, 1L)
+    expect_null(appels$sim[[1]]$graine)
+    expect_true(appels$sim[[1]]$fourchette)
+    session$setInputs(sc_graine = 42, sc_simuler = 2)
+    expect_identical(appels$sim[[2]]$graine, 42L)
+    n_avant <- length(appels$prix)
+    session$setInputs(sc_edition = "fs_2019")
+    expect_gt(length(appels$prix), n_avant)
+    expect_identical(appels$prix[[length(appels$prix)]], list(edition = "fs_2019"))
+    expect_length(appels$sim, 2L)
+    expect_false(is.null(simulation()))
+  })
+  rlang::inject(shiny::testServer(nemetonshiny:::mod_valeur_risque_server, !!q, args = list(app_state = as)))
 })

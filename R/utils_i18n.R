@@ -10336,12 +10336,12 @@ TRANSLATIONS <- list(
     en = "crisis"
   ),
   vr_sc_sc_tendance_aide = list(
-    fr = "Tendance observ\u00e9e (0,96) : d\u00e9riv\u00e9e de deux communiqu\u00e9s de l'IGN (2023 et 2024), m\u00eame producteur, donc pas deux sources ind\u00e9pendantes ; valeur nationale, toutes essences.",
-    en = "Observed trend (0.96): derived from two IGN releases (2023 and 2024), same producer, hence not two independent sources; national value, all species."
+    fr = "Tendance observ\u00e9e (k = %s) : d\u00e9riv\u00e9e de deux communiqu\u00e9s de l'IGN (2023 et 2024), m\u00eame producteur, donc pas deux sources ind\u00e9pendantes ; valeur nationale, toutes essences.",
+    en = "Observed trend (k = %s): derived from two IGN releases (2023 and 2024), same producer, hence not two independent sources; national value, all species."
   ),
   vr_sc_sc_degrade_aide = list(
-    fr = "Climat d\u00e9grad\u00e9 (0,8) : provisoire, sans source, r\u00e9glable.",
-    en = "Degraded climate (0.8): provisional, unsourced, adjustable."
+    fr = "Climat d\u00e9grad\u00e9 (k = %s) : provisoire, sans source, r\u00e9glable.",
+    en = "Degraded climate (k = %s): provisional, unsourced, adjustable."
   ),
   vr_sc_col_scenario = list(
     fr = "Sc\u00e9nario",
@@ -10436,8 +10436,8 @@ TRANSLATIONS <- list(
     en = "Run the simulation"
   ),
   vr_sc_sim_en_cours = list(
-    fr = "Simulation en cours (10 000 histoires)\u2026",
-    en = "Simulation running (10,000 histories)\u2026"
+    fr = "Simulation en cours (%s histoires)\u2026",
+    en = "Simulation running (%s histories)\u2026"
   ),
   vr_sc_sim_graine = list(
     fr = "Graine (vide = tir\u00e9e au hasard)",
@@ -10640,8 +10640,8 @@ TRANSLATIONS <- list(
     en = "Change \u0394C: %s tCO\u2082."
   ),
   vr_sc_carbone_valeur = list(
-    fr = "Valeur de r\u00e9f\u00e9rence : %s en euros de %s.",
-    en = "Reference value: %s in %s euros."
+    fr = "Valeur de r\u00e9f\u00e9rence en euros de %s.",
+    en = "Reference value in %s euros."
   ),
   vr_sc_carbone_valeur_info = list(
     fr = "Valeur avant d\u00e9flateur : %s. Ce n'est pas un revenu.",
@@ -10656,8 +10656,8 @@ TRANSLATIONS <- list(
     en = "Three carbon prices, three meanings"
   ),
   vr_sc_prix_action = list(
-    fr = "Valeur de l'action pour le climat (d\u00e9faut, \u00e9dition %s, provisoire) : %s \u20ac/tCO\u2082, en euros de %s. Prix fictif d'aide \u00e0 la d\u00e9cision, pas une taxe.",
-    en = "Value of climate action (default, edition %s, provisional): %s \u20ac/tCO\u2082, in %s euros. A notional decision-support price, not a tax."
+    fr = "Valeur de l'action pour le climat (%s) : %s \u20ac/tCO\u2082, en euros de %s. Prix fictif d'aide \u00e0 la d\u00e9cision, pas une taxe.",
+    en = "Value of climate action (%s): %s \u20ac/tCO\u2082, in %s euros. A notional decision-support price, not a tax."
   ),
   vr_sc_prix_lbc = list(
     fr = "Label bas-carbone : %s \u20ac/tCO\u2082 en moyenne, de %s \u00e0 %s en for\u00eat.",
@@ -10966,6 +10966,34 @@ TRANSLATIONS <- list(
   vr_sc_r_ifn_mortalite_absente = list(
     fr = "mortalit\u00e9 IFN absente",
     en = "NFI mortality missing"
+  ),
+  vr_sc_k1_redonne = list(
+    fr = "\u00c0 k = 1, la d\u00e9cision redonne celle de la vue Risque (contr\u00f4le du c\u0153ur).",
+    en = "At k = 1, the decision gives back that of the Risk view (core check)."
+  ),
+  vr_sc_k1_non_redonne = list(
+    fr = "Attention : \u00e0 k = 1, la d\u00e9cision ne redonne PAS celle de la vue Risque (contr\u00f4le du c\u0153ur).",
+    en = "Warning: at k = 1, the decision does NOT give back that of the Risk view (core check)."
+  ),
+  vr_sc_crise_carbone_eur = list(
+    fr = "Carbone du sinistre, valeur (\u20ac/ha)",
+    en = "Disaster carbon, value (\u20ac/ha)"
+  ),
+  vr_sc_regret_alloc = list(
+    fr = "Allocation : tout est en \u20ac par hectare de for\u00eat ; gain et perte retir\u00e9e d'une classe = somme sur les UGF pond\u00e9r\u00e9e par la surface ; r et d = moyennes des UGF pond\u00e9r\u00e9es par la surface.",
+    en = "Allocation: everything is in \u20ac per hectare of forest; gain and removed loss of a class = sum over the units weighted by area; r and d = means of the units weighted by area."
+  ),
+  vr_sc_carbone_stock_un = list(
+    fr = "Stock a\u00e9rien (inventaire unique) : %s tC/ha.",
+    en = "Above-ground stock (single inventory): %s tC/ha."
+  ),
+  vr_sc_ed_note_fs_2025 = list(
+    fr = "\u00e9dition par d\u00e9faut, provisoire",
+    en = "default edition, provisional"
+  ),
+  vr_sc_ed_note_fs_2019 = list(
+    fr = "alternative historique",
+    en = "historical alternative"
   )
 )
 

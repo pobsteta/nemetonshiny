@@ -11,6 +11,11 @@
   x <- as.character(x)[1]
   cle <- paste0("vr_sc_", prefixe, "_", x)
   if (!is.na(x) && !is.null(TRANSLATIONS[[cle]])) return(i18n$t(cle))
+  # raisons du lot 3 que reprend la simulation : meme traducteur que la vue Risque
+  if (identical(prefixe, "r") || identical(prefixe, "st")) {
+    c3 <- paste0("vr_ri_", if (identical(prefixe, "r")) "r" else "statut", "_", x)
+    if (!is.na(x) && !is.null(TRANSLATIONS[[c3]])) return(i18n$t(c3))
+  }
   sprintf(i18n$t("vr_sc_raison_inconnue"), if (is.na(x)) "NA" else x)
 }
 
@@ -29,6 +34,8 @@
   rs <- rs[!is.na(rs) & nzchar(rs)]
   vapply(rs, .vr_sc_raison, "", i18n = i18n, USE.NAMES = FALSE)
 }
+
+.vr_sc_fmt_int <- function(x) formatC(as.integer(x), format = "d", big.mark = "\u00a0")
 
 .vr_sc_nd <- function(i18n, raison = NULL) {
   if (is.null(raison) || !length(raison)) i18n$t("vr_sc_non_dispo")
@@ -78,7 +85,7 @@
 }
 
 # --- 1. k_climat ----------------------------------------------------------------------------
-.vr_sc_climat_ui <- function(cl, ids, i18n) {
+.vr_sc_climat_ui <- function(cl, ids, i18n, signal = NULL) {
   if (is.null(cl)) return(NULL)
   lignes <- list()
   for (s in c("central", "tendance_observee", "climat_degrade")) {
@@ -87,7 +94,9 @@
       at <- function(x) if (length(x) >= i) x[[i]] else NA
       lignes[[length(lignes) + 1L]] <- list(ids[i], .vr_sc_trad("sc", if (s == "central") "central" else s, i18n),
         .vr_sc_n(v$k_climat, i18n, 2), .vr_sc_e(at(v$delta_k), i18n), .vr_sc_p(at(v$ecart), i18n),
-        .vr_sc_decision(at(v$decision), i18n), .vr_sc_n(at(v$T_net), i18n, 1),
+        if (!is.null(signal) && !isFALSE(unname(signal[ids[i]]))) i18n$t("vr_ri_decision_signal")
+        else .vr_sc_decision(at(v$decision), i18n),
+        .vr_sc_n(at(v$T_net), i18n, 1),
         paste(.vr_sc_n(at(v$k_capitaliser), i18n, 2), "/", .vr_sc_n(at(v$k_recolter), i18n, 2)))
     }
   }
@@ -98,8 +107,15 @@
     .vr_table(c(.vr_sc_t("col_ugf", i18n), .vr_sc_t("col_scenario", i18n), .vr_sc_t("col_k", i18n),
                 .vr_sc_t("col_delta_k", i18n), .vr_sc_t("col_ecart", i18n), .vr_sc_t("col_decision", i18n),
                 .vr_sc_t("col_tnet", i18n), .vr_sc_t("col_kbascule", i18n)), lignes),
-    htmltools::tags$div(class = "text-muted small", .vr_sc_t("sc_tendance_aide", i18n)),
-    htmltools::tags$div(class = "text-muted small", .vr_sc_t("sc_degrade_aide", i18n)),
+    htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("sc_tendance_aide", i18n),
+      .vr_sc_n(cl$tendance_observee$valeurs$k_climat, i18n, 2))),
+    htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("sc_degrade_aide", i18n),
+      .vr_sc_n(cl$climat_degrade$valeurs$k_climat, i18n, 2))),
+    {
+      k1 <- cl$central$controle$k_egal_1_redonne_lot3
+      if (isTRUE(k1)) htmltools::tags$div(class = "text-muted small", .vr_sc_t("k1_redonne", i18n))
+      else if (isFALSE(k1)) htmltools::tags$div(class = "text-warning small", .vr_sc_t("k1_non_redonne", i18n))
+    },
     .vr_sc_statut(list(statut = if (any(vapply(cl, function(z) identical(z$statut, "indicatif"), NA))) "indicatif" else "complet",
                        indicatif_raisons = raisons), i18n),
     .vr_sc_hypotheses(cl$central, i18n))
@@ -131,8 +147,9 @@
     if (length(sens_l)) htmltools::tagList(
       htmltools::tags$div(class = "small fw-bold", .vr_sc_t("crise_sens", i18n)),
       htmltools::tags$ul(class = "small", sens_l)),
-    if (!is.null(carb)) .vr_ligne(.vr_sc_t("crise_carbone", i18n),
-      .vr_sc_n(carb$tCO2_ha %||% carb$dC_tCO2_ha %||% NA, i18n, 1)),
+    if (!is.null(carb)) htmltools::tagList(
+      .vr_ligne(.vr_sc_t("crise_carbone", i18n), .vr_sc_n(carb$dC_tCO2_ha, i18n, 1)),
+      .vr_ligne(.vr_sc_t("crise_carbone_eur", i18n), .vr_sc_e(carb$valeur_eur_ha, i18n))),
     .vr_sc_statut(z, i18n))
 }
 
@@ -207,8 +224,9 @@
               .vr_sc_p(v$valeur$perte_annuelle_moyenne, i18n))),
     if (vol_nd) htmltools::tags$div(class = "text-muted small", paste0(.vr_sc_t("sim_volume_nd", i18n),
       " (", .vr_sc_raison(v$volume$raison %||% "volume_non_disponible", i18n), ")")),
-    if (isTRUE(v$mesure_sans_sinistres_non_simule)) htmltools::tags$div(class = "text-muted small",
-      sprintf(.vr_sc_t("sim_borne_fav", i18n), .vr_sc_n(v$borne_favorable, i18n, 1))))
+    if ("mesure_sans_sinistres_non_simule" %in% as.character(unlist(statut$indicatif_raisons))) htmltools::tags$div(
+      class = "text-muted small", paste(.vr_sc_t("sim_non_simule", i18n),
+        sprintf(.vr_sc_t("sim_borne_fav", i18n), .vr_sc_n(v$borne_favorable %||% v$T_sans_sinistre, i18n, 1)))))
 }
 
 .vr_sc_sim_ui <- function(sim, i18n) {
@@ -273,6 +291,7 @@
       sprintf(.vr_sc_t("regret_ex", i18n), paste(vapply(v$ex_aequo, .vr_sc_option_lib, "", i18n = i18n), collapse = " ; "))),
     htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("regret_hyp", i18n),
       .vr_sc_p(par$r, i18n), .vr_sc_p(par$d, i18n))),
+    htmltools::tags$div(class = "text-muted small", .vr_sc_t("regret_alloc", i18n)),
     .vr_sc_statut(tr, i18n),
     .vr_sc_hypotheses(tr, i18n))
 }
@@ -307,10 +326,11 @@
     htmltools::tags$h6(.vr_sc_t("t_bilan", i18n)),
     htmltools::tags$div(class = "text-muted small", .vr_sc_t("bilan_note", i18n)),
     htmltools::tags$div(class = "fw-bold small", .vr_sc_t("carbone_aerien", i18n)),
-    htmltools::tags$div(class = "small", sprintf(.vr_sc_t("carbone_stock", i18n),
+    htmltools::tags$div(class = "small", if (.vr_na(c$C_t1_tC_ha)) sprintf(.vr_sc_t("carbone_stock_un", i18n),
+      .vr_sc_n(c$C_t0_tC_ha, i18n, 1)) else sprintf(.vr_sc_t("carbone_stock", i18n),
       .vr_sc_n(c$C_t0_tC_ha, i18n, 1), .vr_sc_n(c$C_t1_tC_ha, i18n, 1))),
     htmltools::tags$div(class = "small", sprintf(.vr_sc_t("carbone_dc", i18n), .vr_sc_n(c$dC_tCO2, i18n, 1))),
-    .vr_ligne(sprintf(.vr_sc_t("carbone_valeur", i18n), "", euros),
+    .vr_ligne(sprintf(.vr_sc_t("carbone_valeur", i18n), euros),
               htmltools::tags$span(title = sprintf(.vr_sc_t("carbone_valeur_info", i18n), .vr_sc_e(c$valeur_avant_deflateur_eur, i18n)),
                                    .vr_sc_e(c$valeur_carbone_eur, i18n))),
     htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("carbone_valeur_info", i18n), .vr_sc_e(c$valeur_avant_deflateur_eur, i18n))),
@@ -318,7 +338,8 @@
       sprintf(.vr_sc_t("carbone_ign", i18n), .vr_sc_p(ign$rapport, i18n), .vr_sc_n(ign$reference_tC_ha, i18n, 0))),
     htmltools::tags$div(class = "small fw-bold", .vr_sc_t("t_prix", i18n)),
     htmltools::tags$ul(class = "small",
-      htmltools::tags$li(sprintf(.vr_sc_t("prix_action", i18n), as.character(pr$edition %||% NA),
+      htmltools::tags$li(sprintf(.vr_sc_t("prix_action", i18n),
+        paste0(.vr_sc_trad("ed", pr$edition %||% NA, i18n), ", ", .vr_sc_trad("ed_note", pr$edition %||% NA, i18n)),
         .vr_sc_n(pr$valeur_edition, i18n, 0), .vr_sc_n(pr$euros_annee, i18n, 0))),
       htmltools::tags$li(sprintf(.vr_sc_t("prix_lbc", i18n), .vr_sc_n(ref$lbc$valeur, i18n, 0),
         .vr_sc_n(ref$lbc$plage_forestiere[1], i18n, 0), .vr_sc_n(ref$lbc$plage_forestiere[2], i18n, 0))),
@@ -339,7 +360,7 @@
 #' @param sim Result of `simulation_rotation()` or `NULL` (not run yet).
 #' @param i18n Translator.
 #' @noRd
-.vr_sc_ui <- function(sc, sim, i18n, ids = NULL) {
+.vr_sc_ui <- function(sc, sim, i18n, ids = NULL, signal = NULL) {
   if (is.null(sc)) return(htmltools::tags$div(class = "text-muted small", .vr_sc_t("sans_risque", i18n)))
   err <- function(e) if (!is.null(e)) htmltools::tags$div(class = "text-warning small",
     paste(.vr_sc_t("err_titre", i18n), .vr_sc_erreur_txt(e, i18n)))
@@ -347,7 +368,7 @@
     htmltools::tags$h5(.vr_sc_t("titre", i18n)),
     htmltools::tags$div(class = "fw-bold", .vr_sc_t("indep", i18n)),
     htmltools::tags$div(class = "text-muted small", paste(.vr_sc_t("hyp_aerien", i18n), .vr_sc_t("hyp_bio", i18n))),
-    err(sc$erreurs$climat), .vr_sc_climat_ui(sc$climat, ids, i18n),
+    err(sc$erreurs$climat), .vr_sc_climat_ui(sc$climat, ids, i18n, signal),
     err(sc$erreurs$crise), .vr_sc_crise_ui(sc$crise, i18n),
     htmltools::tags$h6(.vr_sc_t("t_traine", i18n)),
     .vr_sc_sim_ui(sim, i18n),

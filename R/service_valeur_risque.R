@@ -669,6 +669,7 @@ service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL
     unique(as.character(ifn$accroissement$source))
   } else character(0)
   list(risque = col$valeur, rotation = rot, rotation_echecs = echecs, ugf = ugf,
+       p4_surcharge = sur, taux_proprietaire = taux_proprietaire, statut_foret = statut_foret,
        rotation_messages = msgs, signal_seulement = signal, source_accroissement = src,
        ifn_erreur = ifn_erreur, ifn_version = ifn$version, ifn_perime = ifn$perime,
        avertissements = av)

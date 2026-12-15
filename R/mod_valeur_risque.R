@@ -390,7 +390,16 @@ mod_valeur_risque_ui <- function(id) {
                 shiny::uiOutput(ns("deflateur_affiche"))),
     bslib::card(shiny::uiOutput(ns("production_panel"))),
     bslib::card(shiny::uiOutput(ns("risque_panel"))),
-    bslib::card(shiny::uiOutput(ns("scenarios_panel"))),
+    bslib::card(
+      htmltools::tags$div(class = "d-flex align-items-end gap-3 flex-wrap mb-2",
+        shiny::actionButton(ns("sc_simuler"), i18n$t("vr_sc_sim_bouton"), class = "btn-primary",
+                            icon = bsicons::bs_icon("play-fill")),
+        shiny::numericInput(ns("sc_graine"), i18n$t("vr_sc_sim_graine"), value = NA, min = 1, step = 1, width = "220px"),
+        shiny::checkboxInput(ns("sc_fourchette"), i18n$t("vr_sc_sim_fourchette"), value = FALSE),
+        shiny::selectInput(ns("sc_edition"), i18n$t("vr_sc_prix_edition"),
+          choices = stats::setNames(c("fs_2025", "fs_2019"), c(i18n$t("vr_sc_ed_fs_2025"), i18n$t("vr_sc_ed_fs_2019"))),
+          selected = "fs_2025", width = "260px")),
+      shiny::uiOutput(ns("scenarios_panel"))),
     bslib::layout_columns(
       col_widths = c(6, 6),
       bslib::card(shiny::uiOutput(ns("affouage_panel"))),
@@ -736,19 +745,25 @@ mod_valeur_risque_server <- function(id, app_state) {
     }, ignoreNULL = FALSE)
 
     # Vue "Scenarios" (lot 4) : les calculs rapides suivent la vue Risque ; la simulation
-    # (10 000 histoires) ne part que sur le bouton.
+    # (10 000 histoires) ne part que sur le bouton. Changer l'edition du prix du carbone ne
+    # recalcule que le bilan elargi et n'efface pas la simulation.
+    shiny::observeEvent(list(risque(), production()), {
+      simulation(NULL); simulation_erreur(NULL)
+    }, ignoreNULL = FALSE)
+
     shiny::observeEvent(list(risque(), production(), input$sc_edition), {
       sr <- risque(); bilan <- resultat()
-      simulation(NULL); simulation_erreur(NULL)
       if (is.null(sr) || is.null(bilan)) { scenarios(NULL); return() }
-      scenarios(service_scenarios_tout(sr, bilan, production(), shiny::isolate(taux_utilise()),
-                                       prix_carbone = .vr_sc_prix_edition(input$sc_edition)))
+      scenarios(service_scenarios_tout(sr, bilan, production(), taux_proprietaire = shiny::isolate(taux_utilise()),
+                                       prix_carbone = .vr_sc_prix_edition(input$sc_edition),
+                                       projet = projet_courant()))
     }, ignoreNULL = FALSE)
 
     shiny::observeEvent(input$sc_simuler, {
       sr <- risque()
       if (is.null(sr)) return()
-      shiny::showNotification(i18n()$t("vr_sc_sim_en_cours"), id = "vr_sc_sim", type = "message", duration = NULL)
+      shiny::showNotification(sprintf(i18n()$t("vr_sc_sim_en_cours"), .vr_sc_fmt_int(.vr_sc_defauts()$n_tirages)),
+                              id = "vr_sc_sim", type = "message", duration = NULL)
       shiny::updateActionButton(session, "sc_simuler", disabled = TRUE)
       on.exit({ shiny::removeNotification("vr_sc_sim"); shiny::updateActionButton(session, "sc_simuler", disabled = FALSE) }, add = TRUE)
       g <- suppressWarnings(as.integer(input$sc_graine))
@@ -756,7 +771,11 @@ mod_valeur_risque_server <- function(id, app_state) {
                                                    fourchette = isTRUE(input$sc_fourchette)),
                       error = function(e) e)
       if (inherits(res, "error")) { simulation(NULL); simulation_erreur(res) }
-      else { simulation(res); simulation_erreur(NULL) }
+      else {
+        simulation(res); simulation_erreur(NULL)
+        # la graine tiree est gardee dans la case : rejouer la meme simulation la redonne
+        shiny::updateNumericInput(session, "sc_graine", value = res$graine)
+      }
     })
 
     output$scenarios_panel <- shiny::renderUI({
@@ -766,17 +785,9 @@ mod_valeur_risque_server <- function(id, app_state) {
         return(.vr_sc_ui(NULL, NULL, i18n()))
       }
       htmltools::tagList(
-        htmltools::tags$div(class = "d-flex align-items-end gap-3 flex-wrap mb-2",
-          shiny::actionButton(session$ns("sc_simuler"), i18n()$t("vr_sc_sim_bouton"), class = "btn-primary",
-                              icon = bsicons::bs_icon("play-fill")),
-          shiny::numericInput(session$ns("sc_graine"), i18n()$t("vr_sc_sim_graine"), value = NA, min = 1, step = 1, width = "220px"),
-          shiny::checkboxInput(session$ns("sc_fourchette"), i18n()$t("vr_sc_sim_fourchette"), value = FALSE),
-          shiny::selectInput(session$ns("sc_edition"), i18n()$t("vr_sc_prix_edition"),
-            choices = stats::setNames(c("fs_2025", "fs_2019"), c(i18n()$t("vr_sc_ed_fs_2025"), i18n()$t("vr_sc_ed_fs_2019"))),
-            selected = shiny::isolate(input$sc_edition) %||% "fs_2025", width = "260px")),
         if (!is.null(simulation_erreur())) htmltools::tags$div(class = "text-warning small",
           .vr_sc_erreur_txt(simulation_erreur(), i18n())),
-        .vr_sc_ui(sc, simulation(), i18n(), ids = as.character(sr$ugf$id_ugf)))
+        .vr_sc_ui(sc, simulation(), i18n(), ids = as.character(sr$ugf$id_ugf), signal = sr$signal_seulement))
     })
 
     output$risque_panel <- shiny::renderUI({
