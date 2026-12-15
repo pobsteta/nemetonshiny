@@ -5376,6 +5376,20 @@ TRANSLATIONS <- list(
     fr = "For\u00eat ONF",
     en = "ONF forest"
   ),
+  ug_col_gestion = list(fr = "Type de gestion", en = "Management type"),
+  ug_col_perte = list(fr = "Perte saisie (% par an)", en = "Entered loss (% per year)"),
+  ug_info_groupe = list(
+    fr = "Classement de l'UGF dans la liste du profil choisi (ONF, CRPF, OFB ou g\u00e9n\u00e9rique) ; le libell\u00e9 du champ suit le profil. Il colore la carte et le tableau. Un groupe marqu\u00e9 hors production exclut les indicateurs de production du calcul de l'UGF.",
+    en = "Class of the UGF in the list of the chosen profile (ONF, CRPF, OFB or generic); the field label follows the profile. It colours the map and the table. A group flagged as non-production leaves the production indicators out of the UGF calculation."),
+  ug_info_gestion = list(
+    fr = "Mode de gestion d\u00e9clar\u00e9 pour l'UGF : r\u00e9guli\u00e8re, irr\u00e9guli\u00e8re, taillis, taillis sous futaie ou libre \u00e9volution. Il alimente le tableau \u00ab effet de la gestion \u00bb de la Synth\u00e8se (comparaison des UGF par type). \u00ab Non renseign\u00e9 \u00bb reste hors de cette comparaison.",
+    en = "Management mode declared for the UGF: even-aged, uneven-aged, coppice, coppice with standards or free evolution. It feeds the \"effect of management\" table of the Synthesis (UGFs compared by type). \"Not stated\" is left out of that comparison."),
+  ug_info_vocation = list(
+    fr = "Vocation d\u00e9clar\u00e9e de l'UGF : production, mixte, protection, accueil du public ou naturalit\u00e9. Chacune fixe un taux de rendement exig\u00e9 ; quand le rendement net du risque (P4) est en dessous, elle d\u00e9cide de r\u00e9colter ou de surveiller. P4 n'est calcul\u00e9 que si la vocation est d\u00e9clar\u00e9e.",
+    en = "Declared vocation of the UGF: production, mixed, protection, public access or naturalness. Each sets a required rate of return; when the risk-adjusted net return (P4) falls below it, the vocation decides between harvesting and monitoring. P4 is only computed when the vocation is declared."),
+  ug_info_perte = list(
+    fr = "Part du capital que le gestionnaire s'attend \u00e0 perdre chaque ann\u00e9e \u00e0 cause des al\u00e9as, en % par an (1 = 1 % du capital perdu par an ; enregistr\u00e9e en proportion de 0 \u00e0 1). Facultative : quand elle est renseign\u00e9e, elle remplace les pertes calcul\u00e9es \u00e0 partir des scores de risque R1 \u00e0 R5 dans P4.",
+    en = "Share of the capital the manager expects to lose each year to hazards, in % per year (1 = 1 % of the capital lost per year; stored as a proportion from 0 to 1). Optional: when filled in, it replaces the losses computed from the R1 to R5 risk scores in P4."),
   ug_col_vocation = list(
     fr = "Vocation",
     en = "Vocation"
