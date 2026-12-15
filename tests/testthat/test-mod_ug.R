@@ -573,7 +573,31 @@ test_that("chaque titre porte un i d'information avec son texte, en fr et en", {
     # panneau lateral : meme "i" a cote de chaque libelle
     ui <- as.character(nemetonshiny:::mod_ug_ui("ug"))
     expect_gte(lengths(regmatches(ui, gregexpr("fa-circle-info", ui))), 4L)
+    # chaque libelle du panneau, reecrit dans la langue, porte son "i" et son texte
+    for (cle in c("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte")) {
+      lab <- as.character(nemetonshiny:::.ug_label_info("Libelle", cle, i18n))
+      expect_match(lab, "fa-circle-info", fixed = TRUE)
+      expect_match(lab, substr(i18n$t(cle), 1, 30), fixed = TRUE)
+    }
   }
+  # Pas d'effet invente ; titre exact du sous-onglet de la Synthese.
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    expect_false(grepl("production indicators|indicateurs de production",
+                       i18n$t("ug_info_groupe")))
+    expect_true(grepl(i18n$t("eg_title"), i18n$t("ug_info_gestion"), fixed = TRUE))
+  }
+  # Les mises a jour de libelle (changement de langue) gardent le "i".
+  skip_if_not(file.exists(testthat::test_path("../../R/mod_ug.R")), "sources R/ absentes")
+  src <- paste(readLines(testthat::test_path("../../R/mod_ug.R"), warn = FALSE), collapse = "\n")
+  for (cle in c("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte")) {
+    # une fois a la creation de l'UI, une fois dans la mise a jour du libelle
+    expect_gte(lengths(regmatches(src, gregexpr(paste0('"', cle, '"'), src, fixed = TRUE))), 2L)
+  }
+  expect_equal(lengths(regmatches(src, gregexpr("update(Select|Numeric)Input\\(", src))) >= 4L, TRUE)
+  expect_match(as.character(nemetonshiny:::.ug_table_entete("a", list(a = "ug_info_perte"),
+                                                           nemetonshiny:::get_i18n("fr"))),
+               "onkeydown", fixed = TRUE)
   # L'unite est dite, avec l'exemple.
   expect_match(nemetonshiny:::get_i18n("fr")$t("ug_info_perte"), "1 = 1 %", fixed = TRUE)
   expect_match(nemetonshiny:::get_i18n("en")$t("ug_info_perte"), "1 = 1 %", fixed = TRUE)

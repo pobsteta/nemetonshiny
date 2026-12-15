@@ -625,7 +625,7 @@ mod_ug_table_actions_bar <- function(id) {
 #'
 #' Un conteneur `<table>` pour `DT::datatable(container = )` : le "i" est place
 #' dans le `<th>` (les cellules restent echappees par DT). Le clic sur le "i"
-#' ne declenche pas le tri de la colonne (`stopPropagation`).
+#' ne declenche pas le tri de la colonne (`stopPropagation`, souris et clavier).
 #' @param noms Noms des colonnes de `.ug_table_affichage()`.
 #' @param infos Liste nommee : nom de colonne -> cle i18n `ug_info_*`.
 #' @noRd
@@ -636,6 +636,7 @@ mod_ug_table_actions_bar <- function(id) {
     htmltools::tags$th(
       n, " ",
       htmltools::tags$span(onclick = "event.stopPropagation();",
+                           onkeydown = "event.stopPropagation();",
                            info_popover(i18n$t(cle), placement = "bottom"))
     )
   })
