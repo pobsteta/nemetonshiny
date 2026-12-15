@@ -2,6 +2,21 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **UGF : colonnes « Type de gestion » et « Perte saisie » + « i »
+  d’information** (mission 269). Le tableau des UGF montre le type de
+  gestion (libellé traduit, entre « Groupe d’aménagement » et « Vocation
+  », mis à jour dès qu’un type est appliqué) et la perte saisie en % par
+  an (stockée en proportion 0-1, affichée ×100). Un « i » (même popover
+  que le reste de l’application, clavier compris) est placé à côté de «
+  Groupe d’aménagement », « Type de gestion », « Vocation (P4) » et «
+  Perte saisie », dans le panneau latéral et dans les en-têtes du
+  tableau (le clic sur le « i » ne trie pas la colonne). Chaque texte
+  dit ce que c’est et à quoi ça sert, d’après les sources (profils
+  `groupes_amenagement.yaml`, `UG_TYPES_GESTION`, spec 072 pour P4 et la
+  perte saisie, avec l’exemple « 1 = 1 % du capital perdu par an »).
+  i18n fr/en : `ug_info_*`, `ug_col_gestion`, `ug_col_perte`. *Connu* :
+  « Valeur & risque » n’utilise pas la perte saisie (seule P4 la lit).
+
 - **Valeur & risque : volume dans « Scénarios », table π du cœur, prix
   du carbone par défaut** (mission 265, nemeton 2026.12.16). (1)
   **Volume** : `service_risque_valeur()` reçoit la production de valeur

@@ -104,3 +104,8 @@ nemeton 2026.12.10 (correctifs du lot 1), à la demande de Pascal.
 **Journal** — *2026-12-13* (release 2026.12.6, ajout seul) : release de
 la vue « Production de valeur » du lot 2 de « Valeur & risque », avec le
 cœur nemeton 2026.12.11, sous la délégation de Pascal.
+
+**Journal** — *2026-12-15* (nemetonshiny, cycle 2026.12.6.9000, ajout
+seul) : mission 269, onglet UGF : colonnes « Type de gestion » et «
+Perte saisie » et « i » d information sur les quatre titres ; branche
+`mission/269`.
