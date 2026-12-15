@@ -198,6 +198,26 @@
   plotly::config(p, displayModeBar = FALSE)
 }
 
+# Volume de la simulation (m3/ha, ans) : toujours rendu a cote de la valeur quand le coeur le calcule.
+# Jamais 0 pour un champ absent ; la borne haute (part perdue en volume non mesuree) est dite.
+.vr_sc_volume_ui <- function(vo, i18n) {
+  brut <- as.character(unlist(vo$raisons %||% vo$raison))
+  borne <- identical(as.character(vo$borne %||% "")[1], "part_perdue_borne_haute") ||
+    any(c("part_perdue_borne_haute", "part_perdue_volume_absente") %in% brut)
+  raisons <- .vr_sc_raisons(setdiff(brut, c("part_perdue_borne_haute", "part_perdue_volume_absente")), i18n)
+  htmltools::tagList(
+    htmltools::tags$div(class = "small fw-bold", .vr_sc_t("sim_volume_t", i18n)),
+    htmltools::tags$div(class = "small", sprintf(.vr_sc_t("sim_volume_perte", i18n),
+      .vr_sc_n(vo$perte_annuelle_moyenne_m3_ha, i18n, 2), .vr_sc_p(vo$perte_annuelle_moyenne, i18n),
+      .vr_sc_n(vo$capital_m3_ha, i18n, 0))),
+    htmltools::tags$div(class = "small fw-bold", paste(
+      .vr_sc_repere(.vr_sc_t("sim_repere_sans", i18n), vo$T_sans_sinistre, NULL, i18n), "|",
+      .vr_sc_repere(.vr_sc_t("sim_repere_mediane", i18n), vo$mediane, NULL, i18n), "|",
+      .vr_sc_repere(.vr_sc_t("sim_repere_prudence", i18n), vo$T_prudence$valeur, vo$T_prudence$libelle, i18n))),
+    if (borne) htmltools::tags$div(class = "text-muted small", .vr_sc_t("sim_volume_borne", i18n)),
+    if (length(raisons)) htmltools::tags$div(class = "text-muted small", paste(raisons, collapse = " ; ")))
+}
+
 .vr_sc_sim_corps <- function(v, statut, i18n, graine = NULL, n = NULL) {
   tab <- v$par_nombre_sinistres
   ws <- v$part_sans_sinistre_systemique
@@ -223,7 +243,8 @@
       sprintf(.vr_sc_t("sim_valeur", i18n), .vr_sc_e(v$valeur$perte_annuelle_moyenne_eur, i18n),
               .vr_sc_p(v$valeur$perte_annuelle_moyenne, i18n))),
     if (vol_nd) htmltools::tags$div(class = "text-muted small", paste0(.vr_sc_t("sim_volume_nd", i18n),
-      " (", .vr_sc_raison(v$volume$raison %||% "volume_non_disponible", i18n), ")")),
+      " (", paste(.vr_sc_raisons(v$volume$raison %||% "volume_non_disponible", i18n), collapse = " ; "), ")")),
+    if (is.list(v$volume) && !vol_nd) .vr_sc_volume_ui(v$volume, i18n),
     if ("mesure_sans_sinistres_non_simule" %in% as.character(unlist(statut$indicatif_raisons))) htmltools::tags$div(
       class = "text-muted small", paste(.vr_sc_t("sim_non_simule", i18n),
         sprintf(.vr_sc_t("sim_borne_fav", i18n), .vr_sc_n(v$T_sans_sinistre, i18n, 1)))))
@@ -309,6 +330,14 @@
     }))
 }
 
+# Valeur de l'action pour le climat : "valeur pour la collectivite", jamais un revenu ; NA = dit + raison.
+.vr_sc_vac <- function(v, i18n) {
+  if (!is.list(v) || .vr_na(v$valeur_edition)) return(paste0(.vr_sc_t("prix_collectivite_nd", i18n),
+    if (is.list(v) && length(v$raison)) paste0(" (", paste(.vr_sc_raisons(v$raison, i18n), collapse = " ; "), ")") else ""))
+  sprintf(.vr_sc_t("prix_collectivite", i18n), .vr_sc_n(v$valeur_edition, i18n, 0), as.character(v$euros_annee %||% NA),
+          .vr_sc_e(v$valeur_carbone_eur, i18n))
+}
+
 .vr_sc_bilan_ui <- function(be, i18n, bilan_dispo = TRUE) {
   if (is.null(be)) return(htmltools::tagList(htmltools::tags$h6(.vr_sc_t("t_bilan", i18n)),
     htmltools::tags$div(class = "text-muted small", .vr_sc_t("bilan_sans_volumes", i18n))))
@@ -338,11 +367,15 @@
       sprintf(.vr_sc_t("carbone_ign", i18n), .vr_sc_p(ign$rapport, i18n), .vr_sc_n(ign$reference_tC_ha, i18n, 0))),
     htmltools::tags$div(class = "small fw-bold", .vr_sc_t("t_prix", i18n)),
     htmltools::tags$ul(class = "small",
-      htmltools::tags$li(sprintf(.vr_sc_t("prix_action", i18n),
-        paste0(.vr_sc_trad("ed", pr$edition %||% NA, i18n), ", ", .vr_sc_trad("ed_note", pr$edition %||% NA, i18n)),
-        .vr_sc_n(pr$valeur_edition, i18n, 0), .vr_sc_n(pr$euros_annee, i18n, 0))),
+      htmltools::tags$li(if (identical(as.character(pr$edition %||% "lbc")[1], "lbc"))
+        sprintf(.vr_sc_t("prix_espere", i18n), .vr_sc_n(pr$valeur_edition, i18n, 0))
+      else sprintf(.vr_sc_t("prix_retenu", i18n), .vr_sc_n(pr$valeur_edition, i18n, 0),
+                   .vr_sc_trad("ed", pr$edition %||% NA, i18n))),
       htmltools::tags$li(sprintf(.vr_sc_t("prix_lbc", i18n), .vr_sc_n(ref$lbc$valeur, i18n, 0),
         .vr_sc_n(ref$lbc$plage_forestiere[1], i18n, 0), .vr_sc_n(ref$lbc$plage_forestiere[2], i18n, 0))),
+      if (!.vr_na(ref$lbc$part_porteur)) htmltools::tags$li(sprintf(.vr_sc_t("prix_porteur", i18n),
+        .vr_sc_p(ref$lbc$part_porteur, i18n))),
+      htmltools::tags$li(.vr_sc_vac(c$valeur_action_climat, i18n)),
       htmltools::tags$li(sprintf(.vr_sc_t("prix_ets", i18n), as.character(ref$eu_ets$date %||% NA),
         .vr_sc_n(ref$eu_ets$valeur, i18n, 1)))),
     if (length(res_l) && nzchar(res_l)) htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("reservoirs", i18n), res_l)),

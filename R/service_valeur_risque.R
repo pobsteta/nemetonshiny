@@ -623,6 +623,48 @@ service_ifn_charger <- function(projet) {
   list(ok = TRUE, erreur = NULL, tables = tab, en_cache = saved)
 }
 
+#' Volume inputs of the core from the real production of the project (mission 265)
+#'
+#' Adds to the UGF table `volume_m3_ha` (volume of the last inventory of the UGF over its area) and
+#' `production_m3_ha_an` (gross growth in volume of the UGF, `delta_volume_m3_ha_an` of the
+#' production). Nothing is invented: a UGF the production does not cover stays `NA`, and the core
+#' then names the reason (`volume_capital_absent`, `production_volume_absente`).
+#' @param ugf Data frame of the UGF handed to the core (`id_ugf`, `surface_ha`).
+#' @param production Result of [service_production_valeur()] or `NULL`.
+#' @return `ugf` with the two columns.
+#' @noRd
+.vr_volume_entrees <- function(ugf, production = NULL) {
+  n <- nrow(ugf)
+  ugf$volume_m3_ha <- rep(NA_real_, n)
+  ugf$production_m3_ha_an <- rep(NA_real_, n)
+  if (is.null(production)) return(ugf)
+  ids <- as.character(ugf$id_ugf)
+  pu <- production$par_ugf
+  surf <- stats::setNames(as.numeric(ugf$surface_ha), ids)
+  if (is.data.frame(pu) && all(c("id_ugf", "surface_ugf_ha") %in% names(pu))) {
+    sp <- stats::setNames(as.numeric(pu$surface_ugf_ha), as.character(pu$id_ugf))
+    k <- intersect(ids, names(sp)); surf[k] <- sp[k]
+  }
+  cap <- production$capital$par_classe
+  if (is.data.frame(cap) && all(c("id_ugf", "volume_m3") %in% names(cap)) && !all(is.na(cap$id_ugf))) {
+    if ("inventaire" %in% names(cap)) {
+      der <- if ("t1" %in% cap$inventaire) "t1" else utils::tail(unique(cap$inventaire), 1L)
+      cap <- cap[cap$inventaire %in% der, , drop = FALSE]
+    }
+    for (i in seq_len(n)) {
+      d <- cap[as.character(cap$id_ugf) %in% ids[i], , drop = FALSE]
+      if (nrow(d) && !is.na(surf[ids[i]]) && surf[ids[i]] > 0 && !anyNA(d$volume_m3)) {
+        ugf$volume_m3_ha[i] <- sum(d$volume_m3) / surf[ids[i]]
+      }
+    }
+  }
+  if (is.data.frame(pu) && all(c("id_ugf", "delta_volume_m3_ha_an") %in% names(pu))) {
+    m <- match(ids, as.character(pu$id_ugf))
+    ugf$production_m3_ha_an <- as.numeric(pu$delta_volume_m3_ha_an)[m]
+  }
+  ugf
+}
+
 #' Risk view of a project: `risque_valeur()` and `temps_rotation_capital()`
 #'
 #' The owner rate, the funding status and the P4 overrides of the project are
@@ -632,12 +674,14 @@ service_ifn_charger <- function(projet) {
 #' @param bilan Result of [service_valeur_risque()] (its losses feed the core), or `NULL`.
 #' @param taux_proprietaire,statut_foret As for [service_valeur_risque()].
 #' @param ifn_erreur `NULL` or `list(raison, message)` of the last IFN loading failure.
+#' @param production Result of [service_production_valeur()] or `NULL`: it gives the volume inputs of
+#'   the core (`volume_m3_ha`, `production_m3_ha_an` per UGF, see [.vr_volume_entrees()]).
 #' @return A list: `risque`, `rotation` (named list by UGF; a failed UGF holds
 #'   `NULL`), `rotation_echecs`, `ugf`, `source_accroissement`, `ifn_erreur`,
 #'   `avertissements`.
 #' @noRd
 service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL,
-                                  statut_foret = NULL, ifn_erreur = NULL) {
+                                  statut_foret = NULL, ifn_erreur = NULL, production = NULL) {
   f <- .vr_coeur("risque_valeur"); g <- .vr_coeur("temps_rotation_capital")
   if (is.null(f) || is.null(g)) {
     .vr_erreur("vr_coeur_absent", "nemeton::risque_valeur() is not available: update nemeton")
@@ -645,7 +689,7 @@ service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL
   ugf_aff <- .vr_ugf_risque(projet)
   if (is.null(ugf_aff)) .vr_erreur("vr_risque_sans_ugf", "no unit can be handed to risque_valeur()")
   signal <- stats::setNames(ugf_aff$signal_seulement %||% rep(TRUE, nrow(ugf_aff)), ugf_aff$id_ugf)
-  ugf <- ugf_aff[setdiff(names(ugf_aff), "signal_seulement")]
+  ugf <- .vr_volume_entrees(ugf_aff[setdiff(names(ugf_aff), "signal_seulement")], production)
   ifn <- .vr_ifn_tables(projet)
   lu <- .vr_lire_paquet(chemin_paquet_flux(projet))
   sur <- projet$metadata$p4_parametres

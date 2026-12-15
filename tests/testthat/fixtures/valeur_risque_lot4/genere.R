@@ -7,7 +7,7 @@
 library(nemeton)
 ugf <- data.frame(id_ugf = c("U1", "U2"), vocation = "production", capital = c(12000, 8000),
   gain_valeur = c(300, 200), surface_ha = c(10, 5), R1_norm = c(40, 60), R2_norm = c(50, 55),
-  R3_norm = c(30, 70), R4_norm = c(80, 90), essence = c("hetre", "epicea"), ser = c("C20", "C20"),
+  R3_norm = c(30, 70), R4_norm = c(80, 90), volume_m3_ha = c(280, 240), production_m3_ha_an = c(6, 5), essence = c("hetre", "epicea"), ser = c("C20", "C20"),
   stringsAsFactors = FALSE)
 r <- risque_valeur(ugf)
 x <- data.frame(capital = ugf$capital, gain_valeur = ugf$gain_valeur, pertes_retirees = c(20, 10),
@@ -29,6 +29,9 @@ out <- list(
   regret_na = tableau_regret(transform(cl, gain_valeur = c(150, NA, 60)), parametres = list(r = 0.02, d = 0.1)),
   bilan = bilan_elargi(list(), volumes = vol, biodiversite = bio),
   bilan_un_inventaire = bilan_elargi(list(), volumes = replace(vol, "t1", list(NULL)), biodiversite = bio),
+  simulation_sans_volume = simulation_rotation(risque_valeur(ugf[setdiff(names(ugf), c("volume_m3_ha", "production_m3_ha_an"))]),
+                                               n_tirages = 1000, graine = 263),
+  bilan_fs2025 = bilan_elargi(list(), volumes = vol, prix_carbone = list(edition = "fs_2025")),
   bilan_2019 = bilan_elargi(list(), volumes = vol, prix_carbone = list(edition = "fs_2019")))
 out$simulation$valeurs$T <- NULL
 args <- commandArgs(trailingOnly = FALSE)

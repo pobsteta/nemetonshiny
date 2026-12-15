@@ -10671,6 +10671,58 @@ TRANSLATIONS <- list(
     fr = "\u00c9dition du prix du carbone",
     en = "Carbon price edition"
   ),
+  vr_sc_ed_lbc = list(
+    fr = "Label bas-carbone (par d\u00e9faut)",
+    en = "Low-carbon label (default)"
+  ),
+  vr_sc_ed_lbc_note = list(
+    fr = "prix moyen des ventes, ce que le propri\u00e9taire peut esp\u00e9rer toucher",
+    en = "average sales price, what the owner can hope to receive"
+  ),
+  vr_sc_prix_espere = list(
+    fr = "Ce que le propri\u00e9taire peut esp\u00e9rer toucher : %s \u20ac/tCO\u2082 (Label bas-carbone, prix retenu par d\u00e9faut).",
+    en = "What the owner can hope to receive: %s \u20ac/tCO\u2082 (low-carbon label, default price)."
+  ),
+  vr_sc_prix_retenu = list(
+    fr = "Prix retenu : %s \u20ac/tCO\u2082 (%s), choisi \u00e0 l'\u00e9cran.",
+    en = "Price used: %s \u20ac/tCO\u2082 (%s), chosen on screen."
+  ),
+  vr_sc_prix_porteur = list(
+    fr = "Part qui revient au porteur de projet : %s du prix du Label bas-carbone.",
+    en = "Share going to the project holder: %s of the low-carbon label price."
+  ),
+  vr_sc_prix_collectivite = list(
+    fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : %s \u20ac/tCO\u2082, en euros de %s, soit %s sur la p\u00e9riode. Ce n'est pas un revenu du propri\u00e9taire.",
+    en = "Value for the community (climate action): %s \u20ac/tCO\u2082, in %s euros, i.e. %s over the period. Not an income for the owner."
+  ),
+  vr_sc_prix_collectivite_nd = list(
+    fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : non disponible",
+    en = "Value for the community (climate action): not available"
+  ),
+  vr_sc_sim_volume_t = list(
+    fr = "En volume (m\u00b3/ha, ann\u00e9es)",
+    en = "In volume (m\u00b3/ha, years)"
+  ),
+  vr_sc_sim_volume_perte = list(
+    fr = "Perte annuelle moyenne : %s m\u00b3/ha/an (%s du capital en volume, %s m\u00b3/ha).",
+    en = "Mean annual loss: %s m\u00b3/ha/yr (%s of the volume capital, %s m\u00b3/ha)."
+  ),
+  vr_sc_sim_volume_borne = list(
+    fr = "Borne haute : la part perdue en volume n'est pas mesur\u00e9e, la part perdue en valeur est utilis\u00e9e.",
+    en = "Upper bound: the share lost in volume is not measured, the share lost in value is used."
+  ),
+  vr_sc_r_volume_capital_absent = list(
+    fr = "volume sur pied de l'UGF absent",
+    en = "standing volume of the unit missing"
+  ),
+  vr_sc_r_production_volume_absente = list(
+    fr = "production en volume absente",
+    en = "production in volume missing"
+  ),
+  vr_sc_r_gain_volume_nul = list(
+    fr = "gain en volume nul ou n\u00e9gatif : rotation infinie",
+    en = "zero or negative volume gain: infinite rotation"
+  ),
   vr_sc_ed_fs_2025 = list(
     fr = "France Strat\u00e9gie, mars 2025",
     en = "France Strat\u00e9gie, March 2025"
@@ -10988,8 +11040,8 @@ TRANSLATIONS <- list(
     en = "Above-ground stock (single inventory): %s tC/ha."
   ),
   vr_sc_ed_note_fs_2025 = list(
-    fr = "\u00e9dition par d\u00e9faut, provisoire",
-    en = "default edition, provisional"
+    fr = "\u00e9dition de mars 2025, valeur pour la collectivit\u00e9",
+    en = "March 2025 edition, value for the community"
   ),
   vr_sc_ed_note_fs_2019 = list(
     fr = "alternative historique",

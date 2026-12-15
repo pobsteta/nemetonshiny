@@ -397,8 +397,9 @@ mod_valeur_risque_ui <- function(id) {
         shiny::numericInput(ns("sc_graine"), i18n$t("vr_sc_sim_graine"), value = NA, min = 1, step = 1, width = "220px"),
         shiny::checkboxInput(ns("sc_fourchette"), i18n$t("vr_sc_sim_fourchette"), value = FALSE),
         shiny::selectInput(ns("sc_edition"), i18n$t("vr_sc_prix_edition"),
-          choices = stats::setNames(c("fs_2025", "fs_2019"), c(i18n$t("vr_sc_ed_fs_2025"), i18n$t("vr_sc_ed_fs_2019"))),
-          selected = "fs_2025", width = "260px")),
+          choices = stats::setNames(c("lbc", "fs_2025", "fs_2019"),
+                                    c(i18n$t("vr_sc_ed_lbc"), i18n$t("vr_sc_ed_fs_2025"), i18n$t("vr_sc_ed_fs_2019"))),
+          selected = "lbc", width = "260px")),
       shiny::uiOutput(ns("scenarios_panel"))),
     bslib::layout_columns(
       col_widths = c(6, 6),
@@ -721,7 +722,7 @@ mod_valeur_risque_server <- function(id, app_state) {
       ifn_version(ifn_version() + 1L)
     })
 
-    shiny::observeEvent(list(resultat(), ifn_version()), {
+    shiny::observeEvent(list(resultat(), ifn_version(), production()), {
       bilan <- resultat()
       projet <- projet_courant()
       if (is.null(bilan) || is.null(projet)) {
@@ -730,7 +731,7 @@ mod_valeur_risque_server <- function(id, app_state) {
         return()
       }
       codes_p <- shiny::isolate(codes())
-      sr <- tryCatch(service_risque_valeur(projet, bilan = bilan,
+      sr <- tryCatch(service_risque_valeur(projet, bilan = bilan, production = production(),
           taux_proprietaire = shiny::isolate(taux_utilise()),
           statut_foret = .vr_statut_foret(projet, codes_p),
           ifn_erreur = ifn_erreur()),
