@@ -1,6 +1,13 @@
 # Changelog
 
-## nemetonshiny 2026.12.6.9000 (développement)
+## nemetonshiny 2026.12.7 (2026-12-16)
+
+Résumé : « Valeur & risque » s’étend aux vues « Risque » et « Scénarios
+» (lots 3 et 4, avec le volume) ; l’onglet UGF montre le type de gestion
+et la perte saisie, avec des « i » de définition ; l’onglet desserte
+prend le prélèvement moyen du domaine et type le réseau par parts de
+longueur, réglables par projet ; la vue 3D des placettes est complétée.
+Il demande le cœur **nemeton \>= 2026.12.18**.
 
 - **Desserte : typage relatif par parts de longueur, réglable par
   projet** (mission 271, voie B de l’étude des seuils). Le typage ne

@@ -109,3 +109,9 @@ cœur nemeton 2026.12.11, sous la délégation de Pascal.
 seul) : mission 269, onglet UGF : colonnes « Type de gestion » et «
 Perte saisie » et « i » d information sur les quatre titres ; branche
 `mission/269`.
+
+**Journal** — *2026-12-16* (release 2026.12.7, ajout seul) : release des
+missions 256, 257, 263, 265, 269, 270 et 271 (vues « Risque » et «
+Scénarios » de « Valeur & risque », onglet UGF, desserte au taux du
+domaine et typage par parts de longueur), avec le cœur nemeton
+2026.12.18, sous la délégation de Pascal.
