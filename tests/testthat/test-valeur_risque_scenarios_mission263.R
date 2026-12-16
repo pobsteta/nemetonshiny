@@ -171,6 +171,8 @@ test_that("erreur typee du coeur : texte, pas de plantage", {
   expect_match(.html263(.vr_sc_ui(sc, NULL, .i263(), ids = c("U1", "U2"))), "option inconnue", fixed = TRUE)
 })
 
+# Test de texte source CONSERVE (mission 273) : la garantie porte sur le fichier lui-meme (aucun caractere non ASCII
+# dans le code, R CMD check), pas sur un comportement ; aucun appel du module ne peut la remplacer.
 test_that("aucune chaine non ASCII dans le code R de la vue (hors fichiers de traduction)", {
   for (f in c("mod_valeur_risque_scenarios.R", "service_valeur_risque_scenarios.R")) {
     p <- testthat::test_path("..", "..", "R", f)
@@ -573,6 +575,8 @@ test_that("265 cas NDP 3 : sur le projet de reference des tests (`.p4_projet_ref
   expect_false(any(sr3$signal_seulement))      # NDP 3 : decision affichee (signal seulement sous NDP 2)
 })
 
+# Test de texte source CONSERVE (mission 273) : la garantie porte sur le fichier lui-meme (aucun caractere non ASCII
+# dans le code, R CMD check), pas sur un comportement ; aucun appel du module ne peut la remplacer.
 test_that("265 aucune chaine non ASCII dans le code R (service et module)", {
   for (f in c("service_valeur_risque.R", "mod_valeur_risque_scenarios.R", "service_valeur_risque_scenarios.R")) {
     p <- testthat::test_path("..", "..", "R", f)

@@ -6,13 +6,6 @@
 # chiffre ecrit a la main ; un test ne change un champ que pour isoler un cas, et le dit.
 
 
-# Source du module (garde habituelle : sauter si R/ n'est pas lisible, comme sous covr ou en paquet installe).
-.src_module257 <- function() {
-  f <- testthat::test_path("..", "..", "R", "mod_valeur_risque.R")
-  testthat::skip_if_not(file.exists(f), "sources R/ absentes")
-  paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
-}
-
 .html257 <- function(x) paste(as.character(htmltools::as.tags(x)), collapse = " ")
 .reel257 <- function() readRDS(testthat::test_path("fixtures", "valeur_risque_lot3", "retours.rds"))
 
@@ -388,10 +381,47 @@ test_that("IFN : un \u00e9chec de lecture est nomm\u00e9 avec le message du c\u0
   expect_false(file.exists(file.path(p$path, "data", "ifn_tables.rds")))
 })
 
+# Module reellement execute (testServer) ; les services sont remplaces par des enregistreurs.
+# `rec` recoit ce que le module leur passe. Remplace (mission 273) les anciens tests qui lisaient le texte
+# du source du module.
+.module257 <- function(rec, sr_fn = NULL, ifn_fn = NULL, env = parent.frame()) {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    lire_inventaire_valeur_risque = function(projet) list(t1 = data.frame(essence = "CHSE"), t0 = NULL, info = NULL),
+    p4_prix_lire = function(project, ...) data.frame(code = "CHSE", prix = NA_real_, source = "saisi"),
+    service_valeur_risque = function(projet, taux_proprietaire = NULL, ...) {
+      rec$bilan_taux <- c(rec$bilan_taux, list(taux_proprietaire)); list(statut = "complet", n = length(rec$bilan_taux))   # n : un bilan neuf invalide la vue Risque
+    },
+    service_production_valeur = function(...) NULL,
+    service_ifn_charger = function(projet) { rec$ifn_appels <- (rec$ifn_appels %||% 0L) + 1L; ifn_fn(projet) },
+    service_risque_valeur = function(projet, bilan = NULL, ..., taux_proprietaire = NULL, ifn_erreur = NULL) {
+      rec$risque_taux <- c(rec$risque_taux, list(taux_proprietaire))
+      rec$risque_ifn_erreur <- c(rec$risque_ifn_erreur, list(ifn_erreur))
+      sr_fn()
+    },
+    service_scenarios_tout = function(sr, bilan, production, taux_proprietaire = NULL, ...) {
+      rec$sc_taux <- c(rec$sc_taux, list(taux_proprietaire))
+      list(climat = NULL, crise = NULL, regret = NULL, bilan = NULL, erreurs = list())
+    },
+    .package = "nemetonshiny", .env = env)
+}
+.projet_as257 <- function(chemin = "chemin_A") shiny::reactiveValues(current_project = list(id = "p", path = chemin))
+.panel257 <- function(output) paste(as.character(output$risque_panel$html), collapse = " ")
+
 test_that("module : le bouton Charger l'IFN est dans la carte, jamais lanc\u00e9 sans clic", {
   expect_false(is.null(TRANSLATIONS$vr_ri_ifn_bouton))
-  expect_match(.src_module257(),
-               "input$ifn_charger", fixed = TRUE)
+  rec <- new.env()
+  .module257(rec, sr_fn = function() .sr257("risque_sans_ifn", "rotation_p4", "U1"),
+             ifn_fn = function(projet) list(ok = TRUE))
+  shiny::testServer(mod_valeur_risque_server, args = list(app_state = .projet_as257()), {
+    session$setInputs(calculer = 1)
+    session$flushReact()
+    expect_match(.panel257(output), "<button[^>]*id=\"[^\"]*-ifn_charger\"")   # le bouton est dans la carte
+    expect_match(.panel257(output), "Charger l'IFN", fixed = TRUE)
+    expect_null(rec$ifn_appels)                                                 # aucun chargement sans clic
+    session$setInputs(ifn_charger = 1)
+    expect_identical(rec$ifn_appels, 1L)
+  })
 })
 
 # --- Reprise 2 -------------------------------------------------------------------------
@@ -492,14 +522,47 @@ test_that("messages conserv\u00e9s : \u00e9chec de rotation et erreur du c\u0153
                              rotation_echecs = c("U1", "U2")))
   h <- .html257(.vr_ri_ui(sr2, .bilan257(), get_i18n("fr")))
   expect_match(h, "U1 (table absente)", fixed = TRUE)
-  expect_match(.src_module257(),
-               "conditionMessage(sr)", fixed = TRUE)
+})
+
+test_that("module : l'erreur de service_risque_valeur() est dite avec son message, bilan non masqu\u00e9", {
+  rec <- new.env()
+  .module257(rec, sr_fn = function() stop("table absente du c\u0153ur"))
+  shiny::testServer(mod_valeur_risque_server, args = list(app_state = .projet_as257()), {
+    session$setInputs(calculer = 1)
+    session$flushReact()
+    expect_match(.panel257(output), "(table absente du c\u0153ur)", fixed = TRUE)
+    expect_false(is.null(resultat()))                       # le bilan reste affich\u00e9
+  })
 })
 
 test_that("module : erreur d'IFN remise \u00e0 z\u00e9ro au changement de projet ; taux du bilan r\u00e9utilis\u00e9", {
-  src <- .src_module257()
-  expect_match(src, "observeEvent(app_state$current_project$path, ifn_erreur(NULL)", fixed = TRUE)
-  expect_match(src, "taux_utilise(taux)", fixed = TRUE)
-  expect_match(src, "isolate(taux_utilise())", fixed = TRUE)
-  expect_false(grepl(".vr_taux_saisi(input$taux_proprietaire)", src, fixed = TRUE))
+  rec <- new.env()
+  # Un objet DIFFERENT a chaque appel (champ `n`) : un reactiveVal ignore une valeur identique, sinon
+  # ni la vue Risque ni l'observateur Scenarios ne repartiraient et les assertions seraient vacantes.
+  .module257(rec, sr_fn = function() {
+               rec$n_sr <- (rec$n_sr %||% 0L) + 1L
+               modifyList(.sr257("risque_sans_ifn", "rotation_p4", "U1"), list(n = rec$n_sr))
+             },
+             ifn_fn = function(projet) list(ok = FALSE, erreur = list(raison = "ifn_lecture_echec", message = "reseau coupe")))
+  as <- .projet_as257("chemin_A")
+  shiny::testServer(mod_valeur_risque_server, args = list(app_state = as), {
+    session$setInputs(taux_proprietaire = 0.03, calculer = 1)
+    session$flushReact()
+    session$setInputs(ifn_charger = 1)                     # echec de lecture de l'IFN
+    expect_identical(rec$risque_ifn_erreur[[length(rec$risque_ifn_erreur)]]$message, "reseau coupe")
+    # taux du bilan reutilise : modifier la saisie sans recalculer ne change pas le taux envoye
+    session$setInputs(taux_proprietaire = 0.07)
+    n_sc <- length(rec$sc_taux)
+    session$setInputs(ifn_charger = 2)
+    expect_gt(length(rec$sc_taux), n_sc)                   # l'observateur Scenarios est bien reparti
+    expect_identical(rec$risque_taux[[length(rec$risque_taux)]], 0.03)
+    expect_identical(rec$sc_taux[[length(rec$sc_taux)]], 0.03)
+    expect_identical(rec$bilan_taux[[1]], 0.03)
+    # autre projet : l'echec du precedent est oublie, puis un nouveau calcul ne le transmet plus
+    as$current_project <- list(id = "p", path = "chemin_B")
+    session$flushReact()
+    session$setInputs(calculer = 2)
+    session$flushReact()
+    expect_null(rec$risque_ifn_erreur[[length(rec$risque_ifn_erreur)]])
+  })
 })
