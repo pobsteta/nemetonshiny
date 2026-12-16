@@ -1418,7 +1418,7 @@ DESSERTE_TYPAGE_SEUILS <- c(tertiaire = 0, secondaire = 100, primaire = 500)
 #'   `NULL` (default) to resolve it with `.resolve_volume_col()` - the core and
 #'   the persisted project do NOT use the same name.
 #' @param voie `"saisi"` (default: `taux_prelevement` typed by the user) or
-#'   `"ifn"` (rate per species from the IFN table, `taux_prelevement` ignored;
+#'   `"ifn"` (mean removal rate of the domain, all species, from the IFN table, `taux_prelevement` ignored;
 #'   brief 040 sect.4).
 #' @param project_path Project directory, or `NULL`. Lets the IFN route read the
 #'   project's BD Foret cache (species) and SER cache; without it the IFN route
@@ -1512,12 +1512,8 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
     return(list(status = "error", reason = "desserte_typage_no_volume"))
   }
   # Voie " ifn " : taux du DOMAINE (`taux_mode = "domaine"`, toutes essences) ;
-  # l'essence n'est pas lue, donc son absence ne bloque plus (mission 270). La
-  # garde `desserte_typage_no_species` reste pour le mode essence.
+  # l'essence n'est pas lue, son absence ne bloque donc pas (mission 270).
   taux_mode <- if (identical(voie, "ifn")) "domaine" else "essence"
-  if (identical(taux_mode, "essence") && identical(voie, "ifn") && !prep$has_species) {
-    return(list(status = "error", reason = "desserte_typage_no_species"))
-  }
 
   graphe <- tryCatch(foretaccess::vectoriser_reseau(reseau),
                      error = function(e) structure(list(msg = conditionMessage(e)),
@@ -1527,8 +1523,9 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
   }
 
   # Volume MOBILISE, unite m3_total (piege sect.3). Voie " saisi " : taux +
-  # horizon ; voie " ifn " : `taux_prelevement = NULL`, le coeur resout le taux
-  # par essence (cascade SER -> GRECO -> national) et dit l'echelon atteint.
+  # horizon ; voie " ifn " : `taux_prelevement = NULL`, le coeur applique le
+  # prelevement moyen du domaine, toutes essences (`taux_mode = "domaine"`,
+  # cascade SER -> GRECO -> national), et dit l'echelon atteint.
   parc_vol <- tryCatch(
     nemeton::volume_mobilisable(parcelles, volume_col = volume_col,
                                 unite = "m3_total",

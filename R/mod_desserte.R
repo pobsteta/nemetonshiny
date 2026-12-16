@@ -356,7 +356,7 @@ mod_desserte_ui <- function(id) {
               title = i18n$t("dess_typage_title"),
               value = "typage",
               icon = bsicons::bs_icon("diagram-2"),
-              # Taux saisi, ou resolu par essence dans la table IFN (brief 040
+              # Taux saisi, ou resolu en prelevement moyen du domaine (table IFN) (brief 040
               # sect.4) - le coeur dit alors quel echelon a servi.
               shiny::radioButtons(
                 ns("typage_voie"), i18n$t("dess_typage_voie"),

@@ -275,14 +275,16 @@ test_that("voie IFN, vrai coeur : sans colonne d'essence, le typage passe", {
   expect_true(is.finite(out$parc$volume_mobilisable))
 })
 
-test_that("voie saisi, vrai coeur : taux saisi inchange (0,5 x 200 m3 sur 10 ans plafonne)", {
+test_that("voie saisi, vrai coeur : taux saisi inchange (valeur exacte du coeur)", {
   skip_if_not_installed("foretaccess")
   skip_if_not_installed("terra")
   out <- .typage_volume_reel("FASY", voie = "saisi", taux = 0.5)
   expect_identical(out$res$status, "success")
   expect_identical(out$res$taux_mode, "essence")
   expect_null(out$res$niveau_prelevement)
-  expect_true(is.finite(out$parc$volume_mobilisable))
+  # 1 ha, taux saisi 0,5, 10 ans : 5 m3 (valeur rendue par le coeur ; P1 = 200
+  # m3 ne plafonne pas ici). Independant de la SER et du taux du domaine.
+  expect_equal(out$parc$volume_mobilisable, 5)
 })
 
 test_that("le texte du taux du domaine s'affiche en voie IFN, pas en voie saisi", {
