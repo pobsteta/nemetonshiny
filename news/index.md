@@ -2,6 +2,20 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Tests : la vue « Risque » est vérifiée par exécution du module**
+  (mission 273, suite de D119). Les quatre vérifications qui lisaient le
+  texte de `R/mod_valeur_risque.R`
+  (`test-valeur_risque_risque_mission257.R`) passent par
+  [`shiny::testServer()`](https://rdrr.io/pkg/shiny/man/testServer.html)
+  : bouton « Charger l’IFN » présent et jamais lancé sans clic, message
+  d’erreur du service affiché, erreur d’IFN oubliée au changement de
+  projet, taux du bilan réutilisé (jamais la saisie courante). Quatre
+  mutations du module (une par cas) ont été exécutées puis restaurées,
+  et la reprise 1 a ajouté la mutation du taux dans l’observateur
+  Scénarios. Les deux contrôles « aucun caractère non ASCII » de
+  `test-valeur_risque_scenarios_mission263.R` restent des tests de
+  fichier (propriété du source, pas d’un comportement).
+
 - **Desserte : l’affichage du typage relatif est testé, et dit les
   classes vides** (mission 274, reliquat de la relecture de
   [\#409](https://github.com/pobsteta/nemetonshiny/issues/409)).
