@@ -2,6 +2,44 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **Desserte : typage relatif par parts de longueur, réglable par
+  projet** (mission 271, voie B de l’étude des seuils). Le typage ne
+  repose plus sur deux seuils absolus en m³ (sans source, et 6,6 fois
+  trop bas depuis le taux du domaine) mais sur **la part de la longueur
+  du réseau** classée primaire et secondaire, à régler dans « Sources &
+  paramètres », bloc desserte (`part_primaire_pct` 10 %,
+  `part_secondaire_pct` 30 % par défaut ; **exemple provisoire, sans
+  source publiée** : le « i » le dit, et dit que le classement est
+  relatif au réseau du projet, indépendant du taux de prélèvement et de
+  l’horizon). Règle : parts ≥ 0, somme ≤ 100 ; à l’enregistrement une
+  saisie négative, non numérique ou de somme \> 100 est **refusée** avec
+  un message (jamais corrigée en silence) ; à la lecture, absent /
+  négatif / non numérique → défaut, couple de somme \> 100 → les deux
+  défauts. Après `calculer_flux()`, les seuils de flux sont **déduits
+  par quantiles pondérés par la longueur** (`.seuils_depuis_parts()`) :
+  les tronçons au flux le plus fort cumulant la part primaire →
+  primaire, les suivants jusqu’à primaire + secondaire → secondaire, le
+  reste → tertiaire, puis
+  [`foretaccess::typer_desserte()`](https://pobsteta.github.io/foretaccess/reference/typer_desserte.html)
+  reçoit ces seuils. Des flux égaux reçoivent la même classe, donc les
+  parts obtenues peuvent s’écarter des parts demandées : l’écran affiche
+  les **parts réellement obtenues** (colonne « Part ») et les **seuils
+  en m³ déduits**. **Un tronçon à flux nul (aucun bois n’y passe) reste
+  toujours tertiaire** : seuls des flux \> 0 deviennent des seuils (les
+  tronçons à flux nul comptent dans la longueur totale mais ne sont
+  jamais classés au-dessus de tertiaire) ; si les flux positifs ne
+  remplissent pas une part, la classe prend tous les flux positifs
+  restants et reste sous-remplie (les parts obtenues le disent) ; flux
+  tous nuls ou tous absents : tout est tertiaire, sans seuils affichés.
+  Autres cas limites : tronçon unique ou flux tous égaux et positifs
+  (tout est primaire), part 0 (classe vide, seuil infini). Les deux
+  parts entrent dans la clé de l’étape de typage (changer une part
+  perime le typage, pas le tracé). `DESSERTE_TYPAGE_SEUILS` (100 / 500
+  m³) est **supprimée** (plus aucun seuil en dur). Rappel de l’onglet
+  desserte : les deux parts. i18n fr/en `dess_part_*`. Pas de changement
+  de format de projet (champs optionnels ; aucune version publiée n’a
+  porté les champs en m³).
+
 - **Desserte : la voie « IFN » prend le taux de prélèvement du domaine**
   (mission 270, nemeton 2026.12.18). Le typage appelle
   `nemeton::volume_mobilisable(taux_mode = "domaine")` : le taux est le
