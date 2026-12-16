@@ -448,3 +448,6 @@ Relecture de la PR #409. (1) Un tronçon à flux nul reste tertiaire : seuls des
 
 ## 2026-12-16 - mission 272, test de la page 3D robuste sous charge
 Cause prouvée : avec `default_timeout` du navigateur Chromote réduit à 0,02 s, le test échoue d'emblée (`timed out waiting for response to command Target.createTarget`) ; la session hérite du délai de son parent (10 s par défaut), donc `navigate` et chaque `evaluate` aussi. Correctif : délai de 90 s fixé avant la création de la session, `timeout_` explicite sur `navigate` et la lecture d'état, erreur de lecture réessayée par la boucle. Aucune assertion touchée. Choix : pas de test de régression dédié (le repro tient à un réglage de délai de la bibliothèque). Charge provoquée (boucles `nice 19`, 45 s) : la température a atteint 91 °C au capteur Package, au-dessus du plafond de 84 °C fixé ; essai non répété. Aucun autre test Chromote dans le dépôt (`git grep`).
+
+## 2026-12-16 - mission 272, reprise 1
+Relecture de la PR #411 : la dernière erreur de lecture d'état est gardée et jointe au message quand l'état final n'est pas « ready » ; `timeout_` de la lecture borné au temps restant (min 1 s) ; entrée NEWS déplacée sous le titre de développement 2026.12.7.9000 après fusion de main. Plus aucune charge CPU provoquée (consigne de Pascal, plafond 84 °C dépassé au premier passage).
