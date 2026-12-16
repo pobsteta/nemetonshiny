@@ -4215,6 +4215,15 @@ TRANSLATIONS <- list(
   dess_typage_seuils_deduits = list(
     fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuils de flux d\u00e9duits : secondaire \u2265 %s m\u00b3, primaire \u2265 %s m\u00b3.",
     en = "Requested shares: primary %s %%, secondary %s %%. Derived flux thresholds: secondary \u2265 %s m\u00b3, primary \u2265 %s m\u00b3."),
+  dess_typage_parts_nulles = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %% : aucun tron\u00e7on primaire ni secondaire, tout le r\u00e9seau reste tertiaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%: no primary or secondary segment, the whole network stays tertiary."),
+  dess_typage_seuils_sans_primaire = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuil de flux d\u00e9duit : secondaire \u2265 %s m\u00b3 ; aucun tron\u00e7on primaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%. Derived flux threshold: secondary \u2265 %s m\u00b3; no primary segment."),
+  dess_typage_seuils_sans_secondaire = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuil de flux d\u00e9duit : primaire \u2265 %s m\u00b3 ; aucun tron\u00e7on secondaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%. Derived flux threshold: primary \u2265 %s m\u00b3; no secondary segment."),
   # Calibrages de la reGeneration, deplaces du sidebar de l'onglet.
   regen_params_section = list(
     fr = "reG\u00e9n\u00e9ration \u2014 ph\u00e9nologie et for\u00e7age",
