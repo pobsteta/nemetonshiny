@@ -1049,6 +1049,19 @@ mod_sources_config_server <- function(id, app_state) {
               value = dp$largeur_m, min = 2.5, max = 6, step = 0.5,
               width = "100%"))
         ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          shiny::numericInput(
+            ns("dess_seuil_secondaire_m3"),
+            htmltools::tagList(i18n$t("dess_seuil_secondaire"),
+                               info_popover_in_label(i18n$t("dess_seuil_secondaire_help"))),
+            value = dp$seuil_secondaire_m3, min = 0, step = 50, width = "100%"),
+          shiny::numericInput(
+            ns("dess_seuil_primaire_m3"),
+            htmltools::tagList(i18n$t("dess_seuil_primaire"),
+                               info_popover_in_label(i18n$t("dess_seuil_primaire_help"))),
+            value = dp$seuil_primaire_m3, min = 0, step = 50, width = "100%")
+        ),
         shiny::actionButton(
           ns("desserte_save"), i18n$t("dess_params_save"),
           class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
@@ -1070,7 +1083,9 @@ mod_sources_config_server <- function(id, app_state) {
           skidding_m    = input$dess_skidding_m,
           pente_max_pct = input$dess_pente_max_pct,
           methode_pente = input$dess_methode_pente_cfg,
-          largeur_m     = input$dess_largeur_m)
+          largeur_m     = input$dess_largeur_m,
+          seuil_secondaire_m3 = input$dess_seuil_secondaire_m3,
+          seuil_primaire_m3   = input$dess_seuil_primaire_m3)
         .refresh_project(pid, "desserte")
         shiny::showNotification(i18n$t("dess_params_saved"), type = "message")
       }, error = function(e) {

@@ -382,3 +382,55 @@ test_that("lignes non vide et sans P1 : no_volume inchange, apres la preparation
   expect_equal(res$reason, "desserte_typage_no_volume")
   expect_true(prep_appelee)
 })
+
+# --- Seuils du typage reglables (mission 271) ---------------------------------
+# Vrai `typer_desserte()` et vrai `volume_mobilisable()` : seule la CONSTRUCTION
+# du graphe (raster -> troncons) est remplacee, par un graphe de trois troncons
+# aux flux connus (50, 300, 800 m3) et de longueurs 100 / 200 / 400 m.
+.typage_longueurs_par_type <- function(seuils) {
+  cache <- withr::local_tempdir(.local_envir = parent.frame())
+  .typage_write_reseau_obj(cache)
+  geom <- sf::st_sfc(
+    sf::st_linestring(rbind(c(0, 0), c(100, 0))),
+    sf::st_linestring(rbind(c(0, 10), c(200, 10))),
+    sf::st_linestring(rbind(c(0, 20), c(400, 20))), crs = 2154)
+  graphe <- structure(
+    list(troncons = sf::st_sf(longueur = c(100, 200, 400), geometry = geom),
+         noeuds = NULL, sources = NULL),
+    class = "foretaccess_reseau_graphe")
+  res <- testthat::with_mocked_bindings(
+    nemetonshiny:::run_desserte_typage(cache, .typage_parcelles(), 0.5, 10,
+                                       seuils_flux = seuils),
+    vectoriser_reseau = function(reseau) graphe,
+    calculer_flux = function(graphe, parcelles, ...) {
+      graphe$troncons$flux <- c(50, 300, 800)
+      graphe
+    },
+    .package = "foretaccess")
+  expect_identical(res$status, "success")
+  stats::setNames(res$recap$longueur, res$recap$type)
+}
+
+test_that("typage, vrai typer_desserte : des seuils plus hauts classent moins en primaire", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  defaut <- .typage_longueurs_par_type(c(tertiaire = 0, secondaire = 100, primaire = 500))
+  haut   <- .typage_longueurs_par_type(c(tertiaire = 0, secondaire = 100, primaire = 1000))
+  expect_equal(defaut[["primaire"]], 400)
+  expect_equal(defaut[["secondaire"]], 200)
+  expect_false("primaire" %in% names(haut))
+  expect_equal(haut[["secondaire"]], 600)
+  expect_lt(sum(haut[names(haut) == "primaire"]), defaut[["primaire"]])
+})
+
+test_that("seuils du projet : defauts tires de la constante, un seul endroit", {
+  d <- nemetonshiny:::project_desserte_params(NULL)
+  expect_equal(d$seuil_secondaire_m3, 100)
+  expect_equal(d$seuil_primaire_m3, 500)
+  expect_identical(
+    nemetonshiny:::.seuils_typage_projet(d), nemetonshiny:::DESSERTE_TYPAGE_SEUILS)
+  d2 <- nemetonshiny:::project_desserte_params(list(desserte_params = list(
+    seuil_secondaire_m3 = 250, seuil_primaire_m3 = 2000)))
+  expect_identical(nemetonshiny:::.seuils_typage_projet(d2),
+                   c(tertiaire = 0, secondaire = 250, primaire = 2000))
+})

@@ -4198,6 +4198,16 @@ TRANSLATIONS <- list(
   dess_buffer_short = list(fr = "Tampon", en = "Buffer"),
   dess_skidding_short = list(fr = "D\u00e9bardage", en = "Skidding"),
   dess_pente_max_short = list(fr = "Pente max", en = "Max slope"),
+  dess_seuil_secondaire_short = list(fr = "Seuil secondaire", en = "Secondary threshold"),
+  dess_seuil_primaire_short = list(fr = "Seuil primaire", en = "Primary threshold"),
+  dess_seuil_secondaire = list(fr = "Seuil secondaire (m\u00b3)", en = "Secondary threshold (m\u00b3)"),
+  dess_seuil_primaire = list(fr = "Seuil primaire (m\u00b3)", en = "Primary threshold (m\u00b3)"),
+  dess_seuil_secondaire_help = list(
+    fr = "Le flux d\u2019un tron\u00e7on est le volume total mobilisable cumul\u00e9 de l\u2019amont jusqu\u2019\u00e0 la sortie du massif, sur l\u2019horizon du typage. Un tron\u00e7on devient secondaire quand ce flux atteint ce seuil (en dessous : tertiaire). Valeur par d\u00e9faut provisoire, sans source publi\u00e9e. Doit rester strictement inf\u00e9rieure au seuil primaire.",
+    en = "A segment\u2019s flux is the total mobilisable volume accumulated from upstream down to the massif outlet, over the typing horizon. A segment becomes secondary when its flux reaches this threshold (below it: tertiary). The default is provisional, with no published source. It must stay strictly below the primary threshold."),
+  dess_seuil_primaire_help = list(
+    fr = "Un tron\u00e7on devient primaire quand son flux (volume total mobilisable cumul\u00e9 de l\u2019amont jusqu\u2019\u00e0 la sortie du massif, sur l\u2019horizon du typage) atteint ce seuil. Valeur par d\u00e9faut provisoire, sans source publi\u00e9e. Doit rester strictement sup\u00e9rieure au seuil secondaire.",
+    en = "A segment becomes primary when its flux (total mobilisable volume accumulated from upstream down to the massif outlet, over the typing horizon) reaches this threshold. The default is provisional, with no published source. It must stay strictly above the secondary threshold."),
   # Calibrages de la reGeneration, deplaces du sidebar de l'onglet.
   regen_params_section = list(
     fr = "reG\u00e9n\u00e9ration \u2014 ph\u00e9nologie et for\u00e7age",

@@ -2516,7 +2516,11 @@ DESSERTE_PARAMS_DEFAULT <- list(
   # chiffre un volume de deblai/remblai plutot qu'un bareme de classes, donc il
   # rend compte de la largeur de plateforme - que le bareme ignore.
   methode_pente = "terrassement",
-  largeur_m     = DESSERTE_LARGEUR_DEFAULT_M
+  largeur_m     = DESSERTE_LARGEUR_DEFAULT_M,
+  # Seuils du typage (m3 cumules sur l'horizon) : UNE seule source, la
+  # constante du service. Provisoires, sans source publiee.
+  seuil_secondaire_m3 = unname(DESSERTE_TYPAGE_SEUILS[["secondaire"]]),
+  seuil_primaire_m3   = unname(DESSERTE_TYPAGE_SEUILS[["primaire"]])
 )
 
 
@@ -2548,16 +2552,67 @@ project_desserte_params <- function(metadata) {
     mp <- DESSERTE_PARAMS_DEFAULT$methode_pente
   }
 
+  sec <- num(cfg$seuil_secondaire_m3, DESSERTE_PARAMS_DEFAULT$seuil_secondaire_m3)
+  pri <- num(cfg$seuil_primaire_m3, DESSERTE_PARAMS_DEFAULT$seuil_primaire_m3)
+  # Ordre incoherent relu du disque (edition a la main) : on revient aux deux
+  # defauts ensemble, jamais a un seul (le couple resterait incoherent).
+  if (sec >= pri) {
+    sec <- DESSERTE_PARAMS_DEFAULT$seuil_secondaire_m3
+    pri <- DESSERTE_PARAMS_DEFAULT$seuil_primaire_m3
+  }
+
   list(
     buffer_km     = num(cfg$buffer_km, DESSERTE_PARAMS_DEFAULT$buffer_km),
     skidding_m    = num(cfg$skidding_m, DESSERTE_PARAMS_DEFAULT$skidding_m),
     pente_max_pct = num(cfg$pente_max_pct,
                         DESSERTE_PARAMS_DEFAULT$pente_max_pct),
     methode_pente = mp,
-    largeur_m     = num(cfg$largeur_m, DESSERTE_PARAMS_DEFAULT$largeur_m)
+    largeur_m     = num(cfg$largeur_m, DESSERTE_PARAMS_DEFAULT$largeur_m),
+    seuil_secondaire_m3 = sec,
+    seuil_primaire_m3   = pri
   )
 }
 
+
+#' Refuse an incoherent pair of typing thresholds
+#'
+#' `NULL` means "default" and is accepted. Anything else must be a finite,
+#' non-negative number, and once defaults are filled in
+#' `0 <= secondaire < primaire`. Aborts with a clear message (i18n-free: the
+#' module shows `conditionMessage()` in an error toast, like the other setters).
+#' @noRd
+.valider_seuils_typage <- function(secondaire, primaire) {
+  un <- function(x, nom) {
+    if (is.null(x)) return(NULL)
+    v <- suppressWarnings(as.numeric(x))
+    if (length(v) != 1L || !is.finite(v) || v < 0) {
+      cli::cli_abort(
+        "Seuil de typage {nom} invalide : un nombre positif ou nul est attendu.")
+    }
+    v
+  }
+  sec <- un(secondaire, "secondaire")
+  pri <- un(primaire, "primaire")
+  sec <- sec %||% DESSERTE_PARAMS_DEFAULT$seuil_secondaire_m3
+  pri <- pri %||% DESSERTE_PARAMS_DEFAULT$seuil_primaire_m3
+  if (sec >= pri) {
+    cli::cli_abort(paste0(
+      "Seuils de typage incoh\u00e9rents : le seuil secondaire ({sec} m3) ",
+      "doit \u00eatre strictement inf\u00e9rieur au seuil primaire ({pri} m3)."))
+  }
+  invisible(TRUE)
+}
+
+#' Typing thresholds of a project, as the named vector the core expects
+#'
+#' @param params List from `project_desserte_params()`.
+#' @return `c(tertiaire = 0, secondaire = ., primaire = .)`.
+#' @noRd
+.seuils_typage_projet <- function(params) {
+  c(tertiaire = 0,
+    secondaire = params$seuil_secondaire_m3,
+    primaire = params$seuil_primaire_m3)
+}
 
 #' Persist the desserte parameters on a project
 #'
@@ -2572,6 +2627,10 @@ project_desserte_params <- function(metadata) {
 #' @param pente_max_pct Numeric. Maximum buildable slope, in percent.
 #' @param methode_pente Character. `"bareme"` or `"terrassement"`.
 #' @param largeur_m Numeric. Platform width, in metres (terrassement only).
+#' @param seuil_secondaire_m3,seuil_primaire_m3 Numeric. Typing thresholds
+#'   (cumulated m3 over the horizon). `NULL` = default. Refused (error, never
+#'   silently corrected) when negative, non-numeric, or not `secondaire <
+#'   primaire`.
 #'
 #' @return Invisible `TRUE`.
 #'
@@ -2581,18 +2640,23 @@ set_project_desserte_params <- function(project_id,
                                         skidding_m = NULL,
                                         pente_max_pct = NULL,
                                         methode_pente = NULL,
-                                        largeur_m = NULL) {
+                                        largeur_m = NULL,
+                                        seuil_secondaire_m3 = NULL,
+                                        seuil_primaire_m3 = NULL) {
   project_path <- get_project_path(project_id)
   if (is.null(project_path) || !dir.exists(project_path)) {
     cli::cli_abort("Project not found: {project_id}")
   }
+  .valider_seuils_typage(seuil_secondaire_m3, seuil_primaire_m3)
 
   cfg <- project_desserte_params(list(desserte_params = list(
     buffer_km     = buffer_km,
     skidding_m    = skidding_m,
     pente_max_pct = pente_max_pct,
     methode_pente = methode_pente,
-    largeur_m     = largeur_m
+    largeur_m     = largeur_m,
+    seuil_secondaire_m3 = seuil_secondaire_m3,
+    seuil_primaire_m3   = seuil_primaire_m3
   )))
   cfg$set_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S")
 

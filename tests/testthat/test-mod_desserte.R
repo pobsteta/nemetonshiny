@@ -317,3 +317,62 @@ test_that("desserte en echec dans le meme run : l'integrite est sautee, tache no
     expect_identical(integ_task$status(), "initial")
   })
 })
+
+# ---- Mission 271 : seuils du typage reglables par projet ----------------------
+
+test_that("le typage recoit les seuils DU PROJET et la cle les porte", {
+  skip_if_not_installed("sf")
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    deny_if_readonly = function(...) FALSE,
+    run_desserte_typage = function(..., seuils_flux = NULL) {
+      vu$seuils <- seuils_flux
+      list(status = "error", reason = "desserte_typage_failed")
+    },
+    .package = "nemetonshiny")
+  as <- .typage_state()
+  cp <- shiny::isolate(as$current_project)
+  cp$metadata <- list(desserte_params = list(
+    seuil_secondaire_m3 = 250, seuil_primaire_m3 = 2000))
+  as$current_project <- cp
+  shiny::testServer(nemetonshiny:::mod_desserte_server, args = list(app_state = as), {
+    as$pipeline_request <- list(run_id = "r1", step_id = "desserte_typage", ts = Sys.time())
+    session$flushReact()
+    expect_identical(vu$seuils,
+                     c(tertiaire = 0, secondaire = 250, primaire = 2000))
+  })
+})
+
+test_that("sans reglage du projet, le typage garde les seuils par defaut", {
+  skip_if_not_installed("sf")
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    deny_if_readonly = function(...) FALSE,
+    run_desserte_typage = function(..., seuils_flux = NULL) {
+      vu$seuils <- seuils_flux
+      list(status = "error", reason = "desserte_typage_failed")
+    },
+    .package = "nemetonshiny")
+  as <- .typage_state()
+  shiny::testServer(nemetonshiny:::mod_desserte_server, args = list(app_state = as), {
+    as$pipeline_request <- list(run_id = "r1", step_id = "desserte_typage", ts = Sys.time())
+    session$flushReact()
+    expect_identical(vu$seuils, nemetonshiny:::DESSERTE_TYPAGE_SEUILS)
+  })
+})
+
+test_that("i18n : les textes des seuils existent en fr et en, avec le flux explique", {
+  for (k in c("dess_seuil_secondaire", "dess_seuil_primaire",
+              "dess_seuil_secondaire_short", "dess_seuil_primaire_short",
+              "dess_seuil_secondaire_help", "dess_seuil_primaire_help")) {
+    for (l in c("fr", "en")) {
+      expect_true(nzchar(nemetonshiny:::get_i18n(l)$t(k)), info = paste(k, l))
+    }
+  }
+  expect_match(nemetonshiny:::get_i18n("fr")$t("dess_seuil_primaire_help"),
+               "provisoire")
+  expect_match(nemetonshiny:::get_i18n("en")$t("dess_seuil_secondaire_help"),
+               "provisional")
+})

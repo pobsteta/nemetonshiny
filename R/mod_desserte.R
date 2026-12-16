@@ -519,6 +519,10 @@ mod_desserte_server <- function(id, app_state) {
           if (identical(dp$methode_pente, "terrassement")) {
             sprintf(" (%s m)", format(dp$largeur_m))
           } else "")),
+        htmltools::tags$div(sprintf(
+          "%s : %s m\u00b3 \u00b7 %s : %s m\u00b3",
+          i18n$t("dess_seuil_secondaire_short"), format(dp$seuil_secondaire_m3),
+          i18n$t("dess_seuil_primaire_short"), format(dp$seuil_primaire_m3))),
         htmltools::tags$div(class = "fst-italic mt-1",
                             i18n$t("dess_params_where"))
       )
@@ -1501,9 +1505,11 @@ mod_desserte_server <- function(id, app_state) {
       cache_dir <- .desserte_cache_dir(project_path)
       rv_typage(list(status = "running"))
       voie_typage <- input$typage_voie %||% "saisi"
+      seuils_typage <- .seuils_typage_projet(dess_params_r())
       cle_typage <- .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
                                       input$typage_horizon, voie_typage,
-                                      project_path = project_path)
+                                      project_path = project_path,
+                                      seuils = seuils_typage)
       .etape_effacer_cle(cache_dir, "desserte_typage")
       nid <- shiny::showNotification(i18n$t("dess_typage_running"), duration = NULL,
                                      type = "message")
@@ -1513,6 +1519,7 @@ mod_desserte_server <- function(id, app_state) {
                             taux_prelevement = input$typage_taux,
                             horizon_ans = input$typage_horizon,
                             voie = input$typage_voie %||% "saisi",
+                            seuils_flux = seuils_typage,
                             project_path = project_path),
         error = function(e) list(status = "error", reason = "desserte_typage_failed",
                                  detail = conditionMessage(e)))
@@ -1558,7 +1565,8 @@ mod_desserte_server <- function(id, app_state) {
         cache_dir, "desserte_typage",
         .cle_etape_typage(cache_dir, units_sf(), input$typage_taux,
                           input$typage_horizon, input$typage_voie %||% "saisi",
-                          project_path = app_state$current_project$path),
+                          project_path = app_state$current_project$path,
+                          seuils = .seuils_typage_projet(dess_params_r())),
         resultat_present = !is.null(.load_cached_typage(cache_dir)),
         forcer = req$forcer)
       if (!is.null(date_ok)) {
