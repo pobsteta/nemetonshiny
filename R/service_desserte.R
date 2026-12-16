@@ -1418,7 +1418,7 @@ DESSERTE_TYPAGE_SEUILS <- c(tertiaire = 0, secondaire = 100, primaire = 500)
 #'   `NULL` (default) to resolve it with `.resolve_volume_col()` - the core and
 #'   the persisted project do NOT use the same name.
 #' @param voie `"saisi"` (default: `taux_prelevement` typed by the user) or
-#'   `"ifn"` (rate per species from the IFN table, `taux_prelevement` ignored;
+#'   `"ifn"` (mean removal rate of the domain, all species, from the IFN table, `taux_prelevement` ignored;
 #'   brief 040 sect.4).
 #' @param project_path Project directory, or `NULL`. Lets the IFN route read the
 #'   project's BD Foret cache (species) and SER cache; without it the IFN route
@@ -1511,9 +1511,9 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
   if (!any(is.finite(suppressWarnings(as.numeric(parcelles[[volume_col]]))))) {
     return(list(status = "error", reason = "desserte_typage_no_volume"))
   }
-  if (identical(voie, "ifn") && !prep$has_species) {
-    return(list(status = "error", reason = "desserte_typage_no_species"))
-  }
+  # Voie " ifn " : taux du DOMAINE (`taux_mode = "domaine"`, toutes essences) ;
+  # l'essence n'est pas lue, son absence ne bloque donc pas (mission 270).
+  taux_mode <- if (identical(voie, "ifn")) "domaine" else "essence"
 
   graphe <- tryCatch(foretaccess::vectoriser_reseau(reseau),
                      error = function(e) structure(list(msg = conditionMessage(e)),
@@ -1523,13 +1523,15 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
   }
 
   # Volume MOBILISE, unite m3_total (piege sect.3). Voie " saisi " : taux +
-  # horizon ; voie " ifn " : `taux_prelevement = NULL`, le coeur resout le taux
-  # par essence (cascade SER -> GRECO -> national) et dit l'echelon atteint.
+  # horizon ; voie " ifn " : `taux_prelevement = NULL`, le coeur applique le
+  # prelevement moyen du domaine, toutes essences (`taux_mode = "domaine"`,
+  # cascade SER -> GRECO -> national), et dit l'echelon atteint.
   parc_vol <- tryCatch(
     nemeton::volume_mobilisable(parcelles, volume_col = volume_col,
                                 unite = "m3_total",
                                 taux_prelevement = taux_prelevement,
                                 horizon_ans = horizon_ans,
+                                taux_mode = taux_mode,
                                 espar_field = "species",
                                 ser = if (identical(voie, "ifn")) prep$ser),
     error = function(e) structure(list(msg = conditionMessage(e)), class = "acc_err"))
@@ -1570,7 +1572,10 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
       .compter(attr(parc_vol, "niveau_prelevement")),
     volume_source = volume_source,
     ser = prep$ser,
-    n_essences_non_resolues = if (identical(voie, "ifn") || !is.null(volume_source))
+    taux_mode = taux_mode,
+    # Mode domaine : l'essence n'entre plus dans le taux, une essence non
+    # reconnue ne vide plus le volume mobilise ; seul le comblement de P1 la lit.
+    n_essences_non_resolues = if (!is.null(volume_source))
       prep$n_non_resolues else 0L)
   # Sidecar, comme les quatre autres actions du panneau. Le typage etait le seul
   # a n'en avoir aucun : on rouvrait le projet, `typage_<moteur>.gpkg` etait bien

@@ -745,7 +745,7 @@ test_that("pipeline_reason_message : motif traduit, detail ajoute, repli sinon",
 test_that("chaque motif du typage a sa cle i18n FR et EN", {
   motifs <- c("desserte_typage_no_pkg", "desserte_typage_no_reseau",
               "desserte_typage_no_parcelles", "desserte_typage_bad_params",
-              "desserte_typage_no_volume", "desserte_typage_no_species",
+              "desserte_typage_no_volume",
               "desserte_typage_volume_failed", "desserte_typage_failed",
               "desserte_typage_rien_a_typer", "desserte_integrite_failed",
               "acc_correct_failed")
