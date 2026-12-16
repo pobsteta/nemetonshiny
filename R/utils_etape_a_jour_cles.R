@@ -59,7 +59,8 @@ ETAPE_VERSION_LOGIQUE <- list(
 
 #' @noRd
 .cle_etape_typage <- function(cache_dir, aoi, taux, horizon, voie,
-                              engine = "glouton", project_path = NULL) {
+                              engine = "glouton", project_path = NULL,
+                              parts = DESSERTE_TYPAGE_PARTS) {
   voie <- as.character(voie)[1]
   .etape_cle(list(emprise = .etape_empreinte_emprise(aoi),
                   attributs = .etape_empreinte_attributs(aoi, .TYPAGE_COLONNES_LUES),
@@ -70,6 +71,9 @@ ETAPE_VERSION_LOGIQUE <- list(
                       file.path(project_path, "cache", "layers", "bdforet.gpkg")) %||% "absent",
                   taux = if (identical(voie, "ifn")) "sans" else taux,
                   horizon = horizon, voie = voie,
+                  # Parts de longueur : changer une part perime le typage, pas
+                  # le reseau (la cle amont du reseau ne les contient pas).
+                  parts = as.numeric(parts[c("primaire", "secondaire")]),
                   versions = .etape_versions_moteurs(),
                   logique = .etape_version_logique("desserte_typage")),
              amont = list(

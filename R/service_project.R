@@ -2516,7 +2516,12 @@ DESSERTE_PARAMS_DEFAULT <- list(
   # chiffre un volume de deblai/remblai plutot qu'un bareme de classes, donc il
   # rend compte de la largeur de plateforme - que le bareme ignore.
   methode_pente = "terrassement",
-  largeur_m     = DESSERTE_LARGEUR_DEFAULT_M
+  largeur_m     = DESSERTE_LARGEUR_DEFAULT_M,
+  # Typage relatif : parts de la longueur du reseau classees primaire et
+  # secondaire (%). UNE seule source, la constante du service. Provisoires,
+  # sans source publiee.
+  part_primaire_pct   = unname(DESSERTE_TYPAGE_PARTS[["primaire"]]),
+  part_secondaire_pct = unname(DESSERTE_TYPAGE_PARTS[["secondaire"]])
 )
 
 
@@ -2548,16 +2553,63 @@ project_desserte_params <- function(metadata) {
     mp <- DESSERTE_PARAMS_DEFAULT$methode_pente
   }
 
+  pri <- num(cfg$part_primaire_pct, DESSERTE_PARAMS_DEFAULT$part_primaire_pct)
+  sec <- num(cfg$part_secondaire_pct, DESSERTE_PARAMS_DEFAULT$part_secondaire_pct)
+  # Somme > 100 % relue du disque (edition a la main) : on revient aux deux
+  # defauts ensemble, jamais a un seul (le couple resterait incoherent).
+  if (pri + sec > 100) {
+    pri <- DESSERTE_PARAMS_DEFAULT$part_primaire_pct
+    sec <- DESSERTE_PARAMS_DEFAULT$part_secondaire_pct
+  }
+
   list(
     buffer_km     = num(cfg$buffer_km, DESSERTE_PARAMS_DEFAULT$buffer_km),
     skidding_m    = num(cfg$skidding_m, DESSERTE_PARAMS_DEFAULT$skidding_m),
     pente_max_pct = num(cfg$pente_max_pct,
                         DESSERTE_PARAMS_DEFAULT$pente_max_pct),
     methode_pente = mp,
-    largeur_m     = num(cfg$largeur_m, DESSERTE_PARAMS_DEFAULT$largeur_m)
+    largeur_m     = num(cfg$largeur_m, DESSERTE_PARAMS_DEFAULT$largeur_m),
+    part_primaire_pct   = pri,
+    part_secondaire_pct = sec
   )
 }
 
+
+#' Refuse an incoherent pair of typing length shares
+#'
+#' `NULL` means "default" and is accepted. Anything else must be a finite,
+#' non-negative number (percent), and once defaults are filled in the sum must
+#' not exceed 100. Aborts with a clear message (the module shows
+#' `conditionMessage()` in an error toast, like the other setters).
+#' @noRd
+.valider_parts_typage <- function(primaire, secondaire) {
+  un <- function(x, nom) {
+    if (is.null(x)) return(NULL)
+    v <- suppressWarnings(as.numeric(x))
+    if (length(v) != 1L || !is.finite(v) || v < 0 || v > 100) {
+      cli::cli_abort(
+        "Part de typage {nom} invalide : un pourcentage entre 0 et 100 est attendu.")
+    }
+    v
+  }
+  pri <- un(primaire, "primaire") %||% DESSERTE_PARAMS_DEFAULT$part_primaire_pct
+  sec <- un(secondaire, "secondaire") %||% DESSERTE_PARAMS_DEFAULT$part_secondaire_pct
+  if (pri + sec > 100) {
+    cli::cli_abort(paste0(
+      "Parts de typage incoh\u00e9rentes : primaire ({pri} %) + secondaire ",
+      "({sec} %) d\u00e9passent 100 % de la longueur du r\u00e9seau."))
+  }
+  invisible(TRUE)
+}
+
+#' Typing length shares of a project, as the named vector the service expects
+#'
+#' @param params List from `project_desserte_params()`.
+#' @return `c(primaire = ., secondaire = .)` (percent).
+#' @noRd
+.parts_typage_projet <- function(params) {
+  c(primaire = params$part_primaire_pct, secondaire = params$part_secondaire_pct)
+}
 
 #' Persist the desserte parameters on a project
 #'
@@ -2572,6 +2624,10 @@ project_desserte_params <- function(metadata) {
 #' @param pente_max_pct Numeric. Maximum buildable slope, in percent.
 #' @param methode_pente Character. `"bareme"` or `"terrassement"`.
 #' @param largeur_m Numeric. Platform width, in metres (terrassement only).
+#' @param part_primaire_pct,part_secondaire_pct Numeric. Length shares (percent
+#'   of the typed network) classed primary / secondary. `NULL` = default.
+#'   Refused (error, never silently corrected) when negative, non-numeric, or
+#'   when their sum exceeds 100.
 #'
 #' @return Invisible `TRUE`.
 #'
@@ -2581,18 +2637,23 @@ set_project_desserte_params <- function(project_id,
                                         skidding_m = NULL,
                                         pente_max_pct = NULL,
                                         methode_pente = NULL,
-                                        largeur_m = NULL) {
+                                        largeur_m = NULL,
+                                        part_primaire_pct = NULL,
+                                        part_secondaire_pct = NULL) {
   project_path <- get_project_path(project_id)
   if (is.null(project_path) || !dir.exists(project_path)) {
     cli::cli_abort("Project not found: {project_id}")
   }
+  .valider_parts_typage(part_primaire_pct, part_secondaire_pct)
 
   cfg <- project_desserte_params(list(desserte_params = list(
     buffer_km     = buffer_km,
     skidding_m    = skidding_m,
     pente_max_pct = pente_max_pct,
     methode_pente = methode_pente,
-    largeur_m     = largeur_m
+    largeur_m     = largeur_m,
+    part_primaire_pct   = part_primaire_pct,
+    part_secondaire_pct = part_secondaire_pct
   )))
   cfg$set_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S")
 

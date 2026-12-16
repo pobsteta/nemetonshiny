@@ -93,6 +93,26 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
   htmltools::tagList(badge, note, vol, warn)
 }
 
+#' Parts demandees et seuils de flux deduits du dernier typage
+#' @noRd
+.typage_seuils_ui <- function(res, i18n) {
+  se <- res$seuils
+  pd <- res$parts_demandees
+  if (is.null(se) || is.null(pd)) return(NULL)
+  fmt <- function(x) if (is.finite(x)) format(round(x, 1)) else "\u221e"
+  # Aucun seuil fini : aucun flux positif, tout est tertiaire. Pas de seuils
+  # affiches (un " \u221e m3 " ne dirait rien).
+  if (!any(is.finite(unname(se[c("secondaire", "primaire")])))) {
+    return(htmltools::tags$small(class = "text-muted d-block mt-1",
+                                 i18n$t("dess_typage_aucun_flux")))
+  }
+  htmltools::tags$small(
+    class = "text-muted d-block mt-1",
+    sprintf(i18n$t("dess_typage_seuils_deduits"),
+            format(pd[["primaire"]]), format(pd[["secondaire"]]),
+            fmt(unname(se[["secondaire"]])), fmt(unname(se[["primaire"]]))))
+}
+
 #' @noRd
 DESS_GROUPE_DETECTEE <- "Routes d\u00e9tect\u00e9es"
 
@@ -519,6 +539,10 @@ mod_desserte_server <- function(id, app_state) {
           if (identical(dp$methode_pente, "terrassement")) {
             sprintf(" (%s m)", format(dp$largeur_m))
           } else "")),
+        htmltools::tags$div(sprintf(
+          "%s : %s %% \u00b7 %s : %s %%",
+          i18n$t("dess_part_primaire_short"), format(dp$part_primaire_pct),
+          i18n$t("dess_part_secondaire_short"), format(dp$part_secondaire_pct))),
         htmltools::tags$div(class = "fst-italic mt-1",
                             i18n$t("dess_params_where"))
       )
@@ -1501,9 +1525,11 @@ mod_desserte_server <- function(id, app_state) {
       cache_dir <- .desserte_cache_dir(project_path)
       rv_typage(list(status = "running"))
       voie_typage <- input$typage_voie %||% "saisi"
+      parts_typage <- .parts_typage_projet(dess_params_r())
       cle_typage <- .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
                                       input$typage_horizon, voie_typage,
-                                      project_path = project_path)
+                                      project_path = project_path,
+                                      parts = parts_typage)
       .etape_effacer_cle(cache_dir, "desserte_typage")
       nid <- shiny::showNotification(i18n$t("dess_typage_running"), duration = NULL,
                                      type = "message")
@@ -1513,6 +1539,7 @@ mod_desserte_server <- function(id, app_state) {
                             taux_prelevement = input$typage_taux,
                             horizon_ans = input$typage_horizon,
                             voie = input$typage_voie %||% "saisi",
+                            parts_typage = parts_typage,
                             project_path = project_path),
         error = function(e) list(status = "error", reason = "desserte_typage_failed",
                                  detail = conditionMessage(e)))
@@ -1558,7 +1585,8 @@ mod_desserte_server <- function(id, app_state) {
         cache_dir, "desserte_typage",
         .cle_etape_typage(cache_dir, units_sf(), input$typage_taux,
                           input$typage_horizon, input$typage_voie %||% "saisi",
-                          project_path = app_state$current_project$path),
+                          project_path = app_state$current_project$path,
+                          parts = .parts_typage_projet(dess_params_r())),
         resultat_present = !is.null(.load_cached_typage(cache_dir)),
         forcer = req$forcer)
       if (!is.null(date_ok)) {
@@ -1602,18 +1630,24 @@ mod_desserte_server <- function(id, app_state) {
       if (!is.data.frame(rec) || nrow(rec) == 0L) return(NULL)
       # Table type -> longueur (km).
       km <- round(suppressWarnings(as.numeric(rec$longueur)) / 1000, 2)
+      tot <- sum(suppressWarnings(as.numeric(rec$longueur)), na.rm = TRUE)
       rows <- lapply(seq_len(nrow(rec)), function(i) {
         htmltools::tags$tr(
           htmltools::tags$td(class = "small", as.character(rec$type[i])),
-          htmltools::tags$td(class = "small text-end", sprintf("%.2f km", km[i])))
+          htmltools::tags$td(class = "small text-end", sprintf("%.2f km", km[i])),
+          htmltools::tags$td(class = "small text-end", if (tot > 0) {
+            sprintf("%.1f %%", 100 * as.numeric(rec$longueur[i]) / tot)
+          } else ""))
       })
       htmltools::tagList(
         htmltools::tags$table(
           class = "table table-sm table-striped small mb-0",
           htmltools::tags$thead(htmltools::tags$tr(
             htmltools::tags$th(i18n$t("dess_typage_col_type")),
-            htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_long")))),
+            htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_long")),
+            htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_part")))),
           htmltools::tags$tbody(rows)),
+        .typage_seuils_ui(res, i18n),
         .typage_provenance_ui(res, i18n))
     })
 

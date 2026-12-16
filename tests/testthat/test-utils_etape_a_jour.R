@@ -211,3 +211,52 @@ test_that("m1 : la BD Foret (taille, date) entre dans la cle du typage", {
   writeLines("bd v2 plus longue", bd)
   expect_false(identical(c1, cle()))
 })
+
+test_that("m271 : une part de typage change la cle du typage, pas celle du reseau", {
+  d <- withr::local_tempdir()
+  .poser_reseau(d)
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
+  aoi <- .parcelles_test()
+  cle <- function(...) nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi", ...)
+  defaut <- nemetonshiny:::DESSERTE_TYPAGE_PARTS
+  # Les parts par defaut = l'appel sans parts (cle stable pour un projet intact).
+  expect_identical(cle(), cle(parts = defaut))
+  pri <- c(primaire = 15, secondaire = 30)
+  sec <- c(primaire = 10, secondaire = 40)
+  expect_false(identical(cle(), cle(parts = pri)))
+  expect_false(identical(cle(), cle(parts = sec)))
+  expect_false(identical(cle(parts = pri), cle(parts = sec)))
+  # Etape a jour tant que rien ne change ; perimee des qu'une part bouge.
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte_typage", cle())
+  expect_false(is.null(nemetonshiny:::.etape_a_jour(
+    d, "desserte_typage", cle(), resultat_present = TRUE)))
+  expect_null(nemetonshiny:::.etape_a_jour(
+    d, "desserte_typage", cle(parts = pri), resultat_present = TRUE))
+  # Le reseau, lui, reste a jour : changer une part ne recalcule pas le trace.
+  expect_false(is.null(nemetonshiny:::.etape_a_jour(d, "desserte", "k")))
+})
+
+test_that("m271 : une cle de typage anterieure, sans les parts, diverge", {
+  d <- withr::local_tempdir()
+  .poser_reseau(d)
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
+  aoi <- .parcelles_test()
+  # Cle telle que l'ecrivait le premier etat de l'etape : memes entrees, SANS
+  # le champ `parts` (reconstruite avec les memes helpers que la cle courante).
+  ancienne <- nemetonshiny:::.etape_cle(
+    list(emprise = nemetonshiny:::.etape_empreinte_emprise(aoi),
+         attributs = nemetonshiny:::.etape_empreinte_attributs(
+           aoi, nemetonshiny:::.TYPAGE_COLONNES_LUES),
+         bdforet = "absent", taux = 0.3, horizon = 20, voie = "saisi",
+         versions = nemetonshiny:::.etape_versions_moteurs(),
+         logique = nemetonshiny:::.etape_version_logique("desserte_typage")),
+    amont = list(
+      desserte = nemetonshiny:::.etape_cle_amont(d, "desserte"),
+      reseau = nemetonshiny:::.etape_identite_fichier(
+        file.path(d, "reseau_obj_glouton.rds"))))
+  courante <- nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi")
+  expect_false(identical(ancienne, courante))
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte_typage", ancienne)
+  expect_null(nemetonshiny:::.etape_a_jour(d, "desserte_typage", courante,
+                                           resultat_present = TRUE))
+})

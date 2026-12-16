@@ -317,3 +317,64 @@ test_that("desserte en echec dans le meme run : l'integrite est sautee, tache no
     expect_identical(integ_task$status(), "initial")
   })
 })
+
+# ---- Mission 271 : parts du typage reglables par projet ----------------------
+
+test_that("le typage recoit les parts DU PROJET et la cle les porte", {
+  skip_if_not_installed("sf")
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    deny_if_readonly = function(...) FALSE,
+    run_desserte_typage = function(..., parts_typage = NULL) {
+      vu$parts <- parts_typage
+      list(status = "error", reason = "desserte_typage_failed")
+    },
+    .package = "nemetonshiny")
+  as <- .typage_state()
+  cp <- shiny::isolate(as$current_project)
+  cp$metadata <- list(desserte_params = list(
+    part_primaire_pct = 5, part_secondaire_pct = 20))
+  as$current_project <- cp
+  shiny::testServer(nemetonshiny:::mod_desserte_server, args = list(app_state = as), {
+    as$pipeline_request <- list(run_id = "r1", step_id = "desserte_typage", ts = Sys.time())
+    session$flushReact()
+    expect_identical(vu$parts, c(primaire = 5, secondaire = 20))
+  })
+})
+
+test_that("sans reglage du projet, le typage garde les parts par defaut", {
+  skip_if_not_installed("sf")
+  vu <- new.env()
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    deny_if_readonly = function(...) FALSE,
+    run_desserte_typage = function(..., parts_typage = NULL) {
+      vu$parts <- parts_typage
+      list(status = "error", reason = "desserte_typage_failed")
+    },
+    .package = "nemetonshiny")
+  as <- .typage_state()
+  shiny::testServer(nemetonshiny:::mod_desserte_server, args = list(app_state = as), {
+    as$pipeline_request <- list(run_id = "r1", step_id = "desserte_typage", ts = Sys.time())
+    session$flushReact()
+    expect_identical(vu$parts, nemetonshiny:::DESSERTE_TYPAGE_PARTS)
+  })
+})
+
+test_that("i18n : les textes des parts existent en fr et en, avec le flux explique", {
+  for (k in c("dess_part_secondaire", "dess_part_primaire",
+              "dess_part_secondaire_short", "dess_part_primaire_short",
+              "dess_part_secondaire_help", "dess_part_primaire_help",
+              "dess_typage_col_part", "dess_typage_seuils_deduits")) {
+    for (l in c("fr", "en")) {
+      expect_true(nzchar(nemetonshiny:::get_i18n(l)$t(k)), info = paste(k, l))
+    }
+  }
+  for (k in c("dess_part_primaire_help", "dess_part_secondaire_help")) {
+    expect_match(nemetonshiny:::get_i18n("fr")$t(k), "sans source publi")
+    expect_match(nemetonshiny:::get_i18n("fr")$t(k), "relatif")
+    expect_match(nemetonshiny:::get_i18n("en")$t(k), "no published source")
+    expect_match(nemetonshiny:::get_i18n("en")$t(k), "relative")
+  }
+})

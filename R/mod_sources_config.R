@@ -1049,6 +1049,21 @@ mod_sources_config_server <- function(id, app_state) {
               value = dp$largeur_m, min = 2.5, max = 6, step = 0.5,
               width = "100%"))
         ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          shiny::numericInput(
+            ns("dess_part_primaire_pct"),
+            htmltools::tagList(i18n$t("dess_part_primaire"),
+                               info_popover_in_label(i18n$t("dess_part_primaire_help"))),
+            value = dp$part_primaire_pct, min = 0, max = 100, step = 5,
+            width = "100%"),
+          shiny::numericInput(
+            ns("dess_part_secondaire_pct"),
+            htmltools::tagList(i18n$t("dess_part_secondaire"),
+                               info_popover_in_label(i18n$t("dess_part_secondaire_help"))),
+            value = dp$part_secondaire_pct, min = 0, max = 100, step = 5,
+            width = "100%")
+        ),
         shiny::actionButton(
           ns("desserte_save"), i18n$t("dess_params_save"),
           class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
@@ -1070,7 +1085,9 @@ mod_sources_config_server <- function(id, app_state) {
           skidding_m    = input$dess_skidding_m,
           pente_max_pct = input$dess_pente_max_pct,
           methode_pente = input$dess_methode_pente_cfg,
-          largeur_m     = input$dess_largeur_m)
+          largeur_m     = input$dess_largeur_m,
+          part_primaire_pct   = input$dess_part_primaire_pct,
+          part_secondaire_pct = input$dess_part_secondaire_pct)
         .refresh_project(pid, "desserte")
         shiny::showNotification(i18n$t("dess_params_saved"), type = "message")
       }, error = function(e) {
