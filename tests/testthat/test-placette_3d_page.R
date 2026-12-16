@@ -63,12 +63,22 @@ test_that("la page 3D se charge au navigateur et lit les donnees d'une placette"
     args = c(chromote::default_chrome_args(), "--use-gl=angle", "--use-angle=swiftshader-webgl",
              "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist")))
   withr::defer(navigateur$close())
+  # Delai de chaque commande Chromote (navigate, evaluate, creation de session) :
+  # 90 s, comme l'attente active ci-dessous. Le defaut de chromote (10 s) fait
+  # echouer le test sous charge (machine occupee, WebGL logiciel). La session
+  # herite du delai de son parent a sa creation : le fixer AVANT.
+  delai <- 90
+  navigateur$default_timeout <- delai
   b <- chromote::ChromoteSession$new(parent = navigateur, width = 900, height = 600)
   withr::defer(b$close())
-  b$Page$navigate(sprintf("http://127.0.0.1:%d/?sans_ortho&donnees=/data/", port))
+  b$Page$navigate(sprintf("http://127.0.0.1:%d/?sans_ortho&donnees=/data/", port), timeout_ = delai)
   etat <- ""
   lire_etat <- function() {
-    v <- b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''")$result$value
+    # Une erreur (delai) de lecture est reessayee par la boucle, pas propagee.
+    v <- tryCatch(
+      b$Runtime$evaluate("document.getElementById('etat') ? document.getElementById('etat').textContent : ''",
+                         timeout_ = delai)$result$value,
+      error = function(e) NULL)
     if (is.null(v)) "" else v
   }
   # Attente active (jusqu'a 90 s) : la page charge nuage, rasters et WebGL logiciel.
