@@ -1,5 +1,7 @@
 # nemetonshiny 2026.12.7.9000 (développement)
 
+- **Tests : la vue « Risque » est vérifiée par exécution du module** (mission 273, suite de D119). Les quatre vérifications qui lisaient le texte de `R/mod_valeur_risque.R` (`test-valeur_risque_risque_mission257.R`) passent par `shiny::testServer()` : bouton « Charger l'IFN » présent et jamais lancé sans clic, message d'erreur du service affiché, erreur d'IFN oubliée au changement de projet, taux du bilan réutilisé (jamais la saisie courante). Deux mutations du module par cas ont été exécutées puis restaurées. Les deux contrôles « aucun caractère non ASCII » de `test-valeur_risque_scenarios_mission263.R` restent des tests de fichier (propriété du source, pas d'un comportement).
+
 - **Tests : la capture de la page 3D tient sous charge** (mission 272). `test-placette_3d_page.R` fixe le délai Chromote à 90 s (création de session, `navigate`, `evaluate`) au lieu des 10 s par défaut, et réessaie une lecture d'état en erreur jusqu'à la fin de l'attente ; aucune assertion changée, en CI chaque absence fait toujours échouer. Autres tests Chromote du dépôt : aucun.
 
 # nemetonshiny 2026.12.7 (2026-12-16)
