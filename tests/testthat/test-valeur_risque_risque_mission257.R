@@ -537,7 +537,12 @@ test_that("module : l'erreur de service_risque_valeur() est dite avec son messag
 
 test_that("module : erreur d'IFN remise \u00e0 z\u00e9ro au changement de projet ; taux du bilan r\u00e9utilis\u00e9", {
   rec <- new.env()
-  .module257(rec, sr_fn = function() .sr257("risque_sans_ifn", "rotation_p4", "U1"),
+  # Un objet DIFFERENT a chaque appel (champ `n`) : un reactiveVal ignore une valeur identique, sinon
+  # ni la vue Risque ni l'observateur Scenarios ne repartiraient et les assertions seraient vacantes.
+  .module257(rec, sr_fn = function() {
+               rec$n_sr <- (rec$n_sr %||% 0L) + 1L
+               modifyList(.sr257("risque_sans_ifn", "rotation_p4", "U1"), list(n = rec$n_sr))
+             },
              ifn_fn = function(projet) list(ok = FALSE, erreur = list(raison = "ifn_lecture_echec", message = "reseau coupe")))
   as <- .projet_as257("chemin_A")
   shiny::testServer(mod_valeur_risque_server, args = list(app_state = as), {
@@ -547,7 +552,9 @@ test_that("module : erreur d'IFN remise \u00e0 z\u00e9ro au changement de projet
     expect_identical(rec$risque_ifn_erreur[[length(rec$risque_ifn_erreur)]]$message, "reseau coupe")
     # taux du bilan reutilise : modifier la saisie sans recalculer ne change pas le taux envoye
     session$setInputs(taux_proprietaire = 0.07)
+    n_sc <- length(rec$sc_taux)
     session$setInputs(ifn_charger = 2)
+    expect_gt(length(rec$sc_taux), n_sc)                   # l'observateur Scenarios est bien reparti
     expect_identical(rec$risque_taux[[length(rec$risque_taux)]], 0.03)
     expect_identical(rec$sc_taux[[length(rec$sc_taux)]], 0.03)
     expect_identical(rec$bilan_taux[[1]], 0.03)
