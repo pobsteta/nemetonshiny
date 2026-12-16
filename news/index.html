@@ -35,7 +35,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.7.9000" id="nemetonshiny-20261279000-développement">nemetonshiny 2026.12.7.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261279000-d%C3%A9veloppement"></a></h2>
-</div>
+<ul><li>
+<strong>Tests : la capture de la page 3D tient sous charge</strong> (mission 272). <code>test-placette_3d_page.R</code> fixe le délai Chromote à 90 s (création de session, <code>navigate</code>, <code>evaluate</code>) au lieu des 10 s par défaut, et réessaie une lecture d’état en erreur jusqu’à la fin de l’attente ; aucune assertion changée, en CI chaque absence fait toujours échouer. Autres tests Chromote du dépôt : aucun.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.7" id="nemetonshiny-2026127-2026-12-16">nemetonshiny 2026.12.7 (2026-12-16)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026127-2026-12-16"></a></h2>
 <p>Résumé : « Valeur &amp; risque » s’étend aux vues « Risque » et « Scénarios » (lots 3 et 4, avec le volume) ; l’onglet UGF montre le type de gestion et la perte saisie, avec des « i » de définition ; l’onglet desserte prend le prélèvement moyen du domaine et type le réseau par parts de longueur, réglables par projet ; la vue 3D des placettes est complétée. Il demande le cœur <strong>nemeton &gt;= 2026.12.18</strong>.</p>

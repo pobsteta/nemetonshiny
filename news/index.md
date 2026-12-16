@@ -2,6 +2,13 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Tests : la capture de la page 3D tient sous charge** (mission 272).
+  `test-placette_3d_page.R` fixe le délai Chromote à 90 s (création de
+  session, `navigate`, `evaluate`) au lieu des 10 s par défaut, et
+  réessaie une lecture d’état en erreur jusqu’à la fin de l’attente ;
+  aucune assertion changée, en CI chaque absence fait toujours échouer.
+  Autres tests Chromote du dépôt : aucun.
+
 ## nemetonshiny 2026.12.7 (2026-12-16)
 
 Résumé : « Valeur & risque » s’étend aux vues « Risque » et « Scénarios
