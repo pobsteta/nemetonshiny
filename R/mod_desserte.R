@@ -100,6 +100,12 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
   pd <- res$parts_demandees
   if (is.null(se) || is.null(pd)) return(NULL)
   fmt <- function(x) if (is.finite(x)) format(round(x, 1)) else "\u221e"
+  # Aucun seuil fini : aucun flux positif, tout est tertiaire. Pas de seuils
+  # affiches (un " \u221e m3 " ne dirait rien).
+  if (!any(is.finite(unname(se[c("secondaire", "primaire")])))) {
+    return(htmltools::tags$small(class = "text-muted d-block mt-1",
+                                 i18n$t("dess_typage_aucun_flux")))
+  }
   htmltools::tags$small(
     class = "text-muted d-block mt-1",
     sprintf(i18n$t("dess_typage_seuils_deduits"),

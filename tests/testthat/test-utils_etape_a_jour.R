@@ -235,3 +235,28 @@ test_that("m271 : une part de typage change la cle du typage, pas celle du resea
   # Le reseau, lui, reste a jour : changer une part ne recalcule pas le trace.
   expect_false(is.null(nemetonshiny:::.etape_a_jour(d, "desserte", "k")))
 })
+
+test_that("m271 : une cle de typage anterieure, sans les parts, diverge", {
+  d <- withr::local_tempdir()
+  .poser_reseau(d)
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
+  aoi <- .parcelles_test()
+  # Cle telle que l'ecrivait le premier etat de l'etape : memes entrees, SANS
+  # le champ `parts` (reconstruite avec les memes helpers que la cle courante).
+  ancienne <- nemetonshiny:::.etape_cle(
+    list(emprise = nemetonshiny:::.etape_empreinte_emprise(aoi),
+         attributs = nemetonshiny:::.etape_empreinte_attributs(
+           aoi, nemetonshiny:::.TYPAGE_COLONNES_LUES),
+         bdforet = "absent", taux = 0.3, horizon = 20, voie = "saisi",
+         versions = nemetonshiny:::.etape_versions_moteurs(),
+         logique = nemetonshiny:::.etape_version_logique("desserte_typage")),
+    amont = list(
+      desserte = nemetonshiny:::.etape_cle_amont(d, "desserte"),
+      reseau = nemetonshiny:::.etape_identite_fichier(
+        file.path(d, "reseau_obj_glouton.rds"))))
+  courante <- nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi")
+  expect_false(identical(ancienne, courante))
+  nemetonshiny:::.etape_ecrire_cle(d, "desserte_typage", ancienne)
+  expect_null(nemetonshiny:::.etape_a_jour(d, "desserte_typage", courante,
+                                           resultat_present = TRUE))
+})

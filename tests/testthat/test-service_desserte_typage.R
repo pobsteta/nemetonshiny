@@ -502,8 +502,68 @@ test_that("typage relatif : ex aequo, troncon unique, part 0", {
   expect_equal(f(1:10, rep(1, 10), 100, 0)[["primaire"]], 1)
   expect_equal(f(1:10, rep(1, 10), 0, 100)[["secondaire"]], 1)
   # Flux absents ou longueurs nulles : repli interne, jamais d'erreur.
-  expect_identical(f(NA_real_, 0, 10, 30), nemetonshiny:::DESSERTE_TYPAGE_SEUILS)
+  # Flux absents ou longueurs nulles : tout reste tertiaire, jamais de seuils
+  # en dur.
+  tout <- c(tertiaire = 0, secondaire = Inf, primaire = Inf)
+  expect_identical(f(NA_real_, 0, 10, 30), tout)
+  expect_identical(f(c(NA, NA), c(100, 100), 10, 30), tout)
+  expect_identical(f(numeric(0), numeric(0), 10, 30), tout)
+  expect_false(exists("DESSERTE_TYPAGE_SEUILS", envir = asNamespace("nemetonshiny")))
 })
+
+# Un troncon a flux nul (aucun bois n'y passe) reste TERTIAIRE : sinon
+# `findInterval(0, c(0, 0, s))` le rangerait au-dessus (foretaccess).
+.typage_types_et_flux <- function(res) {
+  d <- sf::st_read(res$gpkg_path, layer = "reseau_type", quiet = TRUE)
+  data.frame(type = d$type, flux = d$flux)
+}
+
+test_that("typage relatif : un troncon a flux nul reste tertiaire (vrai typer_desserte)", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  # 7 troncons sur 10 sans flux : aucun ne depasse tertiaire, meme avec 100 %.
+  tr <- .typage_graphe_test(10, flux = c(rep(0, 7), 5, 6, 7))
+  for (parts in list(c(primaire = 10, secondaire = 30),
+                     c(primaire = 50, secondaire = 50),
+                     c(primaire = 0, secondaire = 100))) {
+    res <- .typage_parts_obtenues(tr, parts)
+    expect_identical(res$status, "success")
+    d <- .typage_types_et_flux(res)
+    expect_equal(nrow(d), 10)
+    expect_true(all(d$type[d$flux == 0] == "tertiaire"), info = format(parts))
+    expect_true(all(res$seuils[c("secondaire", "primaire")] > 0))
+  }
+  # 95 nuls + 5 positifs : les positifs seuls sont classes, les nuls jamais.
+  tr <- .typage_graphe_test(100, flux = c(rep(0, 95), 1:5))
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  d <- .typage_types_et_flux(res)
+  expect_true(all(d$type[d$flux == 0] == "tertiaire"))
+  expect_equal(res$parts_obtenues[["tertiaire"]], 95)
+  # La cible (10 %) n'est pas atteignable : les 5 positifs sont primaires,
+  # classe sous-remplie, dite par les parts obtenues.
+  expect_equal(res$parts_obtenues[["primaire"]], 5)
+  # Tous les flux nuls : tout tertiaire, seuils infinis.
+  tr <- .typage_graphe_test(10, flux = rep(0, 10))
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  expect_identical(res$status, "success")
+  expect_equal(res$parts_obtenues[["tertiaire"]], 100)
+  expect_identical(unname(res$seuils[c("secondaire", "primaire")]), c(Inf, Inf))
+  d <- .typage_types_et_flux(res)
+  expect_true(all(d$type == "tertiaire"))
+})
+
+test_that("seuils deduits : seul un flux > 0 peut devenir un seuil", {
+  f <- nemetonshiny:::.seuils_depuis_parts
+  s <- f(c(0, 0, 0, 0, 0, 0, 0, 5, 6, 7), rep(100, 10), 10, 30)
+  expect_true(all(s[c("secondaire", "primaire")] > 0))
+  expect_equal(s[["primaire"]], 7)
+  expect_equal(s[["secondaire"]], 5)  # 30 % + 10 % = 4 troncons, 3 positifs
+  s <- f(c(rep(0, 95), 1:5), rep(1, 100), 10, 30)
+  expect_equal(unname(s[c("secondaire", "primaire")]), c(1, 1))
+  expect_identical(unname(f(rep(0, 4), rep(1, 4), 10, 30)[c("secondaire", "primaire")]),
+                   c(Inf, Inf))
+})
+
 
 test_that("typage relatif : parts invalides refusees par le service", {
   skip_if_not_installed("foretaccess")

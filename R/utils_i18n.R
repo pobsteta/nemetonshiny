@@ -4208,6 +4208,9 @@ TRANSLATIONS <- list(
   dess_part_secondaire_help = list(
     fr = "Part de la longueur du r\u00e9seau qui devient secondaire : les tron\u00e7ons au flux le plus fort juste apr\u00e8s les primaires (le reste est tertiaire). Primaire + secondaire ne doivent pas d\u00e9passer 100 %. Le classement est relatif au r\u00e9seau du projet, ind\u00e9pendant du taux et de l\u2019horizon. La valeur par d\u00e9faut (30 %) est un exemple provisoire, sans source publi\u00e9e. Des flux \u00e9gaux re\u00e7oivent la m\u00eame classe : les parts obtenues, affich\u00e9es apr\u00e8s le typage, peuvent donc s\u2019\u00e9carter des parts demand\u00e9es.",
     en = "Share of the network length that becomes secondary: the segments with the highest flux just after the primary ones (the rest is tertiary). Primary + secondary must not exceed 100 %. The ranking is relative to the project\u2019s network, independent of the rate and the horizon. The default (30 %) is a provisional example with no published source. Equal fluxes get the same class: the obtained shares, shown after typing, can therefore differ from the requested ones."),
+  dess_typage_aucun_flux = list(
+    fr = "Aucun tron\u00e7on ne porte de flux de bois : tout le r\u00e9seau reste tertiaire.",
+    en = "No segment carries any wood flux: the whole network stays tertiary."),
   dess_typage_col_part = list(fr = "Part", en = "Share"),
   dess_typage_seuils_deduits = list(
     fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuils de flux d\u00e9duits : secondaire \u2265 %s m\u00b3, primaire \u2265 %s m\u00b3.",

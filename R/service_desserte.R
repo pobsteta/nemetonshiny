@@ -1382,16 +1382,6 @@ run_desserte <- function(aoi_path, engine, cache_dir, buffer_m = 0,
   NULL
 }
 
-#' Fallback wood-flux thresholds for road typing (m3 total)
-#'
-#' **Internal fallback only.** The app no longer types by absolute thresholds:
-#' the thresholds are deduced per project from length shares
-#' ([.seuils_depuis_parts()], mission 271). This constant is used solely when
-#' the flux column is unavailable on the graph (never with the real core, whose
-#' `typer_desserte()` requires it). The values are provisional and unsourced.
-#' @noRd
-DESSERTE_TYPAGE_SEUILS <- c(tertiaire = 0, secondaire = 100, primaire = 500)
-
 #' Default length shares of the relative road typing (percent of total length)
 #'
 #' Share of the length of the typed segments classed primary, then secondary
@@ -1403,11 +1393,22 @@ DESSERTE_TYPAGE_PARTS <- c(primaire = 10, secondaire = 30)
 #' Flux thresholds deduced from length shares (length-weighted quantiles)
 #'
 #' The segments with the highest flux, cumulating `part_primaire_pct` of the
-#' total length, are primary; the next ones up to
+#' total typed length, are primary; the next ones up to
 #' `part_primaire_pct + part_secondaire_pct` are secondary; the rest tertiary.
-#' Equal fluxes are never split: a flux value takes ONE class, so the obtained
-#' shares can differ from the requested ones (the group that crosses the target
-#' is wholly included). A zero share leaves its class empty (`Inf` threshold).
+#'
+#' Rules (mission 271):
+#' * **A segment with no flux (no wood passes) stays tertiary**: only flux
+#'   values `> 0` can become thresholds, so `findInterval()` never lifts a zero
+#'   flux above the first class. Zero-flux segments still count in the
+#'   denominator (the shares are shares of the whole typed length).
+#' * Equal fluxes are never split: a flux value takes ONE class, so the obtained
+#'   shares can differ from the requested ones (the group that crosses the
+#'   target is wholly included).
+#' * When the positive fluxes cannot fill a share, the class takes all the
+#'   positive flux not taken by a higher class (it ends up under-filled; the
+#'   obtained shares show it).
+#' * A zero share leaves its class empty (`Inf` threshold). With no valid or no
+#'   positive flux, everything stays tertiary (`Inf`, `Inf`).
 #'
 #' @param flux Numeric. Cumulated flux of each segment (m3).
 #' @param longueur Numeric. Length of each segment (m), same order.
@@ -1417,18 +1418,22 @@ DESSERTE_TYPAGE_PARTS <- c(primaire = 10, secondaire = 30)
 #' @noRd
 .seuils_depuis_parts <- function(flux, longueur, part_primaire_pct,
                                  part_secondaire_pct) {
+  tout_tertiaire <- c(tertiaire = 0, secondaire = Inf, primaire = Inf)
   flux <- suppressWarnings(as.numeric(flux))
   longueur <- suppressWarnings(as.numeric(longueur))
   ok <- is.finite(flux) & is.finite(longueur) & longueur > 0
   flux <- flux[ok]; longueur <- longueur[ok]
-  if (!length(flux)) return(DESSERTE_TYPAGE_SEUILS)
-  # Longueur cumulee par valeur de flux distincte, du plus fort au plus faible.
-  valeurs <- sort(unique(flux), decreasing = TRUE)
-  cum <- cumsum(vapply(valeurs, function(v) sum(longueur[flux == v]), 0)) /
-    sum(longueur)
+  total <- sum(longueur)
+  pos <- flux > 0
+  if (!length(flux) || !any(pos)) return(tout_tertiaire)
+  # Longueur cumulee par valeur de flux POSITIVE distincte, du plus fort au
+  # plus faible ; le denominateur est la longueur totale typee.
+  valeurs <- sort(unique(flux[pos]), decreasing = TRUE)
+  cum <- cumsum(vapply(valeurs, function(v) sum(longueur[flux == v]), 0)) / total
   seuil_pour <- function(part_pct) {
     if (part_pct <= 0) return(Inf)
     i <- which(cum >= part_pct / 100 - 1e-9)[1]
+    # Cible jamais atteinte par les flux positifs : tous les positifs restants.
     valeurs[if (is.na(i)) length(valeurs) else i]
   }
   pri <- seuil_pour(part_primaire_pct)
@@ -1599,10 +1604,11 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
                                     volume_champ = "volume_mobilisable")
     # Typage RELATIF : les seuils de flux sont deduits des parts de longueur
     # demandees, sur le flux de CE reseau (independant du taux et de l'horizon).
-    seuils_flux <- if (!is.null(g$troncons$flux) && !is.null(g$troncons$longueur)) {
-      .seuils_depuis_parts(g$troncons$flux, g$troncons$longueur,
-                           parts_typage[["primaire"]], parts_typage[["secondaire"]])
-    } else DESSERTE_TYPAGE_SEUILS
+    # Sans flux ni longueur exploitables : tout reste tertiaire (jamais des
+    # seuils en dur).
+    seuils_flux <- .seuils_depuis_parts(
+      g$troncons$flux, g$troncons$longueur,
+      parts_typage[["primaire"]], parts_typage[["secondaire"]])
     foretaccess::typer_desserte(g, seuils_flux = seuils_flux)
   }, error = function(e) structure(list(msg = conditionMessage(e)), class = "acc_err"))
   if (inherits(typee, "acc_err")) {
