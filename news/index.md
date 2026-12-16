@@ -1,5 +1,7 @@
 # Changelog
 
+## nemetonshiny 2026.12.7.9000 (développement)
+
 ## nemetonshiny 2026.12.7 (2026-12-16)
 
 Résumé : « Valeur & risque » s’étend aux vues « Risque » et « Scénarios
