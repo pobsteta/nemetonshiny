@@ -2,6 +2,25 @@
 
 ## nemetonshiny 2026.12.6.9000 (développement)
 
+- **Desserte : la voie « IFN » prend le taux de prélèvement du domaine**
+  (mission 270, nemeton 2026.12.18). Le typage appelle
+  `nemeton::volume_mobilisable(taux_mode = "domaine")` : le taux est le
+  prélèvement moyen du domaine, toutes essences (≈ 3,3 m³/ha/an au
+  national, variable selon la SER), au lieu d’une part par essence. Une
+  hêtraie de 1 ha sur 10 ans passe d’environ 2,5 à environ 33 m³
+  (plafonné par P1) ; les parcelles « Feuillus », « Conifères », « Mixte
+  » reçoivent un volume au lieu de `NA`. La garde
+  `desserte_typage_no_species` ne bloque plus la voie IFN (l’essence
+  n’est pas lue) ; l’échelon atteint (SER, GRECO, national) reste
+  affiché, avec une phrase « le taux est le prélèvement moyen du
+  domaine, toutes essences » (`dess_typage_taux_domaine`, fr/en).
+  L’avertissement « essence non reconnue » ne s’affiche plus que si P1 a
+  été comblé par l’IFN. La voie « saisi » ne change pas. Plancher
+  `nemeton (>= 2026.12.18)`. La garde `desserte_typage_no_species` et sa
+  clé i18n sont **supprimées** (code mort : l’app n’appelle plus le mode
+  essence) ; l’étiquette de la voie devient « Référentiel IFN
+  (prélèvement du domaine) ».
+
 - **UGF : colonnes « Type de gestion » et « Perte saisie » + « i »
   d’information** (mission 269). Le tableau des UGF montre le type de
   gestion (libellé traduit, entre « Groupe d’aménagement » et « Vocation
