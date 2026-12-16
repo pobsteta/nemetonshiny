@@ -1052,15 +1052,17 @@ mod_sources_config_server <- function(id, app_state) {
         bslib::layout_columns(
           col_widths = c(6, 6),
           shiny::numericInput(
-            ns("dess_seuil_secondaire_m3"),
-            htmltools::tagList(i18n$t("dess_seuil_secondaire"),
-                               info_popover_in_label(i18n$t("dess_seuil_secondaire_help"))),
-            value = dp$seuil_secondaire_m3, min = 0, step = 50, width = "100%"),
+            ns("dess_part_primaire_pct"),
+            htmltools::tagList(i18n$t("dess_part_primaire"),
+                               info_popover_in_label(i18n$t("dess_part_primaire_help"))),
+            value = dp$part_primaire_pct, min = 0, max = 100, step = 5,
+            width = "100%"),
           shiny::numericInput(
-            ns("dess_seuil_primaire_m3"),
-            htmltools::tagList(i18n$t("dess_seuil_primaire"),
-                               info_popover_in_label(i18n$t("dess_seuil_primaire_help"))),
-            value = dp$seuil_primaire_m3, min = 0, step = 50, width = "100%")
+            ns("dess_part_secondaire_pct"),
+            htmltools::tagList(i18n$t("dess_part_secondaire"),
+                               info_popover_in_label(i18n$t("dess_part_secondaire_help"))),
+            value = dp$part_secondaire_pct, min = 0, max = 100, step = 5,
+            width = "100%")
         ),
         shiny::actionButton(
           ns("desserte_save"), i18n$t("dess_params_save"),
@@ -1084,8 +1086,8 @@ mod_sources_config_server <- function(id, app_state) {
           pente_max_pct = input$dess_pente_max_pct,
           methode_pente = input$dess_methode_pente_cfg,
           largeur_m     = input$dess_largeur_m,
-          seuil_secondaire_m3 = input$dess_seuil_secondaire_m3,
-          seuil_primaire_m3   = input$dess_seuil_primaire_m3)
+          part_primaire_pct   = input$dess_part_primaire_pct,
+          part_secondaire_pct = input$dess_part_secondaire_pct)
         .refresh_project(pid, "desserte")
         shiny::showNotification(i18n$t("dess_params_saved"), type = "message")
       }, error = function(e) {

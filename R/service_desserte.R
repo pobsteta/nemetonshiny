@@ -1382,13 +1382,59 @@ run_desserte <- function(aoi_path, engine, cache_dir, buffer_m = 0,
   NULL
 }
 
-#' Default wood-flux thresholds for road typing (m3 total)
+#' Fallback wood-flux thresholds for road typing (m3 total)
 #'
-#' Named ascending numeric vector of class lower bounds consumed by
-#' `foretaccess::typer_desserte()`. Each troncon gets the highest class whose
-#' accumulated flux bound it reaches.
+#' **Internal fallback only.** The app no longer types by absolute thresholds:
+#' the thresholds are deduced per project from length shares
+#' ([.seuils_depuis_parts()], mission 271). This constant is used solely when
+#' the flux column is unavailable on the graph (never with the real core, whose
+#' `typer_desserte()` requires it). The values are provisional and unsourced.
 #' @noRd
 DESSERTE_TYPAGE_SEUILS <- c(tertiaire = 0, secondaire = 100, primaire = 500)
+
+#' Default length shares of the relative road typing (percent of total length)
+#'
+#' Share of the length of the typed segments classed primary, then secondary
+#' (the rest is tertiary). **Provisional, unsourced** example values (study of
+#' 2026-12-16, way B): ForestRoadNetwork gives no default.
+#' @noRd
+DESSERTE_TYPAGE_PARTS <- c(primaire = 10, secondaire = 30)
+
+#' Flux thresholds deduced from length shares (length-weighted quantiles)
+#'
+#' The segments with the highest flux, cumulating `part_primaire_pct` of the
+#' total length, are primary; the next ones up to
+#' `part_primaire_pct + part_secondaire_pct` are secondary; the rest tertiary.
+#' Equal fluxes are never split: a flux value takes ONE class, so the obtained
+#' shares can differ from the requested ones (the group that crosses the target
+#' is wholly included). A zero share leaves its class empty (`Inf` threshold).
+#'
+#' @param flux Numeric. Cumulated flux of each segment (m3).
+#' @param longueur Numeric. Length of each segment (m), same order.
+#' @param part_primaire_pct,part_secondaire_pct Numeric, percent, `>= 0`,
+#'   sum `<= 100`.
+#' @return Named ascending vector `c(tertiaire = 0, secondaire, primaire)`.
+#' @noRd
+.seuils_depuis_parts <- function(flux, longueur, part_primaire_pct,
+                                 part_secondaire_pct) {
+  flux <- suppressWarnings(as.numeric(flux))
+  longueur <- suppressWarnings(as.numeric(longueur))
+  ok <- is.finite(flux) & is.finite(longueur) & longueur > 0
+  flux <- flux[ok]; longueur <- longueur[ok]
+  if (!length(flux)) return(DESSERTE_TYPAGE_SEUILS)
+  # Longueur cumulee par valeur de flux distincte, du plus fort au plus faible.
+  valeurs <- sort(unique(flux), decreasing = TRUE)
+  cum <- cumsum(vapply(valeurs, function(v) sum(longueur[flux == v]), 0)) /
+    sum(longueur)
+  seuil_pour <- function(part_pct) {
+    if (part_pct <= 0) return(Inf)
+    i <- which(cum >= part_pct / 100 - 1e-9)[1]
+    valeurs[if (is.na(i)) length(valeurs) else i]
+  }
+  pri <- seuil_pour(part_primaire_pct)
+  sec <- seuil_pour(part_primaire_pct + part_secondaire_pct)
+  c(tertiaire = 0, secondaire = min(sec, pri), primaire = pri)
+}
 
 #' Type a project's created road network by mobilisable wood flux (worker-side)
 #'
@@ -1413,7 +1459,9 @@ DESSERTE_TYPAGE_SEUILS <- c(tertiaire = 0, secondaire = 100, primaire = 500)
 #' @param taux_prelevement Numeric annual removal rate (voie " saisi ").
 #' @param horizon_ans Numeric horizon in years.
 #' @param engine Engine whose persisted network to type (default `"glouton"`).
-#' @param seuils_flux Named ascending numeric vector of flux class bounds.
+#' @param parts_typage Named numeric `c(primaire =, secondaire =)`, percent of the
+#'   total segment length classed primary / secondary; the flux thresholds are
+#'   deduced from them ([.seuils_depuis_parts()]).
 #' @param volume_col Name of the standing-volume column on `parcelles`, or
 #'   `NULL` (default) to resolve it with `.resolve_volume_col()` - the core and
 #'   the persisted project do NOT use the same name.
@@ -1429,7 +1477,7 @@ DESSERTE_TYPAGE_SEUILS <- c(tertiaire = 0, secondaire = 100, primaire = 500)
 #' @noRd
 run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
                                 horizon_ans, engine = "glouton",
-                                seuils_flux = DESSERTE_TYPAGE_SEUILS,
+                                parts_typage = DESSERTE_TYPAGE_PARTS,
                                 volume_col = NULL, voie = c("saisi", "ifn"),
                                 project_path = NULL) {
   voie <- match.arg(voie)
@@ -1457,6 +1505,11 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
         taux_prelevement <= 0))) {
     return(list(status = "error", reason = "desserte_typage_bad_params"))
   }
+  parts_typage <- suppressWarnings(as.numeric(parts_typage[c("primaire", "secondaire")]))
+  if (anyNA(parts_typage) || any(parts_typage < 0) || sum(parts_typage) > 100) {
+    return(list(status = "error", reason = "desserte_typage_bad_params"))
+  }
+  parts_typage <- stats::setNames(parts_typage, c("primaire", "secondaire"))
 
   # Reseau persiste par run_desserte : unwrap du SpatRaster puis vectorisation.
   reseau <- tryCatch({
@@ -1544,6 +1597,12 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
   typee <- tryCatch({
     g <- foretaccess::calculer_flux(graphe, parc_vol,
                                     volume_champ = "volume_mobilisable")
+    # Typage RELATIF : les seuils de flux sont deduits des parts de longueur
+    # demandees, sur le flux de CE reseau (independant du taux et de l'horizon).
+    seuils_flux <- if (!is.null(g$troncons$flux) && !is.null(g$troncons$longueur)) {
+      .seuils_depuis_parts(g$troncons$flux, g$troncons$longueur,
+                           parts_typage[["primaire"]], parts_typage[["secondaire"]])
+    } else DESSERTE_TYPAGE_SEUILS
     foretaccess::typer_desserte(g, seuils_flux = seuils_flux)
   }, error = function(e) structure(list(msg = conditionMessage(e)), class = "acc_err"))
   if (inherits(typee, "acc_err")) {
@@ -1565,6 +1624,8 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
     recap = typee$recap,
     gpkg_path = if (isTRUE(ok) && file.exists(gpkg_path)) gpkg_path else NULL,
     seuils = seuils_flux,
+    parts_demandees = parts_typage,
+    parts_obtenues = .parts_obtenues(typee$recap),
     voie = voie,
     # Ce que l'utilisateur doit voir (brief 040 sect.8) : l'echelon du taux,
     # la provenance du volume, et les essences que le coeur n'a pas reconnues.
@@ -1583,6 +1644,19 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
   tryCatch(saveRDS(out, file.path(cache_dir, "typage.rds")),
            error = function(e) invisible(NULL))
   out
+}
+
+#' Obtained length shares (percent) from a typing recap
+#' @param recap Data frame `type`, `longueur`.
+#' @return Named numeric (`primaire`, `secondaire`, `tertiaire`), `NULL` if empty.
+#' @noRd
+.parts_obtenues <- function(recap) {
+  if (!is.data.frame(recap) || !nrow(recap)) return(NULL)
+  l <- suppressWarnings(as.numeric(recap$longueur))
+  tot <- sum(l, na.rm = TRUE)
+  if (!is.finite(tot) || tot <= 0) return(NULL)
+  vapply(c(primaire = "primaire", secondaire = "secondaire", tertiaire = "tertiaire"),
+         function(t) 100 * sum(l[recap$type == t], na.rm = TRUE) / tot, 0)
 }
 
 #' Species and SER of the parcels for the IFN routes of the typing

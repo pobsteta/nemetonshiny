@@ -383,54 +383,150 @@ test_that("lignes non vide et sans P1 : no_volume inchange, apres la preparation
   expect_true(prep_appelee)
 })
 
-# --- Seuils du typage reglables (mission 271) ---------------------------------
+# --- Typage relatif par parts de longueur (mission 271, voie B) ---------------
 # Vrai `typer_desserte()` et vrai `volume_mobilisable()` : seule la CONSTRUCTION
-# du graphe (raster -> troncons) est remplacee, par un graphe de trois troncons
-# aux flux connus (50, 300, 800 m3) et de longueurs 100 / 200 / 400 m.
-.typage_longueurs_par_type <- function(seuils) {
+# du graphe (raster -> troncons) est remplacee, par un graphe de troncons aux
+# longueurs et flux connus (le flux est mis a l'echelle par `echelle`, pour
+# simuler un taux de prelevement different).
+.typage_graphe_test <- function(n = 20, flux = NULL, longueur = NULL) {
+  geom <- sf::st_sfc(lapply(seq_len(n), function(i)
+    sf::st_linestring(rbind(c(0, 10 * i), c(100, 10 * i)))), crs = 2154)
+  sf::st_sf(longueur = longueur %||% rep(100, n), flux_test = flux %||% seq_len(n),
+            geometry = geom)
+}
+
+.typage_parts_obtenues <- function(troncons, parts, echelle = 1) {
   cache <- withr::local_tempdir(.local_envir = parent.frame())
   .typage_write_reseau_obj(cache)
-  geom <- sf::st_sfc(
-    sf::st_linestring(rbind(c(0, 0), c(100, 0))),
-    sf::st_linestring(rbind(c(0, 10), c(200, 10))),
-    sf::st_linestring(rbind(c(0, 20), c(400, 20))), crs = 2154)
-  graphe <- structure(
-    list(troncons = sf::st_sf(longueur = c(100, 200, 400), geometry = geom),
-         noeuds = NULL, sources = NULL),
-    class = "foretaccess_reseau_graphe")
+  graphe <- structure(list(troncons = troncons, noeuds = NULL, sources = NULL),
+                      class = "foretaccess_reseau_graphe")
   res <- testthat::with_mocked_bindings(
     nemetonshiny:::run_desserte_typage(cache, .typage_parcelles(), 0.5, 10,
-                                       seuils_flux = seuils),
+                                       parts_typage = parts),
     vectoriser_reseau = function(reseau) graphe,
     calculer_flux = function(graphe, parcelles, ...) {
-      graphe$troncons$flux <- c(50, 300, 800)
+      graphe$troncons$flux <- graphe$troncons$flux_test * echelle
       graphe
     },
     .package = "foretaccess")
-  expect_identical(res$status, "success")
-  stats::setNames(res$recap$longueur, res$recap$type)
+  res
 }
 
-test_that("typage, vrai typer_desserte : des seuils plus hauts classent moins en primaire", {
+test_that("typage relatif, vrai typer_desserte : les parts obtenues collent aux parts demandees", {
   skip_if_not_installed("foretaccess")
   skip_if_not_installed("terra")
-  defaut <- .typage_longueurs_par_type(c(tertiaire = 0, secondaire = 100, primaire = 500))
-  haut   <- .typage_longueurs_par_type(c(tertiaire = 0, secondaire = 100, primaire = 1000))
-  expect_equal(defaut[["primaire"]], 400)
-  expect_equal(defaut[["secondaire"]], 200)
-  expect_false("primaire" %in% names(haut))
-  expect_equal(haut[["secondaire"]], 600)
-  expect_lt(sum(haut[names(haut) == "primaire"]), defaut[["primaire"]])
+  res <- .typage_parts_obtenues(.typage_graphe_test(20),
+                                c(primaire = 10, secondaire = 30))
+  expect_identical(res$status, "success")
+  po <- res$parts_obtenues
+  # 20 troncons de 100 m, sans ex aequo : tolerance d'un troncon (5 %).
+  expect_lte(abs(po[["primaire"]] - 10), 5)
+  expect_lte(abs(po[["secondaire"]] - 30), 5)
+  expect_equal(sum(po), 100)
+  # Les troncons les plus charges sont les primaires.
+  expect_equal(res$seuils[["primaire"]], 19)
+  expect_equal(res$seuils[["secondaire"]], 13)
+  expect_equal(res$parts_demandees, c(primaire = 10, secondaire = 30))
+  expect_true(!is.null(res$gpkg_path) && file.exists(res$gpkg_path))
 })
 
-test_that("seuils du projet : defauts tires de la constante, un seul endroit", {
+test_that("typage relatif : un taux de prelevement x6,6 ne change pas le classement", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  tr <- .typage_graphe_test(20)
+  a <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30), echelle = 1)
+  b <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30), echelle = 6.6)
+  expect_equal(a$parts_obtenues, b$parts_obtenues)
+  # Seuils en m3 differents, classement identique.
+  expect_equal(b$seuils[["primaire"]], a$seuils[["primaire"]] * 6.6)
+  la <- sf::st_read(a$gpkg_path, layer = "reseau_type", quiet = TRUE)
+  lb <- sf::st_read(b$gpkg_path, layer = "reseau_type", quiet = TRUE)
+  expect_identical(la$type, lb$type)
+})
+
+test_that("typage relatif : longueurs inegales ponderees par la longueur", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  # Un seul tronçon tres long au flux le plus fort : il fait a lui seul la part.
+  tr <- .typage_graphe_test(4, flux = c(10, 20, 30, 40),
+                            longueur = c(300, 300, 300, 100))
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  expect_identical(res$status, "success")
+  # Le tronçon de flux 40 (10 % de la longueur) est primaire a lui seul.
+  expect_equal(res$parts_obtenues[["primaire"]], 10)
+  expect_equal(res$seuils[["primaire"]], 40)
+  # Ponderation par la LONGUEUR (et non par le nombre de troncons) : le troncon
+  # de flux 4 porte 70 % de la longueur, il couvre donc aussi la cible
+  # primaire + secondaire (40 %) ; compte par troncons, la coupe tomberait a 3.
+  tr <- .typage_graphe_test(4, flux = c(1, 2, 3, 4), longueur = c(100, 100, 100, 700))
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  expect_equal(res$seuils[["secondaire"]], 4)
+  expect_equal(res$parts_obtenues[["primaire"]], 70)
+  expect_equal(unname(res$parts_obtenues[["secondaire"]]), 0)
+})
+
+test_that("typage relatif : ex aequo, troncon unique, part 0", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  f <- nemetonshiny:::.seuils_depuis_parts
+  # Ex aequo : un meme flux recoit la meme classe, la part obtenue s'ecarte.
+  tr <- .typage_graphe_test(10, flux = c(rep(5, 6), 1, 2, 3, 4))
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  expect_identical(res$status, "success")
+  expect_equal(res$parts_obtenues[["primaire"]], 60)
+  expect_equal(res$seuils[["primaire"]], 5)
+  # Tous les flux egaux : tout est primaire, jamais une coupe arbitraire.
+  tr <- .typage_graphe_test(5, flux = rep(7, 5))
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  expect_equal(res$parts_obtenues[["primaire"]], 100)
+  # Troncon unique.
+  tr <- .typage_graphe_test(1, flux = 12)
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 30))
+  expect_identical(res$status, "success")
+  expect_equal(res$parts_obtenues[["primaire"]], 100)
+  # Part primaire 0 : aucun primaire (seuil infini), le typage passe.
+  tr <- .typage_graphe_test(20)
+  res <- .typage_parts_obtenues(tr, c(primaire = 0, secondaire = 30))
+  expect_identical(res$status, "success")
+  expect_equal(unname(res$parts_obtenues[["primaire"]]), 0)
+  expect_equal(res$parts_obtenues[["secondaire"]], 30)
+  expect_identical(res$seuils[["primaire"]], Inf)
+  # Les deux parts a 0 : tout est tertiaire.
+  res <- .typage_parts_obtenues(tr, c(primaire = 0, secondaire = 0))
+  expect_equal(res$parts_obtenues[["tertiaire"]], 100)
+  # Secondaire 0 : seulement des primaires et des tertiaires.
+  res <- .typage_parts_obtenues(tr, c(primaire = 10, secondaire = 0))
+  expect_equal(res$parts_obtenues[["secondaire"]], 0)
+  expect_equal(res$parts_obtenues[["primaire"]], 10)
+  # Parts 100 / 0 et 0 / 100.
+  expect_equal(f(1:10, rep(1, 10), 100, 0)[["primaire"]], 1)
+  expect_equal(f(1:10, rep(1, 10), 0, 100)[["secondaire"]], 1)
+  # Flux absents ou longueurs nulles : repli interne, jamais d'erreur.
+  expect_identical(f(NA_real_, 0, 10, 30), nemetonshiny:::DESSERTE_TYPAGE_SEUILS)
+})
+
+test_that("typage relatif : parts invalides refusees par le service", {
+  skip_if_not_installed("foretaccess")
+  skip_if_not_installed("terra")
+  cache <- withr::local_tempdir()
+  .typage_write_reseau_obj(cache)
+  for (p in list(c(primaire = 80, secondaire = 30), c(primaire = -1, secondaire = 30),
+                 c(primaire = NA_real_, secondaire = 30))) {
+    expect_identical(
+      nemetonshiny:::run_desserte_typage(cache, .typage_parcelles(), 0.5, 10,
+                                         parts_typage = p)$reason,
+      "desserte_typage_bad_params")
+  }
+})
+
+test_that("parts du projet : defauts 10 / 30 tires de la constante", {
   d <- nemetonshiny:::project_desserte_params(NULL)
-  expect_equal(d$seuil_secondaire_m3, 100)
-  expect_equal(d$seuil_primaire_m3, 500)
-  expect_identical(
-    nemetonshiny:::.seuils_typage_projet(d), nemetonshiny:::DESSERTE_TYPAGE_SEUILS)
+  expect_equal(d$part_primaire_pct, 10)
+  expect_equal(d$part_secondaire_pct, 30)
+  expect_identical(nemetonshiny:::.parts_typage_projet(d),
+                   nemetonshiny:::DESSERTE_TYPAGE_PARTS)
   d2 <- nemetonshiny:::project_desserte_params(list(desserte_params = list(
-    seuil_secondaire_m3 = 250, seuil_primaire_m3 = 2000)))
-  expect_identical(nemetonshiny:::.seuils_typage_projet(d2),
-                   c(tertiaire = 0, secondaire = 250, primaire = 2000))
+    part_primaire_pct = 5, part_secondaire_pct = 20)))
+  expect_identical(nemetonshiny:::.parts_typage_projet(d2),
+                   c(primaire = 5, secondaire = 20))
 })

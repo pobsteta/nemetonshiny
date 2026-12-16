@@ -212,26 +212,26 @@ test_that("m1 : la BD Foret (taille, date) entre dans la cle du typage", {
   expect_false(identical(c1, cle()))
 })
 
-test_that("m271 : un seuil de typage change la cle du typage, pas celle du reseau", {
+test_that("m271 : une part de typage change la cle du typage, pas celle du reseau", {
   d <- withr::local_tempdir()
   .poser_reseau(d)
   nemetonshiny:::.etape_ecrire_cle(d, "desserte", "k")
   aoi <- .parcelles_test()
   cle <- function(...) nemetonshiny:::.cle_etape_typage(d, aoi, 0.3, 20, "saisi", ...)
-  defaut <- nemetonshiny:::DESSERTE_TYPAGE_SEUILS
-  # Les seuils par defaut = l'appel sans seuils (cle stable pour un projet intact).
-  expect_identical(cle(), cle(seuils = defaut))
-  sec <- defaut; sec[["secondaire"]] <- 150
-  pri <- defaut; pri[["primaire"]] <- 900
-  expect_false(identical(cle(), cle(seuils = sec)))
-  expect_false(identical(cle(), cle(seuils = pri)))
-  expect_false(identical(cle(seuils = sec), cle(seuils = pri)))
-  # Etape a jour tant que rien ne change ; perimee des qu'un seuil bouge.
+  defaut <- nemetonshiny:::DESSERTE_TYPAGE_PARTS
+  # Les parts par defaut = l'appel sans parts (cle stable pour un projet intact).
+  expect_identical(cle(), cle(parts = defaut))
+  pri <- c(primaire = 15, secondaire = 30)
+  sec <- c(primaire = 10, secondaire = 40)
+  expect_false(identical(cle(), cle(parts = pri)))
+  expect_false(identical(cle(), cle(parts = sec)))
+  expect_false(identical(cle(parts = pri), cle(parts = sec)))
+  # Etape a jour tant que rien ne change ; perimee des qu'une part bouge.
   nemetonshiny:::.etape_ecrire_cle(d, "desserte_typage", cle())
   expect_false(is.null(nemetonshiny:::.etape_a_jour(
     d, "desserte_typage", cle(), resultat_present = TRUE)))
   expect_null(nemetonshiny:::.etape_a_jour(
-    d, "desserte_typage", cle(seuils = pri), resultat_present = TRUE))
-  # Le reseau, lui, reste a jour : changer un seuil ne recalcule pas le trace.
+    d, "desserte_typage", cle(parts = pri), resultat_present = TRUE))
+  # Le reseau, lui, reste a jour : changer une part ne recalcule pas le trace.
   expect_false(is.null(nemetonshiny:::.etape_a_jour(d, "desserte", "k")))
 })

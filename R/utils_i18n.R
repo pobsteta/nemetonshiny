@@ -4198,16 +4198,20 @@ TRANSLATIONS <- list(
   dess_buffer_short = list(fr = "Tampon", en = "Buffer"),
   dess_skidding_short = list(fr = "D\u00e9bardage", en = "Skidding"),
   dess_pente_max_short = list(fr = "Pente max", en = "Max slope"),
-  dess_seuil_secondaire_short = list(fr = "Seuil secondaire", en = "Secondary threshold"),
-  dess_seuil_primaire_short = list(fr = "Seuil primaire", en = "Primary threshold"),
-  dess_seuil_secondaire = list(fr = "Seuil secondaire (m\u00b3)", en = "Secondary threshold (m\u00b3)"),
-  dess_seuil_primaire = list(fr = "Seuil primaire (m\u00b3)", en = "Primary threshold (m\u00b3)"),
-  dess_seuil_secondaire_help = list(
-    fr = "Le flux d\u2019un tron\u00e7on est le volume total mobilisable cumul\u00e9 de l\u2019amont jusqu\u2019\u00e0 la sortie du massif, sur l\u2019horizon du typage. Un tron\u00e7on devient secondaire quand ce flux atteint ce seuil (en dessous : tertiaire). Valeur par d\u00e9faut provisoire, sans source publi\u00e9e. Doit rester strictement inf\u00e9rieure au seuil primaire.",
-    en = "A segment\u2019s flux is the total mobilisable volume accumulated from upstream down to the massif outlet, over the typing horizon. A segment becomes secondary when its flux reaches this threshold (below it: tertiary). The default is provisional, with no published source. It must stay strictly below the primary threshold."),
-  dess_seuil_primaire_help = list(
-    fr = "Un tron\u00e7on devient primaire quand son flux (volume total mobilisable cumul\u00e9 de l\u2019amont jusqu\u2019\u00e0 la sortie du massif, sur l\u2019horizon du typage) atteint ce seuil. Valeur par d\u00e9faut provisoire, sans source publi\u00e9e. Doit rester strictement sup\u00e9rieure au seuil secondaire.",
-    en = "A segment becomes primary when its flux (total mobilisable volume accumulated from upstream down to the massif outlet, over the typing horizon) reaches this threshold. The default is provisional, with no published source. It must stay strictly above the secondary threshold."),
+  dess_part_primaire_short = list(fr = "Part primaire", en = "Primary share"),
+  dess_part_secondaire_short = list(fr = "Part secondaire", en = "Secondary share"),
+  dess_part_primaire = list(fr = "Part primaire (% de la longueur)", en = "Primary share (% of length)"),
+  dess_part_secondaire = list(fr = "Part secondaire (% de la longueur)", en = "Secondary share (% of length)"),
+  dess_part_primaire_help = list(
+    fr = "Le flux d\u2019un tron\u00e7on est le volume total mobilisable cumul\u00e9 de l\u2019amont jusqu\u2019\u00e0 la sortie du massif, sur l\u2019horizon du typage. Les tron\u00e7ons au flux le plus fort, qui cumulent cette part de la longueur du r\u00e9seau, deviennent primaires. Le classement est relatif au r\u00e9seau du projet : il ne d\u00e9pend ni du taux de pr\u00e9l\u00e8vement ni de l\u2019horizon. La valeur par d\u00e9faut (10 %) est un exemple provisoire, sans source publi\u00e9e.",
+    en = "A segment\u2019s flux is the total mobilisable volume accumulated from upstream down to the massif outlet, over the typing horizon. The segments with the highest flux, together making up this share of the network length, become primary. The ranking is relative to the project\u2019s network: it does not depend on the harvest rate or the horizon. The default (10 %) is a provisional example with no published source."),
+  dess_part_secondaire_help = list(
+    fr = "Part de la longueur du r\u00e9seau qui devient secondaire : les tron\u00e7ons au flux le plus fort juste apr\u00e8s les primaires (le reste est tertiaire). Primaire + secondaire ne doivent pas d\u00e9passer 100 %. Le classement est relatif au r\u00e9seau du projet, ind\u00e9pendant du taux et de l\u2019horizon. La valeur par d\u00e9faut (30 %) est un exemple provisoire, sans source publi\u00e9e. Des flux \u00e9gaux re\u00e7oivent la m\u00eame classe : les parts obtenues, affich\u00e9es apr\u00e8s le typage, peuvent donc s\u2019\u00e9carter des parts demand\u00e9es.",
+    en = "Share of the network length that becomes secondary: the segments with the highest flux just after the primary ones (the rest is tertiary). Primary + secondary must not exceed 100 %. The ranking is relative to the project\u2019s network, independent of the rate and the horizon. The default (30 %) is a provisional example with no published source. Equal fluxes get the same class: the obtained shares, shown after typing, can therefore differ from the requested ones."),
+  dess_typage_col_part = list(fr = "Part", en = "Share"),
+  dess_typage_seuils_deduits = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuils de flux d\u00e9duits : secondaire \u2265 %s m\u00b3, primaire \u2265 %s m\u00b3.",
+    en = "Requested shares: primary %s %%, secondary %s %%. Derived flux thresholds: secondary \u2265 %s m\u00b3, primary \u2265 %s m\u00b3."),
   # Calibrages de la reGeneration, deplaces du sidebar de l'onglet.
   regen_params_section = list(
     fr = "reG\u00e9n\u00e9ration \u2014 ph\u00e9nologie et for\u00e7age",
