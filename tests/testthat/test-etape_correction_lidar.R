@@ -145,5 +145,40 @@ test_that("B1 : identite posee aussi par l'adoption ; cle sans identite = pas a 
   expect_false(is.null(nemetonshiny:::.etape_lire_cle(d, "accessibilite_correction")$extra$fichier))
   expect_match(.a_jour(d, k), "^\\d{4}-")
   nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", k)   # sans identite
+  Sys.setFileTime(nemetonshiny:::.corrected_desserte_path(d), Sys.time() + 3600)
+  expect_null(.a_jour(d, k))   # gpkg plus recent que la cle : non migrable
+})
+
+test_that("B3 : resultat degrade ou ecriture echouee -> marque sans cle, jamais adopte", {
+  for (res in list(list(status = "success", avertissements = "tuiles perdues"),
+                   list(status = "error", reason = "acc_correct_write_failed"))) {
+    p <- .projet_corr(); d <- file.path(p, "cache", "accessibility")
+    .poser_gpkg(d); k <- .cle_corr(p)
+    nemetonshiny:::.etape_correction_apres_run(d, list(status = "success"), k)
+    expect_identical(nemetonshiny:::.etape_correction_apres_run(d, res, k), "retiree")
+    expect_null(nemetonshiny:::.etape_lire_cle(d, "accessibilite_correction"))
+    expect_true(file.exists(nemetonshiny:::.etape_cle_fichier(d, "accessibilite_correction")))
+    expect_false(nemetonshiny:::.etape_correction_adopter(d, k))
+    expect_null(.a_jour(d, k))
+  }
+})
+
+test_that("B4 : cle de la version precedente (sans identite) -> migree si gpkg non reecrit", {
+  p <- .projet_corr(); d <- file.path(p, "cache", "accessibility")
+  .poser_gpkg(d); k <- .cle_corr(p)
+  nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", k)   # ancienne forme
+  id0 <- nemetonshiny:::.etape_cle_amont(d, "accessibilite_correction")
+  expect_match(.a_jour(d, k), "^\\d{4}-")
+  x <- nemetonshiny:::.etape_lire_cle(d, "accessibilite_correction")
+  expect_false(is.null(x$extra$fichier))
+  expect_identical(x$calcul_id, id0)          # l'aval n'est pas invalide
+  expect_match(.a_jour(d, k), "^\\d{4}-")     # puis a jour normalement
+})
+
+test_that("B4 : cle sans identite et gpkg plus recent que la cle -> pas a jour", {
+  p <- .projet_corr(); d <- file.path(p, "cache", "accessibility")
+  .poser_gpkg(d); k <- .cle_corr(p)
+  nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", k)
+  Sys.setFileTime(nemetonshiny:::.corrected_desserte_path(d), Sys.time() + 3600)
   expect_null(.a_jour(d, k))
 })

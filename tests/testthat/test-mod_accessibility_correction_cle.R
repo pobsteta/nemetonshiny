@@ -97,6 +97,13 @@ test_that("(d) fin de calcul degradee : la cle est retiree par le module", {
     expect_true(.cc_attendre(session, function() file.exists(drapeau)))
     expect_true(.cc_attendre(session, function()
       is.null(nemetonshiny:::.etape_lire_cle(cd, "accessibilite_correction"))))
+    # B3 : au « Tout calculer » suivant, le resultat degrade n'est PAS adopte.
+    expect_true(file.exists(nemetonshiny:::.etape_cle_fichier(cd, "accessibilite_correction")))
+    unlink(drapeau)
+    as$pipeline_request <- .cc_requete()
+    session$flushReact()
+    expect_false(identical(as$pipeline_answer$status, "skipped"))
+    expect_true(.cc_attendre(session, function() file.exists(drapeau)))   # relancee
   })
 })
 

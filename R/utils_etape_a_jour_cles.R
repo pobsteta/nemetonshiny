@@ -145,10 +145,25 @@ ETAPE_VERSION_LOGIQUE <- list(
   remplace <- succes ||
     (is.list(res) && identical(res$reason, "acc_correct_write_failed"))
   if (remplace) {
-    .etape_effacer_cle(cache_dir, etape)
+    # Marque SANS `cle` (jamais adoptee : l'adoption refuse tout fichier de cle
+    # existant, et `.etape_lire_cle()` rend NULL, donc l'etape recalcule).
+    .etape_correction_marquer(cache_dir, if (succes) "degrade" else "ecriture_echouee")
     return(invisible("retiree"))
   }
   invisible("conservee")
+}
+
+#' Marque « fichier remplace par un resultat non fiable » (sans `cle`)
+#' @noRd
+.etape_correction_marquer <- function(cache_dir, motif) {
+  tryCatch({
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    jsonlite::write_json(
+      list(etape = "accessibilite_correction", degrade = motif,
+           date = format(Sys.time(), "%Y-%m-%d %H:%M")),
+      .etape_cle_fichier(cache_dir, "accessibilite_correction"), auto_unbox = TRUE)
+  }, error = function(e) .etape_effacer_cle(cache_dir, "accessibilite_correction"))
+  invisible(TRUE)
 }
 
 #' Un `desserte_corrigee.gpkg` est-il lisible, non vide, avec la colonne `classe` ?
@@ -207,6 +222,21 @@ ETAPE_VERSION_LOGIQUE <- list(
   if (is.null(date)) return(NULL)
   x <- .etape_lire_cle(cache_dir, etape)
   garde <- tryCatch(as.character(x$extra$fichier)[1], error = function(e) NA_character_)
-  if (is.na(garde) || !identical(garde, ident)) return(NULL)
+  if (is.na(garde)) {
+    # Cle ecrite avant l'identite (version 79cbc8e) : migration unique si le
+    # gpkg n'a pas ete reecrit apres la cle (mtime <= date de la cle + 1 min,
+    # la date etant a la minute) et est lisible.
+    limite <- tryCatch(as.numeric(as.POSIXct(x$date, format = "%Y-%m-%d %H:%M")) + 60,
+                       error = function(e) NA_real_)
+    mtime <- file.info(.corrected_desserte_path(cache_dir))$mtime
+    if (is.na(limite) || is.na(mtime) || as.numeric(mtime) > limite ||
+        !.corrigee_lisible(.corrected_desserte_path(cache_dir))) return(NULL)
+    x$extra <- c(as.list(x$extra), list(fichier = ident))
+    ok <- tryCatch({
+      jsonlite::write_json(x, .etape_cle_fichier(cache_dir, etape), auto_unbox = TRUE)
+      TRUE }, error = function(e) FALSE)
+    return(if (isTRUE(ok)) date else NULL)
+  }
+  if (!identical(garde, ident)) return(NULL)
   date
 }
