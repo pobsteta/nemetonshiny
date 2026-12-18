@@ -2,6 +2,47 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Correction LiDAR de la desserte : un résultat réussi n’est plus
+  recalculé par « Tout calculer »** (mission 282). (1) Après un succès
+  sans avertissement la clé est écrite et l’étape est sautée (« étape à
+  jour ») tant que les entrées sont les mêmes. (2) La clé n’est plus
+  effacée **au lancement** : `desserte_corrigee.gpkg` n’est réécrit qu’à
+  la fin du calcul, donc une relance annulée ou en échec laisse l’étape
+  à jour sur l’ancien résultat (et l’analyse d’accessibilité en aval
+  garde le même `calcul_id` amont, donc reste juste). La clé n’est
+  retirée que si le fichier est remplacé par un résultat dégradé
+  (avertissements, OSM bridé) ou si l’écriture a échoué. (3) **Adoption,
+  choix de l’orchestrateur sous délégation, réversible** : un
+  `desserte_corrigee.gpkg` déjà sur disque **sans clé** (calculé avant
+  le mécanisme de clés, p. ex. avant le 5 décembre), lisible et portant
+  la colonne `classe`, est **adopté une fois** par « Tout calculer » :
+  la clé courante est posée avec la marque `extra.adoptee = true` dans
+  `etape_cle_accessibilite_correction.json`, au lieu de relancer 2 à
+  3 h. Pour revenir en arrière : supprimer ce JSON ou cocher « Forcer ».
+  **Reprise 1** : la clé porte l’identité (taille + mtime) du
+  `desserte_corrigee.gpkg` au moment où elle est posée ou adoptée ;
+  l’étape n’est « à jour » que si le fichier sur disque a la même
+  identité (un worker survivant à sa session Shiny qui réécrit le
+  fichier, dégradé ou tronqué, ne passe plus pour à jour ; une clé sans
+  identité n’est pas digne de foi) ; pas d’adoption quand « Forcer » est
+  coché. **Reprise 2** : un résultat dégradé ou dont l’écriture a échoué
+  laisse une marque sans clé (`degrade` / `ecriture_echouee`) et n’est
+  jamais adopté ; les clés de la version précédente (sans identité du
+  fichier) sont migrées une fois si le gpkg n’a pas été réécrit après la
+  clé (date du fichier ≤ date de la clé + 1 min). *Une copie ou
+  sauvegarde du projet qui change la date du fichier (rsync sans `-t`…)
+  relancera la correction une fois.* *Limite connue (non corrigée)* :
+  l’observateur de fin écrit ou retire la clé dans le projet ouvert à la
+  fin, pas dans celui du lancement ; si l’on change de projet pendant la
+  correction, la clé du projet B peut être écrasée ou retirée. Inchangé
+  : le bouton de l’onglet relance toujours, « Forcer » ignore les clés,
+  pas de clé sur un résultat dégradé, aucun résultat d’étape ne change
+  (pas d’incrément de `ETAPE_VERSION_LOGIQUE`). *Constaté, non corrigé*
+  : les autres étapes (desserte, typage, accessibilité, regen_annees,
+  regen_gel, regeneration, regen_climat, indicateurs, santé, IA) suivent
+  encore le schéma « effacer au lancement, écrire au succès » : une
+  relance annulée y fait perdre la clé d’un bon résultat.
+
 - **Tests : la vue « Risque » est vérifiée par exécution du module**
   (mission 273, suite de D119). Les quatre vérifications qui lisaient le
   texte de `R/mod_valeur_risque.R`
