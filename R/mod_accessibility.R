@@ -850,8 +850,9 @@ mod_accessibility_server <- function(id, app_state) {
         id = session$ns("correct_notif"), type = "message", duration = NULL)
       buffer_m <- buffer_m_r()
       cle_correction_run(.cle_etape_correction(aoi, buffer_m, project_path))
-      # Efface au LANCEMENT (cf. desserte) : l'analyse, en aval, voit l'amont perime.
-      .etape_effacer_cle(cache_dir, "accessibilite_correction")
+      # La cle d'un resultat bon n'est PAS effacee au lancement : le gpkg n'est
+      # reecrit qu'a la fin du calcul, une relance annulee ou en echec laisse
+      # l'etape a jour sur l'ancien resultat (cf. `.etape_correction_apres_run`).
       tryCatch(
         correct_task$invoke(aoi_path, cache_dir, buffer_m, .dev_pkg_path,
                             get_app_options(), project_path),
@@ -883,12 +884,13 @@ mod_accessibility_server <- function(id, app_state) {
       # Etape a jour : memes entrees que la derniere correction reussie. Le
       # bouton de l'onglet, lui, relance toujours.
       cache_dir <- .accessibility_cache_dir(app_state$current_project$path)
-      date_ok <- .etape_a_jour(
-        cache_dir, "accessibilite_correction",
-        .cle_etape_correction(units_sf(), buffer_m_r(),
-                              app_state$current_project$path),
-        resultat_present = file.exists(.corrected_desserte_path(cache_dir)),
-        forcer = req$forcer)
+      cle_corr <- .cle_etape_correction(units_sf(), buffer_m_r(),
+                                        app_state$current_project$path)
+      # Resultat deja sur disque sans cle (calcule avant les cles) : adopte une
+      # fois, sauf en « Forcer » (une relance forcee qui echoue ne doit pas
+      # laisser une cle adoptee sur l'ancien fichier).
+      if (!isTRUE(req$forcer)) .etape_correction_adopter(cache_dir, cle_corr)
+      date_ok <- .etape_correction_a_jour(cache_dir, cle_corr, forcer = req$forcer)
       if (!is.null(date_ok)) {
         pipeline_answer(app_state, req, "skipped",
                         sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
@@ -937,15 +939,14 @@ mod_accessibility_server <- function(id, app_state) {
         res <- list(status = "error", reason = "acc_correct_failed")
       }
       rv_correct(res)
-      # Cle posee APRES un succes seulement (bouton compris : l'analyse, en
-      # aval, la lit pour savoir que le reseau corrige a change).
-      if (identical(res$status, "success") && !.etape_resultat_degrade(res)) {
-        pp <- tryCatch(shiny::isolate(app_state$current_project$path),
-                       error = function(e) NULL)
-        if (!is.null(pp)) {
-          .etape_ecrire_cle(.accessibility_cache_dir(pp), "accessibilite_correction",
-                            shiny::isolate(cle_correction_run()))
-        }
+      # Cle posee APRES un succes sans degradation (bouton compris : l'analyse,
+      # en aval, la lit) ; retiree si le fichier est remplace par un resultat
+      # degrade ; conservee si le calcul a echoue ou ete annule.
+      pp <- tryCatch(shiny::isolate(app_state$current_project$path),
+                     error = function(e) NULL)
+      if (!is.null(pp)) {
+        .etape_correction_apres_run(.accessibility_cache_dir(pp), res,
+                                    shiny::isolate(cle_correction_run()))
       }
       if (identical(res$status, "success")) {
         alerte <- pipeline_alertes_message(res$avertissements, i18n)
