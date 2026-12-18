@@ -22,9 +22,7 @@
 }
 .cle_corr <- function(p, aoi = .aoi_corr(), buf = 500)
   nemetonshiny:::.cle_etape_correction(aoi, buf, p)
-.a_jour <- function(d, cle) nemetonshiny:::.etape_a_jour(
-  d, "accessibilite_correction", cle,
-  resultat_present = file.exists(nemetonshiny:::.corrected_desserte_path(d)))
+.a_jour <- function(d, cle) nemetonshiny:::.etape_correction_a_jour(d, cle)
 
 test_that("deux calculs de la cle sur les memes entrees sont identiques", {
   p <- .projet_corr()
@@ -128,4 +126,24 @@ test_that("la case Forcer ignore la cle adoptee", {
   .poser_gpkg(d); k <- .cle_corr(p)
   nemetonshiny:::.etape_correction_adopter(d, k)
   expect_null(nemetonshiny:::.etape_a_jour(d, "accessibilite_correction", k, forcer = TRUE))
+})
+
+test_that("B1 : gpkg remplace apres la pose de la cle (worker survivant) -> pas a jour", {
+  p <- .projet_corr(); d <- file.path(p, "cache", "accessibility")
+  .poser_gpkg(d); k <- .cle_corr(p)
+  nemetonshiny:::.etape_correction_apres_run(d, list(status = "success"), k)
+  expect_match(.a_jour(d, k), "^\\d{4}-")
+  Sys.sleep(1.1)
+  .poser_gpkg(d)   # meme contenu, autre mtime : un worker a reecrit le fichier
+  expect_null(.a_jour(d, k))
+})
+
+test_that("B1 : identite posee aussi par l'adoption ; cle sans identite = pas a jour", {
+  p <- .projet_corr(); d <- file.path(p, "cache", "accessibility")
+  .poser_gpkg(d); k <- .cle_corr(p)
+  nemetonshiny:::.etape_correction_adopter(d, k)
+  expect_false(is.null(nemetonshiny:::.etape_lire_cle(d, "accessibilite_correction")$extra$fichier))
+  expect_match(.a_jour(d, k), "^\\d{4}-")
+  nemetonshiny:::.etape_ecrire_cle(d, "accessibilite_correction", k)   # sans identite
+  expect_null(.a_jour(d, k))
 })

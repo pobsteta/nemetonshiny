@@ -138,7 +138,8 @@ ETAPE_VERSION_LOGIQUE <- list(
   etape <- "accessibilite_correction"
   succes <- is.list(res) && identical(res$status, "success")
   if (succes && !.etape_resultat_degrade(res)) {
-    ok <- .etape_ecrire_cle(cache_dir, etape, cle)
+    ok <- .etape_ecrire_cle(cache_dir, etape, cle,
+                            extra = list(fichier = .etape_correction_identite(cache_dir)))
     return(invisible(if (isTRUE(ok)) "ecrite" else "retiree"))
   }
   remplace <- succes ||
@@ -176,5 +177,36 @@ ETAPE_VERSION_LOGIQUE <- list(
   if (is.null(cle) || !is.null(.etape_lire_cle(cache_dir, etape))) return(FALSE)
   if (file.exists(.etape_cle_fichier(cache_dir, etape))) return(FALSE)
   if (!.corrigee_lisible(.corrected_desserte_path(cache_dir))) return(FALSE)
-  isTRUE(.etape_ecrire_cle(cache_dir, etape, cle, extra = list(adoptee = TRUE)))
+  isTRUE(.etape_ecrire_cle(
+    cache_dir, etape, cle,
+    extra = list(adoptee = TRUE, fichier = .etape_correction_identite(cache_dir))))
+}
+
+#' Identite (taille + mtime) du `desserte_corrigee.gpkg` sur disque, ou NULL
+#' @noRd
+.etape_correction_identite <- function(cache_dir) {
+  .etape_identite_fichier(.corrected_desserte_path(cache_dir))
+}
+
+#' La correction LiDAR est-elle a jour ? (cle ET fichier identique a celui cle)
+#'
+#' @description
+#' La cle ne dit pas a elle seule que le fichier est celui qu'elle a valide : un
+#' worker dont la session Shiny est morte peut reecrire `desserte_corrigee.gpkg`
+#' (degrade, ou tronque) sans que personne ne retire la cle. La cle porte donc
+#' l'identite du fichier au moment ou elle a ete posee (`extra$fichier`) ; si le
+#' gpkg sur disque a une autre identite, l'etape n'est PAS a jour. Une cle sans
+#' identite n'est pas digne de foi.
+#' @return La date du calcul garde (chaine) si a jour, sinon NULL.
+#' @noRd
+.etape_correction_a_jour <- function(cache_dir, cle, forcer = FALSE) {
+  etape <- "accessibilite_correction"
+  ident <- .etape_correction_identite(cache_dir)
+  date <- .etape_a_jour(cache_dir, etape, cle,
+                        resultat_present = !is.null(ident), forcer = forcer)
+  if (is.null(date)) return(NULL)
+  x <- .etape_lire_cle(cache_dir, etape)
+  garde <- tryCatch(as.character(x$extra$fichier)[1], error = function(e) NA_character_)
+  if (is.na(garde) || !identical(garde, ident)) return(NULL)
+  date
 }
