@@ -117,3 +117,64 @@ ETAPE_VERSION_LOGIQUE <- list(
                   logique = .etape_version_logique("accessibilite")),
              amont = amont)
 }
+
+#' Sort de la cle de la correction LiDAR apres une execution (succes ou echec)
+#'
+#' @description
+#' La cle d'un resultat bon n'est plus effacee au LANCEMENT : `desserte_corrigee.gpkg`
+#' n'est reecrit qu'a la fin du calcul (2 a 3 h), donc une relance annulee ou en
+#' echec laisse l'ancien resultat intact et l'etape reste a jour sur lui. La cle
+#' n'est retiree que quand le fichier est REMPLACE par un resultat qu'on ne
+#' declare pas a jour :
+#' * succes sans degradation -> nouvelle cle (nouveau `calcul_id`, l'analyse en
+#'   aval est donc invalidee) ;
+#' * succes degrade (avertissements, OSM bride) -> cle retiree ;
+#' * echec d'ECRITURE (`acc_correct_write_failed`) -> cle retiree (le fichier peut
+#'   etre tronque) ;
+#' * tout autre echec ou annulation -> ancienne cle conservee.
+#' @return `"ecrite"`, `"retiree"` ou `"conservee"` (invisible).
+#' @noRd
+.etape_correction_apres_run <- function(cache_dir, res, cle) {
+  etape <- "accessibilite_correction"
+  succes <- is.list(res) && identical(res$status, "success")
+  if (succes && !.etape_resultat_degrade(res)) {
+    ok <- .etape_ecrire_cle(cache_dir, etape, cle)
+    return(invisible(if (isTRUE(ok)) "ecrite" else "retiree"))
+  }
+  remplace <- succes ||
+    (is.list(res) && identical(res$reason, "acc_correct_write_failed"))
+  if (remplace) {
+    .etape_effacer_cle(cache_dir, etape)
+    return(invisible("retiree"))
+  }
+  invisible("conservee")
+}
+
+#' Un `desserte_corrigee.gpkg` est-il lisible, non vide, avec la colonne `classe` ?
+#' @noRd
+.corrigee_lisible <- function(path) {
+  if (is.null(path) || !file.exists(path)) return(FALSE)
+  tryCatch({
+    d <- sf::st_read(path, layer = "desserte_corrigee", quiet = TRUE)
+    nrow(d) > 0L && "classe" %in% names(d)
+  }, error = function(e) FALSE, warning = function(w) FALSE)
+}
+
+#' Adopte une fois un resultat de correction deja sur disque, sans cle
+#'
+#' @description
+#' Les corrections calculees avant l'installation du mecanisme de cles (projets
+#' de 2026-12-05 et avant) n'ont pas de cle : sans adoption, « Tout calculer »
+#' relancerait 2 a 3 h. Si AUCUNE cle n'existe, que le gpkg est lisible avec la
+#' colonne `classe` et que la cle courante est calculable, on la pose avec la
+#' marque `extra$adoptee = TRUE`. Une cle deja presente (meme differente : les
+#' entrees ont change) n'est jamais touchee.
+#' @return `TRUE` si la cle vient d'etre adoptee, sinon `FALSE`.
+#' @noRd
+.etape_correction_adopter <- function(cache_dir, cle) {
+  etape <- "accessibilite_correction"
+  if (is.null(cle) || !is.null(.etape_lire_cle(cache_dir, etape))) return(FALSE)
+  if (file.exists(.etape_cle_fichier(cache_dir, etape))) return(FALSE)
+  if (!.corrigee_lisible(.corrected_desserte_path(cache_dir))) return(FALSE)
+  isTRUE(.etape_ecrire_cle(cache_dir, etape, cle, extra = list(adoptee = TRUE)))
+}
