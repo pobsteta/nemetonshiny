@@ -318,8 +318,9 @@ p4_decision_affichable <- function(units) {
 #' @param project A project list.
 #' @return `base_sf`, with the P4 column when there is one.
 #' @noRd
-add_p4_to_indicators <- function(base_sf, project) {
-  res <- tryCatch(p4_calculer(project, NULL), error = function(e) NULL)
+add_p4_to_indicators <- function(base_sf, project, res = NULL) {
+  # `res` : resultat deja calcule de p4_calculer() (evite un second calcul).
+  if (is.null(res)) res <- tryCatch(p4_calculer(project, NULL), error = function(e) NULL)
   if (is.null(res) || !is.null(res$erreur) || is.null(res$units$P4)) return(base_sf)
   ok <- res$units$p4_declaree & !is.na(res$units$P4)
   if (!any(ok)) return(base_sf)

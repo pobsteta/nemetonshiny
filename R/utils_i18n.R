@@ -3387,6 +3387,12 @@ TRANSLATIONS <- list(
     fr = "Connexion au serveur impossible",
     en = "Unable to connect to server"
   ),
+  p4_non_calcule_vocation = list(
+    fr = "P4 non calcul\u00e9 : aucune vocation d\u00e9clar\u00e9e sur les UGF.",
+    en = "P4 not computed: no vocation declared on the UGF."),
+  p4_non_calcule_prix = list(
+    fr = "P4 non calcul\u00e9 : prix non saisis ou essences inconnues.",
+    en = "P4 not computed: prices not entered or species unknown."),
   missing_data = list(fr = "Donn\u00e9es source manquantes", en = "Source data missing"),
 
   # ============================================================

@@ -864,3 +864,7 @@ table.dataTable td.action-comment-trigger:hover {
 /* Mission 294 : bandeau de pre-remplissage P4 sur une seule ligne, sans marge basse parasite */
 .p4-prix-bandeau .shiny-input-container { margin-bottom: 0; }
 .p4-prix-bandeau .shiny-input-container > .control-label { margin-bottom: 0; }
+
+/* Famille : les cartes tableau / statistiques / commentaires gardent une
+   hauteur lisible (mission 297). */
+.family-data-row > .card { min-height: 26rem; }
