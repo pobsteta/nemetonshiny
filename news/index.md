@@ -2,6 +2,30 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Effet de la gestion : un résultat lisible quand la station est
+  homogène** (mission 287). Marsannay (une seule SER, P2 identique)
+  affichait l’erreur R brute « les contrastes ne peuvent être appliqués
+  qu’aux facteurs ayant au moins deux niveaux ». Avant l’appel au cœur,
+  les covariables sans variation sur les UGF comparées sont écartées
+  (constante, ou au moins la moitié de valeurs absentes), ainsi que P2
+  quand il vient de la sylvoécorégion (provenance `ifn_prod_*`,
+  redondant avec `ser`) ; l’écran dit lesquelles et pourquoi (fr/en). Si
+  aucune covariable ne reste, le code `station_homogene` est rendu avec
+  un message clair. **Décision de Pascal non applicable en l’état** :
+  [`nemeton::effet_gestion()`](https://pobsteta.github.io/nemeton/reference/effet_gestion.html)
+  exige au moins une covariable (`None of the covariates … is in units`)
+  ; la comparaison non ajustée avec la mention « comparaison non ajustée
+  » demande donc une évolution du cœur (accepter
+  `covariables = character(0)`), non contournée ici ; en attendant,
+  aucun résultat n’est affiché et le message le dit. Erreurs : les
+  erreurs connues du cœur sont traduites en code, une erreur inconnue
+  devient « Calcul impossible (code : calcul_impossible) », le texte
+  brut va au journal (`cli`). Le texte d’introduction et le message «
+  renseignez le type » nomment le vrai chemin « Sélection › Tableau UGF,
+  panneau latéral, « Type de gestion » », lu dans l’i18n, avec un test
+  que les onglets existent. Aucun changement de calcul ni de format de
+  projet ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **P4 : l’essence de la BD Forêt est enregistrée avec le projet**
   (mission 286). Le calcul posait `species` / `age` sur les parcelles,
   mais le tableau de résultats repris du parquet (`indicators.parquet`)
