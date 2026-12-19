@@ -186,8 +186,7 @@ p4_calculer <- function(project, family_sf = NULL) {
 
   out <- tryCatch(withCallingHandlers({
     p <- p4_parametres_projet(project)
-    r <- nemeton::indicateur_p4_rendement_net(
-      ud, parametres = p, ndp = project_ndp_level(project))
+    r <- .p4_rendement_par_diametre(project, ud, p)
     # Sans source (ni capital et gain, ni prix) : rien a resumer.
     if (!any(!is.na(r$P4))) {
       list(units = r, sans_source = TRUE)
@@ -232,6 +231,7 @@ p4_calculer <- function(project, family_sf = NULL) {
   for (cc in setdiff(names(r), names(u))) full[[cc]] <- r[[cc]][i]
   for (cc in intersect(names(r), c("P4", "P4_norm"))) full[[cc]] <- r[[cc]][i]
   res$units <- full
+  res$prix_ugf <- attr(r, "prix_ugf")
   res$synthese <- out$synthese
   res$ruine <- out$ruine
   res$pareto <- list(axes = axes$axes %||% character(0),
@@ -450,4 +450,52 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
     tryCatch(on_echec(), error = function(e2) NULL)
     family_sf
   })
+}
+
+
+#' Core P4 on the UGF, with the ONF price of each UGF's diameter class
+#'
+#' The core takes one price per species for the whole table: UGF are therefore
+#' handed to it by group of ONF category, each group with the prices of its
+#' category (species whose price was typed by hand, or is not ONF, keep their
+#' stored price; so does a species the category does not list). Without any
+#' price that follows the diameter, a single call, as before.
+#' @param project A project list.
+#' @param ud UGF table (`ug_id`, ...).
+#' @param p Parameters of the project (or `NULL`).
+#' @return The core's table, in the order of `ud`, with attribute `prix_ugf`
+#'   (output of [p4_categories_ugf()]) when prices follow the diameter.
+#' @noRd
+.p4_rendement_par_diametre <- function(project, ud, p) {
+  ndp <- project_ndp_level(project)
+  codes <- .p4_prix_codes_par_diametre(project)
+  if (is.null(p) || !length(codes)) {
+    return(nemeton::indicateur_p4_rendement_net(ud, parametres = p, ndp = ndp))
+  }
+  cats <- p4_categories_ugf(ud$ug_id, p4_diametre_ugf(project))
+  cle <- ifelse(is.na(cats$classe_cm), "aucune", as.character(cats$classe_cm))
+  refs <- list()
+  ref_de <- function(k) {
+    if (is.null(refs[[k]])) {
+      refs[[k]] <<- tryCatch(nemeton::p4_prix_par_essence("publique", categorie = k),
+                             error = function(e) numeric(0))
+    }
+    refs[[k]]
+  }
+  parties <- lapply(unique(cle), function(g) {
+    pk <- p
+    classe <- if (g == "aucune") NA_real_ else as.numeric(g)
+    for (cd in codes) {
+      k <- p4_categorie_diametre(classe, p4_prix_categories_onf(cd))
+      ref <- ref_de(k)
+      if (cd %in% names(ref)) pk$prix$par_essence[[cd]] <- unname(ref[[cd]])
+    }
+    nemeton::indicateur_p4_rendement_net(
+      ud[cle == g, , drop = FALSE], parametres = pk, ndp = ndp)
+  })
+  r <- do.call(rbind, parties)
+  r <- r[match(as.character(ud$ug_id), as.character(r$ug_id)), , drop = FALSE]
+  rownames(r) <- NULL
+  attr(r, "prix_ugf") <- cats
+  r
 }

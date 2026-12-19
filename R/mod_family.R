@@ -695,7 +695,7 @@ mod_family_server <- function(id, family_code, app_state) {
       # plutot que de le ranger parmi les "sources manquantes".
       if ("P4" %in% c(missing, all_na) && identical(toupper(family_code), "P")) {
         res <- p4_res()
-        cle <- if (is.null(res)) "p4_non_calcule_vocation" else "p4_non_calcule_prix"
+        cle <- .p4_cle_non_calcule(res)
         warnings <- c(warnings, list(htmltools::p(
           class = "mb-1", shiny::icon("exclamation-triangle"),
           " ", i18n$t(cle))))
@@ -1605,4 +1605,22 @@ doc_icon <- function(row, lang, i18n) {
     # qui gagne sur la feuille. 0.875em est la taille du " i " voisin (`fa-sm`).
     bsicons::bs_icon("journal-text", size = "0.875em")
   )
+}
+
+
+#' Cle i18n de la phrase "P4 non calcule" de la famille Production
+#'
+#' Pas de resultat : aucune vocation. Une erreur precise de `p4_calculer()`
+#' (autre que l'absence de source de prix) est dite telle quelle ; sinon les
+#' prix manquent.
+#' @param res Resultat de `p4_calculer()` ou `NULL`.
+#' @noRd
+.p4_cle_non_calcule <- function(res) {
+  if (is.null(res)) return("p4_non_calcule_vocation")
+  e <- res$erreur
+  if (is.character(e) && length(e) == 1L && !is.na(e) &&
+      !identical(e, "p4_err_sans_source") && !is.null(TRANSLATIONS[[e]])) {
+    return(e)
+  }
+  "p4_non_calcule_prix"
 }
