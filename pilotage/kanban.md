@@ -52,7 +52,8 @@ _(vide)_
 - 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR à venir
 - 295-nemetonshiny-plan-p4-capital (fiche de l'orchestrateur nemetonplateforme) · Plan IA P4 avec capital issu des prix, erreurs précises, avertissements par N UGF · PR #420
 - 297-nemetonshiny-famille-p4-bandeau (fiche de l'orchestrateur nemetonplateforme) · P4 dans la famille Production, avertissement au-dessus des cartes · PR #421
-- 296-prix-p4-categorie-par-ugf (fiche de l'orchestrateur nemetonplateforme) · prix ONF par UGF selon son diamètre, pré-remplissage remplaçant · PR à venir
+- 290-nemetonshiny-s3-filosofi (fiche de l'orchestrateur nemetonplateforme) · grille INSEE Filosofi jusqu'à S3 (accès `layers$vectors`, emprise numérique, avertissement visible) · PR à venir
+- 296-prix-p4-categorie-par-ugf (fiche de l'orchestrateur nemetonplateforme) · prix ONF par UGF selon son diamètre, pré-remplissage remplaçant · PR #422
 - [046-era5-attente-file-cds](missions/046-era5-attente-file-cds.md) · cycle 3 · PR #321 (`1fbda17c`), `.9002`
 - [045-era5-textes-justes](missions/045-era5-textes-justes.md) · cycle 3 · PR #320 (`ac460fc3`), `.9001`
 - [044-eobs-nouveau-format-cds](missions/044-eobs-nouveau-format-cds.md) · cycle 3 · PR #318 (`b2d9117f`), `.9003`

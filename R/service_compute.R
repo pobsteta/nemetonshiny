@@ -3496,9 +3496,25 @@ download_insee_population <- function(bbox, cache_file) {
     return(NULL)
   }
 
+  # `download_layers_for_parcels()` passe l'emprise en vecteur numerique WGS84
+  # (xmin, ymin, xmax, ymax) : `st_as_sfc()` ne sait pas le lire, et l'ancien
+  # `error = function(e) NULL` rendait NULL sans un mot (mission 290).
   aoi <- tryCatch({
-    if (inherits(bbox, c("sf", "sfc"))) bbox else sf::st_as_sfc(bbox)
-  }, error = function(e) NULL)
+    if (inherits(bbox, c("sf", "sfc"))) {
+      bbox
+    } else if (inherits(bbox, "bbox")) {
+      sf::st_as_sfc(bbox)
+    } else if (is.numeric(bbox) && length(bbox) == 4L && all(is.finite(bbox))) {
+      sf::st_as_sfc(sf::st_bbox(
+        c(xmin = bbox[[1]], ymin = bbox[[2]], xmax = bbox[[3]], ymax = bbox[[4]]),
+        crs = sf::st_crs(4326)))
+    } else {
+      stop("emprise inexploitable", call. = FALSE)
+    }
+  }, error = function(e) {
+    cli::cli_warn("Carroyage INSEE : {conditionMessage(e)} ; S3 restera NA.")
+    NULL
+  })
   if (is.null(aoi)) return(NULL)
 
   grille <- tryCatch(
@@ -3507,7 +3523,10 @@ download_insee_population <- function(bbox, cache_file) {
       cli::cli_warn("Carroyage INSEE : {conditionMessage(e)}")
       NULL
     })
-  if (!inherits(grille, "sf") || nrow(grille) == 0L) return(NULL)
+  if (!inherits(grille, "sf") || nrow(grille) == 0L) {
+    cli::cli_warn("Carroyage INSEE : aucune cellule rendue pour l'emprise ; S3 restera NA.")
+    return(NULL)
+  }
 
   tryCatch(
     sf::st_write(grille, cache_file, quiet = TRUE, delete_dsn = TRUE),
@@ -5550,8 +5569,12 @@ compute_single_indicator <- function(indicator, parcels, layers) {
     # `indicateur_s3_population()` declares `population_grid` but neither
     # `layers` nor `...`: without this line the grid never reaches it and S3 is
     # NA everywhere, silently (nemeton >= 0.189.0, brief du 2026-08-26).
-    if ("population_grid" %in% func_args && !is.null(layers$population)) {
-      args$population_grid <- layers$population
+    # La grille vit dans `layers$vectors$population` (comme les autres couches
+    # vectorielles) : `layers$population` n'existe pas et valait toujours NULL
+    # (mission 290) - d'ou un S3 NA sur tous les projets.
+    if ("population_grid" %in% func_args) {
+      pop <- resolve_vector_layer(layers, "population")
+      if (!is.null(pop)) args$population_grid <- pop
     }
 
     # F1 soil fertility: opt into the absolute SoilGrids CEC path
