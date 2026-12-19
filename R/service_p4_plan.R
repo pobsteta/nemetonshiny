@@ -182,6 +182,32 @@ p4_regles_projet <- function(project) {
   rbind(a, b)
 }
 
+#' i18n key of the message for an error raised while preparing the plan
+#'
+#' Known errors of the core get a precise message; any other falls back to a
+#' generic one (the raw text goes to the session log, see `mod_p4_plan`).
+#' @param e A condition.
+#' @return An i18n key.
+#' @noRd
+.p4_plan_erreur_cle <- function(e) {
+  if (inherits(e, "nemeton_p4_regles_invalides")) return("p4p_err_regles")
+  if (inherits(e, "nemeton_p4_parametres_invalides")) return("p4p_err_parametres")
+  if (inherits(e, "nemeton_p4_vocation_inconnue")) return("p4p_err_vocation")
+  # `.p4_exiger()` du coeur : colonnes requises absentes.
+  if (inherits(e, "nemeton_p4_entree_invalide")) return("p4p_err_colonnes")
+  "p4p_err_preparation_inconnue"
+}
+
+#' Message shown for a preparation error; the raw text goes to the session log
+#' @param e A condition.
+#' @param i18n An i18n object.
+#' @return The translated message.
+#' @noRd
+.p4_plan_erreur_texte <- function(e, i18n) {
+  cli::cli_alert_danger("P4 plan preparation failed: {conditionMessage(e)}")
+  i18n$t(.p4_plan_erreur_cle(e))
+}
+
 #' Prepare the plan: the core's stages 1 and 2, the context, the prompts
 #'
 #' @param project A project list.
@@ -200,6 +226,8 @@ p4_plan_preparer <- function(project, res, profil = "generalist", language = "fr
                              horizon_annees = 20L) {
   if (is.null(res) || !is.null(res$erreur) || is.null(res$units$P4)) return(NULL)
   u <- res$units
+  # Seules les UGF avec un P4 calcule entrent dans le plan (capital et gain
+  # connus : pas de prix, pas de plan pour elles).
   ud <- u[u$p4_declaree %in% TRUE & !is.na(u$P4), , drop = FALSE]
   if (!nrow(ud)) return(NULL)
   rownames(ud) <- NULL
@@ -214,9 +242,14 @@ p4_plan_preparer <- function(project, res, profil = "generalist", language = "fr
   coeur <- .p4_silencieux({
     cand <- nemeton::p4_actions_candidates(ud, pareto, res$ruine, regles, params,
                                            id_field = "ug_id", garde_profil = garde)
+    # Le coeur rend le capital et le gain EFFECTIVEMENT utilises (fournis ou
+    # tires des prix) dans `p4_capital` / `p4_gain_valeur`, jamais dans
+    # `capital` / `gain_valeur` (mission 295).
     opt <- nemeton::p4_options(ud, regles, res$ruine, axes = axes, parametres = params,
-                               id_field = "ug_id", garde_profil = garde)
-    pri <- nemeton::p4_prioriser(ud, pareto, res$ruine, params, id_field = "ug_id")
+                               id_field = "ug_id", garde_profil = garde,
+                               capital_field = "p4_capital", gain_field = "p4_gain_valeur")
+    pri <- nemeton::p4_prioriser(ud, pareto, res$ruine, params, id_field = "ug_id",
+                                 capital_field = "p4_capital")
     ctx <- nemeton::p4_contexte_llm(ud, pareto, res$ruine, regles, axes,
                                     parametres = params, id_field = "ug_id",
                                     priorisation = pri, candidates = cand,

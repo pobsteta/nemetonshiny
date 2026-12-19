@@ -86,10 +86,11 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
                          app_state$language %||% "fr"),
         error = function(e) e)
       if (inherits(prep, "error")) {
-        # Une erreur du coeur (regles ou parametres refuses) : on le dit,
-        # rien n'est ecrit, la session continue.
+        # Une erreur du coeur : message precis si elle est connue, generique
+        # sinon ; le texte brut va au journal. Rien n'est ecrit, la session
+        # continue.
         pret()
-        shiny::showNotification(i18n$t("p4p_err_preparation"), type = "error", duration = 10)
+        shiny::showNotification(.p4_plan_erreur_texte(prep, i18n), type = "error", duration = 10)
         return(invisible())
       }
       if (is.null(prep)) {

@@ -203,7 +203,9 @@ p4_calculer <- function(project, family_sf = NULL) {
     cl <- intersect(class(e), names(.P4_ERREURS))
     structure(list(), erreur = if (length(cl)) unname(.P4_ERREURS[cl[1L]]) else "p4_err_generique")
   })
-  res$avertissements <- unique(av)
+  av <- .p4_avertissements_detail(unique(av), out$units, p4_parametres_projet(project))
+  res$avertissements <- av$av
+  res$avertissements_detail <- av$detail
   if (!is.null(attr(out, "erreur"))) {
     res$erreur <- attr(out, "erreur")
     return(res)
@@ -236,6 +238,55 @@ p4_calculer <- function(project, family_sf = NULL) {
                      methode = axes$methode %||% NA_character_)
   res$signal_seulement <- any(r$p4_signal_seulement %in% TRUE | is.na(r$p4_signal_seulement))
   res
+}
+
+#' For how many UGF each P4 warning holds (missions 295, reprise 1)
+#'
+#' The core raises its warnings once, for the whole table. To say "for N UGF"
+#' the app counts from the table the core handed back: no price for the
+#' species (same lookup as the core, `prix$par_essence` of the parameters,
+#' `species` column) for the price warning; capital lost (`NA`) for the capital
+#' warning, **without** the UGF already counted as having no price (the same
+#' UGF are not told twice). When some UGF have a species and every UGF without
+#' price is one without species, both warnings give way to a single key,
+#' `p4_av_sans_essence_ugf`.
+#'
+#' @param av Warning keys collected.
+#' @param r Units returned by the core (declared UGF only), or `NULL`.
+#' @param p Parameters of the project (`NULL` = the core's defaults).
+#' @return `list(av, detail)`: the keys to show and, by key,
+#'   `list(n, total, labels, essences, sans_essence)` (`labels`: UGF labels).
+#' @noRd
+.p4_avertissements_detail <- function(av, r, p) {
+  det <- list()
+  if (is.null(r) || !is.data.frame(r) || !nrow(r)) return(list(av = av, detail = det))
+  total <- nrow(r)
+  lab <- if ("label" %in% names(r)) as.character(r$label) else as.character(r$ug_id)
+  esp <- if ("species" %in% names(r)) as.character(r$species) else rep(NA_character_, total)
+  esp[!nzchar(esp)] <- NA_character_
+  sans_prix <- rep(FALSE, total)
+  if ("p4_av_prix_absent" %in% av) {
+    par <- unlist((p %||% nemeton::p4_parametres())$prix$par_essence)
+    prix <- if (is.null(par)) rep(NA_real_, total) else unname(par[esp])
+    sans_prix <- is.na(prix)
+    det$p4_av_prix_absent <- list(
+      n = sum(sans_prix), total = total, labels = lab[sans_prix],
+      essences = sort(unique(esp[sans_prix & !is.na(esp)])),
+      sans_essence = sum(sans_prix & is.na(esp)))
+  }
+  if ("p4_av_capital_invalide" %in% av && "p4_capital" %in% names(r)) {
+    autre <- is.na(r$p4_capital) & !sans_prix
+    det$p4_av_capital_invalide <- list(n = sum(autre), total = total, labels = lab[autre],
+                                       essences = character(0), sans_essence = 0L)
+    if (!any(autre)) av <- setdiff(av, "p4_av_capital_invalide")
+  }
+  d <- det$p4_av_prix_absent
+  if (!is.null(d) && d$n > 0L && d$n < total && !length(d$essences) &&
+      !"p4_av_capital_invalide" %in% av) {
+    av <- c(setdiff(av, "p4_av_prix_absent"), "p4_av_sans_essence_ugf")
+    det$p4_av_sans_essence_ugf <- d
+  }
+  list(av = av, detail = det)
 }
 
 #' Decision to show for each UGF
