@@ -491,3 +491,6 @@ B1 : la branche `un_seul_type` affichait « %s › %s » (clé `eg_need_types` �
 
 ## 2026-12-19 - mission 287, reprise 1 (précision)
 Contre-épreuve de B1 mesurée : avec l'ancienne ligne `i18n$t("eg_need_types")`, 2 échecs (fr, en) dans `test-effet_gestion.R` ; tout vert avec le correctif.
+
+## 2026-12-19 - mission 294
+P4, essences génériques et bandeau. Choix (délégation du 2026-11-18, réversibles) : (1) nom lisible porté par l'app (clés `p4_prix_gen_*`), le cœur ne livre que le code ; (2) aucun prix de référence : la table du cœur n'a pas de catégorie « autres feuillus/résineux » (seulement toutes_essences, toutes_resineuses, taillis_feuillus), « toutes résineuses » n'est pas appliquée à CONIFER_GENUS (périmètre différent, prudence) ; (3) aide en « i » (motif unique de l'app) ; (4) alignement par `.p4-prix-bandeau` (flex, align-items-center) + libellé en ligne ; capture navigateur non faite par l'agent (à vérifier par Pascal). Contre-épreuve : `R/mod_ug.R` remis à l'état de main → FAIL 7 dans `test-mod_ug_p4_prix.R` ; restauré → 0 échec.
