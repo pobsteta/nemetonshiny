@@ -5081,10 +5081,6 @@ compute_all_indicators <- function(parcels,
   } else {
     results <- parcels
   }
-  # L'essence / l'age BD Foret poses sur `parcels` doivent suivre dans `results`
-  # (repris du parquet, il ne les a pas) : sinon ils sont perdus a
-  # l'enregistrement et P4 / la fenetre des prix ne trouvent aucune essence.
-  results <- .reporter_enrichissement_bdforet(results, parcels)
 
   # Un P2 / E1 calcule sous un autre mode de production (CHM vs IFN, stock vs
   # flux, autre taux) ne se reprend pas : il se recalcule (spec 054).
@@ -5153,6 +5149,12 @@ compute_all_indicators <- function(parcels,
       cli::cli_alert_info("Skipping BD For\u00eat enrichment: layer not available")
     }
   }
+
+  # L'essence / l'age BD Foret poses sur `parcels` par l'enrichissement
+  # ci-dessus doivent suivre dans `results` (pris AVANT l'enrichissement, ou
+  # repris du parquet sans ces colonnes) : sinon ils sont perdus a
+  # l'enregistrement et P4 / la fenetre des prix ne trouvent aucune essence.
+  results <- .reporter_enrichissement_bdforet(results, parcels)
 
   # Initialize counters (include already completed)
   completed <- length(computed_indicators)

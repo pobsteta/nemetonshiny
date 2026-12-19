@@ -2453,7 +2453,7 @@ mod_ug_server <- function(id, app_state) {
       projet <- app_state$current_project
       codes <- if (is.null(projet)) character(0) else p4_prix_essences_projet(projet)
       if (!length(codes)) {
-        shiny::showNotification(i18n()$t("p4_prix_aucune_essence"), type = "warning")
+        shiny::showNotification(.p4_prix_message_sans_essence(i18n()), type = "warning")
         return()
       }
       t <- p4_prix_lire(projet, codes, i18n()$language %||% "fr")

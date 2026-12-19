@@ -476,3 +476,6 @@ Contre-épreuve reprise 1 : avec `tab_ug` remis dans `.p4_avertissement_texte()`
 
 ## 2026-12-19 - mission 286
 Défaut : `species`/`age` BD Forêt perdus à l'enregistrement quand `results` vient du parquet. Choix sous délégation (réversibles) : (1) report dans `indicators.parquet` via `.reporter_enrichissement_bdforet()` plutôt que dans `parcels` ; (2) projets déjà calculés : message précis (recalculer la famille Production) plutôt qu'enrichissement à l'ouverture de la fenêtre ; (3) pas de table de correspondance : les codes du cœur coïncident, LADE/BROADLEAF_GENUS restent sans prix.
+
+## 2026-12-19 - mission 286, reprise 1
+B1 : `.reporter_enrichissement_bdforet()` déplacé APRÈS le bloc d'enrichissement (avant la boucle). B2 : tests via `compute_all_indicators()` (premier calcul, reprise du parquet). Contre-épreuve : appel remis avant l'enrichissement, `nice -n 15 Rscript -e 'testthat::test_file("tests/testthat/test-service_compute_essence_bdforet.R")'` donne 5 échecs (FAIL 5, PASS 16) ; code restauré : 0 échec (PASS 21). B3 : message nommant « Tout calculer » + « Forcer le recalcul de toutes les étapes » (recalcul complet), libellés lus dans l'i18n et vérifiés dans mod_pipeline. C4 : l'export (service_export.R) ne résume que les indicateurs des familles ; species/age n'y entrent pas, rien à exclure. C3 : rien ajouté.

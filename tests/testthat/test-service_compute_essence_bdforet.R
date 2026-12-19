@@ -46,6 +46,73 @@ test_that("les codes de la BD Foret ont un prix de reference (ou restent vides)"
 
 test_that("le message dit quoi relancer", {
   i18n <- get_i18n("fr")
-  expect_match(i18n$t("p4_prix_aucune_essence"), "Production")
+  expect_match(i18n$t("p4_prix_aucune_essence"), "recalcul complet")
   expect_false(grepl("calculez d'abord", i18n$t("p4_prix_aucune_essence")))
+})
+
+# --- Par compute_all_indicators() : le vrai chemin du defaut -----------------
+
+.m286_parcelles <- function() {
+  g <- sf::st_sfc(
+    sf::st_polygon(list(rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1), c(0, 0)))),
+    sf::st_polygon(list(rbind(c(2, 0), c(3, 0), c(3, 1), c(2, 1), c(2, 0)))),
+    crs = 4326)
+  sf::st_sf(ug_id = c("a", "b"), geometry = g)
+}
+
+.m286_lancer <- function(racine, reprendre, avec_existant) {
+  skip_if_not_installed("arrow")
+  dir.create(file.path(racine, "data"), recursive = TRUE, showWarnings = FALSE)
+  if (avec_existant) {
+    # Resultats d'un calcul precedent : sans species / age
+    arrow::write_parquet(
+      data.frame(ug_id = c("a", "b"), indicateur_c1_biomasse = c(5, 6),
+                 geometry_wkt = c("POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))",
+                                  "POLYGON ((2 0, 3 0, 3 1, 2 1, 2 0))")),
+      file.path(racine, "data", "indicators.parquet"))
+  }
+  local_mocked_bindings(
+    get_project_path = function(project_id) racine,
+    resolve_vector_layer = function(layers, nom) .m286_parcelles(),
+    compute_single_indicator = function(ind, units, layers) c(1, 2),
+    .package = "nemetonshiny")
+  local_mocked_bindings(
+    enrich_parcels_bdforet = function(parcels, bdforet_sf) {
+      data.frame(species = c("QUPE", "FASY"), age = c(80, 60), density = NA_real_)
+    },
+    .package = "nemeton")
+  suppressWarnings(suppressMessages(compute_all_indicators(
+    parcels = .m286_parcelles(), layers = list(),
+    indicators = c("indicateur_c1_biomasse", "indicateur_p1_volume"),
+    project_id = "m286", reprendre = reprendre)))
+  as.data.frame(arrow::read_parquet(file.path(racine, "data", "indicators.parquet")))
+}
+
+test_that("premier calcul : species/age BD Foret sont dans indicators.parquet", {
+  racine <- withr::local_tempdir()
+  lu <- .m286_lancer(racine, reprendre = FALSE, avec_existant = FALSE)
+  expect_equal(lu$species, c("QUPE", "FASY"))
+  expect_equal(lu$age, c(80, 60))
+  expect_equal(p4_prix_essences_projet(list(indicators_sf = lu)), c("FASY", "QUPE"))
+})
+
+test_that("reprise depuis le parquet : species/age sont aussi enregistres", {
+  racine <- withr::local_tempdir()
+  lu <- .m286_lancer(racine, reprendre = TRUE, avec_existant = TRUE)
+  expect_equal(lu$species, c("QUPE", "FASY"))
+  expect_equal(lu$age, c(80, 60))
+})
+
+test_that("le message sans essence nomme le chemin reel, libelles existants", {
+  for (lg in c("fr", "en")) {
+    i18n <- get_i18n(lg)
+    m <- .p4_prix_message_sans_essence(i18n)
+    expect_match(m, i18n$t("pipeline_button"), fixed = TRUE)
+    expect_match(m, i18n$t("pipeline_forcer"), fixed = TRUE)
+  }
+  # Les libelles nommes sont ceux de l'UI reelle (mod_pipeline)
+  src <- paste(readLines(test_path("../../R/mod_pipeline.R"), warn = FALSE), collapse = "\n")
+  skip_if(!nzchar(src))
+  expect_match(src, 'i18n$t("pipeline_button")', fixed = TRUE)
+  expect_match(src, 'i18n$t("pipeline_forcer")', fixed = TRUE)
 })
