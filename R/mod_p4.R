@@ -52,6 +52,12 @@
     notes <- c(notes, list(htmltools::div(class = "alert alert-warning py-1 mb-2",
                                           i18n$t(res$erreur))))
   }
+  pu <- res$prix_ugf
+  if (is.data.frame(pu) && any(pu$source == "aucune")) {
+    notes <- c(notes, list(htmltools::div(
+      class = "text-muted small",
+      sprintf(i18n$t("p4_prix_sans_diametre_fmt"), sum(pu$source == "aucune")))))
+  }
   for (k in res$avertissements) {
     d <- res$avertissements_detail[[k]]
     if (!is.null(d) && identical(d$n, 0L)) next

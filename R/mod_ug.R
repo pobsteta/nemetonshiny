@@ -547,6 +547,40 @@ mod_ug_table_actions_bar <- function(id) {
     licence = .p4_prix_licence_libelle(i18n, t$source[i], t$licence[i]))
 }
 
+#' Tableau "diametre et categorie de prix par UGF" de la fenetre des prix
+#'
+#' @param cats Sortie de `p4_categories_ugf()` (ou `NULL`).
+#' @noRd
+.p4_prix_ugf_ui <- function(i18n, cats) {
+  if (!is.data.frame(cats) || !nrow(cats)) return(NULL)
+  if (all(cats$source == "aucune")) {
+    return(htmltools::p(class = "small text-muted", i18n$t("p4_prix_ugf_vide")))
+  }
+  src <- function(i) {
+    if (cats$source[i] == "aucune") return(i18n$t("p4_prix_ugf_src_aucune"))
+    sprintf(i18n$t(paste0("p4_prix_ugf_src_", cats$source[i])), cats$n_tiges[i])
+  }
+  lignes <- lapply(seq_len(nrow(cats)), function(i) {
+    htmltools::tags$tr(
+      htmltools::tags$td(cats$ug_id[i]),
+      htmltools::tags$td(if (is.na(cats$dg_cm[i])) "" else format(round(cats$dg_cm[i], 1))),
+      htmltools::tags$td(src(i)),
+      htmltools::tags$td(if (is.na(cats$classe_cm[i])) i18n$t("p4_prix_cat_total") else
+        sprintf(i18n$t("p4_prix_ugf_classe_fmt"), cats$classe_cm[i])))
+  })
+  htmltools::tags$details(
+    class = "mb-2",
+    htmltools::tags$summary(i18n$t("p4_prix_ugf_titre")),
+    htmltools::tags$table(
+      class = "table table-sm",
+      htmltools::tags$thead(htmltools::tags$tr(
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_ugf")),
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_diametre")),
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_source")),
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_classe")))),
+      htmltools::tags$tbody(lignes)))
+}
+
 #' Fenetre des prix du bois sur pied (P4)
 #'
 #' Tableau des essences du projet (saisie, categorie, source, annee, licence) et
@@ -556,9 +590,6 @@ mod_ug_table_actions_bar <- function(id) {
 #' @param table Table de `p4_prix_lire()`.
 #' @noRd
 .p4_prix_modal <- function(ns, i18n, table) {
-  cats <- p4_prix_categories_onf_projet(table$code)
-  cats_choix <- stats::setNames(
-    cats, vapply(cats, function(k) .p4_prix_categorie_libelle(i18n, k), character(1)))
   lignes <- lapply(seq_len(nrow(table)), function(i) {
     id <- p4_prix_id(table$code[i])
     htmltools::tags$tr(
@@ -595,20 +626,12 @@ mod_ug_table_actions_bar <- function(id) {
         choices = stats::setNames(c("privee", "publique"),
                                   c(i18n$t("p4_prix_foret_privee"), i18n$t("p4_prix_foret_publique"))),
         selected = "privee", inline = TRUE),
-      shiny::conditionalPanel(
-        condition = sprintf("input['%s'] == 'publique'", ns("p4_prix_foret")),
-        class = "p4-prix-categorie",
-        htmltools::div(
-          class = "d-flex align-items-center gap-2",
-          htmltools::tags$label(`for` = ns("p4_prix_categorie"), class = "mb-0 text-nowrap",
-                                i18n$t("p4_prix_categorie_onf")),
-          htmltools::div(shiny::selectInput(
-            ns("p4_prix_categorie"), label = NULL,
-            choices = cats_choix, selected = "total", width = "180px")))),
       shiny::actionButton(
         ns("btn_p4_prix_prerempli"), label = i18n$t("p4_prix_prerempli"),
         icon = shiny::icon("wand-magic-sparkles"), class = "btn-outline-primary")
     ),
+    htmltools::p(class = "small text-muted", i18n$t("p4_prix_regle_onf")),
+    shiny::uiOutput(ns("p4_prix_ugf_tableau")),
     htmltools::tags$table(
       class = "table table-sm align-middle",
       htmltools::tags$thead(htmltools::tags$tr(
@@ -2480,15 +2503,21 @@ mod_ug_server <- function(id, app_state) {
       t <- p4_prix_lire(projet, codes, i18n()$language %||% "fr")
       p4_prix_etat(t)
       .p4_prix_sorties(codes)
+      ids <- as.character(projet$ugs$ug_id %||% projet$indicators_sf$ug_id)
+      cats <- tryCatch(p4_categories_ugf(ids, p4_diametre_ugf(projet)),
+                       error = function(e) NULL)
+      output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats))
       shiny::showModal(.p4_prix_modal(session$ns, i18n(), t))
     })
 
     shiny::observeEvent(input$btn_p4_prix_prerempli, {
       t <- p4_prix_synchro()
       if (is.null(t)) return()
-      t <- p4_prix_preremplir(t, input$p4_prix_foret %||% "privee",
-                              input$p4_prix_categorie %||% "total")
+      t <- p4_prix_preremplir(t, input$p4_prix_foret %||% "privee")
       remplies <- attr(t, "remplies")
+      n_ajoutes <- length(attr(t, "ajoutes"))
+      n_remplaces <- length(attr(t, "remplaces"))
+      n_gardes <- length(attr(t, "gardes"))
       for (cd in remplies) {
         shiny::updateNumericInput(session, paste0("p4_prix_", p4_prix_id(cd)),
                                   value = t$prix[t$code == cd])
@@ -2496,7 +2525,7 @@ mod_ug_server <- function(id, app_state) {
       attr(t, "remplies") <- NULL
       p4_prix_etat(t)
       shiny::showNotification(
-        sprintf(i18n()$t("p4_prix_prerempli_fmt"), length(remplies)),
+        sprintf(i18n()$t("p4_prix_prerempli_fmt"), n_ajoutes, n_remplaces, n_gardes),
         type = "message")
     })
 

@@ -27,9 +27,12 @@ test_that("pre-remplissage foret privee : prix du coeur, essence sans reference 
   expect_identical(r$annee[r$code == "FASY"], 2025L)
 })
 
-test_that("pre-remplissage ONF : total par defaut, classe de diametre si elle existe", {
+test_that("pre-remplissage ONF : prix toutes grosseurs stocke, categorie `diametre_ugf`", {
   t <- nemetonshiny:::p4_prix_table_vide(c("FASY", "PIPI", "POSP"))
   r <- nemetonshiny:::p4_prix_preremplir(t, "publique")
+  expect_identical(r$categorie[r$code == "FASY"], "diametre_ugf")
+  # categorie fixe explicite : toujours possible
+  r <- nemetonshiny:::p4_prix_preremplir(t, "publique", "total")
   ref <- nemeton::p4_prix_par_essence("publique")
   expect_equal(r$prix[r$code == "FASY"], unname(ref[["FASY"]]))
   expect_identical(r$source[r$code == "FASY"], "foret_publique")
@@ -54,6 +57,100 @@ test_that("un prix saisi n'est jamais ecrase par le pre-remplissage", {
   expect_equal(r$prix[r$code == "FASY"], 12)
   expect_identical(r$source[r$code == "FASY"], "saisi")
   expect_identical(attr(r, "remplies"), "QURO")
+  expect_identical(attr(r, "gardes"), "FASY")
+})
+
+test_that("bascule privee -> publique : les prix de reference sont remplaces, le saisi reste", {
+  t <- nemetonshiny:::p4_prix_table_vide(c("FASY", "QURO", "PIAB"))
+  t <- nemetonshiny:::p4_prix_synchroniser(t, c(NA, NA, 77))
+  t <- nemetonshiny:::p4_prix_preremplir(t, "privee")
+  expect_identical(attr(t, "ajoutes"), c("FASY", "QURO"))
+  p0 <- t$prix[t$code == "FASY"]
+  r <- nemetonshiny:::p4_prix_preremplir(t, "publique")
+  expect_identical(attr(r, "remplaces"), c("FASY", "QURO"))
+  expect_length(attr(r, "ajoutes"), 0L)
+  expect_identical(attr(r, "gardes"), "PIAB")
+  expect_identical(r$source[r$code == "FASY"], "foret_publique")
+  expect_equal(r$prix[r$code == "FASY"], unname(nemeton::p4_prix_par_essence("publique")[["FASY"]]))
+  expect_false(isTRUE(all.equal(r$prix[r$code == "FASY"], p0)))   # contre-epreuve : le prix a bien change
+  expect_equal(r$prix[r$code == "PIAB"], 77)
+  expect_identical(r$source[r$code == "PIAB"], "saisi")
+})
+
+test_that("categorie ONF d'un diametre : 28 cm = classe 30, listes propres a chaque essence", {
+  f <- nemetonshiny:::p4_categorie_diametre
+  expect_identical(nemetonshiny:::p4_classe_diametre(28), 30)
+  expect_identical(f(28, nemetonshiny:::p4_prix_categories_onf("FASY")), "30_35")
+  expect_identical(f(28, nemetonshiny:::p4_prix_categories_onf("QURO")), "30_45")
+  expect_identical(f(55, nemetonshiny:::p4_prix_categories_onf("QURO")), "50_et_plus")
+  expect_identical(f(15, nemetonshiny:::p4_prix_categories_onf("QURO")), "25_et_moins")
+  expect_identical(f(NA_real_, nemetonshiny:::p4_prix_categories_onf("QURO")), "total")
+  expect_false(identical(f(28, nemetonshiny:::p4_prix_categories_onf("FASY")),
+                         f(55, nemetonshiny:::p4_prix_categories_onf("FASY"))))   # contre-epreuve
+})
+
+test_that("diametre par UGF : Dg et nombre de tiges de l'inventaire, rien sans inventaire", {
+  testthat::local_mocked_bindings(
+    .vr_placettes = function(projet) list(t1 = data.frame(
+      id_ugf = c("a", "a", "b"), diametre_cm = c(20, 40, 30), nb_tiges = c(1, 1, 1))),
+    .package = "nemetonshiny")
+  d <- nemetonshiny:::p4_diametre_ugf(list())
+  expect_equal(d$dg_cm[d$id_ugf == "a"], sqrt((400 + 1600) / 2))   # Dg, pas la moyenne (30)
+  expect_identical(d$n_tiges[d$id_ugf == "a"], 2L)
+  cats <- nemetonshiny:::p4_categories_ugf(c("a", "b", "c"), d)
+  expect_identical(cats$source, c("dg", "dg", "aucune"))
+  expect_identical(cats$classe_cm, c(30, 30, NA))
+})
+
+test_that("diametre par UGF : sans inventaire lisible, zero ligne", {
+  testthat::local_mocked_bindings(
+    .vr_placettes = function(projet) stop("pas d'inventaire"), .package = "nemetonshiny")
+  expect_equal(nrow(nemetonshiny:::p4_diametre_ugf(list())), 0L)
+})
+
+test_that("P4 par UGF : le prix suit la classe de diametre, sans diametre = toutes grosseurs", {
+  capture <- list()
+  testthat::local_mocked_bindings(
+    .vr_placettes = function(projet) list(t1 = data.frame(
+      id_ugf = c("a", "b"), diametre_cm = c(28, 55), nb_tiges = 1)),
+    project_ndp_level = function(project) 0L,
+    .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    indicateur_p4_rendement_net = function(x, parametres = NULL, ndp = 0L) {
+      capture[[length(capture) + 1L]] <<- list(ug = x$ug_id, prix = parametres$prix$par_essence$QURO)
+      x$P4 <- 1
+      x
+    }, .package = "nemeton")
+  projet <- list(metadata = list(p4_parametres = list(prix = list(
+    par_essence = list(QURO = 90), origine = list(QURO = list(
+      source = "foret_publique", categorie = "diametre_ugf", annee = 2024L))))))
+  ud <- data.frame(ug_id = c("a", "b", "c"), stringsAsFactors = FALSE)
+  p <- list(prix = list(par_essence = list(QURO = 90)))
+  r <- nemetonshiny:::.p4_rendement_par_diametre(projet, ud, p)
+  ref <- function(k) unname(nemeton::p4_prix_par_essence("publique", categorie = k)[["QURO"]])
+  prix_de <- function(u) capture[[which(vapply(capture, function(z) u %in% z$ug, TRUE))]]$prix
+  expect_equal(prix_de("a"), ref("30_45"))
+  expect_equal(prix_de("b"), ref("50_et_plus"))
+  expect_equal(prix_de("c"), ref("total"))
+  expect_false(isTRUE(all.equal(prix_de("a"), prix_de("b"))))   # contre-epreuve
+  expect_identical(r$ug_id, c("a", "b", "c"))
+  expect_identical(attr(r, "prix_ugf")$source, c("dg", "dg", "aucune"))
+})
+
+test_that("saisie manuelle prioritaire : un prix saisi n'est pas recalcule par diametre", {
+  appels <- 0L
+  testthat::local_mocked_bindings(
+    indicateur_p4_rendement_net = function(x, parametres = NULL, ndp = 0L) {
+      appels <<- appels + 1L; x$P4 <- 1; x
+    }, .package = "nemeton")
+  testthat::local_mocked_bindings(project_ndp_level = function(project) 0L,
+                                  .package = "nemetonshiny")
+  projet <- list(metadata = list(p4_parametres = list(prix = list(
+    par_essence = list(QURO = 90), origine = list(QURO = list(source = "saisi"))))))
+  r <- nemetonshiny:::.p4_rendement_par_diametre(
+    projet, data.frame(ug_id = c("a", "b")), list(prix = list(par_essence = list(QURO = 90))))
+  expect_identical(appels, 1L)                       # un seul appel : un prix pour toutes les UGF
+  expect_null(attr(r, "prix_ugf"))
 })
 
 test_that("modifier un prix pre-rempli le marque saisi ; le vider retire son origine", {

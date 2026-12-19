@@ -183,7 +183,8 @@ p4_prix_lire <- function(project, codes = p4_prix_essences_projet(project),
     if (s != "saisi") {
       t$categorie[i] <- as.character(o$categorie %||% NA)
       t$annee[i] <- suppressWarnings(as.integer(o$annee %||% NA))
-      d <- .p4_prix_detail_ref(s, t$code[i], t$categorie[i])
+      d <- .p4_prix_detail_ref(s, t$code[i],
+                               if (identical(t$categorie[i], "diametre_ugf")) "total" else t$categorie[i])
       if (!is.null(d)) {
         t$page[i] <- d$page
         t$licence[i] <- d$licence
@@ -224,40 +225,143 @@ p4_prix_synchroniser <- function(table, valeurs) {
   table
 }
 
-#' Fill the empty cases from the core's reference (never an entered price)
+#' Category of the ONF price list for a diameter
 #'
+#' The core's rule (spec 076): ONF categories are classes of 5 cm centred on
+#' 25, 30, ... ; the diameter is first put in its 5 cm class
+#' (`floor(d / 5 + 0.5) * 5`, so 28 cm is class 30), then in the category that
+#' holds the class. No category holds it (or no diameter): `"total"`.
+#' @param dg Diameter in cm (one value, may be `NA`).
+#' @param categories Categories the species has in the ONF list (see
+#'   [p4_prix_categories_onf()]); the species' lists differ.
+#' @return A category name (never `NA`).
+#' @noRd
+p4_categorie_diametre <- function(dg, categories) {
+  if (length(dg) != 1L || is.na(dg) || !is.finite(dg) || dg <= 0) return("total")
+  f <- .vr_coeur(".vr_onf_categorie")
+  if (is.null(f)) return("total")
+  cat <- f(setdiff(categories, "total"), p4_classe_diametre(dg))
+  if (is.na(cat)) "total" else cat
+}
+
+#' Class of 5 cm of a diameter (28 cm is class 30; `NA` without diameter)
+#' @noRd
+p4_classe_diametre <- function(dg) {
+  ifelse(is.na(dg) | !is.finite(dg) | dg <= 0, NA_real_, floor(dg / 5 + 0.5) * 5)
+}
+
+#' Diameter of every UGF, from the project's plot inventory
+#'
+#' Quadratic mean diameter (Dg) of the inventoried stems of each UGF (the core
+#' converts the project's field data, `.vr_placettes()`); the number of stems
+#' is kept. When the quadratic mean cannot be computed the arithmetic mean is
+#' used and the source says so. Nothing is estimated: a project without
+#' inventory (or a UGF without measured stem) gives no row.
+#' @param projet A project list.
+#' @return A data.frame `id_ugf`, `dg_cm`, `n_tiges`, `source`
+#'   (`"dg"` or `"moyenne"`); zero rows when none.
+#' @noRd
+p4_diametre_ugf <- function(projet) {
+  vide <- data.frame(id_ugf = character(0), dg_cm = numeric(0),
+                     n_tiges = integer(0), source = character(0),
+                     stringsAsFactors = FALSE)
+  inv <- tryCatch(suppressWarnings(.vr_placettes(projet)), error = function(e) NULL)
+  t1 <- inv$t1
+  if (!is.data.frame(t1) || !all(c("id_ugf", "diametre_cm") %in% names(t1))) return(vide)
+  d <- suppressWarnings(as.numeric(t1$diametre_cm))
+  ok <- !is.na(d) & d > 0 & !is.na(t1$id_ugf)
+  if (!any(ok)) return(vide)
+  n <- if ("nb_tiges" %in% names(t1)) suppressWarnings(as.numeric(t1$nb_tiges)) else rep(1, nrow(t1))
+  n[is.na(n) | n <= 0] <- 1
+  u <- unique(as.character(t1$id_ugf[ok]))
+  do.call(rbind, lapply(u, function(k) {
+    i <- ok & as.character(t1$id_ugf) == k
+    w <- n[i]
+    dg <- sqrt(sum(w * d[i]^2) / sum(w))
+    src <- "dg"
+    if (!is.finite(dg)) { dg <- sum(w * d[i]) / sum(w); src <- "moyenne" }
+    data.frame(id_ugf = k, dg_cm = dg, n_tiges = as.integer(round(sum(w))),
+               source = src, stringsAsFactors = FALSE)
+  }))
+}
+
+#' Diameter and 5 cm class of each UGF, for the ONF price
+#'
+#' The ONF category itself depends on the species (their lists differ): see
+#' [p4_categorie_diametre()].
+#' @param ug_ids UGF identifiers.
+#' @param dg Output of [p4_diametre_ugf()].
+#' @return A data.frame `ug_id`, `dg_cm`, `n_tiges`, `source` (`"aucune"` when
+#'   no measured diameter) and `classe_cm`.
+#' @noRd
+p4_categories_ugf <- function(ug_ids, dg) {
+  ug_ids <- as.character(ug_ids)
+  i <- match(ug_ids, as.character(dg$id_ugf))
+  out <- data.frame(ug_id = ug_ids, dg_cm = dg$dg_cm[i], n_tiges = dg$n_tiges[i],
+                    source = ifelse(is.na(i), "aucune", dg$source[i]),
+                    stringsAsFactors = FALSE)
+  out$classe_cm <- p4_classe_diametre(out$dg_cm)
+  out
+}
+
+#' Species whose stored price follows the diameter of each UGF
+#' @param project A project list.
+#' @return Character vector of species codes (ONF prices not typed by hand).
+#' @noRd
+.p4_prix_codes_par_diametre <- function(project) {
+  org <- project$metadata$p4_parametres$prix$origine
+  if (!length(org)) return(character(0))
+  ok <- vapply(org, function(o) identical(as.character(o$source %||% ""), "foret_publique") &&
+                 identical(as.character(o$categorie %||% ""), "diametre_ugf"), logical(1))
+  names(org)[ok]
+}
+
+#' Fill the table from the core's reference (never an entered price)
+#'
+#' A price that came from a reference (`foret_privee` / `foret_publique`)
+#' is replaced by the one of the chosen forest; a price typed by hand
+#' (`"saisi"`) is kept as is. Public forest: the stored price is the
+#' `"diametre_ugf"` one (the all-sizes price, used where a UGF has no measured
+#' diameter); the price of each UGF is taken from the category of its own
+#' diameter when P4 is computed ([p4_categories_ugf()]).
 #' @param table Table of [p4_prix_table_vide()] (already synchronised).
 #' @param foret `"privee"` or `"publique"`.
-#' @param categorie Category for the public forest (`"total"` by default); a
-#'   species without that category stays empty.
+#' @param categorie Public forest only: `"diametre_ugf"` (default, by UGF) or
+#'   one fixed ONF category. A species without that category stays as it was.
 #' @param approchee Keep the approximate correspondences, as the core does by
 #'   default (`TRUE`); the rows filled that way carry `approchee = TRUE`.
-#' @return The table; attribute `remplies` = codes just filled.
+#' @return The table; attributes `remplies` (codes added or replaced),
+#'   `ajoutes`, `remplaces` and `gardes` (codes of typed prices left alone).
 #' @noRd
 p4_prix_preremplir <- function(table, foret = c("privee", "publique"),
-                               categorie = "total", approchee = TRUE) {
+                               categorie = "diametre_ugf", approchee = TRUE) {
   foret <- match.arg(foret)
-  cat <- if (foret == "privee") "moyenne" else (categorie %||% "total")
+  par_ugf <- foret == "publique" && identical(categorie, "diametre_ugf")
+  cat <- if (foret == "privee") "moyenne" else if (par_ugf) "total" else (categorie %||% "total")
   ref <- tryCatch(nemeton::p4_prix_par_essence(foret, categorie = cat,
                                                approchee = approchee),
                   error = function(e) numeric(0))
   lignes <- .p4_prix_ref_codes(foret, approchee = approchee)
   lignes <- lignes[lignes$categorie == cat, , drop = FALSE]
-  remplies <- character(0)
-  for (i in which(is.na(table$prix))) {
+  ajoutes <- remplaces <- character(0)
+  cible <- is.na(table$prix) | table$source %in% c("foret_privee", "foret_publique")
+  for (i in which(cible)) {
     cd <- table$code[i]
     if (!cd %in% names(ref)) next
     j <- match(cd, lignes$code_p4)
+    if (is.na(table$prix[i])) ajoutes <- c(ajoutes, cd) else remplaces <- c(remplaces, cd)
     table$prix[i] <- unname(ref[[cd]])
     table$source[i] <- if (foret == "privee") "foret_privee" else "foret_publique"
-    table$categorie[i] <- cat
+    table$categorie[i] <- if (par_ugf) "diametre_ugf" else cat
     table$annee[i] <- lignes$annee_prix[j]
     table$page[i] <- lignes$page[j]
     table$licence[i] <- lignes$licence[j]
     table$approchee[i] <- isTRUE(lignes$approchee[j])
-    remplies <- c(remplies, cd)
   }
-  attr(table, "remplies") <- remplies
+  attr(table, "remplies") <- c(ajoutes, remplaces)
+  attr(table, "ajoutes") <- ajoutes
+  attr(table, "remplaces") <- remplaces
+  attr(table, "gardes") <- table$code[which(table$source %in% "saisi" & !is.na(table$prix))]
   table
 }
 

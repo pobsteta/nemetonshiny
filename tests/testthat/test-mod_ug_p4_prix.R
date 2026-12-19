@@ -198,16 +198,25 @@ test_that("la fenetre n'affiche aucun *_GENUS hors de la colonne Code", {
   expect_equal(lengths(regmatches(html, gregexpr("<code>[A-Z_]*_GENUS</code>", html))), 2L)
 })
 
-test_that("bandeau : libelle ONF et liste dans le meme conteneur en ligne", {
-  testthat::local_mocked_bindings(
-    p4_prix_categories_onf_projet = function(codes) "total", .package = "nemetonshiny")
+test_that("bandeau : plus de liste de categorie unique, la regle par UGF est dite (mission 296)", {
   html <- as.character(.p4_prix_modal(function(x) x, get_i18n("fr"), .table_generique()))
   expect_match(html, "p4-prix-bandeau d-flex[^\"]*align-items-center")
-  # le libelle est dans le conteneur flex qui porte aussi le <select>
-  bloc <- regmatches(html, regexpr('(?s)<div class="d-flex align-items-center gap-2">.*?</select>', html, perl = TRUE))
-  expect_length(bloc, 1L)
-  expect_match(bloc, "<label[^>]*for=\"p4_prix_categorie\"[^>]*>Cat\u00e9gorie \\(ONF\\)</label>")
-  expect_match(bloc, "id=\"p4_prix_categorie\"")
-  # plus de libelle au-dessus de la liste (label de selectInput vide)
-  expect_false(grepl('<label class="control-label"[^>]*for="p4_prix_categorie"', html))
+  expect_false(grepl("p4_prix_categorie", html, fixed = TRUE))
+  expect_match(html, "diam\u00e8tre de l'UGF", fixed = FALSE)
+  expect_match(html, "saisi \u00e0 la main l'emporte", fixed = FALSE)
+  expect_match(html, "une seule cat\u00e9gorie est publi\u00e9e", fixed = FALSE)
+})
+
+test_that("tableau par UGF : diametre, source et classe ; sans inventaire, le dire", {
+  i18n <- get_i18n("fr")
+  cats <- data.frame(ug_id = c("a", "b"), dg_cm = c(28.2, NA), n_tiges = c(40L, NA),
+                     source = c("dg", "aucune"), classe_cm = c(30, NA),
+                     stringsAsFactors = FALSE)
+  h <- as.character(.p4_prix_ugf_ui(i18n, cats))
+  expect_match(h, "28.2", fixed = TRUE)
+  expect_match(h, "Dg de 40 tiges")
+  expect_match(h, "classe 30 cm")
+  expect_match(h, "aucun diam\u00e8tre mesur\u00e9")
+  cats$source <- "aucune"
+  expect_match(as.character(.p4_prix_ugf_ui(i18n, cats)), "Aucun inventaire dans ce projet")
 })
