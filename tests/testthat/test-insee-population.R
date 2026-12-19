@@ -149,3 +149,22 @@ test_that("download_insee_population met en cache ce qu'il rend", {
   expect_true(file.exists(cible))
   expect_equal(sf::st_read(cible, quiet = TRUE)$ind, 42)
 })
+
+test_that("download_vector_source aiguille la source population vers download_insee_population (mission 292)", {
+  # Sans reseau : l'aiguillage `"insee_filosofi"` est verifie par un appel
+  # moque, sans lire le fichier source du paquet (lecon de la mission 286).
+  d <- withr::local_tempdir()
+  bbox <- c(4.9, 47.2, 5.0, 47.3)
+  appel <- NULL
+  testthat::local_mocked_bindings(
+    download_insee_population = function(bbox, cache_file) {
+      appel <<- list(bbox = bbox, cache_file = cache_file)
+      NULL
+    },
+    .package = "nemetonshiny")
+  suppressWarnings(nemetonshiny:::download_vector_source(
+    "population", list(source = "insee_filosofi"), bbox, d))
+  expect_false(is.null(appel))
+  expect_equal(basename(appel$cache_file), "population.gpkg")
+  expect_equal(as.numeric(appel$bbox), bbox)
+})

@@ -88,7 +88,7 @@
       # Aucune UGF n'a d'essence : seul cas ou relancer le calcul peut aider.
       if (!is.null(detail) && detail$n > 0L && detail$sans_essence == detail$total) {
         base <- paste(base, sprintf(i18n$t("p4_av_aucune_essence"),
-                                    i18n$t("pipeline_button"), i18n$t("pipeline_forcer")))
+                                    .pipeline_chemin_recalcul(i18n)))
       }
       return(base)
     }
