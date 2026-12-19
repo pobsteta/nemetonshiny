@@ -2,6 +2,35 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **S3 (population) : la grille INSEE Filosofi arrive enfin jusqu’à
+  l’indicateur** (mission 290). Depuis octobre tous les calculs de
+  Marsannay disaient « S3 : no population grid provided, returning NA ».
+  Deux défauts cumulés : (1) le calcul lisait la grille dans
+  `layers$population`, alors que `download_layers_for_parcels()` range
+  les couches vectorielles dans `layers$vectors` : lue par
+  `resolve_vector_layer(layers, "population")`, elle atteint maintenant
+  `indicateur_s3_population()` ; (2) `download_insee_population()`
+  recevait l’emprise en vecteur numérique WGS84 (xmin, ymin, xmax,
+  ymax), que
+  [`sf::st_as_sfc()`](https://r-spatial.github.io/sf/reference/st_as_sfc.html)
+  ne sait pas lire : l’erreur était avalée, la fonction rendait NULL
+  sans un mot et rien n’était écrit dans `cache/layers/` (aucun
+  `population.gpkg`). L’emprise numérique est désormais lue (WGS84) ;
+  une emprise inexploitable ou une grille vide laisse un avertissement
+  visible (« Carroyage INSEE : … ; S3 restera NA »). Autres accès
+  `layers$…` relus : tous les autres (`spectral`, `sufosat`,
+  `production_ifn`, `lst_buffer_m`, `chm_pct_masked`…) sont des champs
+  posés au premier niveau par l’app, pas des couches vectorielles.
+  **Projet déjà calculé** : `ETAPE_VERSION_LOGIQUE$indicateurs` passe à
+  2 (le résultat de S3 change) ; lancer « Tout calculer » (bouton de
+  l’onglet Pipeline) suffit, l’étape des indicateurs n’étant plus « à
+  jour » ; « Forcer le recalcul de toutes les étapes » n’est pas
+  nécessaire. La grille nationale (~52 Mo) est téléchargée une fois par
+  machine par le cœur (`~/.cache/nemeton/insee/`). Hors mission : le
+  calcul de S3 dans le cœur, la maille (1 km / 200 m). Le test qui
+  lisait `R/service_compute.R` est remplacé par des tests par
+  `compute_all_indicators()` (grille synthétique, aucun réseau).
+
 - **Prix P4 en forêt publique : le prix ONF de chaque UGF suit son
   diamètre** (mission 296). (1) La liste « Catégorie (ONF) » unique
   disparaît de la fenêtre des prix : en forêt publique, chaque UGF prend
