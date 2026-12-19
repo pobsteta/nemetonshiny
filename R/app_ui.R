@@ -341,7 +341,7 @@ mod_synthesis_ui <- function(id) {
   opts <- get_app_options()
   i18n <- get_i18n(opts$language)
 
-  # Trois onglets (mission 084), comme la Selection : la synthese du projet, ce
+  # Quatre onglets (missions 084, 285), comme la Selection : la synthese du projet, ce
   # que la gestion a produit sur le massif, ce que les modeles voient. Deplacement d'UI seulement : les modules
   # gardent leurs identifiants. Les sorties d'un sous-onglet masque restent
   # suspendues jusqu'a son affichage ; les calculs (ExtendedTask) se poursuivent.
@@ -670,13 +670,7 @@ mod_synthesis_ui <- function(id) {
               shiny::uiOutput(ns("ai_sources"))
             )
           )
-        ),
-        # P4 a l'echelle de la foret et risque de ruine (spec 072) : vide sans
-        # vocation declaree.
-        shiny::uiOutput(ns("p4_synthese")),
-        # Plan d'actions P4 redige par IA et valide par l'utilisateur
-        # (mission 105) : vide sans P4.
-        mod_p4_plan_ui(ns("p4_plan"))
+        )
       )
     ),
     bslib::nav_panel(
@@ -685,6 +679,20 @@ mod_synthesis_ui <- function(id) {
       icon = bsicons::bs_icon("tree"),
       # Effet de la gestion declaree (mission 067).
       mod_effet_gestion_ui(ns("effet_gestion"))
+    ),
+    bslib::nav_panel(
+      title = i18n$t("rendement_plan_titre"),
+      value = "rendement_plan",
+      fillable = FALSE,
+      icon = bsicons::bs_icon("cash-coin"),
+      # Mission 285 : les deux blocs P4 quittent la synthese du projet. Memes
+      # identifiants, un seul defilement : rendement en haut, plan dessous.
+      # P4 a l'echelle de la foret et risque de ruine (spec 072) : vide sans
+      # vocation declaree.
+      shiny::uiOutput(ns("p4_synthese")),
+      # Plan d'actions P4 redige par IA et valide par l'utilisateur
+      # (mission 105) : vide sans P4.
+      mod_p4_plan_ui(ns("p4_plan"))
     ),
     bslib::nav_panel(
       title = i18n$t("sd_title"),
