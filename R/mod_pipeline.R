@@ -20,7 +20,7 @@ NULL
 #' @param id Module namespace ID.
 #' @param actions_ui Optional UI rendered INSIDE the collapsible body, above the
 #'   chain button. `mod_home` y place ses actions de projet (" Voir les
-#'   resultats ", " Reessayer ", " Lancer le calcul ") : elles flottaient
+#'   resultats ") : elles flottaient
 #'   au-dessus du bloc alors qu'elles relevent de la meme famille de geste.
 #'   Le bloc porte le chrome (entete, repli, chevron), l'appelant garde SON
 #'   namespace - d'ou le passage par argument plutot qu'un `uiOutput` cable ici.

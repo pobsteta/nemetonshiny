@@ -2768,8 +2768,7 @@ mod_ug_server <- function(id, app_state) {
             cur_proj$ugs       <- projet$ugs
             # Mirror invalidate_indicators() in memory: the cached
             # indicator columns would otherwise render on top of the
-            # new UGF layout with mismatched ug_ids, and also prevent
-            # the "Tout calculer" button from showing up again.
+            # new UGF layout with mismatched ug_ids.
             cur_proj$indicators <- NULL
             cur_proj$indicators_sf <- NULL
             if (!is.null(cur_proj$metadata)) {

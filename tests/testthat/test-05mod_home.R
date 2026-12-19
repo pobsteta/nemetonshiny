@@ -1136,6 +1136,90 @@ test_that("view_results navigates to synthesis tab", {
 })
 
 # =============================================================================
+# « Tout calculer » reste lancable pour un statut transitoire perime (298)
+# =============================================================================
+
+for (.statut in c("computing", "downloading", "pending")) {
+  local({
+    statut <- .statut
+    test_that(sprintf("une requete pipeline `indicateurs` lance le calcul d'un projet reste en `%s`", statut), {
+      skip_if_not_installed("shiny")
+      skip_if_not_installed("bslib")
+      skip_if_not_installed("leaflet")
+      skip_if_not_installed("future")
+
+      old_plan <- future::plan()
+      future::plan(future::sequential)
+      withr::defer(future::plan(old_plan))
+
+      lance <- new.env()
+      lance$n <- 0L
+      lance$recalculer <- NA
+
+      mock_project <- list(
+        id = "proj_perime",
+        metadata = list(name = "Perime", status = statut),
+        parcels = data.frame(id = "p1")
+      )
+
+      with_mocked_bindings(
+        get_app_options = function() list(language = "fr"),
+        list_recent_projects = mock_empty_projects,
+        get_project_path = function(project_id) NULL,
+        init_compute_state = function(project_id, ...) {
+          list(project_id = project_id, status = "pending",
+               progress = 0, progress_max = 12)
+        },
+        save_progress_state = function(project_id, state, ...) invisible(NULL),
+        # Etat terminal : la boucle de suivi s'arrete d'elle-meme.
+        read_progress_state = function(project_id) {
+          list(project_id = project_id, status = "cancelled")
+        },
+        .ensure_async_plan = function(...) invisible(NULL),
+        # Calcul lourd simule : il ne fait que compter l'appel.
+        .compute_run_capped = function(project_id, app_opts, recalculer = FALSE) {
+          lance$n <- lance$n + 1L
+          lance$recalculer <- recalculer
+          list(success = TRUE)
+        },
+        mod_search_server = mock_search_server,
+        mod_map_server = mock_map_server,
+        mod_project_server = mock_project_server,
+        mod_progress_server = mock_progress_server,
+        {
+          as <- make_app_state(list(
+            current_project = mock_project,
+            project_id = "proj_perime",
+            pipeline_request = NULL,
+            pipeline_answer = NULL
+          ))
+          suppressWarnings(shiny::testServer(
+            nemetonshiny:::mod_home_server,
+            args = list(app_state = as),
+            {
+              # computing_project_id() est NULL : aucun calcul vivant.
+              expect_null(computing_project_id())
+              expect_false(isTRUE(as$computation_running))
+
+              as$pipeline_request <- list(
+                run_id = "r1", step_id = "indicateurs", ts = Sys.time())
+              suppressWarnings(session$flushReact())
+              Sys.sleep(0.3)
+              suppressWarnings(later::run_now())
+              suppressWarnings(session$flushReact())
+
+              # Le lancement a bien eu lieu, sans " Forcer " : reprise.
+              expect_true(isTRUE(as$computation_running))
+              expect_identical(computing_project_id(), "proj_perime")
+            }
+          ))
+        }
+      )
+    })
+  })
+}
+
+# =============================================================================
 # Server: cancel computation
 # =============================================================================
 

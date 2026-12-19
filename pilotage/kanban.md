@@ -49,7 +49,7 @@ _(vide)_
 
 - 285-onglet-rendement-plan (fiche de l'orchestrateur nemetonplateforme) · Synthèse : 4e onglet « Rendement et plan d'actions » (blocs P4 déplacés) + message de prix P4 corrigé · PR #416
 - 287-effet-gestion-station-homogene (fiche de l'orchestrateur nemetonplateforme) · Synthèse : effet de la gestion lisible quand la station est homogène (covariables sans variation écartées, erreurs traduites, chemin Sélection › Tableau UGF) · PR #418
-- 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR #425
+- 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR à venir
 - 295-nemetonshiny-plan-p4-capital (fiche de l'orchestrateur nemetonplateforme) · Plan IA P4 avec capital issu des prix, erreurs précises, avertissements par N UGF · PR #420
 - 297-nemetonshiny-famille-p4-bandeau (fiche de l'orchestrateur nemetonplateforme) · P4 dans la famille Production, avertissement au-dessus des cartes · PR #421
 - 290-nemetonshiny-s3-filosofi (fiche de l'orchestrateur nemetonplateforme) · grille INSEE Filosofi jusqu'à S3 (accès `layers$vectors`, emprise numérique, avertissement visible) · PR #423 (fusionnée)

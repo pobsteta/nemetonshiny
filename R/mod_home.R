@@ -1062,10 +1062,10 @@ mod_home_server <- function(id, app_state) {
 
     # Confirmed computation handler
     # PERF/ORCHESTRATION - le lancement du calcul est extrait en fonction
-    # locale : il a desormais DEUX appelants, le bouton (via sa modale de
-    # confirmation) et le lancement enchaine (`mod_pipeline`), qui ne doit pas
-    # rouvrir une modale que l'utilisateur vient deja de valider. Dupliquer le
-    # bloc aurait fait diverger les deux chemins des la premiere evolution.
+    # locale : il n'a plus qu'UN appelant, le lancement enchaine
+    # (`mod_pipeline`, " Tout calculer "), depuis la mission 298 (plus de
+    # bouton ni de modale de confirmation). Elle reste une fonction locale pour
+    # garder le point de lancement unique et testable.
     .lancer_calcul_indicateurs <- function(recalculer = FALSE) {
       if (deny_if_readonly(app_state)) return()
 

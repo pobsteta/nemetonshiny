@@ -2785,8 +2785,8 @@ TRANSLATIONS <- list(
   and_n_more_errors = list(fr = "Et %d autre(s) erreur(s)...", en = "And %d more error(s)..."),
   view_results = list(fr = "Voir les r\u00e9sultats", en = "View results"),
   computation_error_relancer = list(
-    fr = "Pour reprendre, relancez \u00ab %s \u00bb : le calcul reprend l\u00e0 o\u00f9 il s'est arr\u00eat\u00e9.",
-    en = "To resume, run \u00ab %s \u00bb again: the computation resumes where it stopped."
+    fr = "Pour reprendre, relancez \u00ab %s \u00bb : les \u00e9tapes d\u00e9j\u00e0 faites et \u00e0 jour ne sont pas refaites.",
+    en = "To resume, run \u00ab %s \u00bb again: steps already done and up to date are not redone."
   ),
   resuming_computation = list(
     fr = "Reprise du calcul - %d indicateur(s) d\u00e9j\u00e0 calcul\u00e9(s)",
