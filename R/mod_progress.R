@@ -237,14 +237,11 @@ mod_progress_ui <- function(id) {
         ),
         bslib::card_body(
           htmltools::div(id = ns("error_message_content")),
-          htmltools::div(
-            class = "mt-3",
-            shiny::actionButton(
-              ns("retry"),
-              label = i18n$t("retry"),
-              icon = shiny::icon("redo"),
-              class = "btn-outline-danger"
-            )
+          htmltools::p(
+            class = "mt-3 mb-0 text-muted",
+            bsicons::bs_icon("arrow-repeat", class = "me-1"),
+            sprintf(i18n$t("computation_error_relancer"),
+                    i18n$t("pipeline_button"))
           )
         )
       )
@@ -615,14 +612,6 @@ mod_progress_server <- function(id, compute_state, app_state) {
     shiny::observeEvent(input$cancel, {
       session$sendCustomMessage("stopElapsedTimer", list())
       app_state$cancel_computation <- Sys.time()
-    })
-
-    # Retry button
-    shiny::observeEvent(input$retry, {
-      rv$show_error <- FALSE
-      reset_tracking()
-      session$sendCustomMessage("stopElapsedTimer", list())
-      app_state$retry_computation <- Sys.time()
     })
 
     # ========================================

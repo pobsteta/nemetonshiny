@@ -79,8 +79,11 @@ test_that("mod_progress_ui contains error card", {
       expect_true(grepl("test-error_card_wrapper", ui_html))
       # Error message content
       expect_true(grepl("test-error_message_content", ui_html))
-      # Retry button
-      expect_true(grepl("test-retry", ui_html))
+      # Mission 298 : plus de bouton « Reessayer », une phrase renvoie vers
+      # « Tout calculer » (le seul point d'entree du calcul).
+      expect_false(grepl("test-retry", ui_html))
+      expect_false(grepl("<button[^>]*retry", ui_html))
+      expect_true(grepl("Tout calculer", ui_html))
     }
   )
 })
@@ -327,48 +330,6 @@ test_that("mod_progress_server cancel button sets app_state", {
   )
 })
 
-test_that("mod_progress_server retry button sets app_state", {
-  skip_if_not_installed("shiny")
-  skip_if_not_installed("bslib")
-
-  with_mocked_bindings(
-    get_app_options = function() list(language = "fr"),
-    {
-      mock_compute_state <- shiny::reactiveVal(list(
-        status = "error",
-        phase = "computing",
-        progress = 5,
-        progress_max = 10,
-        indicators_completed = 5,
-        indicators_failed = 1,
-        indicators_total = 10,
-        current_task = NULL,
-        errors = list(list(message = "Test error"))
-      ))
-
-      mock_app_state <- shiny::reactiveValues(
-        cancel_computation = NULL,
-        retry_computation = NULL
-      )
-
-      shiny::testServer(
-        nemetonshiny:::mod_progress_server,
-        args = list(
-          compute_state = mock_compute_state,
-          app_state = mock_app_state
-        ),
-        {
-          # Simulate retry button click
-          session$setInputs(retry = 1)
-
-          # Check that retry_computation was set
-          expect_false(is.null(mock_app_state$retry_computation))
-        }
-      )
-    }
-  )
-})
-
 # ==============================================================================
 # i18n Keys Tests
 # ==============================================================================
@@ -387,7 +348,7 @@ test_that("i18n keys for progress module exist in both languages", {
     "cancel",
     "computation_complete",
     "computation_error",
-    "retry",
+    "computation_error_relancer",
     "elapsed_time",
     "unknown_error"
   )

@@ -55,6 +55,7 @@ _(vide)_
 - 290-nemetonshiny-s3-filosofi (fiche de l'orchestrateur nemetonplateforme) · grille INSEE Filosofi jusqu'à S3 (accès `layers$vectors`, emprise numérique, avertissement visible) · PR #423 (fusionnée)
 - 292-nemetonshiny-forcer-une-etape (fiche de l'orchestrateur nemetonplateforme) · « Forcer » des étapes cochées, raccourci « Indicateurs seulement », chemin court dans les messages · PR #424
 - 296-prix-p4-categorie-par-ugf (fiche de l'orchestrateur nemetonplateforme) · prix ONF par UGF selon son diamètre, pré-remplissage remplaçant · PR #422
+- 298-nemetonshiny-un-seul-bouton-calcul (fiche de l'orchestrateur nemetonplateforme) · « Tout calculer » seul point d'entrée du calcul, carte d'erreur renvoyée vers lui · PR à venir
 - [046-era5-attente-file-cds](missions/046-era5-attente-file-cds.md) · cycle 3 · PR #321 (`1fbda17c`), `.9002`
 - [045-era5-textes-justes](missions/045-era5-textes-justes.md) · cycle 3 · PR #320 (`ac460fc3`), `.9001`
 - [044-eobs-nouveau-format-cds](missions/044-eobs-nouveau-format-cds.md) · cycle 3 · PR #318 (`b2d9117f`), `.9003`

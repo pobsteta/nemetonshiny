@@ -13,7 +13,6 @@ test_that("TRANSLATIONS contains required keys", {
     "tab_selection",
     "tab_synthesis",
     "tab_families",
-    "compute_button",
     "download_pdf",
     "download_gpkg",
     "help"

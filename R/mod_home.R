@@ -117,7 +117,7 @@ mod_home_ui <- function(id) {
       mod_progress_ui(ns("progress")),
 
       # Bloc " Tableau des actions " : il REGROUPE desormais les actions de
-      # projet (" Voir les resultats ", " Reessayer ", " Lancer le calcul ")
+      # projet (" Voir les resultats ")
       # et le lancement enchaine. Elles flottaient au-dessus du bloc alors
       # qu'elles relevent de la meme famille de geste - un bloc qui s'appelle
       # " Tableau des actions " et qui n'en contient qu'une seule ne tenait
@@ -825,48 +825,17 @@ mod_home_server <- function(id, app_state) {
       # Check project status
       status <- project$metadata$status %||% "draft"
 
-      # Show the start button for draft/error AND for a STALE transient
-      # status. "computing"/"downloading"/"pending" persisted on disk mean a
-      # run that was interrupted (app restart/crash between the "computing"
-      # write in service_compute and the "completed"/"error" write): the
-      # worker is gone, the resume observer already declined to reconnect
-      # (stale progress file > 120 s), and computing_project_id() is NULL so
-      # the live-computation guard above did NOT fire. Without treating these
-      # as restartable, the compute button vanished for such projects (they
-      # fell through to `else NULL`) with no way to relaunch - cf. Reconfort
-      # bloque en "computing". A genuinely live run is already short-circuited
-      # at the identical(computing_project_id(), project$id) guard above.
-      if (status %in% c("draft", "error", "computing", "downloading", "pending")) {
+      # Un seul point d'entree du calcul : " Tout calculer " (mission 298).
+      # Les statuts brouillon / erreur / transitoire perime n'affichent donc
+      # plus rien ici : la boite du pipeline reste lancable dans tous les cas.
+      if (identical(status, "completed")) {
         htmltools::div(
-          htmltools::div(
-            class = "d-grid",
-            shiny::actionButton(
-              ns("start_compute"),
-              label = i18n$t("compute_button"),
-              class = "btn-primary w-100",
-              icon = bsicons::bs_icon("cpu")
-            )
-          )
-        )
-      } else if (status == "completed") {
-        htmltools::div(
-          htmltools::div(
-            class = "d-grid mb-2",
-            shiny::actionButton(
-              ns("view_results"),
-              label = i18n$t("view_results"),
-              class = "btn-success w-100",
-              icon = bsicons::bs_icon("bar-chart")
-            )
-          ),
-          htmltools::div(
-            class = "d-grid",
-            shiny::actionButton(
-              ns("recompute"),
-              label = i18n$t("retry"),
-              class = "btn-outline-secondary btn-sm w-100",
-              icon = bsicons::bs_icon("arrow-repeat")
-            )
+          class = "d-grid",
+          shiny::actionButton(
+            ns("view_results"),
+            label = i18n$t("view_results"),
+            class = "btn-success w-100",
+            icon = bsicons::bs_icon("bar-chart")
           )
         )
       } else {
@@ -1091,57 +1060,6 @@ mod_home_server <- function(id, app_state) {
       }
     }, ignoreInit = TRUE)
 
-    # Start computation handler - show confirmation modal (T088)
-    shiny::observeEvent(input$start_compute, {
-      if (deny_if_readonly(app_state)) return()
-      project <- app_state$current_project
-      shiny::req(project)
-
-      # Get counts for the confirmation dialog - indicators are
-      # computed on UGF geometries, so the UGF count is what really
-      # drives runtime. Keep the cadastral count for context.
-      n_parcels <- if (!is.null(project$parcels)) nrow(project$parcels) else 0
-      n_ugs     <- if (!is.null(project$ugs))     nrow(project$ugs)     else 0
-
-      # Show confirmation modal
-      shiny::showModal(shiny::modalDialog(
-        title = i18n$t("confirm_computation_title"),
-        htmltools::div(
-          htmltools::p(i18n$t("confirm_computation_message")),
-          htmltools::tags$ul(
-            htmltools::tags$li(
-              htmltools::strong(i18n$t("project_name"), ": "),
-              project$metadata$name %||% project$id
-            ),
-            htmltools::tags$li(
-              htmltools::strong(i18n$t("unites_gestion_label"), " : "),
-              n_ugs
-            ),
-            htmltools::tags$li(
-              htmltools::strong("Parcelles cadastrales : "),
-              n_parcels
-            )
-          ),
-          htmltools::p(
-            class = "text-warning",
-            bsicons::bs_icon("exclamation-triangle", class = "me-1"),
-            i18n$t("confirm_computation_warning")
-          )
-        ),
-        footer = htmltools::tagList(
-          shiny::modalButton(i18n$t("cancel")),
-          shiny::actionButton(
-            ns("confirm_compute"),
-            label = i18n$t("start_computation"),
-            class = "btn-primary",
-            icon = bsicons::bs_icon("cpu")
-          )
-        ),
-        size = "m",
-        easyClose = TRUE
-      ))
-    })
-
     # Confirmed computation handler
     # PERF/ORCHESTRATION - le lancement du calcul est extrait en fonction
     # locale : il a desormais DEUX appelants, le bouton (via sa modale de
@@ -1216,13 +1134,6 @@ mod_home_server <- function(id, app_state) {
       compute_task$invoke(project$id, get_app_options(), isTRUE(recalculer))
       invisible(TRUE)
     }
-
-    # Confirmed computation handler
-    shiny::observeEvent(input$confirm_compute, {
-      if (deny_if_readonly(app_state)) return()
-      shiny::removeModal()
-      .lancer_calcul_indicateurs()
-    })
 
     # ------------------------------------------------------------------
     # Lancement enchaine : etape " indicateurs "
@@ -1583,66 +1494,6 @@ mod_home_server <- function(id, app_state) {
     # Note: ExtendedTask completion is handled by the polling observer above
     # which detects status changes from the progress_state.json file
 
-    # Recompute handler
-    shiny::observeEvent(input$recompute, {
-      if (deny_if_readonly(app_state)) return()
-      project <- app_state$current_project
-      shiny::req(project)
-      i18n <- get_i18n(app_state$language %||% "fr")
-
-      # RETOUR IMMEDIAT : le vidage du cache + le rechargement projet sont
-      # synchrones et bloquants (quelques secondes). On desactive le bouton +
-      # affiche un toast TOUT DE SUITE, puis on differe le travail lourd.
-      shiny::updateActionButton(session, "recompute", disabled = TRUE)
-      shiny::showNotification(
-        i18n$t("retry_in_progress"),
-        id = session$ns("recompute_toast"),
-        type = "message", duration = NULL, closeButton = FALSE
-      )
-
-      # Le travail lourd est differe via `later::later` (et NON `onFlushed`) :
-      # onFlushed s'execute dans le MEME tick de la boucle d'evenements, donc
-      # le travail synchrone bloque httpuv AVANT qu'il ait transmis le toast
-      # au navigateur -> toast non immediat. `later::later(delay>0)` rend la
-      # main a la boucle (le toast + l'etat desactive partent), puis execute
-      # le travail au tick suivant. On re-entre le domaine reactif de la
-      # session (ecriture de `app_state`) + garde `isClosed()` (la session a
-      # pu etre detruite entre-temps). Repli synchrone si `later` absent.
-      .recompute_work <- function() {
-        # Clear indicator cache to force full recomputation
-        clear_computation_cache(project$id)
-        # Reset status to allow recomputation. The UI re-renders the
-        # compute_button_ui with the Start button ; single entry point for
-        # compute_task == input$start_compute.
-        update_project_status(project$id, "draft")
-        app_state$current_project <- load_project(project$id)
-        progress_result$reset_tracking()
-        computing_project_id(NULL)
-        session$sendCustomMessage("setComputingMode", list(active = FALSE))
-        session$sendCustomMessage("hideElement", list(
-          id = ns("progress-progress_card_wrapper")))
-        session$sendCustomMessage("hideElement", list(
-          id = ns("progress-complete_card_wrapper")))
-        session$sendCustomMessage("hideElement", list(
-          id = ns("progress-error_card_wrapper")))
-        # Remplace le toast " en cours " par la confirmation.
-        shiny::removeNotification(session$ns("recompute_toast"))
-        shiny::showNotification(
-          i18n$t("retry_toast"), type = "message", duration = 5)
-      }
-
-      if (requireNamespace("later", quietly = TRUE)) {
-        .later_sur(function() {
-          if (isTRUE(tryCatch(session$isClosed(), error = function(e) TRUE))) {
-            return()
-          }
-          shiny::withReactiveDomain(session, .recompute_work())
-        }, delay = 0.2)
-      } else {
-        .recompute_work()
-      }
-    })
-
     # View results handler
     shiny::observeEvent(input$view_results, {
       # Navigate to synthesis tab
@@ -1657,7 +1508,7 @@ mod_home_server <- function(id, app_state) {
       if (!is.null(project_id)) {
         cancel_computation(project_id)
 
-        # Reset project status to draft so "Lancer les calculs" reappears
+        # Reset project status to draft so "Tout calculer" stays launchable
         update_project_status(project_id, "draft")
         if (.est_projet_courant(app_state, project_id)) {
           app_state$current_project <- load_project(project_id)
@@ -1693,64 +1544,6 @@ mod_home_server <- function(id, app_state) {
           id = "calcul_arrete", type = "warning"
         )
       }
-    }, ignoreInit = TRUE)
-
-    # Handle retry from progress module.
-    #
-    # Previously this fired compute_task$invoke() immediately, which
-    # skipped any chance for the user to change the CHM source
-    # (spec 005 phase 6). Now we only reset the project to draft
-    # and hide the error card -- compute_button_ui will re-render
-    # with the CHM selector and the Start button, and the user
-    # launches the new run manually. That matches the Recompute
-    # flow on a completed project and keeps a single entry point
-    # to compute_task.
-    shiny::observeEvent(app_state$retry_computation, {
-      cli::cli_alert_info("retry_computation observer fired")
-      project <- app_state$current_project
-      shiny::req(project)
-
-      i18n <- get_i18n(app_state$language %||% "fr")
-
-      # Immediate toast so the user gets a click-feedback the moment
-      # "Reessayer" is pressed (cache clearing + reload can take a
-      # few hundred ms). Same pattern as the "Projet charge" toast.
-      # We dispatch on the root session so the notification always
-      # appears in the top-level toast stack, even when this observer
-      # fires from inside the home module.
-      root_session <- session$userData$root_session %||% session
-      shiny::showNotification(
-        htmltools::tagList(
-          shiny::icon("arrow-clockwise", class = "me-2 fa-spin"),
-          i18n$t("retry_toast")
-        ),
-        type = "message",
-        duration = 4,
-        id = "retry_notif",
-        session = root_session
-      )
-
-      # Clear indicator cache to force full recomputation
-      clear_computation_cache(project$id)
-
-      # Reset status so compute_button_ui shows the selector + button
-      update_project_status(project$id, "draft")
-      app_state$current_project <- load_project(project$id)
-
-      # Stop any stale progress polling, reset UI cards
-      progress_result$reset_tracking()
-      computing_project_id(NULL)
-
-      session$sendCustomMessage("setComputingMode", list(active = FALSE))
-      session$sendCustomMessage("hideElement", list(
-        id = ns("progress-progress_card_wrapper")
-      ))
-      session$sendCustomMessage("hideElement", list(
-        id = ns("progress-error_card_wrapper")
-      ))
-      session$sendCustomMessage("hideElement", list(
-        id = ns("progress-complete_card_wrapper")
-      ))
     }, ignoreInit = TRUE)
 
     # Handle view_results from progress module
