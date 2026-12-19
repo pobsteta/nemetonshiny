@@ -2,6 +2,30 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **P4 : l’essence de la BD Forêt est enregistrée avec le projet**
+  (mission 286). Le calcul posait `species` / `age` sur les parcelles,
+  mais le tableau de résultats repris du parquet (`indicators.parquet`)
+  ne les portait pas : ils se perdaient à l’enregistrement, la fenêtre «
+  Prix du bois sur pied (P4) » disait « aucune essence » et P4 ne
+  chiffrait rien. `.reporter_enrichissement_bdforet()` reporte `species`
+  / `age` dans les résultats (jamais d’écrasement d’une colonne
+  présente) ; choix : colonnes de `indicators.parquet`, déjà lues par
+  `p4_prix_essences_projet()` et P4 (les lecteurs existants ignorent une
+  colonne de plus). Codes : ceux de `map_essence_to_species()` (QUPE,
+  FASY, ABAL, PSME…) sont les `code_p4` de la table du cœur ; LADE,
+  QUPU, PIHA, PIUN, BROADLEAF_GENUS et CONIFER_GENUS n’ont pas de prix
+  de référence (cases vides, jamais inventé) ; Charme/Frêne ne sont pas
+  reconnus par le cœur (hors mission). **Projets déjà calculés** : pas
+  d’enrichissement à l’ouverture (coût, couche non garantie en cache) ;
+  le message nomme le chemin réel : « Tout calculer » avec « Forcer le
+  recalcul de toutes les étapes » (recalcul complet de tous les
+  indicateurs). **Reprise 1** : l’appel de report était placé avant
+  l’enrichissement BD Forêt (sans effet) ; il est désormais juste après,
+  avant la boucle de calcul, et un test passe par
+  `compute_all_indicators()` (premier calcul et reprise du parquet).
+  Aucun changement de format de projet ; pas d’incrément de
+  `ETAPE_VERSION_LOGIQUE` (le résultat des indicateurs ne change pas).
+
 - **Synthèse : un quatrième onglet « Rendement et plan d’actions » (EN «
   Yield and action plan »)** (mission 285). Les blocs « Rendement net de
   la forêt et risque de ruine » (`p4_synthese`) puis « Plan d’actions P4
