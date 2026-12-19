@@ -2,6 +2,22 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Famille Production : P4 a sa carte, et l’avertissement ne cache plus
+  les tableaux** (mission 297). (1) P4 est calculé à la demande (absent
+  du parquet) : la famille P l’ajoute maintenant comme R5 pour R
+  (`add_p4_to_indicators()` puis normalisation), d’où sa carte, sa
+  colonne au tableau et ses statistiques ; le résultat de
+  `p4_calculer()` est calculé une seule fois par rendu et partagé avec
+  le panneau P4 (`add_p4_to_indicators()` accepte `res`). Une UGF sans
+  P4 reste NA. (2) « Données source manquantes » ne nomme plus P4 quand
+  il est disponible ; s’il manque, une phrase dit pourquoi (aucune
+  vocation déclarée / prix non saisis ou essences inconnues). (3) Mise
+  en page : l’avertissement passe au-dessus des cartes (dans le flux,
+  plus en bas de page où il les écrasait) et les trois cartes « Tableau
+  des données », « Statistiques », « Commentaires » ne sont plus
+  remplissantes (`fill = FALSE`, hauteur minimale 26 rem, classe
+  `family-data-row`). Aucun changement de calcul ni de format de projet.
+
 - **Plan d’actions P4 : « Rédiger le plan par IA » marche quand le
   capital vient des prix ; les avertissements disent pour combien
   d’UGF** (mission 295). (1) Le cœur rend le capital et le gain
