@@ -482,3 +482,12 @@ B1 : `.reporter_enrichissement_bdforet()` déplacé APRÈS le bloc d'enrichissem
 
 ## 2026-12-19 - mission 286, reprise 2
 CI R-CMD-check : le test du message lisait `R/mod_pipeline.R` (absent du paquet installé). Remplacé : bouton rendu par `as.character(mod_pipeline_ui("x"))`, clés `pipeline_button` / `pipeline_forcer` vérifiées en fr et en (pas de repli sur la clé brute), plus aucune lecture de source. Contre-épreuve : `pipeline_forcer` remplacé par `tab_ug` dans `.p4_prix_message_sans_essence()` → FAIL 2 (PASS 22) ; restauré → FAIL 0 (PASS 24).
+
+## 2026-12-19 - mission 287
+Effet de la gestion, station homogène. Choix (délégation du 2026-11-18, réversibles) : (1) seuil « peu renseignée » = au moins 50 % d'absents sur les UGF comparées ; (2) P2 écarté si toutes les provenances sont `ifn_prod_*` (colonne `p2_provenance` portée par `effet_gestion_unites`) ; (3) la comparaison non ajustée voulue par Pascal exige que le cœur accepte zéro covariable : il l'abort (`None of the covariates`), et passer une covariable factice serait un contournement ; le message dit donc « station homogène, comparaison non ajustée pas encore disponible » et rien n'est affiché. À demander côté cœur (nouvelle instance dev nemeton) : `effet_gestion(covariables = character(0))` = comparaison non ajustée. (4) Erreur inconnue : code `calcul_impossible`, texte brut au journal par `cli`.
+
+## 2026-12-19 - mission 287, reprise 1
+B1 : la branche `un_seul_type` affichait « %s › %s » (clé `eg_need_types` à trois `%s` sans `.eg_chemin_texte()`) ; corrigée, test sur tous les codes d'erreur en fr et en (ni `%s` ni `%d`). C3 : covariables écartées nommées en clair (`eg_cov_P2`, `eg_cov_ser`, `eg_cov_altitude`, `eg_cov_pente`). Contre-épreuves : sans le filtre des covariables, 7 échecs dans `test-effet_gestion.R` ; avec l'ancienne ligne de B1, le test des codes d'erreur échoue (voir ci-dessous). Comparaison non ajustée : inchangée, le cœur la refuse, portée à Pascal par l'orchestrateur.
+
+## 2026-12-19 - mission 287, reprise 1 (précision)
+Contre-épreuve de B1 mesurée : avec l'ancienne ligne `i18n$t("eg_need_types")`, 2 échecs (fr, en) dans `test-effet_gestion.R` ; tout vert avec le correctif.

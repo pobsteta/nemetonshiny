@@ -101,6 +101,9 @@ effet_gestion_unites <- function(family_sf, ugs) {
   if (!is.null(p2)) u$P2 <- suppressWarnings(as.numeric(p2))
   ser <- pris(c("ser", ".p2_ser"))
   if (!is.null(ser)) u$ser <- as.character(ser)
+  # Provenance de P2 : sert seulement a ecarter P2 quand il vient de la SER.
+  prov <- pris(".p2_provenance")
+  if (!is.null(prov)) u$p2_provenance <- as.character(prov)
   alt <- pris("altitude")
   if (!is.null(alt)) u$altitude <- suppressWarnings(as.numeric(alt))
   pente <- pris(c("pente", "pente_pct"))
@@ -113,38 +116,101 @@ effet_gestion_unites <- function(family_sf, ugs) {
 #' @noRd
 .eg_covariables <- function(units) intersect(c("P2", "altitude", "pente", "ser"), names(units))
 
+#' Covariables a garder, et celles ecartees avec la raison
+#'
+#' Ecarte, sur les UGF comparees (type de gestion declare) : une covariable
+#' **constante** (un seul niveau ou une seule valeur : aucune information, et un
+#' facteur a un niveau fait echouer les contrastes du coeur), **peu renseignee**
+#' (au moins la moitie de valeurs absentes), et `P2` quand il vient de la
+#' sylvoecoregion (provenance `ifn_prod_*`) : redondant avec `ser`.
+#'
+#' @param units Sortie de [effet_gestion_unites()].
+#' @return Une liste : `retenues` (character), `ecartees` (data.frame `nom`,
+#'   `raison` parmi `constante`, `peu_renseignee`, `redondante_ser`).
+#' @noRd
+.eg_covariables_retenues <- function(units) {
+  cand <- .eg_covariables(units)
+  comp <- if (EG_COLONNE_TRAITEMENT %in% names(units)) {
+    !is.na(units[[EG_COLONNE_TRAITEMENT]])
+  } else rep(TRUE, nrow(units))
+  noms <- character(0); raisons <- character(0)
+  ecarte <- function(nom, raison) {
+    noms <<- c(noms, nom); raisons <<- c(raisons, raison)
+  }
+  for (v in cand) {
+    x <- units[[v]][comp]
+    ok <- x[!is.na(x)]
+    if (identical(v, "P2") && "p2_provenance" %in% names(units)) {
+      pv <- units$p2_provenance[comp]
+      pv <- pv[!is.na(pv)]
+      if (length(pv) && all(grepl("^ifn_prod", pv))) { ecarte(v, "redondante_ser"); next }
+    }
+    if (length(x) == 0L || mean(is.na(x)) >= 0.5) { ecarte(v, "peu_renseignee"); next }
+    varie <- if (is.numeric(ok)) {
+      length(ok) > 1L && diff(range(ok)) > 1e-9 * max(1, abs(mean(ok)))
+    } else length(unique(ok)) > 1L
+    if (!isTRUE(varie)) ecarte(v, "constante")
+  }
+  list(retenues = setdiff(cand, noms),
+       ecartees = data.frame(nom = noms, raison = raisons, stringsAsFactors = FALSE))
+}
+
+#' Erreur du coeur traduite en code de l'application
+#'
+#' Les erreurs connues du coeur deviennent un code (traduit a l'ecran) ; une
+#' erreur inconnue devient `calcul_impossible`, son texte brut part au journal.
+#' @noRd
+.eg_erreur_code <- function(message) {
+  m <- tolower(strip_ansi(as.character(message)))
+  if (grepl("contrasts can be applied only to factors|au moins deux niveaux", m)) {
+    return("station_homogene")
+  }
+  if (grepl("needs at least two levels", m)) return("un_seul_type")
+  cli::cli_alert_warning("effet_gestion : erreur du coeur ({message})")
+  "calcul_impossible"
+}
+
 #' Calcule l'effet de la gestion par le coeur
 #'
 #' Appelle `nemeton::effet_gestion(units, traitement = "type_gestion",
-#' reference = reference)`. Les erreurs du coeur (colonne absente, moins de deux
-#' niveaux, etc.) ne remontent pas : elles sont rendues dans `erreur`, pour que
-#' l'ecran les dise au lieu de planter.
+#' reference = reference, covariables = <retenues>)`. Les covariables sans
+#' variation sont ecartees avant l'appel ([.eg_covariables_retenues()]) et
+#' rendues dans `ecartees`. S'il n'en reste aucune, le coeur (qui exige une
+#' covariable) n'est pas appele : code `station_homogene`. Les erreurs du coeur
+#' ne remontent pas : elles sont rendues dans `erreur`, en code.
 #'
 #' @param units Sortie de [effet_gestion_unites()].
 #' @param reference Niveau de reference de `type_gestion`, ou `NULL` (le coeur
 #'   prend le plus frequent).
 #' @param fn Fonction de calcul, le coeur par defaut (doublure en test).
 #' @return Une liste : `resume` (data.frame du coeur, `NULL` si erreur),
-#'   `reference`, `apprenant`, `covariables`, `erreur` (`NULL`, ou un code :
-#'   `sans_unites`, `sans_covariable`, ou le message du coeur).
+#'   `reference`, `apprenant`, `covariables`, `ecartees`, `erreur` (`NULL`, ou un
+#'   code : `sans_unites`, `sans_covariable`, `station_homogene`,
+#'   `un_seul_type`, `calcul_impossible`).
 #' @noRd
 effet_gestion_calculer <- function(units, reference = NULL,
                                    fn = nemeton::effet_gestion) {
+  ecartees <- data.frame(nom = character(0), raison = character(0))
   rien <- function(erreur) list(resume = NULL, reference = reference,
                                 apprenant = NA_character_, covariables = character(0),
-                                erreur = erreur)
+                                ecartees = ecartees, erreur = erreur)
   if (is.null(units) || !is.data.frame(units) || nrow(units) == 0L) {
     return(rien("sans_unites"))
   }
   if (length(.eg_covariables(units)) == 0L) return(rien("sans_covariable"))
+  tri <- .eg_covariables_retenues(units)
+  ecartees <- tri$ecartees
+  if (length(tri$retenues) == 0L) return(rien("station_homogene"))
   res <- tryCatch(
-    fn(units, traitement = EG_COLONNE_TRAITEMENT, reference = reference),
+    fn(units, traitement = EG_COLONNE_TRAITEMENT, reference = reference,
+       covariables = tri$retenues),
     error = function(e) e)
-  if (inherits(res, "error")) return(rien(conditionMessage(res)))
+  if (inherits(res, "error")) return(rien(.eg_erreur_code(conditionMessage(res))))
   list(resume = as.data.frame(res$resume, stringsAsFactors = FALSE),
        reference = res$reference %||% reference,
        apprenant = res$apprenant %||% NA_character_,
-       covariables = res$covariables %||% character(0),
+       covariables = res$covariables %||% tri$retenues,
+       ecartees = ecartees,
        erreur = NULL)
 }
 

@@ -163,8 +163,123 @@ test_that("sans covariable de station ou si le coeur echoue : une erreur rendue,
   expect_false(appele)
   u$P2 <- 1:2
   r <- nemetonshiny:::effet_gestion_calculer(u, fn = fn)
-  expect_identical(r$erreur, "boom")
+  expect_identical(r$erreur, "calcul_impossible")
   expect_null(r$resume)
+})
+
+# --- 2b. Mission 287 : covariables sans variation, station homogene, erreurs ------
+
+.eg_u <- function(...) {
+  u <- data.frame(ug_id = paste0("u", 1:6),
+                  type_gestion = c("reguliere", "taillis", "reguliere", "taillis", "reguliere", NA),
+                  famille_x = 1:6 * 1.0, stringsAsFactors = FALSE)
+  extra <- list(...)
+  for (n in names(extra)) u[[n]] <- extra[[n]]
+  u
+}
+.eg_fn_ok <- function(recu) {
+  function(units, traitement, reference, covariables, ...) {
+    recu$cov <- covariables
+    structure(list(resume = .eg_resume(), reference = "reguliere", apprenant = "lm",
+                   covariables = covariables), class = "effet_gestion")
+  }
+}
+
+test_that("une covariable constante est ecartee, une qui varie est gardee", {
+  u <- .eg_u(P2 = 4.32, ser = "C20", altitude = c(300, 400, 350, 500, 420, 100))
+  tri <- nemetonshiny:::.eg_covariables_retenues(u)
+  expect_identical(tri$retenues, "altitude")
+  expect_setequal(tri$ecartees$nom, c("P2", "ser"))
+  expect_true(all(tri$ecartees$raison == "constante"))
+  # presque tout NA : ecartee ; la valeur de l'UGF sans type ne compte pas
+  u2 <- .eg_u(pente = c(NA, NA, NA, 5, 8, 99), altitude = c(1, 2, 3, 4, 5, NA))
+  tri2 <- nemetonshiny:::.eg_covariables_retenues(u2)
+  expect_identical(tri2$retenues, "altitude")
+  expect_identical(tri2$ecartees$raison, "peu_renseignee")
+})
+
+test_that("P2 issu de la SER (ifn_prod_*) est ecarte, meme s'il varie", {
+  u <- .eg_u(P2 = c(1, 2, 3, 4, 5, 6), p2_provenance = "ifn_prod_ser",
+             ser = c("A", "B", "A", "B", "A", "B"))
+  tri <- nemetonshiny:::.eg_covariables_retenues(u)
+  expect_identical(tri$retenues, "ser")
+  expect_identical(tri$ecartees$raison, "redondante_ser")
+  u$p2_provenance <- "station"
+  expect_setequal(nemetonshiny:::.eg_covariables_retenues(u)$retenues, c("P2", "ser"))
+})
+
+test_that("avec deux SER, ser est gardee et passee au coeur", {
+  recu <- new.env()
+  u <- .eg_u(ser = c("A", "B", "A", "B", "A", "B"), P2 = 4.32)
+  r <- nemetonshiny:::effet_gestion_calculer(u, fn = .eg_fn_ok(recu))
+  expect_null(r$erreur)
+  expect_identical(recu$cov, "ser")
+  expect_identical(r$ecartees$nom, "P2")
+})
+
+test_that("aucune covariable ne varie : le coeur n'est pas appele, code station_homogene", {
+  appele <- FALSE
+  fn <- function(...) { appele <<- TRUE; stop("ne doit pas etre appele") }
+  u <- .eg_u(P2 = 4.32, ser = "C20")
+  r <- nemetonshiny:::effet_gestion_calculer(u, fn = fn)
+  expect_false(appele)
+  expect_identical(r$erreur, "station_homogene")
+  expect_setequal(r$ecartees$nom, c("P2", "ser"))
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    txt <- nemetonshiny:::.eg_erreur_lisible(r$erreur, i18n, r$ecartees)
+    expect_false(grepl("%s", txt, fixed = TRUE))
+    expect_true(grepl("P2", txt, fixed = TRUE))
+    expect_false(grepl("contrast", txt, ignore.case = TRUE))
+  }
+})
+
+test_that("une erreur du coeur est traduite en code, jamais en texte brut", {
+  u <- .eg_u(altitude = c(1, 2, 3, 4, 5, 6))
+  brut <- "contrasts can be applied only to factors with 2 or more levels"
+  r <- nemetonshiny:::effet_gestion_calculer(u, fn = function(...) stop(brut))
+  expect_identical(r$erreur, "station_homogene")
+  r <- nemetonshiny:::effet_gestion_calculer(u, fn = function(...) stop("boom secret"))
+  expect_identical(r$erreur, "calcul_impossible")
+  for (lang in c("fr", "en")) {
+    txt <- nemetonshiny:::.eg_erreur_lisible(r$erreur, nemetonshiny:::get_i18n(lang))
+    expect_true(grepl("calcul_impossible", txt, fixed = TRUE))
+    expect_false(grepl("boom|contrasts", txt))
+  }
+})
+
+test_that("chaque code d'erreur rendu en fr et en est sans %s ni %d, avec libelles lisibles", {
+  ec <- data.frame(nom = c("P2", "ser"), raison = c("constante", "constante"))
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    for (code in c("un_seul_type", "station_homogene", "calcul_impossible",
+                   "sans_covariable", "sans_unites", "inconnu")) {
+      txt <- nemetonshiny:::.eg_erreur_lisible(code, i18n, ec)
+      expect_false(grepl("%[sd]", txt), info = paste(lang, code))
+    }
+    txt <- nemetonshiny:::.eg_erreur_lisible("station_homogene", i18n, ec)
+    expect_true(grepl(i18n$t("eg_cov_P2"), txt, fixed = TRUE))
+    expect_true(grepl(i18n$t("eg_cov_ser"), txt, fixed = TRUE))
+  }
+})
+
+test_that("le texte d'intro nomme le vrai chemin Selection > Tableau UGF", {
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    ui <- testthat::with_mocked_bindings(
+      get_app_options = function() list(language = lang),
+      as.character(nemetonshiny:::app_ui(NULL)), .package = "nemetonshiny")
+    for (cle in c("eg_intro", "eg_need_types")) {
+      txt <- nemetonshiny:::.eg_chemin_texte(i18n, cle)
+      expect_false(grepl("%s", txt, fixed = TRUE))
+      for (k in c("tab_selection", "tab_tableau_ug", "ug_gestion")) {
+        expect_true(grepl(i18n$t(k), txt, fixed = TRUE))
+      }
+    }
+    for (k in c("tab_selection", "tab_tableau_ug")) {
+      expect_true(grepl(paste0("</svg>\\s*", i18n$t(k), "\\s*</a>"), ui))
+    }
+  }
 })
 
 # --- 3. Tableau : IC avant le chiffre, statut seul, mention ----------------------
@@ -245,8 +360,9 @@ test_that("moins de deux types : pas de tableau, message de saisie, aucun appel 
     session$setInputs(run = 1L)
     .eg_attendre(session, 5L)
     expect_false(appele)
-    expect_true(any(grepl(nemetonshiny:::get_i18n("fr")$t("eg_need_types"), notes, fixed = TRUE)))
-    expect_match(output$intro$html, nemetonshiny:::get_i18n("fr")$t("eg_need_types"), fixed = TRUE)
+    attendu <- nemetonshiny:::.eg_chemin_texte(nemetonshiny:::get_i18n("fr"), "eg_need_types")
+    expect_true(any(grepl(attendu, notes, fixed = TRUE)))
+    expect_match(output$intro$html, attendu, fixed = TRUE)
     expect_null(output$tableau)
     expect_equal(session$returned$status(), "initial")
   })

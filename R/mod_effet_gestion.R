@@ -124,7 +124,8 @@ mod_effet_gestion_server <- function(id, app_state) {
       i18n <- i18n_r()
       if (!effet_gestion_calculable(ugs_r())) {
         # Moins de deux types : message de saisie, aucun appel au coeur.
-        shiny::showNotification(i18n$t("eg_need_types"), type = "warning", duration = 8)
+        shiny::showNotification(.eg_chemin_texte(i18n, "eg_need_types"),
+                                type = "warning", duration = 8)
         return()
       }
       project <- shiny::isolate(app_state$current_project)
@@ -150,15 +151,18 @@ mod_effet_gestion_server <- function(id, app_state) {
       shiny::removeNotification(session$ns("notif"))
       if (!.est_projet_courant(app_state, rv$pid)) return()
       res <- if (identical(st, "success")) {
-        tryCatch(task$result(), error = function(e) list(erreur = conditionMessage(e)))
+        tryCatch(task$result(),
+                 error = function(e) list(erreur = .eg_erreur_code(conditionMessage(e))))
       } else {
-        list(erreur = tryCatch({ task$result(); "" }, error = function(e) conditionMessage(e)))
+        # Erreur de la tache elle-meme (worker) : code lisible, texte brut au journal.
+        list(erreur = tryCatch({ task$result(); "calcul_impossible" },
+                               error = function(e) .eg_erreur_code(conditionMessage(e))))
       }
       rv$resultat <- res
       if (is.null(res$erreur)) {
         shiny::showNotification(i18n$t("eg_done"), type = "message", duration = 5)
       } else {
-        shiny::showNotification(sprintf(i18n$t("eg_error_fmt"), .eg_erreur_lisible(res$erreur, i18n)),
+        shiny::showNotification(sprintf(i18n$t("eg_error_fmt"), .eg_erreur_lisible(res$erreur, i18n, res$ecartees)),
                                 type = "error", duration = 10)
       }
     })
@@ -167,10 +171,10 @@ mod_effet_gestion_server <- function(id, app_state) {
       i18n <- i18n_r()
       tp <- types_r()
       htmltools::tagList(
-        htmltools::p(class = "text-muted", i18n$t("eg_intro")),
+        htmltools::p(class = "text-muted", .eg_chemin_texte(i18n, "eg_intro")),
         if (length(tp) < 2L) {
           htmltools::div(class = "alert alert-info", shiny::icon("circle-info"), " ",
-                         i18n$t("eg_need_types"))
+                         .eg_chemin_texte(i18n, "eg_need_types"))
         },
         if (length(tp) > 0L) {
           htmltools::p(class = "small text-muted", sprintf(
@@ -225,10 +229,16 @@ mod_effet_gestion_server <- function(id, app_state) {
       if (is.null(res)) return(NULL)
       if (!is.null(res$erreur)) {
         return(htmltools::div(class = "alert alert-warning",
-                              .eg_erreur_lisible(res$erreur, i18n)))
+                              .eg_erreur_lisible(res$erreur, i18n, res$ecartees)))
       }
-      htmltools::p(class = "small", sprintf(
-        i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n)))
+      ecart <- .eg_ecartees_texte(res$ecartees, i18n)
+      htmltools::tagList(
+        htmltools::p(class = "small", sprintf(
+          i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n))),
+        if (nzchar(ecart)) {
+          htmltools::p(class = "small text-muted",
+                       sprintf(i18n$t("eg_ecartees_fmt"), ecart))
+        })
     })
 
     output$tableau <- shiny::renderTable({
@@ -248,11 +258,42 @@ mod_effet_gestion_server <- function(id, app_state) {
   })
 }
 
-#' Message d'erreur du calcul, traduit quand c'est un code du service
+#' Covariables ecartees, en une phrase (vide si aucune)
 #' @noRd
-.eg_erreur_lisible <- function(erreur, i18n) {
-  switch(as.character(erreur),
+.eg_ecartees_texte <- function(ecartees, i18n) {
+  if (is.null(ecartees) || nrow(ecartees) == 0L) return("")
+  raison <- vapply(ecartees$raison, function(r) i18n$t(paste0("eg_ecart_", r)), character(1))
+  lib <- vapply(ecartees$nom, function(n) {
+    cle <- paste0("eg_cov_", n)
+    t <- i18n$t(cle)
+    if (identical(t, cle)) n else t
+  }, character(1))
+  paste(sprintf("%s (%s)", lib, raison), collapse = ", ")
+}
+
+#' Message d'erreur du calcul : jamais de texte brut du coeur
+#'
+#' @param erreur Code du service ([effet_gestion_calculer()]).
+#' @param ecartees data.frame des covariables ecartees, ou `NULL`.
+#' @noRd
+.eg_erreur_lisible <- function(erreur, i18n, ecartees = NULL) {
+  code <- as.character(erreur)
+  switch(code,
     sans_covariable = i18n$t("eg_no_covar"),
     sans_unites = i18n$t("eg_no_data"),
-    strip_ansi(as.character(erreur)))
+    un_seul_type = .eg_chemin_texte(i18n, "eg_need_types"),
+    station_homogene = {
+      txt <- .eg_ecartees_texte(ecartees, i18n)
+      sprintf(i18n$t("eg_station_homogene"), if (nzchar(txt)) txt else "-")
+    },
+    sprintf(i18n$t("eg_calcul_impossible_fmt"), "calcul_impossible"))
+}
+
+#' Texte portant le vrai chemin Selection > Tableau UGF (panneau lateral)
+#'
+#' Le chemin est construit depuis les libelles i18n des onglets (jamais en dur).
+#' @noRd
+.eg_chemin_texte <- function(i18n, cle) {
+  sprintf(i18n$t(cle), i18n$t("tab_selection"), i18n$t("tab_tableau_ug"),
+          i18n$t("ug_gestion"))
 }
