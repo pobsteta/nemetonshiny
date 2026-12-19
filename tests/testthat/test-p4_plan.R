@@ -853,7 +853,9 @@ test_that("module : une erreur du coeur est attrapee, toast d'erreur, aucun plan
         expect_no_error(session$setInputs(generer = 2))
       })
     expect_false(file.exists(nemetonshiny:::p4_plan_chemin(pid)))
-    expect_true(nemetonshiny:::get_i18n("fr")$t("p4p_err_preparation") %in% toasts$msgs)
+    # Mission 295 : des regles refusees donnent le message des regles, plus
+    # le message generique « regles ou parametres ».
+    expect_true(nemetonshiny:::get_i18n("fr")$t("p4p_err_regles") %in% toasts$msgs)
   })
 })
 

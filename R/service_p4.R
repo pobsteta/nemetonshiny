@@ -204,6 +204,8 @@ p4_calculer <- function(project, family_sf = NULL) {
     structure(list(), erreur = if (length(cl)) unname(.P4_ERREURS[cl[1L]]) else "p4_err_generique")
   })
   res$avertissements <- unique(av)
+  res$avertissements_detail <- .p4_avertissements_detail(
+    res$avertissements, out$units, p4_parametres_projet(project))
   if (!is.null(attr(out, "erreur"))) {
     res$erreur <- attr(out, "erreur")
     return(res)
@@ -236,6 +238,39 @@ p4_calculer <- function(project, family_sf = NULL) {
                      methode = axes$methode %||% NA_character_)
   res$signal_seulement <- any(r$p4_signal_seulement %in% TRUE | is.na(r$p4_signal_seulement))
   res
+}
+
+#' For how many UGF each P4 warning holds (mission 295)
+#'
+#' The core raises its warnings once, for the whole table. To say "for N UGF"
+#' the app counts from the table the core handed back: capital lost (`NA`) for
+#' the capital warning; no price for the species (same lookup as the core,
+#' `prix$par_essence` of the parameters, `species` column) for the price one.
+#'
+#' @param av Warning keys collected.
+#' @param r Units returned by the core (declared UGF only), or `NULL`.
+#' @param p Parameters of the project (`NULL` = the core's defaults).
+#' @return Named list (by key) of `list(n, total, essences, sans_essence)`.
+#' @noRd
+.p4_avertissements_detail <- function(av, r, p) {
+  det <- list()
+  if (is.null(r) || !is.data.frame(r) || !nrow(r)) return(det)
+  total <- nrow(r)
+  if ("p4_av_capital_invalide" %in% av && "p4_capital" %in% names(r)) {
+    det$p4_av_capital_invalide <- list(n = sum(is.na(r$p4_capital)), total = total,
+                                       essences = character(0), sans_essence = 0L)
+  }
+  if ("p4_av_prix_absent" %in% av) {
+    par <- unlist((p %||% nemeton::p4_parametres())$prix$par_essence)
+    esp <- if ("species" %in% names(r)) as.character(r$species) else rep(NA_character_, total)
+    prix <- if (is.null(par)) rep(NA_real_, total) else unname(par[esp])
+    sans <- is.na(prix)
+    det$p4_av_prix_absent <- list(
+      n = sum(sans), total = total,
+      essences = sort(unique(esp[sans & !is.na(esp)])),
+      sans_essence = sum(sans & is.na(esp)))
+  }
+  det
 }
 
 #' Decision to show for each UGF

@@ -54,18 +54,32 @@
   }
   for (k in res$avertissements) {
     notes <- c(notes, list(htmltools::div(class = "text-muted small",
-                                                  .p4_avertissement_texte(i18n, k))))
+                                                  .p4_avertissement_texte(
+                                                    i18n, k, res$avertissements_detail[[k]]))))
   }
   notes
 }
 
 #' Text of a P4 warning; the price warning names the tab and the button
-#' where prices are entered, read from the i18n (mission 285)
+#' where prices are entered, read from the i18n (mission 285). With a `detail`
+#' (mission 295) the text says for how many UGF the warning holds, and for
+#' which species when only some UGF lack a price.
+#' @param detail `list(n, total, essences, sans_essence)` or `NULL`.
 #' @noRd
-.p4_avertissement_texte <- function(i18n, cle) {
+.p4_avertissement_texte <- function(i18n, cle, detail = NULL) {
   if (identical(cle, "p4_av_prix_absent")) {
-    return(sprintf(i18n$t(cle), i18n$t("tab_selection"), i18n$t("tab_tableau_ug"),
-                   i18n$t("p4_prix_ouvrir")))
+    ou <- list(i18n$t("tab_selection"), i18n$t("tab_tableau_ug"), i18n$t("p4_prix_ouvrir"))
+    partiel <- !is.null(detail) && detail$n > 0L && detail$n < detail$total
+    if (!partiel) return(do.call(sprintf, c(list(i18n$t(cle)), ou)))
+    quoi <- c(if (length(detail$essences)) sprintf(i18n$t("p4_av_essences"),
+                                                   paste(detail$essences, collapse = ", ")),
+              if (detail$sans_essence > 0L) sprintf(i18n$t("p4_av_sans_essence"),
+                                                    detail$sans_essence))
+    return(do.call(sprintf, c(list(i18n$t("p4_av_prix_absent_n"), detail$n,
+                                   paste(quoi, collapse = " ; ")), ou)))
+  }
+  if (identical(cle, "p4_av_capital_invalide") && !is.null(detail) && detail$n > 0L) {
+    return(sprintf(i18n$t("p4_av_capital_invalide_n"), detail$n))
   }
   i18n$t(cle)
 }

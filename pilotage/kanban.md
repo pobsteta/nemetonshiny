@@ -50,6 +50,7 @@ _(vide)_
 - 285-onglet-rendement-plan (fiche de l'orchestrateur nemetonplateforme) · Synthèse : 4e onglet « Rendement et plan d'actions » (blocs P4 déplacés) + message de prix P4 corrigé · PR #416
 - 287-effet-gestion-station-homogene (fiche de l'orchestrateur nemetonplateforme) · Synthèse : effet de la gestion lisible quand la station est homogène (covariables sans variation écartées, erreurs traduites, chemin Sélection › Tableau UGF) · PR #418
 - 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR à venir
+- 295-nemetonshiny-plan-p4-capital (fiche de l'orchestrateur nemetonplateforme) · Plan IA P4 avec capital issu des prix, erreurs précises, avertissements par N UGF · PR à venir
 - [046-era5-attente-file-cds](missions/046-era5-attente-file-cds.md) · cycle 3 · PR #321 (`1fbda17c`), `.9002`
 - [045-era5-textes-justes](missions/045-era5-textes-justes.md) · cycle 3 · PR #320 (`ac460fc3`), `.9001`
 - [044-eobs-nouveau-format-cds](missions/044-eobs-nouveau-format-cds.md) · cycle 3 · PR #318 (`b2d9117f`), `.9003`
