@@ -2,6 +2,40 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Plan d’actions P4 : « Rédiger le plan par IA » marche quand le
+  capital vient des prix ; les avertissements disent pour combien
+  d’UGF** (mission 295). (1) Le cœur rend le capital et le gain
+  réellement utilisés dans `p4_capital` / `p4_gain_valeur` (jamais
+  `capital` / `gain_valeur` quand ils viennent des prix) : l’app les
+  passe maintenant à `p4_options()` et `p4_prioriser()`, qui levaient «
+  Column(s) capital and gain_valeur required » ; le plan ne garde que
+  les UGF avec un P4 calculé. (2) Erreurs de préparation du plan :
+  colonnes manquantes, règles refusées, paramètres refusés et vocation
+  inconnue ont chacun leur message ; toute autre erreur devient un
+  message générique « erreur inattendue » **et** le texte brut est écrit
+  au journal de la session (`cli`) ; plus de « règles ou paramètres
+  refusés » pour une autre cause. (3) « Prix du bois absents » : quand
+  une partie seulement des UGF n’a pas de prix, le message dit « pour N
+  UGF (essences : … ; N sans essence) : capital et gain non calculés
+  pour elles » avec le chemin réel ; si aucune UGF n’a de prix, message
+  global inchangé. « Capital nul ou manquant » dit aussi N. **Reprise
+  1** : (a) les essences des avertissements s’affichent par leur nom
+  (`p4_essence_nom()`, partagée avec la fenêtre des prix : « Feuillus
+  (sans essence dominante) », libellé du cœur sinon, code en dernier
+  recours) ; (b) une UGF déjà comptée « sans prix » n’est pas recomptée
+  dans « Capital nul ou manquant », les UGF concernées sont nommées par
+  leur label quand elles sont dix au plus, et quand toutes les UGF sans
+  prix sont sans essence une seule ligne dit « P4 non calculé pour N UGF
+  sans essence connue (UGF : …) » avec le chemin « Tout calculer » + «
+  Forcer » ; (c) l’erreur « colonnes manquantes » est reconnue par la
+  classe `nemeton_p4_entree_invalide` du cœur, plus par le texte ; (d)
+  **demande de Pascal** : un « i » sur chaque en-tête des tableaux «
+  Rendement net de la forêt et risque de ruine » et « Risque de ruine,
+  par aléa », texte tiré de la documentation du cœur
+  (`p4_synthese_foret()`, `p4_ruine_foret()`). Aucun changement de
+  calcul ni de format de projet ; pas d’incrément de
+  `ETAPE_VERSION_LOGIQUE`.
+
 - **Prix du bois sur pied (P4) : essences génériques nommées, bandeau
   aligné** (mission 294). `BROADLEAF_GENUS` et `CONIFER_GENUS` (codes du
   cœur pour une formation BD Forêt sans essence dominante) s’affichent «
