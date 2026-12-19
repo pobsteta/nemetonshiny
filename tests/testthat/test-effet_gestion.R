@@ -248,6 +248,21 @@ test_that("une erreur du coeur est traduite en code, jamais en texte brut", {
   }
 })
 
+test_that("chaque code d'erreur rendu en fr et en est sans %s ni %d, avec libelles lisibles", {
+  ec <- data.frame(nom = c("P2", "ser"), raison = c("constante", "constante"))
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    for (code in c("un_seul_type", "station_homogene", "calcul_impossible",
+                   "sans_covariable", "sans_unites", "inconnu")) {
+      txt <- nemetonshiny:::.eg_erreur_lisible(code, i18n, ec)
+      expect_false(grepl("%[sd]", txt), info = paste(lang, code))
+    }
+    txt <- nemetonshiny:::.eg_erreur_lisible("station_homogene", i18n, ec)
+    expect_true(grepl(i18n$t("eg_cov_P2"), txt, fixed = TRUE))
+    expect_true(grepl(i18n$t("eg_cov_ser"), txt, fixed = TRUE))
+  }
+})
+
 test_that("le texte d'intro nomme le vrai chemin Selection > Tableau UGF", {
   for (lang in c("fr", "en")) {
     i18n <- nemetonshiny:::get_i18n(lang)

@@ -263,7 +263,12 @@ mod_effet_gestion_server <- function(id, app_state) {
 .eg_ecartees_texte <- function(ecartees, i18n) {
   if (is.null(ecartees) || nrow(ecartees) == 0L) return("")
   raison <- vapply(ecartees$raison, function(r) i18n$t(paste0("eg_ecart_", r)), character(1))
-  paste(sprintf("%s (%s)", ecartees$nom, raison), collapse = ", ")
+  lib <- vapply(ecartees$nom, function(n) {
+    cle <- paste0("eg_cov_", n)
+    t <- i18n$t(cle)
+    if (identical(t, cle)) n else t
+  }, character(1))
+  paste(sprintf("%s (%s)", lib, raison), collapse = ", ")
 }
 
 #' Message d'erreur du calcul : jamais de texte brut du coeur
@@ -276,7 +281,7 @@ mod_effet_gestion_server <- function(id, app_state) {
   switch(code,
     sans_covariable = i18n$t("eg_no_covar"),
     sans_unites = i18n$t("eg_no_data"),
-    un_seul_type = i18n$t("eg_need_types"),
+    un_seul_type = .eg_chemin_texte(i18n, "eg_need_types"),
     station_homogene = {
       txt <- .eg_ecartees_texte(ecartees, i18n)
       sprintf(i18n$t("eg_station_homogene"), if (nzchar(txt)) txt else "-")
