@@ -53,35 +53,59 @@
                                           i18n$t(res$erreur))))
   }
   for (k in res$avertissements) {
+    d <- res$avertissements_detail[[k]]
+    if (!is.null(d) && identical(d$n, 0L)) next
     notes <- c(notes, list(htmltools::div(class = "text-muted small",
                                                   .p4_avertissement_texte(
-                                                    i18n, k, res$avertissements_detail[[k]]))))
+                                                    i18n, k, d))))
   }
   notes
 }
 
 #' Text of a P4 warning; the price warning names the tab and the button
 #' where prices are entered, read from the i18n (mission 285). With a `detail`
-#' (mission 295) the text says for how many UGF the warning holds, and for
-#' which species when only some UGF lack a price.
-#' @param detail `list(n, total, essences, sans_essence)` or `NULL`.
+#' (mission 295) the text says for how many UGF the warning holds (and which
+#' ones when there are ten or fewer), and for which species when only some UGF
+#' lack a price. Species are shown by their readable name.
+#' @param detail `list(n, total, labels, essences, sans_essence)` or `NULL`.
 #' @noRd
 .p4_avertissement_texte <- function(i18n, cle, detail = NULL) {
+  liste <- if (!is.null(detail) && length(detail$labels) &&
+               length(detail$labels) <= 10L) {
+    sprintf(i18n$t("p4_av_ugf_liste"), paste(detail$labels, collapse = ", "))
+  }
   if (identical(cle, "p4_av_prix_absent")) {
     ou <- list(i18n$t("tab_selection"), i18n$t("tab_tableau_ug"), i18n$t("p4_prix_ouvrir"))
     partiel <- !is.null(detail) && detail$n > 0L && detail$n < detail$total
     if (!partiel) return(do.call(sprintf, c(list(i18n$t(cle)), ou)))
-    quoi <- c(if (length(detail$essences)) sprintf(i18n$t("p4_av_essences"),
-                                                   paste(detail$essences, collapse = ", ")),
+    noms <- vapply(detail$essences, function(e) p4_essence_nom(i18n, e), character(1))
+    quoi <- c(if (length(noms)) sprintf(i18n$t("p4_av_essences"), paste(noms, collapse = ", ")),
               if (detail$sans_essence > 0L) sprintf(i18n$t("p4_av_sans_essence"),
-                                                    detail$sans_essence))
+                                                    detail$sans_essence),
+              liste)
     return(do.call(sprintf, c(list(i18n$t("p4_av_prix_absent_n"), detail$n,
                                    paste(quoi, collapse = " ; ")), ou)))
   }
+  if (identical(cle, "p4_av_sans_essence_ugf") && !is.null(detail)) {
+    return(sprintf(i18n$t(cle), detail$n,
+                   if (is.null(liste)) "" else paste0(" (", liste, ")"),
+                   sprintf(i18n$t("p4_av_essence_action"),
+                           i18n$t("pipeline_button"), i18n$t("pipeline_forcer"))))
+  }
   if (identical(cle, "p4_av_capital_invalide") && !is.null(detail) && detail$n > 0L) {
-    return(sprintf(i18n$t("p4_av_capital_invalide_n"), detail$n))
+    return(sprintf(i18n$t("p4_av_capital_invalide_n"), detail$n,
+                   if (is.null(liste)) "" else paste0(" (", liste, ")")))
   }
   i18n$t(cle)
+}
+
+#' Column header with its help "i" (mission 295, reprise 1)
+#' @param i18n An i18n object.
+#' @param cle i18n key of the header; its help is `<cle>_aide`.
+#' @noRd
+.p4_entete_aide <- function(cle, i18n) {
+  htmltools::tagList(i18n$t(cle), " ",
+                     info_popover_in_label(i18n$t(paste0(cle, "_aide")), placement = "bottom"))
 }
 
 #' P4 detail of the family P: one row per UGF
@@ -157,8 +181,8 @@ p4_synthese_panel <- function(res, i18n) {
                        bslib::card_body(.p4_notes(res, i18n))))
   }
   resume <- .p4_table(
-    c(i18n$t("p4_synth_net"), i18n$t("p4_synth_part_neg"),
-      i18n$t("p4_synth_pertes"), i18n$t("p4_synth_alea")),
+    lapply(c("p4_synth_net", "p4_synth_part_neg", "p4_synth_pertes", "p4_synth_alea"),
+           .p4_entete_aide, i18n = i18n),
     list(list(
       htmltools::strong(.p4_pct(s$rendement_net_foret, lang)),
       .p4_pct(s$part_capital_ecart_negatif, lang, 1L),
@@ -181,9 +205,9 @@ p4_synthese_panel <- function(res, i18n) {
     )
   })
   ruine <- .p4_table(
-    c(i18n$t("p4_col_alea"), i18n$t("p4_ruine_perte"), i18n$t("p4_ruine_part"),
-      i18n$t("p4_ruine_annees"), i18n$t("p4_ruine_proba"),
-      i18n$t("p4_ruine_concentrante"), i18n$t("p4_ruine_plafond")),
+    lapply(c("p4_col_alea", "p4_ruine_perte", "p4_ruine_part", "p4_ruine_annees",
+             "p4_ruine_proba", "p4_ruine_concentrante", "p4_ruine_plafond"),
+           .p4_entete_aide, i18n = i18n),
     lignes)
   bslib::card(
     bslib::card_header(i18n$t("p4_synth_titre")),

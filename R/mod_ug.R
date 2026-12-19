@@ -500,7 +500,7 @@ mod_ug_table_actions_bar <- function(id) {
                 CONIFER_GENUS = "p4_prix_gen_coniferes",
                 NULL)
   if (is.null(cle)) return(as.character(libelle))
-  htmltools::tags$span(i18n$t(cle), " ",
+  htmltools::tags$span(p4_essence_nom(i18n, code), " ",
                        info_popover_in_label(i18n$t("p4_prix_gen_aide"), placement = "right"))
 }
 

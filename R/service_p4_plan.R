@@ -193,10 +193,8 @@ p4_regles_projet <- function(project) {
   if (inherits(e, "nemeton_p4_regles_invalides")) return("p4p_err_regles")
   if (inherits(e, "nemeton_p4_parametres_invalides")) return("p4p_err_parametres")
   if (inherits(e, "nemeton_p4_vocation_inconnue")) return("p4p_err_vocation")
-  if (grepl("required", conditionMessage(e), fixed = TRUE) &&
-      grepl("capital|gain|P4|p4_", conditionMessage(e))) {
-    return("p4p_err_colonnes")
-  }
+  # `.p4_exiger()` du coeur : colonnes requises absentes.
+  if (inherits(e, "nemeton_p4_entree_invalide")) return("p4p_err_colonnes")
   "p4p_err_preparation_inconnue"
 }
 

@@ -122,6 +122,25 @@ p4_prix_table_vide <- function(codes, langue = "fr") {
              stringsAsFactors = FALSE)
 }
 
+#' Readable name of a species code, shared by the price window and the warnings
+#'
+#' The core's generic codes (`BROADLEAF_GENUS`, `CONIFER_GENUS`: BD Foret
+#' formation without dominant species) get the app's name (`p4_prix_gen_*`);
+#' any other code gets the core's label when it has one, else the code itself.
+#' @param i18n An i18n object.
+#' @param code Species code.
+#' @noRd
+p4_essence_nom <- function(i18n, code) {
+  cle <- switch(as.character(code),
+                BROADLEAF_GENUS = "p4_prix_gen_feuillus",
+                CONIFER_GENUS = "p4_prix_gen_coniferes",
+                NULL)
+  if (!is.null(cle)) return(i18n$t(cle))
+  lib <- tryCatch(p4_prix_table_vide(as.character(code), i18n$language %||% "fr")$libelle,
+                  error = function(e) NULL)
+  if (length(lib) && !is.na(lib) && nzchar(lib)) lib else as.character(code)
+}
+
 #' Publication details of a price row (page, licence, approximation flag)
 #'
 #' @param source `"foret_privee"` or `"foret_publique"`.
