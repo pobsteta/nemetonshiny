@@ -2,6 +2,24 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Prix du bois sur pied (P4) : essences génériques nommées, bandeau
+  aligné** (mission 294). `BROADLEAF_GENUS` et `CONIFER_GENUS` (codes du
+  cœur pour une formation BD Forêt sans essence dominante) s’affichent «
+  Feuillus (sans essence dominante) » / « Conifères (sans essence
+  dominante) » (EN : « Broadleaves / Conifers (no dominant species) »),
+  avec un « i » : « formation BD Forêt sans essence dominante : prix à
+  saisir » ; le code reste dans la colonne « Code ». **Prix de référence
+  : aucun** — les deux sources de la fenêtre (France Bois Forêt 2025 ;
+  Revue forestière française 76(4), annexe 1) ne publient, dans la table
+  du cœur, que `toutes_essences`, `toutes_resineuses` et
+  `taillis_feuillus` : pas de catégorie « autres feuillus » / « autres
+  résineux » ; « toutes résineuses » serait une moyenne d’un autre
+  périmètre, non appliquée ; les lignes restent « à saisir ». Bandeau :
+  en « Forêt publique (ONF) », le libellé « Catégorie (ONF) » est à
+  gauche de sa liste, sur la ligne des boutons radio et de « Pré-remplir
+  » (alignés au centre, plus de marge basse parasite). Aucun changement
+  de calcul ni de format.
+
 - **Effet de la gestion : un résultat lisible quand la station est
   homogène** (mission 287). Marsannay (une seule SER, P2 identique)
   affichait l’erreur R brute « les contrastes ne peuvent être appliqués
