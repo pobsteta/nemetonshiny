@@ -164,3 +164,50 @@ test_that("un prix negatif est refuse avec un message i18n : rien d'ecrit, fenet
   expect_match(err, "n\u00e9gatif|negatif", fixed = FALSE)
   expect_false(grepl("must|price", err))
 })
+
+# Mission 294 : nom lisible des essences generiques + bandeau aligne.
+.table_generique <- function() {
+  data.frame(code = c("BROADLEAF_GENUS", "CONIFER_GENUS", "FASY"),
+             libelle = c("BROADLEAF_GENUS", "CONIFER_GENUS", "H\u00eatre"),
+             prix = NA_real_, source = NA_character_, categorie = NA_character_,
+             annee = NA_integer_, page = NA_character_, licence = NA_character_,
+             approchee = FALSE, stringsAsFactors = FALSE)
+}
+
+test_that("les essences generiques ont un nom lisible fr/en, jamais le code brut", {
+  for (lg in c("fr", "en")) {
+    i18n <- get_i18n(lg)
+    for (code in c("BROADLEAF_GENUS", "CONIFER_GENUS")) {
+      cel <- htmltools::renderTags(.p4_prix_essence_cellule(i18n, code, code))$html
+      expect_false(grepl("_GENUS", cel), info = paste(lg, code))
+      expect_true(grepl(i18n$t("p4_prix_gen_aide"), cel, fixed = TRUE))
+    }
+  }
+  fr <- get_i18n("fr"); en <- get_i18n("en")
+  expect_match(as.character(.p4_prix_essence_cellule(fr, "BROADLEAF_GENUS", "x")), "Feuillus")
+  expect_match(as.character(.p4_prix_essence_cellule(en, "CONIFER_GENUS", "x")), "Conifers")
+  expect_identical(.p4_prix_essence_cellule(fr, "FASY", "H\u00eatre"), "H\u00eatre")
+})
+
+test_that("la fenetre n'affiche aucun *_GENUS hors de la colonne Code", {
+  testthat::local_mocked_bindings(
+    p4_prix_categories_onf_projet = function(codes) "total", .package = "nemetonshiny")
+  html <- as.character(.p4_prix_modal(function(x) x, get_i18n("fr"), .table_generique()))
+  sans_code <- gsub("<code>[^<]*</code>", "", html); sans_code <- gsub("(id|for|name|data-[a-z-]*)=\"[^\"]*\"", "", sans_code)
+  expect_false(grepl("_GENUS", sans_code))
+  expect_equal(lengths(regmatches(html, gregexpr("<code>[A-Z_]*_GENUS</code>", html))), 2L)
+})
+
+test_that("bandeau : libelle ONF et liste dans le meme conteneur en ligne", {
+  testthat::local_mocked_bindings(
+    p4_prix_categories_onf_projet = function(codes) "total", .package = "nemetonshiny")
+  html <- as.character(.p4_prix_modal(function(x) x, get_i18n("fr"), .table_generique()))
+  expect_match(html, "p4-prix-bandeau d-flex[^\"]*align-items-center")
+  # le libelle est dans le conteneur flex qui porte aussi le <select>
+  bloc <- regmatches(html, regexpr('(?s)<div class="d-flex align-items-center gap-2">.*?</select>', html, perl = TRUE))
+  expect_length(bloc, 1L)
+  expect_match(bloc, "<label[^>]*for=\"p4_prix_categorie\"[^>]*>Cat\u00e9gorie \\(ONF\\)</label>")
+  expect_match(bloc, "id=\"p4_prix_categorie\"")
+  # plus de libelle au-dessus de la liste (label de selectInput vide)
+  expect_false(grepl('<label class="control-label"[^>]*for="p4_prix_categorie"', html))
+})

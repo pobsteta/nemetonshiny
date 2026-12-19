@@ -488,6 +488,22 @@ mod_ug_table_actions_bar <- function(id) {
   i18n$t(cle)
 }
 
+#' Cellule "Essence" d'une ligne de prix
+#'
+#' Les codes generiques du coeur (`BROADLEAF_GENUS`, `CONIFER_GENUS` : formation
+#' BD Foret sans essence dominante) recoivent un nom lisible et une aide courte ;
+#' le code reste dans la colonne "Code". Toute autre essence garde son libelle.
+#' @noRd
+.p4_prix_essence_cellule <- function(i18n, code, libelle) {
+  cle <- switch(as.character(code),
+                BROADLEAF_GENUS = "p4_prix_gen_feuillus",
+                CONIFER_GENUS = "p4_prix_gen_coniferes",
+                NULL)
+  if (is.null(cle)) return(as.character(libelle))
+  htmltools::tags$span(i18n$t(cle), " ",
+                       info_popover_in_label(i18n$t("p4_prix_gen_aide"), placement = "right"))
+}
+
 #' Libelle de la source d'un prix (cle stable -> texte i18n)
 #'
 #' Source, annee et page quand elle existe ; une correspondance approchee est
@@ -546,7 +562,7 @@ mod_ug_table_actions_bar <- function(id) {
   lignes <- lapply(seq_len(nrow(table)), function(i) {
     id <- p4_prix_id(table$code[i])
     htmltools::tags$tr(
-      htmltools::tags$td(table$libelle[i]),
+      htmltools::tags$td(.p4_prix_essence_cellule(i18n, table$code[i], table$libelle[i])),
       htmltools::tags$td(htmltools::tags$code(table$code[i])),
       htmltools::tags$td(shiny::numericInput(
         ns(paste0("p4_prix_", id)), label = NULL,
@@ -573,7 +589,7 @@ mod_ug_table_actions_bar <- function(id) {
     easyClose = FALSE,
     htmltools::div(class = "alert alert-warning py-2", i18n$t("p4_prix_provisoire")),
     htmltools::div(
-      class = "d-flex flex-wrap gap-3 align-items-end",
+      class = "p4-prix-bandeau d-flex flex-wrap gap-3 align-items-center mb-3",
       shiny::radioButtons(
         ns("p4_prix_foret"), label = i18n$t("p4_prix_prerempli_depuis"),
         choices = stats::setNames(c("privee", "publique"),
@@ -581,12 +597,17 @@ mod_ug_table_actions_bar <- function(id) {
         selected = "privee", inline = TRUE),
       shiny::conditionalPanel(
         condition = sprintf("input['%s'] == 'publique'", ns("p4_prix_foret")),
-        shiny::selectInput(
-          ns("p4_prix_categorie"), label = i18n$t("p4_prix_categorie_onf"),
-          choices = cats_choix, selected = "total", width = "180px")),
-      htmltools::div(shiny::actionButton(
+        class = "p4-prix-categorie",
+        htmltools::div(
+          class = "d-flex align-items-center gap-2",
+          htmltools::tags$label(`for` = ns("p4_prix_categorie"), class = "mb-0 text-nowrap",
+                                i18n$t("p4_prix_categorie_onf")),
+          htmltools::div(shiny::selectInput(
+            ns("p4_prix_categorie"), label = NULL,
+            choices = cats_choix, selected = "total", width = "180px")))),
+      shiny::actionButton(
         ns("btn_p4_prix_prerempli"), label = i18n$t("p4_prix_prerempli"),
-        icon = shiny::icon("wand-magic-sparkles"), class = "btn-outline-primary mb-3"))
+        icon = shiny::icon("wand-magic-sparkles"), class = "btn-outline-primary")
     ),
     htmltools::tags$table(
       class = "table table-sm align-middle",

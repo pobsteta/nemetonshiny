@@ -860,3 +860,7 @@ table.dataTable td.action-comment-trigger:hover {
   margin-bottom: 0.5rem;
   overflow-wrap: anywhere;
 }
+
+/* Mission 294 : bandeau de pre-remplissage P4 sur une seule ligne, sans marge basse parasite */
+.p4-prix-bandeau .shiny-input-container { margin-bottom: 0; }
+.p4-prix-bandeau .shiny-input-container > .control-label { margin-bottom: 0; }
