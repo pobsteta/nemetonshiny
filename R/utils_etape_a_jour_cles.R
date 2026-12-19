@@ -33,7 +33,7 @@ ETAPE_VERSION_LOGIQUE <- list(
   regen_gel = 1L,
   regeneration = 1L,
   regen_climat = 1L,
-  indicateurs = 1L,
+  indicateurs = 2L,
   sante_fast = 1L,
   sante_fordead = 1L,
   sante_reconfort = 1L,
