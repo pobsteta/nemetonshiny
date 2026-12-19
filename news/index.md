@@ -2,6 +2,24 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **« Tout calculer » : forcer une seule étape se voit et se fait en un
+  clic** (mission 292). La case devient « Forcer le recalcul des étapes
+  cochées » (EN « Force recomputing the ticked steps ») et une aide sous
+  la liste dit de décocher les étapes à ne pas refaire ; un lien «
+  Indicateurs seulement » ne coche que l’étape `indicateurs` (défaut
+  inchangé : tout coché, rien de forcé). Les messages qui renvoient au
+  recalcul (`p4_prix_aucune_essence`, `p4_av_aucune_essence`) nomment le
+  chemin court « Tout calculer › ne cocher que « Indicateurs » › «
+  Forcer le recalcul des étapes cochées » (ou le raccourci « Indicateurs
+  seulement »), construit depuis les libellés i18n
+  (`.pipeline_chemin_recalcul()`). Vérifié par test : « Forcer » sur la
+  seule étape `indicateurs` ne poste qu’une requête et ne touche pas aux
+  autres étapes ; avec `reprendre = FALSE` les colonnes déjà présentes
+  dans `indicators.parquet` sont recalculées. Ajout : test moqué, sans
+  réseau, de l’aiguillage `population` → `download_insee_population()`
+  dans `download_vector_source()`. Aucun changement de calcul ni de
+  format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **S3 (population) : la grille INSEE Filosofi arrive enfin jusqu’à
   l’indicateur** (mission 290). Depuis octobre tous les calculs de
   Marsannay disaient « S3 : no population grid provided, returning NA ».
