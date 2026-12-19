@@ -752,9 +752,16 @@ mod_family_ui <- function(id, family_code) {
       shiny::uiOutput(ns("p4_panel"))
     },
 
-    # Data table + Statistics + Comments (3 columns)
+    # Avertissement AU-DESSUS des cartes, dans le flux (mission 297) : en bas
+    # d'une page remplissante il ecrasait les cartes a une ligne.
+    shiny::uiOutput(ns("missing_warning")),
+
+    # Data table + Statistics + Comments (3 columns). `fill = FALSE` + hauteur
+    # minimale : les cartes ne sont plus compressees par la fenetre.
     bslib::layout_columns(
       col_widths = c(4, 4, 4),
+      fill = FALSE,
+      class = "family-data-row",
       bslib::card(
         bslib::card_header(i18n$t("data_table")),
         bslib::card_body(
@@ -807,9 +814,6 @@ mod_family_ui <- function(id, family_code) {
           shiny::uiOutput(ns("ai_sources"))
         )
       )
-    ),
-
-    # Missing indicators warning
-    shiny::uiOutput(ns("missing_warning"))
+    )
   )
 }

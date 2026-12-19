@@ -28,6 +28,16 @@ mod_family_server <- function(id, family_code, app_state) {
     # (cf. attach_indicators_sf), donc les deux reactifs ci-dessous derivent
     # de cette meme source enrichie : la colonne R5 apparait cote config
     # (deja listee dans INDICATOR_FAMILIES$R) ET cote donnees.
+    # P4 calcule UNE fois par rendu, partage par le panneau P4 et la carte/le
+    # tableau de la famille P. NULL hors famille P.
+    p4_res <- shiny::reactive({
+      if (!identical(toupper(family_code), "P")) return(NULL)
+      project <- app_state$current_project
+      if (is.null(project)) return(NULL)
+      tryCatch(p4_calculer(project, project_family_scores(project)),
+               error = function(e) NULL)
+    })
+
     enriched_sf <- shiny::reactive({
       project <- app_state$current_project
       if (is.null(project)) return(NULL)
@@ -50,6 +60,11 @@ mod_family_server <- function(id, family_code, app_state) {
         .add_normalized_indicators(
           add_regen_r_indicators(add_r5_to_indicators(base_sf, project), project),
           quiet = TRUE)
+      } else if (identical(toupper(family_code), "P")) {
+        # P4 est calcule a la demande (absent du parquet) : meme traitement
+        # que R5 pour la famille R. Sans P4 la table est rendue inchangee.
+        .add_normalized_indicators(
+          add_p4_to_indicators(base_sf, project, res = p4_res()), quiet = TRUE)
       } else {
         base_sf
       }
@@ -243,8 +258,7 @@ mod_family_server <- function(id, family_code, app_state) {
     output$p4_panel <- shiny::renderUI({
       if (!identical(toupper(family_code), "P")) return(NULL)
       project <- app_state$current_project
-      p4_panel(p4_calculer(project, project_family_scores(project)),
-               get_i18n(app_state$language))
+      p4_panel(p4_res(), get_i18n(app_state$language))
     })
 
     # Render maps dynamically
@@ -640,6 +654,12 @@ mod_family_server <- function(id, family_code, app_state) {
       }
 
       df <- project$indicators
+      # Colonnes calculees a la demande (R5, R6/R7, P4) : lues sur la table
+      # enrichie pour ne pas les declarer manquantes alors qu'elles existent.
+      enr <- enriched_sf()
+      if (!is.null(enr)) {
+        df <- tryCatch(sf::st_drop_geometry(enr), error = function(e) df)
+      }
       all_cols <- names(df)
 
       # Check both short codes and long-form column names
@@ -671,6 +691,17 @@ mod_family_server <- function(id, family_code, app_state) {
       }
 
       warnings <- list()
+      # P4 est calcule a la demande : s'il manque, dire pourquoi en une phrase
+      # plutot que de le ranger parmi les "sources manquantes".
+      if ("P4" %in% c(missing, all_na) && identical(toupper(family_code), "P")) {
+        res <- p4_res()
+        cle <- if (is.null(res)) "p4_non_calcule_vocation" else "p4_non_calcule_prix"
+        warnings <- c(warnings, list(htmltools::p(
+          class = "mb-1", shiny::icon("exclamation-triangle"),
+          " ", i18n$t(cle))))
+        missing <- setdiff(missing, "P4")
+        all_na <- setdiff(all_na, "P4")
+      }
       if (length(missing) > 0) {
         warnings <- c(warnings, list(htmltools::p(
           class = "mb-1",
