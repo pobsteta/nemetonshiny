@@ -479,3 +479,6 @@ Défaut : `species`/`age` BD Forêt perdus à l'enregistrement quand `results` v
 
 ## 2026-12-19 - mission 286, reprise 1
 B1 : `.reporter_enrichissement_bdforet()` déplacé APRÈS le bloc d'enrichissement (avant la boucle). B2 : tests via `compute_all_indicators()` (premier calcul, reprise du parquet). Contre-épreuve : appel remis avant l'enrichissement, `nice -n 15 Rscript -e 'testthat::test_file("tests/testthat/test-service_compute_essence_bdforet.R")'` donne 5 échecs (FAIL 5, PASS 16) ; code restauré : 0 échec (PASS 21). B3 : message nommant « Tout calculer » + « Forcer le recalcul de toutes les étapes » (recalcul complet), libellés lus dans l'i18n et vérifiés dans mod_pipeline. C4 : l'export (service_export.R) ne résume que les indicateurs des familles ; species/age n'y entrent pas, rien à exclure. C3 : rien ajouté.
+
+## 2026-12-19 - mission 286, reprise 2
+CI R-CMD-check : le test du message lisait `R/mod_pipeline.R` (absent du paquet installé). Remplacé : bouton rendu par `as.character(mod_pipeline_ui("x"))`, clés `pipeline_button` / `pipeline_forcer` vérifiées en fr et en (pas de repli sur la clé brute), plus aucune lecture de source. Contre-épreuve : `pipeline_forcer` remplacé par `tab_ug` dans `.p4_prix_message_sans_essence()` → FAIL 2 (PASS 22) ; restauré → FAIL 0 (PASS 24).

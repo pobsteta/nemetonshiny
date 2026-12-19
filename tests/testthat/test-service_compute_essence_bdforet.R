@@ -109,10 +109,12 @@ test_that("le message sans essence nomme le chemin reel, libelles existants", {
     m <- .p4_prix_message_sans_essence(i18n)
     expect_match(m, i18n$t("pipeline_button"), fixed = TRUE)
     expect_match(m, i18n$t("pipeline_forcer"), fixed = TRUE)
+    # Les deux cles existent vraiment (pas de repli sur la cle brute)
+    expect_false(identical(i18n$t("pipeline_button"), "pipeline_button"))
+    expect_false(identical(i18n$t("pipeline_forcer"), "pipeline_forcer"))
   }
-  # Les libelles nommes sont ceux de l'UI reelle (mod_pipeline)
-  src <- paste(readLines(test_path("../../R/mod_pipeline.R"), warn = FALSE), collapse = "\n")
-  skip_if(!nzchar(src))
-  expect_match(src, 'i18n$t("pipeline_button")', fixed = TRUE)
-  expect_match(src, 'i18n$t("pipeline_forcer")', fixed = TRUE)
+  # Le bouton nomme est bien celui de l'UI reelle du pipeline
+  withr::local_options(nemeton.language = NULL)
+  html <- as.character(mod_pipeline_ui("x"))
+  expect_match(html, get_i18n("fr")$t("pipeline_button"), fixed = TRUE)
 })
