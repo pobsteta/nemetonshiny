@@ -137,14 +137,17 @@ test_that("UGF sans essence : une seule ligne, nommees par leur label", {
     expect_match(txt, "2 UGF", fixed = TRUE)
     expect_match(txt, "45, 46", fixed = TRUE)
     expect_false(grepl("%", txt, fixed = TRUE))
-    expect_match(txt, i18n$t("pipeline_forcer"), fixed = TRUE)
+    # Aucune action proposee : un recalcul force redonnerait NA (BD Foret sans essence).
+    expect_false(grepl(i18n$t("pipeline_forcer"), txt, fixed = TRUE))
+    expect_false(grepl(i18n$t("pipeline_button"), txt, fixed = TRUE))
+    expect_match(txt, i18n$t("p4_av_essence_bd_vide"), fixed = TRUE)
     html <- as.character(nemetonshiny:::.p4_notes(res, i18n))
     expect_equal(length(gregexpr("text-muted small", html)[[1]]), 1L)
   }
   # Au-dela de dix UGF, on dit le nombre sans les nommer.
   d$labels <- as.character(1:11)
   expect_no_match(nemetonshiny:::.p4_avertissement_texte(nemetonshiny:::get_i18n("fr"),
-                                                         "p4_av_sans_essence_ugf", d), "UGF :")
+                                                         "p4_av_sans_essence_ugf", d), "\\(UGF :")
 })
 
 test_that("en-tetes des tableaux de synthese : chacun a son aide fr/en", {
@@ -170,5 +173,17 @@ test_that("en-tetes des tableaux de synthese : chacun a son aide fr/en", {
     th <- ths[grepl(i18n$t(k), ths, fixed = TRUE)]
     expect_true(length(th) >= 1L, info = k)
     expect_true(any(grepl("fa-circle-info|circle-info|popover", th)), info = k)
+  }
+})
+
+test_that("aucune UGF n'a d'essence : le conseil de recalcul est donne, lui seul", {
+  p <- .p4_projet_ref(capital = FALSE, p1p2 = TRUE)
+  res <- suppressWarnings(nemetonshiny:::p4_calculer(p, p$indicators_sf))
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    txt <- nemetonshiny:::.p4_avertissement_texte(i18n, "p4_av_prix_absent",
+                                                  res$avertissements_detail$p4_av_prix_absent)
+    expect_match(txt, i18n$t("pipeline_forcer"), fixed = TRUE)
+    expect_false(grepl("%", txt, fixed = TRUE))
   }
 })

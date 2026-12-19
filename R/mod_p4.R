@@ -77,7 +77,15 @@
   if (identical(cle, "p4_av_prix_absent")) {
     ou <- list(i18n$t("tab_selection"), i18n$t("tab_tableau_ug"), i18n$t("p4_prix_ouvrir"))
     partiel <- !is.null(detail) && detail$n > 0L && detail$n < detail$total
-    if (!partiel) return(do.call(sprintf, c(list(i18n$t(cle)), ou)))
+    if (!partiel) {
+      base <- do.call(sprintf, c(list(i18n$t(cle)), ou))
+      # Aucune UGF n'a d'essence : seul cas ou relancer le calcul peut aider.
+      if (!is.null(detail) && detail$n > 0L && detail$sans_essence == detail$total) {
+        base <- paste(base, sprintf(i18n$t("p4_av_aucune_essence"),
+                                    i18n$t("pipeline_button"), i18n$t("pipeline_forcer")))
+      }
+      return(base)
+    }
     noms <- vapply(detail$essences, function(e) p4_essence_nom(i18n, e), character(1))
     quoi <- c(if (length(noms)) sprintf(i18n$t("p4_av_essences"), paste(noms, collapse = ", ")),
               if (detail$sans_essence > 0L) sprintf(i18n$t("p4_av_sans_essence"),
@@ -89,8 +97,7 @@
   if (identical(cle, "p4_av_sans_essence_ugf") && !is.null(detail)) {
     return(sprintf(i18n$t(cle), detail$n,
                    if (is.null(liste)) "" else paste0(" (", liste, ")"),
-                   sprintf(i18n$t("p4_av_essence_action"),
-                           i18n$t("pipeline_button"), i18n$t("pipeline_forcer"))))
+                   i18n$t("p4_av_essence_bd_vide")))
   }
   if (identical(cle, "p4_av_capital_invalide") && !is.null(detail) && detail$n > 0L) {
     return(sprintf(i18n$t("p4_av_capital_invalide_n"), detail$n,
