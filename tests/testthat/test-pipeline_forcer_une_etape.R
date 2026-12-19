@@ -130,3 +130,19 @@ test_that("forcer recalcule tous les indicateurs, reprises de parquet comprises"
   lu_force <- .m292_lancer(withr::local_tempdir(), reprendre = FALSE)
   expect_equal(lu_force$indicateur_c1_biomasse, c(1, 2))
 })
+
+test_that("les guillemets du chemin court et des messages sont tous fermes (reprise 1)", {
+  compte <- function(x, car) lengths(regmatches(x, gregexpr(car, x, fixed = TRUE)))
+  paires <- list(fr = c("\u00ab", "\u00bb"), en = c("\u201c", "\u201d"))
+  for (lg in names(paires)) {
+    i18n <- get_i18n(lg)
+    chemin <- nemetonshiny:::.pipeline_chemin_recalcul(i18n)
+    textes <- list(chemin,
+                   .p4_prix_message_sans_essence(i18n),
+                   sprintf(i18n$t("p4_av_aucune_essence"), chemin))
+    for (t in textes) {
+      expect_equal(compte(t, paires[[lg]][1]), compte(t, paires[[lg]][2]))
+    }
+    expect_equal(compte(chemin, paires[[lg]][1]), 4L)
+  }
+})

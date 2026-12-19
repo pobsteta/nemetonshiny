@@ -8710,7 +8710,7 @@ TRANSLATIONS <- list(
     en = "Indicators only"
   ),
   pipeline_chemin_recalcul = list(
-    fr = "\u00ab %s \u203a ne cocher que \u00ab %s \u00bb \u203a \u00ab %s \u00bb (ou le raccourci \u00ab %s \u00bb)",
+    fr = "\u00ab %s \u00bb \u203a ne cocher que \u00ab %s \u00bb \u203a \u00ab %s \u00bb (ou le raccourci \u00ab %s \u00bb)",
     en = "\u201c%s\u201d \u203a tick only \u201c%s\u201d \u203a \u201c%s\u201d (or the \u201c%s\u201d shortcut)"
   ),
   desserte_typage_rien_a_typer = list(
