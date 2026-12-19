@@ -4564,8 +4564,8 @@ TRANSLATIONS <- list(
     en = "Standing timber prices (P4)"),
   p4_prix_provisoire = list(fr = "Prix provisoires, en \u20ac/m\u00b3 : ils servent \u00e0 calculer P4 et ne sont jamais appliqu\u00e9s d'office. Une essence sans prix de r\u00e9f\u00e9rence reste \u00e0 saisir.",
     en = "Provisional prices, in EUR/m\u00b3: they feed P4 and are never applied by default. A species with no reference price stays to be entered."),
-  p4_prix_aucune_essence = list(fr = "Aucune essence enregistr\u00e9e avec ce projet. Lancez \u00ab %s \u00bb en cochant \u00ab %s \u00bb : c'est un recalcul complet de tous les indicateurs, qui enregistre l'essence de la BD For\u00eat.",
-    en = "No species saved with this project. Run \u201c%s\u201d with \u201c%s\u201d ticked: this is a full recomputation of all indicators, which saves the BD For\u00eat species."),
+  p4_prix_aucune_essence = list(fr = "Aucune essence enregistr\u00e9e avec ce projet. Lancez %s : c'est un recalcul complet de tous les indicateurs, qui enregistre l'essence de la BD For\u00eat.",
+    en = "No species saved with this project. Run %s: this is a full recomputation of all indicators, which saves the BD For\u00eat species."),
   p4_prix_prerempli_depuis = list(fr = "Pr\u00e9-remplir depuis",
     en = "Pre-fill from"),
   p4_prix_foret_privee = list(fr = "For\u00eat priv\u00e9e",
@@ -4775,8 +4775,8 @@ TRANSLATIONS <- list(
     en = "UGF: %s"),
   p4_av_sans_essence_ugf = list(fr = "P4 non calcul\u00e9 pour %d UGF sans essence connue%s : capital et gain non calcul\u00e9s pour elles. %s",
     en = "P4 not computed for %d UGF with no known species%s: capital and gain not computed for them. %s"),
-  p4_av_aucune_essence = list(fr = "Aucune UGF n'a d'essence : pour enregistrer l'essence de la BD For\u00eat, lancez \u00ab %s \u00bb en cochant \u00ab %s \u00bb.",
-    en = "No UGF has a species: to save the BD For\u00eat species, run \u201c%s\u201d with \u201c%s\u201d ticked."),
+  p4_av_aucune_essence = list(fr = "Aucune UGF n'a d'essence : pour enregistrer l'essence de la BD For\u00eat, lancez %s.",
+    en = "No UGF has a species: to save the BD For\u00eat species, run %s."),
   p4_av_essence_bd_vide = list(fr = "La BD For\u00eat ne donne pas d'essence pour ces UGF : P4 ne peut pas y \u00eatre calcul\u00e9.",
     en = "The BD For\u00eat gives no species for these UGF: P4 cannot be computed for them."),
   p4p_err_colonnes = list(fr = "Le plan n'a pas pu \u00eatre pr\u00e9par\u00e9 : le capital et le gain de P4 manquent. Recalculez P4. Rien n'a \u00e9t\u00e9 \u00e9crit.",
@@ -8698,8 +8698,20 @@ TRANSLATIONS <- list(
     en = "Already up to date (computed %s): same inputs, result kept."
   ),
   pipeline_forcer = list(
-    fr = "Forcer le recalcul de toutes les \u00e9tapes",
-    en = "Force recomputing every step"
+    fr = "Forcer le recalcul des \u00e9tapes coch\u00e9es",
+    en = "Force recomputing the ticked steps"
+  ),
+  pipeline_scope_aide = list(
+    fr = "D\u00e9cochez les \u00e9tapes \u00e0 ne pas refaire : seules les \u00e9tapes coch\u00e9es sont lanc\u00e9es, et \u00ab Forcer \u00bb ne s'applique qu'\u00e0 elles.",
+    en = "Untick the steps you do not want to redo: only the ticked steps run, and \u201cForce\u201d applies to them only."
+  ),
+  pipeline_indicateurs_seuls = list(
+    fr = "Indicateurs seulement",
+    en = "Indicators only"
+  ),
+  pipeline_chemin_recalcul = list(
+    fr = "\u00ab %s \u203a ne cocher que \u00ab %s \u00bb \u203a \u00ab %s \u00bb (ou le raccourci \u00ab %s \u00bb)",
+    en = "\u201c%s\u201d \u203a tick only \u201c%s\u201d \u203a \u201c%s\u201d (or the \u201c%s\u201d shortcut)"
   ),
   desserte_typage_rien_a_typer = list(
     fr = "Aucune route nouvelle \u00e0 typer : le r\u00e9seau existant dessert d\u00e9j\u00e0 toutes les parcelles.",

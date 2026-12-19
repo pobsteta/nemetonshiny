@@ -111,6 +111,12 @@ mod_pipeline_ui <- function(id, actions_ui = NULL) {
       selected = unname(choix),
       width = "100%"
     ),
+    htmltools::div(
+      class = "small text-muted mb-3",
+      i18n$t("pipeline_scope_aide"), " ",
+      shiny::actionLink(ns("indicateurs_seuls"),
+                        i18n$t("pipeline_indicateurs_seuls"))
+    ),
     shiny::selectInput(
       ns("profil"),
       label = i18n$t("pipeline_profil"),
@@ -191,6 +197,13 @@ mod_pipeline_server <- function(id, app_state) {
                               icon = bsicons::bs_icon("play-fill"))
         )
       ))
+    })
+
+    # ------------------------------------------------------------------
+    # Raccourci : ne cocher que l'etape des indicateurs (defaut inchange).
+    # ------------------------------------------------------------------
+    shiny::observeEvent(input$indicateurs_seuls, {
+      shiny::updateCheckboxGroupInput(session, "scope", selected = "indicateurs")
     })
 
     # ------------------------------------------------------------------

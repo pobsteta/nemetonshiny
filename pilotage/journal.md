@@ -516,3 +516,6 @@ S3 sans grille INSEE : deux défauts. (1) `R/service_compute.R` lisait `layers$p
 ## 2026-12-19 - mission 296, contre-épreuve chiffrée (reportée par la 290)
 `R/service_p4_prix.R` remis à l'état d'avant la 296 (`5295adfe8`) : `test-service_p4_prix.R` 11 échecs + 5 erreurs (PASS 291), `test-mod_ug_p4_prix.R` 1 échec (PASS 51) ; avec le code de la 296 : 0 échec, 0 erreur (PASS 322 et 52). Fichier restauré après l'essai.
 
+
+## 2026-12-19 - mission 292
+Forcer une seule étape. Constat vérifié : la boîte avait déjà la liste des étapes et « Forcer » ; il manquait de le dire. Choix (délégation, réversibles) : (a) libellé « Forcer le recalcul des étapes cochées » + aide sous la liste ; (b) raccourci en lien « Indicateurs seulement » (updateCheckboxGroupInput), défaut inchangé ; (c) les deux messages de recalcul (`p4_prix_aucune_essence`, `p4_av_aucune_essence`) passent à un seul `%s` rempli par `.pipeline_chemin_recalcul()` ; le message S3 de la 290 n'existe pas (la 290 corrige S3, sans message de recalcul) ; (d) pas d'incrément de `ETAPE_VERSION_LOGIQUE` (aucun résultat d'étape ne change). Reportés de la 290 : kanban (PR #423) et test moqué de l'aiguillage `population`. Contre-épreuve : raccourci coché sur `c("indicateurs", "autre")` -> `test-pipeline_forcer_une_etape.R` échoue (1 échec) ; code restauré -> 0 échec.

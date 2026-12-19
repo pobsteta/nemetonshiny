@@ -192,6 +192,19 @@ pipeline_step_def <- function(step_id) {
   data
 }
 
+#' Short path to force recomputing the indicators only
+#'
+#' Built from the i18n labels of the box, so the message cannot drift from
+#' the screen: "Run everything" > tick only "Indicators" > "Force ...".
+#'
+#' @param i18n i18n object.
+#' @noRd
+.pipeline_chemin_recalcul <- function(i18n) {
+  sprintf(i18n$t("pipeline_chemin_recalcul"),
+          i18n$t("pipeline_button"), i18n$t("pipeline_step_indicateurs"),
+          i18n$t("pipeline_forcer"), i18n$t("pipeline_indicateurs_seuls"))
+}
+
 #' Display label of a pipeline step
 #'
 #' Only the `indicateurs` step carries a count; every other label is the plain
