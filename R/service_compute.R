@@ -5150,6 +5150,12 @@ compute_all_indicators <- function(parcels,
     }
   }
 
+  # L'essence / l'age BD Foret poses sur `parcels` par l'enrichissement
+  # ci-dessus doivent suivre dans `results` (pris AVANT l'enrichissement, ou
+  # repris du parquet sans ces colonnes) : sinon ils sont perdus a
+  # l'enregistrement et P4 / la fenetre des prix ne trouvent aucune essence.
+  results <- .reporter_enrichissement_bdforet(results, parcels)
+
   # Initialize counters (include already completed)
   completed <- length(computed_indicators)
   failed <- 0
@@ -6265,4 +6271,28 @@ get_computation_progress <- function(project_id) {
   do.call(rmc, c(list(fun = "start_computation", package = "nemetonshiny",
                       args = args, options = list(nemeton.app_options = app_opts),
                       quiet = FALSE), extra))
+}
+
+
+#' Carry the BD Foret enrichment (species, age) over to the results table
+#'
+#' `results` resumed from `indicators.parquet` lacks the `species` / `age`
+#' columns set on the parcels by the BD Foret enrichment; without them they are
+#' lost at save time and P4 (and the wood price window) sees no species. Columns
+#' already present in `results` are never overwritten.
+#'
+#' @param results Table being filled with indicators (same row order as parcels).
+#' @param parcels Parcels, possibly carrying `species` / `age`.
+#' @return `results`, with `species` / `age` added when missing.
+#' @noRd
+.reporter_enrichissement_bdforet <- function(results, parcels) {
+  if (is.null(results) || is.null(parcels) || nrow(results) != nrow(parcels)) {
+    return(results)
+  }
+  for (col in c("species", "age")) {
+    if (col %in% names(parcels) && !col %in% names(results)) {
+      results[[col]] <- parcels[[col]]
+    }
+  }
+  results
 }

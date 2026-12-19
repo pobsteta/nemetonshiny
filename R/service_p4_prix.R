@@ -362,3 +362,14 @@ p4_prix_enregistrer <- function(project, table) {
   project$metadata$p4_parametres <- sur
   project
 }
+
+#' Message shown when the project carries no species
+#'
+#' Names the real way to get the species saved: "Run everything" with the
+#' "Force recomputing every step" box ticked (full recomputation).
+#' @param i18n An i18n object.
+#' @noRd
+.p4_prix_message_sans_essence <- function(i18n) {
+  sprintf(i18n$t("p4_prix_aucune_essence"),
+          i18n$t("pipeline_button"), i18n$t("pipeline_forcer"))
+}
