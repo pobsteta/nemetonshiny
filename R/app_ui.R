@@ -341,7 +341,7 @@ mod_synthesis_ui <- function(id) {
   opts <- get_app_options()
   i18n <- get_i18n(opts$language)
 
-  # Trois onglets (mission 084), comme la Selection : la synthese du projet, ce
+  # Quatre onglets (missions 084, 285), comme la Selection : la synthese du projet, ce
   # que la gestion a produit sur le massif, ce que les modeles voient. Deplacement d'UI seulement : les modules
   # gardent leurs identifiants. Les sorties d'un sous-onglet masque restent
   # suspendues jusqu'a son affichage ; les calculs (ExtendedTask) se poursuivent.

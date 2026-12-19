@@ -64,7 +64,8 @@
 #' @noRd
 .p4_avertissement_texte <- function(i18n, cle) {
   if (identical(cle, "p4_av_prix_absent")) {
-    return(sprintf(i18n$t(cle), i18n$t("tab_ug"), i18n$t("p4_prix_ouvrir")))
+    return(sprintf(i18n$t(cle), i18n$t("tab_selection"), i18n$t("tab_tableau_ug"),
+                   i18n$t("p4_prix_ouvrir")))
   }
   i18n$t(cle)
 }

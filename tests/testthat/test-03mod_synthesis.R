@@ -1269,9 +1269,18 @@ test_that("l'onglet Rendement et plan d'actions porte les deux blocs P4", {
 test_that("l'avertissement de prix P4 nomme l'onglet et le bouton reels", {
   for (lang in c("fr", "en")) {
     i18n <- nemetonshiny:::get_i18n(lang)
+    ui <- with_mocked_bindings(
+      get_app_options = function() list(language = lang),
+      as.character(nemetonshiny:::app_ui(NULL))
+    )
     txt <- nemetonshiny:::.p4_avertissement_texte(i18n, "p4_av_prix_absent")
     expect_false(grepl("%s", txt, fixed = TRUE))
-    expect_true(grepl(i18n$t("tab_ug"), txt, fixed = TRUE))
+    for (k in c("tab_selection", "tab_tableau_ug")) {
+      expect_true(grepl(i18n$t(k), txt, fixed = TRUE))
+      # la cle doit etre le titre d'un nav_panel reel de l'UI
+      expect_true(grepl(paste0("</svg>\\s*", i18n$t(k), "\\s*</a>"), ui))
+    }
+    expect_false(grepl(i18n$t("tab_ug"), txt, fixed = TRUE))
     expect_true(grepl(i18n$t("p4_prix_ouvrir"), txt, fixed = TRUE))
     expect_false(grepl("param\u00e8tres du projet|project parameters", txt))
   }

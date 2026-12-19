@@ -469,3 +469,7 @@ Correction de la ligne de la reprise 1 « une clé antérieure à la reprise n'e
 
 ## 2026-12-19 - mission 285, onglet « Rendement et plan d'actions »
 Choix sous délégation (réversibles) : (1) les deux blocs P4 ensemble dans un quatrième onglet `rendement_plan` (icône `cash-coin`), `fillable = FALSE` pour un seul défilement naturel ; (2) message de prix P4 : sprintf avec `tab_ug` et `p4_prix_ouvrir` dans un helper `.p4_avertissement_texte()` (le rendu des avertissements appelait `i18n$t(k)` seul) ; (3) les autres avertissements P4 (`capital_invalide`, `score_manquant`, `p2_indice`, `err_sans_source`) ne renvoient à aucun réglage : inchangés ; (4) aucune référence à `p4_synthese`/`p4_plan` dans le tour, les liens profonds ni `nav_select`.
+
+## 2026-12-19 - mission 285, reprise 1
+Correction (erreur de la fiche, relevée à la relecture) : le message `p4_av_prix_absent` nommait `tab_ug`, titre d'aucun onglet. Le bouton « Prix du bois sur pied (P4) » est dans Sélection › Tableau UGF, panneau latéral : le message est construit avec `tab_selection`, `tab_tableau_ug`, `p4_prix_ouvrir`. Le test vérifie que ces libellés sont des titres de `nav_panel` de l'UI réelle et que `tab_ug` n'apparaît pas. Cette ligne remplace la mention « Unités de Gestion Forestières » de l'entrée précédente (ajout seul). Contre-épreuve : voir ci-dessous.
+Contre-épreuve reprise 1 : avec `tab_ug` remis dans `.p4_avertissement_texte()`, `testthat::test_file("tests/testthat/test-03mod_synthesis.R")` donne des échecs (FAILED > 0) ; code restauré, 0 échec (exit 0).
