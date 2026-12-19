@@ -2,6 +2,25 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Synthèse : un quatrième onglet « Rendement et plan d’actions » (EN «
+  Yield and action plan »)** (mission 285). Les blocs « Rendement net de
+  la forêt et risque de ruine » (`p4_synthese`) puis « Plan d’actions P4
+  » (`p4_plan`) quittent l’onglet « Synthèse du projet » et s’affichent
+  dans ce nouvel onglet (valeur `rendement_plan`, icône `cash-coin`),
+  entre « Ce que la gestion a produit sur ce massif » et « Ce que les
+  modèles voient » ; rendement en haut, plan dessous, un seul
+  défilement. Déplacement d’UI seulement : mêmes identifiants, aucun
+  changement de serveur ni de calcul ; la grille de « Synthèse du projet
+  » garde ses deux rangées (en-tête auto,
+  radar/récapitulatif/commentaires 1fr). Aucun lien, visite guidée ni
+  lien profond ne pointait vers ces blocs (`git grep`). **Message
+  corrigé** : l’avertissement `p4_av_prix_absent` renvoyait aux «
+  paramètres du projet » ; il nomme maintenant le chemin réel «
+  Sélection › Tableau UGF, panneau latéral, bouton « Prix du bois sur
+  pied (P4) » », lu dans l’i18n (`tab_selection`, `tab_tableau_ug`,
+  `p4_prix_ouvrir`) ; les autres avertissements P4 ne renvoient à aucun
+  réglage.
+
 - **Correction LiDAR de la desserte : un résultat réussi n’est plus
   recalculé par « Tout calculer »** (mission 282). (1) Après un succès
   sans avertissement la clé est écrite et l’étape est sautée (« étape à
