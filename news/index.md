@@ -2,6 +2,27 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Prix P4 en forêt publique : le prix ONF de chaque UGF suit son
+  diamètre** (mission 296). (1) La liste « Catégorie (ONF) » unique
+  disparaît de la fenêtre des prix : en forêt publique, chaque UGF prend
+  le prix de la classe de diamètre de l’UGF (classes de 5 cm, 28 cm =
+  classe 30, liste de catégories propre à chaque essence), calculé par
+  groupe de classe puis réuni (le cœur ne lit qu’un prix par essence).
+  Le diamètre est le diamètre moyen quadratique (Dg) des tiges de
+  l’inventaire du projet (`p4_diametre_ugf()`, via la lecture
+  d’inventaire du cœur), avec le nombre de tiges et la source ; **sans
+  diamètre mesuré : prix « toutes grosseurs »**, dit dans la note P4 («
+  pas de diamètre mesuré pour N UGF ») et dans un tableau repliable de
+  la fenêtre. Aucune estimation depuis la hauteur ou l’âge. Un prix
+  saisi à la main l’emporte et vaut pour toutes les UGF ; en forêt
+  privée une seule catégorie (moyenne) est publiée, rien ne change (dit
+  dans l’aide). (2) « Pré-remplir » remplace maintenant les prix venus
+  d’une référence (forêt privée ou ONF) et garde ceux saisis ; le
+  message dit combien ont été ajoutés, remplacés et gardés. (3) Bandeau
+  de la famille P : l’erreur précise de P4 est dite au lieu de « prix
+  non saisis ou essences inconnues ». Les prix déjà enregistrés en forêt
+  publique avec une catégorie fixe restent lus tels quels.
+
 - **Famille Production : P4 a sa carte, et l’avertissement ne cache plus
   les tableaux** (mission 297). (1) P4 est calculé à la demande (absent
   du parquet) : la famille P l’ajoute maintenant comme R5 pour R
