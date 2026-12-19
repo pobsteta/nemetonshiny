@@ -53,9 +53,20 @@
                                           i18n$t(res$erreur))))
   }
   for (k in res$avertissements) {
-    notes <- c(notes, list(htmltools::div(class = "text-muted small", i18n$t(k))))
+    notes <- c(notes, list(htmltools::div(class = "text-muted small",
+                                                  .p4_avertissement_texte(i18n, k))))
   }
   notes
+}
+
+#' Text of a P4 warning; the price warning names the tab and the button
+#' where prices are entered, read from the i18n (mission 285)
+#' @noRd
+.p4_avertissement_texte <- function(i18n, cle) {
+  if (identical(cle, "p4_av_prix_absent")) {
+    return(sprintf(i18n$t(cle), i18n$t("tab_ug"), i18n$t("p4_prix_ouvrir")))
+  }
+  i18n$t(cle)
 }
 
 #' P4 detail of the family P: one row per UGF

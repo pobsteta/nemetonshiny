@@ -1243,3 +1243,39 @@ test_that("chaque module est dans son propre onglet, dans l'ordre", {
   expect_match(o1, "summary_card", fixed = TRUE)
   expect_match(o1, "ai_generate", fixed = TRUE)
 })
+
+# ==============================================================================
+# Onglet « Rendement et plan d'actions » (mission 285)
+# ==============================================================================
+
+test_that("l'onglet Rendement et plan d'actions porte les deux blocs P4", {
+  skip_if_not_installed("bslib")
+  fr <- .html_synthese("fr")
+  pos <- function(v) regexpr(paste0('<div class="tab-pane[^>]*data-value="', v, '"'), fr)[1]
+  m2 <- pos("gestion_massif"); m4 <- pos("rendement_plan"); m3 <- pos("modeles_voient")
+  expect_true(m2 > 0 && m4 > m2 && m3 > m4)
+  o1 <- substr(fr, 1, m2 - 1); o4 <- substr(fr, m4, m3 - 1)
+  expect_true(grepl("p4_synthese", o4, fixed = TRUE))
+  expect_true(grepl("p4_plan", o4, fixed = TRUE))
+  # rendement en haut, plan dessous
+  expect_lt(regexpr("p4_synthese", o4, fixed = TRUE)[1], regexpr("p4_plan", o4, fixed = TRUE)[1])
+  # la synthese du projet ne les contient plus
+  expect_false(grepl("p4_synthese|p4_plan", o1))
+  expect_match(o1, "summary_card", fixed = TRUE)
+  expect_match(fr, "Rendement et plan d'actions", fixed = TRUE)
+  expect_match(.html_synthese("en"), "Yield and action plan", fixed = TRUE)
+})
+
+test_that("l'avertissement de prix P4 nomme l'onglet et le bouton reels", {
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    txt <- nemetonshiny:::.p4_avertissement_texte(i18n, "p4_av_prix_absent")
+    expect_false(grepl("%s", txt, fixed = TRUE))
+    expect_true(grepl(i18n$t("tab_ug"), txt, fixed = TRUE))
+    expect_true(grepl(i18n$t("p4_prix_ouvrir"), txt, fixed = TRUE))
+    expect_false(grepl("param\u00e8tres du projet|project parameters", txt))
+  }
+  i18n <- nemetonshiny:::get_i18n("fr")
+  expect_identical(nemetonshiny:::.p4_avertissement_texte(i18n, "p4_av_p2_indice"),
+                   i18n$t("p4_av_p2_indice"))
+})
