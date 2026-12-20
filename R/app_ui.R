@@ -236,6 +236,10 @@ app_add_external_resources <- function() {
   }
 
   htmltools::tagList(
+    # Pile unique des messages en bas a droite (mission 302) : le panneau de
+    # notifications Shiny (Shiny le supprime puis le recree dans `body` : custom.js le replace) et le toast de
+    # tache (deplace ici par custom.js) s'y empilent, sans recouvrement.
+    htmltools::div(id = "nemeton-pile-messages"),
     # Add CSS
     htmltools::tags$head(
       # Critical inline CSS: loads BEFORE external stylesheets to prevent
@@ -252,7 +256,6 @@ app_add_external_resources <- function() {
         .html-fill-container::after, .html-fill-container::before {
           content: none !important; display: none !important;
         }
-        #shiny-notification-panel { bottom: 13px; right: 13px; }
         /* Volet de comparaison \u00ab swipe \u00bb (nemeton_swipe.js) : ligne verticale
            draggable qui clippe deux panes raster gauche/droite. */
         .nemeton-swipe-divider {

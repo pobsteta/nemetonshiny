@@ -196,8 +196,8 @@ mod_progress_ui <- function(id) {
     # Fixed toast for task notifications (bottom-right, no DOM churn)
     htmltools::div(
       id = ns("task_toast"),
-      class = "position-fixed bottom-0 end-0 p-3",
-      style = "z-index: 1080; display: none;",
+      class = "nemeton-task-toast",
+      style = "display: none;",
       htmltools::div(
         class = "toast show align-items-center border-0",
         id = ns("task_toast_inner"),
