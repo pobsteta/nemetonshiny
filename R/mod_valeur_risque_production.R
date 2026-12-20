@@ -254,7 +254,8 @@
     fourch,
     # Net de la mortalite : mode mesure seulement ; en reference, brut et arbres sains (D89).
     htmltools::tags$div(class = "text-muted small",
-      i18n$t(if (mesure) "vr_prod_net_de" else "vr_prod_brut_sain")),
+      i18n$t(if (!mesure) "vr_prod_brut_sain" else if (.vr_prod_sinistres_a_part(r)) "vr_prod_net_de"
+             else "vr_prod_net_de_sans_sin")),
     if (!.vr_na(delta) && delta < 0) {
       htmltools::tags$div(class = "alert alert-warning", i18n$t("vr_prod_decroissance"))
     },
@@ -262,4 +263,11 @@
       sprintf(i18n$t("vr_prod_croissance"), .vr_eur(p$croissance_valeur_eur, i18n))),
     statut, sommier, effets, fonct, preleve, ecart, cours, tabs,
     .vr_liste_avertissements(.vr_prod_avertissements(r$avertissements), i18n))
+}
+
+# TRUE si le coeur compte les pertes des sinistres exceptionnels a part (fichier de sinistres
+# declare complet : `comptes_actifs$pertes_catastrophiques` chiffre) ; sinon elles restent dans delta.
+.vr_prod_sinistres_a_part <- function(r) {
+  v <- r$comptes_actifs$pertes_catastrophiques
+  is.numeric(v) && length(v) == 1L && !is.na(v)
 }

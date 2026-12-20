@@ -9633,8 +9633,12 @@ TRANSLATIONS <- list(
     en = "\u20ac/ha/yr"
   ),
   vr_prod_net_de = list(
-    fr = "Net de la mortalit\u00e9 naturelle (estim\u00e9e ou observ\u00e9e) ; les pertes dues aux sinistres d\u00e9clar\u00e9s sont compt\u00e9es \u00e0 part, par parcelle.",
-    en = "Net of natural mortality (estimated or observed); losses from declared disasters are counted separately, per management unit."
+    fr = "Net de la mortalit\u00e9 naturelle constat\u00e9e entre les deux inventaires. Les pertes des sinistres exceptionnels d\u00e9clar\u00e9s n'en sont pas retir\u00e9es : elles sont compt\u00e9es \u00e0 part (pertes catastrophiques).",
+    en = "Net of the natural mortality observed between the two inventories. The losses from declared exceptional disasters are not removed from it: they are counted separately (catastrophic losses)."
+  ),
+  vr_prod_net_de_sans_sin = list(
+    fr = "Net de la mortalit\u00e9 naturelle constat\u00e9e entre les deux inventaires, et des pertes des sinistres exceptionnels, qui ne peuvent pas en \u00eatre s\u00e9par\u00e9es sans fichier de sinistres.",
+    en = "Net of the natural mortality observed between the two inventories, and of the losses from exceptional disasters, which cannot be separated from it without a disasters file."
   ),
   vr_prod_decroissance = list(
     fr = "D\u00e9croissance nette : la valeur du capital diminue.",
@@ -10277,8 +10281,8 @@ TRANSLATIONS <- list(
     en = "In p4 mode, all hazards are withdrawn from the net time in value, browsing included; the time in volume withdraws the rotation hazards (browsing excluded by default)."
   ),
   vr_ri_rot_p4_val = list(
-    fr = "Dans le mode du rendement net, les temps de s\u00e9jour en valeur ne sont pas cal\u00e9s, m\u00eame si l'IFN est fournie ; le temps en volume, la mortalit\u00e9 de fond et le niveau restent cal\u00e9s.",
-    en = "In the net-yield mode, the residence times in value are not calibrated, even if the NFI is supplied; the time in volume, the background mortality and the level stay calibrated."
+    fr = "En mode p4, la part du capital perdue par an (\u2113) utilis\u00e9e pour le temps net en valeur n'est pas cal\u00e9e, m\u00eame si l'IFN est fournie ; le temps en volume, la mortalit\u00e9 de fond et le niveau restent cal\u00e9s.",
+    en = "In p4 mode, the share of capital lost per year (\u2113) used for the net time in value is not calibrated, even if the NFI is supplied; the time in volume, the background mortality and the level stay calibrated."
   ),
   vr_ri_rot_mfond = list(
     fr = "Mortalit\u00e9 de fond retir\u00e9e : %s par an (niveau %s).",

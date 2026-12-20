@@ -595,3 +595,6 @@ Le coeur groupe par classe de 5 cm (borne basse) : l'exemple 20 et 40 cm donne d
 
 ## 2026-12-20 - mission 321 : retirer le jargon de Valeur & risque
 Choix tranches : (1) texte « net de » : mortalite naturelle estimee ou observee, sinistres declares comptes a part par parcelle (lu dans le coeur 2026.12.22, `vr_production_valeur.R` : les pertes catastrophiques entrent dans la croissance de chaque UGF) ; (2) δ : « le gain en valeur de l'indicateur P4 » ; (3) « Vc t1 » retire. Etendu aux autres jargons des vues Risque et Scenarios (d_obs, λ_obs, ifn_lecture_echec, chemins de fichiers, m_fond, k_climat → « coefficient climatique ») car meme ecran. Laisses tels quels : t0/t1 definis a l'ecran (« Inventaire initial (t0) ») et les codes P4 (nom d'indicateur) ; listes dans la PR.
+
+## 2026-12-20 - mission 321, reprise 1
+Texte « net de » : le coeur ne retire rien d'estime de delta (mesure = capital t1 − t0 + prelevements) ; les sinistres exceptionnels ne sont a part que si `comptes_actifs$pertes_catastrophiques` est chiffre (fichier de sinistres complet), sinon ils restent dans delta. Deux textes, selon ce champ (`.vr_prod_sinistres_a_part`). Texte du mode p4 (ℓ) : « mode p4 » conserve. Chaines hors perimetre signalees (non changees) : voir la PR.

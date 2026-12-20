@@ -17,8 +17,12 @@
 
 test_that("les trois textes corrig\u00e9s disent le nouveau texte (fr, en)", {
   fr <- get_i18n("fr"); en <- get_i18n("en")
-  expect_match(fr$t("vr_prod_net_de"), "sinistres d\u00e9clar\u00e9s", fixed = TRUE)
-  expect_match(en$t("vr_prod_net_de"), "declared disasters", fixed = TRUE)
+  expect_match(fr$t("vr_prod_net_de"), "compt\u00e9es \u00e0 part (pertes catastrophiques)", fixed = TRUE)
+  expect_match(en$t("vr_prod_net_de"), "counted separately (catastrophic losses)", fixed = TRUE)
+  expect_match(fr$t("vr_prod_net_de_sans_sin"), "sans fichier de sinistres", fixed = TRUE)
+  expect_match(en$t("vr_prod_net_de_sans_sin"), "without a disasters file", fixed = TRUE)
+  expect_match(fr$t("vr_ri_rot_p4_val"), "En mode p4, la part du capital perdue par an", fixed = TRUE)
+  expect_match(en$t("vr_ri_rot_p4_val"), "In p4 mode, the share of capital lost per year", fixed = TRUE)
   expect_match(fr$t("vr_prod_info_p4"), "gain en valeur de l'indicateur P4", fixed = TRUE)
   expect_match(en$t("vr_prod_info_p4"), "value gain of the P4 indicator", fixed = TRUE)
   expect_identical(fr$t("vr_prod_den_vc_t1"), "capital \u00e0 la date de l'inventaire")

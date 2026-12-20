@@ -260,7 +260,7 @@ test_that("sortie du chargement IFN en \u00e9chec : raison nomm\u00e9e et messag
   sr <- .sr257("risque_sans_ifn", "rotation_p4", "U1")
   sr$ifn_erreur <- list(raison = "ifn_lecture_echec", message = "t\u00e9l\u00e9chargement impossible")
   fr <- .html257(.vr_ri_ui(sr, .bilan257(), get_i18n("fr")))
-  expect_match(fr, "lecture de l'IFN en \u00e9chec", fixed = TRUE)
+  expect_match(fr, "Lecture de l'IFN en \u00e9chec : t\u00e9l\u00e9chargement impossible", fixed = TRUE)
   expect_match(fr, "t\u00e9l\u00e9chargement impossible", fixed = TRUE)
   expect_match(fr, "lecture de l'IFN en \u00e9chec", fixed = TRUE)
   expect_false(grepl("table de mortalit\u00e9 IFN absente|Aucun calage IFN", fr))
