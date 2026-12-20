@@ -56,6 +56,7 @@ _(vide)_
 - 292-nemetonshiny-forcer-une-etape (fiche de l'orchestrateur nemetonplateforme) · « Forcer » des étapes cochées, raccourci « Indicateurs seulement », chemin court dans les messages · PR #424
 - 296-prix-p4-categorie-par-ugf (fiche de l'orchestrateur nemetonplateforme) · prix ONF par UGF selon son diamètre, pré-remplissage remplaçant · PR #422
 - 298-nemetonshiny-un-seul-bouton-calcul (fiche de l'orchestrateur nemetonplateforme) · « Tout calculer » seul point d'entrée du calcul, carte d'erreur renvoyée vers lui · PR #425
+- 302-nemetonshiny-messages-sans-chevauchement (fiche de l'orchestrateur nemetonplateforme) · pile unique des messages bas droite · PR à venir
 - 293b-nemetonshiny-n5-sondes-messages (fiche de l'orchestrateur nemetonplateforme) · statut N5 reference_unusable + erreurs des sondes en français · PR #427
 - 291b-nemetonshiny-effet-gestion-non-ajuste (fiche de l'orchestrateur nemetonplateforme) · station homogène = comparaison non ajustée du cœur avec mention visible · PR #426
 - 299b-nemetonshiny-n5-reference-affichee (fiche de l'orchestrateur nemetonplateforme) · N5 dit sa référence relative à l'écran, colonne `n5_reference` conservée, plancher cœur 2026.12.21 · PR #428

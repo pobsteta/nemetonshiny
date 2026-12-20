@@ -236,6 +236,13 @@ app_add_external_resources <- function() {
   }
 
   htmltools::tagList(
+    # Pile unique des messages en bas a droite (mission 302) : le panneau de
+    # notifications Shiny (meme id, Shiny l'utilise s'il existe) et le toast de
+    # tache (deplace ici par custom.js) s'y empilent, sans recouvrement.
+    htmltools::div(
+      id = "nemeton-pile-messages",
+      htmltools::div(id = "shiny-notification-panel")
+    ),
     # Add CSS
     htmltools::tags$head(
       # Critical inline CSS: loads BEFORE external stylesheets to prevent
@@ -252,7 +259,21 @@ app_add_external_resources <- function() {
         .html-fill-container::after, .html-fill-container::before {
           content: none !important; display: none !important;
         }
-        #shiny-notification-panel { bottom: 13px; right: 13px; }
+        /* Pile unique des messages (mission 302) : panneau Shiny + toast de
+           tache dans UN conteneur flex en colonne, jamais superposes. */
+        #nemeton-pile-messages {
+          position: fixed; bottom: 13px; right: 13px; z-index: 1080;
+          display: flex; flex-direction: column-reverse; align-items: flex-end;
+          gap: 8px; max-width: calc(100vw - 26px); max-height: calc(100vh - 26px);
+          overflow-y: auto; pointer-events: none;
+        }
+        #nemeton-pile-messages > * { pointer-events: auto; max-width: 100%; }
+        #nemeton-pile-messages #shiny-notification-panel {
+          position: static !important; top: auto !important; bottom: auto !important;
+          left: auto !important; right: auto !important; width: 250px; flex: none;
+        }
+        #nemeton-pile-messages .nemeton-task-toast { position: static; }
+        .nemeton-task-toast { position: fixed; bottom: 13px; right: 13px; z-index: 1080; }
         /* Volet de comparaison \u00ab swipe \u00bb (nemeton_swipe.js) : ligne verticale
            draggable qui clippe deux panes raster gauche/droite. */
         .nemeton-swipe-divider {

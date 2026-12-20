@@ -554,6 +554,11 @@
 
     if (!wrapper || !textEl) return;
 
+    // Mission 302 : le toast rejoint la pile unique des messages (bas droite)
+    // pour ne jamais recouvrir le panneau de notifications Shiny.
+    var pile = document.getElementById('nemeton-pile-messages');
+    if (pile && wrapper.parentNode !== pile) pile.appendChild(wrapper);
+
     if (data.visible) {
       textEl.textContent = data.text || '';
       // Set toast style based on type

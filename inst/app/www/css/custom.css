@@ -802,6 +802,13 @@ html[data-shiny-busy] .bslib-card::after {
   right: 20px !important;
   left: auto !important;
 }
+/* Mission 302 : le panneau vit dans #nemeton-pile-messages (flex en colonne,
+   cf. app_ui.R) avec le toast de tache ; il n'est plus ancre au coin lui-meme. */
+#nemeton-pile-messages #shiny-notification-panel {
+  position: static !important;
+  bottom: auto !important;
+  right: auto !important;
+}
 
 /* ============================================================
    Action plan — clickable commentaire cells (v0.52.10)
