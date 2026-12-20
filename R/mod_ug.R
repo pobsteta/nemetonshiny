@@ -2745,7 +2745,7 @@ mod_ug_server <- function(id, app_state) {
             # indicators.parquet still references the OLD ug_ids, which
             # would cause compute_all_indicators() to skip everything
             # ("already computed") and leave the fresh UGFs unpopulated.
-            # Drop the cache so the next "Lancer les calculs" starts from
+            # Drop the cache so the next "Tout calculer" starts from
             # scratch on the new layout.
             invalidate_indicators(projet$metadata$id, motif = "ugf")
           }
@@ -2768,8 +2768,7 @@ mod_ug_server <- function(id, app_state) {
             cur_proj$ugs       <- projet$ugs
             # Mirror invalidate_indicators() in memory: the cached
             # indicator columns would otherwise render on top of the
-            # new UGF layout with mismatched ug_ids, and also prevent
-            # the "Lancer les calculs" button from showing up again.
+            # new UGF layout with mismatched ug_ids.
             cur_proj$indicators <- NULL
             cur_proj$indicators_sf <- NULL
             if (!is.null(cur_proj$metadata)) {

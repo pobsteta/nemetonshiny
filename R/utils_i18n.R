@@ -2681,7 +2681,6 @@ TRANSLATIONS <- list(
   # ============================================================
   # Computation
   # ============================================================
-  compute_button = list(fr = "Lancer les calculs", en = "Start Calculations"),
   augmented_height_lidar_badge = list(
     fr = "Hauteur LiDAR HD",
     en = "LiDAR HD height"
@@ -2706,19 +2705,6 @@ TRANSLATIONS <- list(
     fr = "ML = Machine Learning (apprentissage automatique). Les indicateurs d'inventaire dendrom\u00e9trique (P1 volume, P3 qualit\u00e9, E1 bois-\u00e9nergie) ont \u00e9t\u00e9 calcul\u00e9s \u00e0 partir d'un diam\u00e8tre moyen (D_g) et d'une densit\u00e9 (tiges/ha) estim\u00e9s depuis le CHM par self-thinning de Charru 2012 (NDP 1 synth\u00e9tique). Moins fiable qu'un inventaire terrain (\u00b120-25 %) ; \u00e0 valider sur placette pour un usage d\u00e9cisionnel.",
     en = "ML = Machine Learning. Dendrometric inventory indicators (P1 volume, P3 quality, E1 fuelwood) were estimated from a quadratic mean diameter (D_g) and stand density (stems/ha) derived from the CHM via the Charru 2012 self-thinning law (synthetic NDP 1). Less reliable than a terrain inventory (\u00b120-25 %); validate on plots before operational use."
   ),
-  confirm_computation_title = list(
-    fr = "Confirmer le lancement des calculs",
-    en = "Confirm Calculation Start"
-  ),
-  confirm_computation_message = list(
-    fr = "Vous \u00eates sur le point de lancer le calcul des indicateurs pour ce projet :",
-    en = "You are about to start indicator calculations for this project:"
-  ),
-  confirm_computation_warning = list(
-    fr = "Une fois les calculs lanc\u00e9s, vous ne pourrez plus modifier la s\u00e9lection des parcelles.",
-    en = "Once calculations start, you will not be able to modify the parcel selection."
-  ),
-  start_computation = list(fr = "D\u00e9marrer les calculs", en = "Start Calculations"),
   parcels_count = list(fr = "Nombre de parcelles", en = "Number of parcels"),
   computing = list(fr = "Calcul en cours...", en = "Computing..."),
   computing_indicator = list(
@@ -2797,16 +2783,11 @@ TRANSLATIONS <- list(
   ),
   unknown_error = list(fr = "Erreur inconnue", en = "Unknown error"),
   and_n_more_errors = list(fr = "Et %d autre(s) erreur(s)...", en = "And %d more error(s)..."),
-  retry = list(fr = "R\u00e9essayer", en = "Retry"),
-  retry_toast = list(
-    fr = "Projet r\u00e9initialis\u00e9 \u2014 pr\u00eat \u00e0 relancer le calcul.",
-    en = "Project reset \u2014 ready to recompute."
-  ),
-  retry_in_progress = list(
-    fr = "R\u00e9initialisation des calculs en cours\u2026",
-    en = "Resetting computation\u2026"
-  ),
   view_results = list(fr = "Voir les r\u00e9sultats", en = "View results"),
+  computation_error_relancer = list(
+    fr = "Pour reprendre, relancez \u00ab %s \u00bb : les \u00e9tapes d\u00e9j\u00e0 faites et \u00e0 jour ne sont pas refaites.",
+    en = "To resume, run \u00ab %s \u00bb again: steps already done and up to date are not redone."
+  ),
   resuming_computation = list(
     fr = "Reprise du calcul - %d indicateur(s) d\u00e9j\u00e0 calcul\u00e9(s)",
     en = "Resuming computation - %d indicator(s) already computed"
