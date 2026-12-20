@@ -286,3 +286,40 @@ test_that("le rapport affiche la ligne d'avertissement d'une etape ok (mission 0
     }
   ))
 })
+
+test_that("la fenetre de Tout calculer avertit que la selection est bloquee pendant les calculs (mission 300)", {
+  # Constat (R/mod_map.R, clic et "Tout deselectionner") : la selection n'est
+  # bloquee que tant que `computation_running` est vrai ; remis a FALSE a la
+  # fin ou a l'erreur du calcul. La phrase dit donc "pendant", pas "definitif".
+  for (lang in c("fr", "en")) {
+    html <- NULL
+    testthat::local_mocked_bindings(
+      showModal = function(ui, ...) {
+        html <<- paste(format(ui), collapse = " ")
+        invisible(NULL)
+      },
+      .package = "shiny"
+    )
+    app_state <- shiny::reactiveValues(
+      language = lang, current_project = list(id = "p1", metadata = list()),
+      pipeline_request = NULL, pipeline_answer = NULL
+    )
+    phrase <- nemetonshiny:::get_i18n(lang)$t("pipeline_selection_warning")
+    shiny::testServer(
+      nemetonshiny:::mod_pipeline_server,
+      args = list(app_state = app_state),
+      {
+        session$setInputs(open = 1)
+      }
+    )
+    expect_false(is.null(html), info = lang)
+    expect_true(grepl(phrase, html, fixed = TRUE), info = lang)
+    # Visible AVANT le bouton qui lance.
+    expect_lt(regexpr(phrase, html, fixed = TRUE)[1],
+              regexpr("start", html, fixed = TRUE)[1])
+  }
+  expect_match(nemetonshiny:::get_i18n("fr")$t("pipeline_selection_warning"),
+               "Pendant les calculs")
+  expect_match(nemetonshiny:::get_i18n("en")$t("pipeline_selection_warning"),
+               "While calculations are running")
+})

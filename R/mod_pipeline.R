@@ -186,6 +186,11 @@ mod_pipeline_server <- function(id, app_state) {
           bsicons::bs_icon("hourglass-split", class = "me-1"),
           i18n$t("pipeline_duration_warning")
         ),
+        htmltools::div(
+          class = "alert alert-warning py-2 small pipeline-selection-warning",
+          bsicons::bs_icon("lock", class = "me-1"),
+          i18n$t("pipeline_selection_warning")
+        ),
         .pipeline_scope_inputs(ns, i18n, choix),
         shiny::checkboxInput(
           ns("forcer"), i18n$t("pipeline_forcer"), value = FALSE
