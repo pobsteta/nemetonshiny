@@ -2,6 +2,26 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Les messages du bas à droite s’empilent sans se recouvrir** (mission
+  302). Après « Tout calculer », le toast de tâche « Initialisation des
+  calculs… » et la notification « Tous les calculs en cours… » étaient
+  ancrés chacun au même coin et se superposaient. Le panneau de
+  notifications Shiny et le toast de tâche vivent désormais dans une
+  seule pile `#nemeton-pile-messages` (colonne flex fixée à 13 px du
+  coin, `max-width: calc(100vw - 26px)`, défilante si trop haute, même
+  `z-index` 99999 que l’ancien panneau). Shiny supprime son panneau
+  quand la dernière notification disparaît puis le recrée dans `<body>`
+  : `custom.js` (`MutationObserver`) le replace dans la pile à chaque
+  recréation. Règle CSS dans `custom.css` seulement. Mesuré dans Chrome
+  (1000×600, scénario « notification affichée puis retirée, puis deux
+  notifications + toast ») : avant, toast 523–600 px et panneau 300–580
+  px (recouvrement de 57 px) ; après, toast 254–299 px et panneau
+  307–587 px (disjoints) ; à 360 px de large rien ne sort de l’écran.
+  Test `test-pile_messages-e2e.R` (shinytest2, rectangles mesurés) :
+  sans le replacement du panneau, 2 échecs ; avec, 0. Captures et script
+  : `pilotage/notes/302/`. Aucun changement de calcul ni de format ; pas
+  d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **Un « i » explique « Ce que la gestion a produit sur ce massif »**
   (mission 305). Dans l’en-tête de la carte de la Synthèse, à côté du
   titre, une icône d’information (même motif que les commentaires) ouvre
