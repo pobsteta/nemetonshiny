@@ -233,6 +233,10 @@ mod_effet_gestion_server <- function(id, app_state) {
       }
       ecart <- .eg_ecartees_texte(res$ecartees, i18n)
       htmltools::tagList(
+        if (identical(res$ajustement, "aucun")) {
+          htmltools::div(class = "alert alert-warning fw-bold", role = "alert",
+                         .eg_non_ajuste_texte(i18n, ecart))
+        },
         htmltools::p(class = "small", sprintf(
           i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n))),
         if (nzchar(ecart)) {
@@ -244,13 +248,14 @@ mod_effet_gestion_server <- function(id, app_state) {
     output$tableau <- shiny::renderTable({
       res <- resultat_valide()
       if (is.null(res) || !is.null(res$erreur)) return(NULL)
-      effet_gestion_tableau(res$resume, i18n_r())
+      effet_gestion_tableau(res$resume, i18n_r(), res$ajustement %||% "aipw")
     }, striped = TRUE, hover = TRUE, bordered = TRUE, na = "")
 
     output$mention <- shiny::renderUI({
       res <- resultat_valide()
       if (is.null(res) || !is.null(res$erreur)) return(NULL)
-      htmltools::p(class = "small fst-italic text-muted", i18n_r()$t("eg_mention"))
+      htmltools::p(class = "small fst-italic text-muted", i18n_r()$t(
+        if (identical(res$ajustement, "aucun")) "eg_mention_non_ajuste" else "eg_mention"))
     })
 
     list(status = shiny::reactive(task$status()),
@@ -269,6 +274,12 @@ mod_effet_gestion_server <- function(id, app_state) {
     if (identical(t, cle)) n else t
   }, character(1))
   paste(sprintf("%s (%s)", lib, raison), collapse = ", ")
+}
+
+#' Bandeau comparaison non ajustee (station homogene)
+#' @noRd
+.eg_non_ajuste_texte <- function(i18n, ecart) {
+  sprintf(i18n$t("eg_non_ajuste"), if (nzchar(ecart)) ecart else "-")
 }
 
 #' Message d'erreur du calcul : jamais de texte brut du coeur

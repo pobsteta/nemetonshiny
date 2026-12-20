@@ -217,21 +217,38 @@ test_that("avec deux SER, ser est gardee et passee au coeur", {
   expect_identical(r$ecartees$nom, "P2")
 })
 
-test_that("aucune covariable ne varie : le coeur n'est pas appele, code station_homogene", {
-  appele <- FALSE
-  fn <- function(...) { appele <<- TRUE; stop("ne doit pas etre appele") }
+test_that("aucune covariable ne varie : le coeur est appele sans covariable (comparaison non ajustee)", {
+  recu <- new.env()
+  fn <- function(units, traitement, reference, covariables, ...) {
+    recu$cov <- covariables
+    r <- .eg_resume(); r$ajustement <- "aucun"; r$part_support <- NA_real_
+    structure(list(resume = r, reference = "reguliere", apprenant = "welch",
+                   covariables = covariables), class = "effet_gestion")
+  }
   u <- .eg_u(P2 = 4.32, ser = "C20")
   r <- nemetonshiny:::effet_gestion_calculer(u, fn = fn)
-  expect_false(appele)
-  expect_identical(r$erreur, "station_homogene")
+  expect_identical(recu$cov, character(0))
+  expect_null(r$erreur)
+  expect_identical(r$ajustement, "aucun")
   expect_setequal(r$ecartees$nom, c("P2", "ser"))
   for (lang in c("fr", "en")) {
     i18n <- nemetonshiny:::get_i18n(lang)
-    txt <- nemetonshiny:::.eg_erreur_lisible(r$erreur, i18n, r$ecartees)
+    txt <- nemetonshiny:::.eg_non_ajuste_texte(i18n, nemetonshiny:::.eg_ecartees_texte(r$ecartees, i18n))
     expect_false(grepl("%s", txt, fixed = TRUE))
-    expect_true(grepl("P2", txt, fixed = TRUE))
-    expect_false(grepl("contrast", txt, ignore.case = TRUE))
+    expect_true(grepl(if (lang == "fr") "Comparaison non ajust" else "Unadjusted comparison", txt))
+    expect_true(grepl(i18n$t("eg_cov_P2"), txt, fixed = TRUE))
+    tab <- nemetonshiny:::effet_gestion_tableau(r$resume, i18n, r$ajustement)
+    expect_true(grepl("Welch", names(tab)[4]))
+    expect_false("part_support" %in% names(tab))
+    tab2 <- nemetonshiny:::effet_gestion_tableau(r$resume, i18n, "aipw")
+    expect_false(grepl("Welch", names(tab2)[4]))
   }
+})
+
+test_that("une comparaison ajustee ne porte pas le bandeau non ajuste", {
+  r <- nemetonshiny:::effet_gestion_calculer(
+    .eg_u(altitude = c(300, 400, 350, 500, 420, 100)), fn = .eg_fn_ok(new.env()))
+  expect_identical(r$ajustement, "aipw")
 })
 
 test_that("une erreur du coeur est traduite en code, jamais en texte brut", {

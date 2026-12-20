@@ -175,8 +175,9 @@ effet_gestion_unites <- function(family_sf, ugs) {
 #' Appelle `nemeton::effet_gestion(units, traitement = "type_gestion",
 #' reference = reference, covariables = <retenues>)`. Les covariables sans
 #' variation sont ecartees avant l'appel ([.eg_covariables_retenues()]) et
-#' rendues dans `ecartees`. S'il n'en reste aucune, le coeur (qui exige une
-#' covariable) n'est pas appele : code `station_homogene`. Les erreurs du coeur
+#' rendues dans `ecartees`. S'il n'en reste aucune (station homogene), le coeur est
+#' appele avec `covariables = character(0)` : comparaison NON AJUSTEE
+#' (`ajustement = "aucun"`). Les erreurs du coeur
 #' ne remontent pas : elles sont rendues dans `erreur`, en code.
 #'
 #' @param units Sortie de [effet_gestion_unites()].
@@ -184,7 +185,7 @@ effet_gestion_unites <- function(family_sf, ugs) {
 #'   prend le plus frequent).
 #' @param fn Fonction de calcul, le coeur par defaut (doublure en test).
 #' @return Une liste : `resume` (data.frame du coeur, `NULL` si erreur),
-#'   `reference`, `apprenant`, `covariables`, `ecartees`, `erreur` (`NULL`, ou un
+#'   `reference`, `ajustement` (`aucun` ou `aipw`), `apprenant`, `covariables`, `ecartees`, `erreur` (`NULL`, ou un
 #'   code : `sans_unites`, `sans_covariable`, `station_homogene`,
 #'   `un_seul_type`, `calcul_impossible`).
 #' @noRd
@@ -200,13 +201,18 @@ effet_gestion_calculer <- function(units, reference = NULL,
   if (length(.eg_covariables(units)) == 0L) return(rien("sans_covariable"))
   tri <- .eg_covariables_retenues(units)
   ecartees <- tri$ecartees
-  if (length(tri$retenues) == 0L) return(rien("station_homogene"))
+  # Station homogene : comparaison NON AJUSTEE du coeur (>= 2026.12.19),
+  # `covariables = character(0)`, au lieu de s'arreter (mission 291b).
   res <- tryCatch(
     fn(units, traitement = EG_COLONNE_TRAITEMENT, reference = reference,
        covariables = tri$retenues),
     error = function(e) e)
   if (inherits(res, "error")) return(rien(.eg_erreur_code(conditionMessage(res))))
-  list(resume = as.data.frame(res$resume, stringsAsFactors = FALSE),
+  resume <- as.data.frame(res$resume, stringsAsFactors = FALSE)
+  ajustement <- if ("ajustement" %in% names(resume) && nrow(resume) > 0L) {
+    as.character(resume$ajustement[1])
+  } else if (length(tri$retenues) == 0L) "aucun" else "aipw"
+  list(resume = resume, ajustement = ajustement,
        reference = res$reference %||% reference,
        apprenant = res$apprenant %||% NA_character_,
        covariables = res$covariables %||% tri$retenues,
@@ -266,10 +272,12 @@ effet_gestion_libelle_type <- function(type, i18n) {
 #'
 #' @param resume Le `resume` rendu par le coeur.
 #' @param i18n Objet i18n (la langue en vient : `i18n$language`).
+#' @param ajustement `"aucun"` : la colonne d'effet porte « difference de
+#'   moyennes (Welch, IC 90 %) » ; sinon « effet moyen ».
 #' @return Un data.frame de chaines, colonnes deja titrees, ou `NULL` si `resume`
 #'   est vide.
 #' @noRd
-effet_gestion_tableau <- function(resume, i18n) {
+effet_gestion_tableau <- function(resume, i18n, ajustement = "aipw") {
   if (is.null(resume) || !is.data.frame(resume) || nrow(resume) == 0L) return(NULL)
   lang <- i18n$language %||% "fr"
   tiret <- "\u2013"
@@ -295,6 +303,7 @@ effet_gestion_tableau <- function(resume, i18n) {
   }
   out <- as.data.frame(do.call(rbind, lignes), stringsAsFactors = FALSE)
   names(out) <- c(i18n$t("eg_col_gestion"), i18n$t("eg_col_famille"),
-                  i18n$t("eg_col_ic"), i18n$t("eg_col_effet"), i18n$t("eg_col_n"))
+                  i18n$t("eg_col_ic"),
+                  i18n$t(if (identical(ajustement, "aucun")) "eg_col_effet_brut" else "eg_col_effet"), i18n$t("eg_col_n"))
   out
 }

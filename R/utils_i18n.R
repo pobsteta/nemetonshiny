@@ -5039,8 +5039,16 @@ TRANSLATIONS <- list(
   eg_mention = list(fr = "Association ajust\u00e9e sur la station, pas une preuve causale.",
                     en = "Association adjusted for site, not causal proof."),
   eg_station_homogene = list(
-    fr = "Station homog\u00e8ne selon les donn\u00e9es disponibles (covariables \u00e9cart\u00e9es : %s) : rien ne distingue les UGF par leur station, le calcul ajust\u00e9 n'a pas de quoi comparer. La comparaison non ajust\u00e9e n'est pas encore disponible dans le c\u0153ur nemeton : aucun r\u00e9sultat affich\u00e9.",
-    en = "Homogeneous site according to the available data (covariates dropped: %s): nothing tells the units apart by site, so the adjusted computation has nothing to compare. The unadjusted comparison is not yet available in the nemeton core: no result shown."),
+    fr = "Station homog\u00e8ne selon les donn\u00e9es disponibles (covariables \u00e9cart\u00e9es : %s) : le calcul n'a pas de quoi comparer.",
+    en = "Homogeneous site according to the available data (covariates dropped: %s): the computation has nothing to compare."),
+  eg_non_ajuste = list(
+    fr = "Comparaison non ajust\u00e9e : station homog\u00e8ne selon les donn\u00e9es disponibles (variables \u00e9cart\u00e9es : %s). Une diff\u00e9rence peut venir d'autre chose que la gestion.",
+    en = "Unadjusted comparison: homogeneous site according to the available data (variables dropped: %s). A difference may come from something other than management."),
+  eg_col_effet_brut = list(fr = "Diff\u00e9rence de moyennes (Welch, IC 90 %)",
+                           en = "Difference in means (Welch, 90 % CI)"),
+  eg_mention_non_ajuste = list(
+    fr = "Diff\u00e9rence de moyennes brute, non ajust\u00e9e sur la station : pas une preuve causale.",
+    en = "Raw difference in means, not adjusted for site: not causal proof."),
   eg_calcul_impossible_fmt = list(fr = "Calcul impossible (code : %s). Le d\u00e9tail est dans le journal.",
     en = "Computation failed (code: %s). Details are in the log."),
   eg_ecartees_fmt = list(fr = "Covariables de station \u00e9cart\u00e9es : %s.",
