@@ -9601,8 +9601,8 @@ TRANSLATIONS <- list(
     en = "Campaigns kept by the core (%d found): t0 = %s, t1 = %s"
   ),
   valeur_risque_err_introuv = list(
-    fr = "Le dossier d'inventaire du projet est introuvable (data/field_data.gpkg).",
-    en = "The project inventory file is missing (data/field_data.gpkg)."
+    fr = "Le dossier d'inventaire du projet est introuvable.",
+    en = "The project inventory file is missing."
   ),
   valeur_risque_err_autre = list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
@@ -9633,8 +9633,8 @@ TRANSLATIONS <- list(
     en = "\u20ac/ha/yr"
   ),
   vr_prod_net_de = list(
-    fr = "Net de la mortalit\u00e9 naturelle et, tant que le lot 3 n'est pas l\u00e0, des pertes non observ\u00e9es.",
-    en = "Net of natural mortality and, until lot 3 is available, of unobserved losses."
+    fr = "Net de la mortalit\u00e9 naturelle (estim\u00e9e ou observ\u00e9e) ; les pertes dues aux sinistres d\u00e9clar\u00e9s sont compt\u00e9es \u00e0 part, par parcelle.",
+    en = "Net of natural mortality (estimated or observed); losses from declared disasters are counted separately, per management unit."
   ),
   vr_prod_decroissance = list(
     fr = "D\u00e9croissance nette : la valeur du capital diminue.",
@@ -9665,8 +9665,8 @@ TRANSLATIONS <- list(
     en = "Without a ledger: \u03b4 is shown; the measured removal rate and sales without a lot depend on the ledger."
   ),
   vr_prod_info_p4 = list(
-    fr = "\u03b4 ne remplace pas p4_gain_valeur.",
-    en = "\u03b4 does not replace p4_gain_valeur."
+    fr = "\u03b4 ne remplace pas le gain en valeur de l'indicateur P4 (rendement net).",
+    en = "\u03b4 does not replace the value gain of the P4 indicator (net yield)."
   ),
   vr_prod_st_complet = list(
     fr = "Statut : complet.",
@@ -9797,8 +9797,8 @@ TRANSLATIONS <- list(
     en = "mean capital of the forest"
   ),
   vr_prod_den_vc_t1 = list(
-    fr = "capital \u00e0 la date de l'inventaire (Vc t1)",
-    en = "capital at the inventory date (Vc t1)"
+    fr = "capital \u00e0 la date de l'inventaire",
+    en = "capital at the inventory date"
   ),
   vr_prod_taux_r = list(
     fr = "Taux r utilis\u00e9 : %s (source : %s)",
@@ -9953,8 +9953,8 @@ TRANSLATIONS <- list(
     en = "unrecognised source (%s)"
   ),
   vr_ri_cs_valeurs = list(
-    fr = "Sinistres observ\u00e9s : gravit\u00e9 d_obs %s, fr\u00e9quence \u03bb_obs %s, %s \u00e9v\u00e9nement(s).",
-    en = "Observed claims: severity d_obs %s, frequency \u03bb_obs %s, %s event(s)."
+    fr = "Sinistres observ\u00e9s : gravit\u00e9 %s, fr\u00e9quence %s, %s \u00e9v\u00e9nement(s).",
+    en = "Observed claims: severity %s, frequency %s, %s event(s)."
   ),
   vr_ri_cs_statut = list(
     fr = "Calage sur le sommier : %s.",
@@ -9981,8 +9981,8 @@ TRANSLATIONS <- list(
     en = "NFI loaded: mortality and increment cached in the project."
   ),
   vr_ri_ifn_echec = list(
-    fr = "Lecture de l'IFN en \u00e9chec (ifn_lecture_echec) : %s",
-    en = "NFI reading failed (ifn_lecture_echec): %s"
+    fr = "Lecture de l'IFN en \u00e9chec : %s",
+    en = "NFI reading failed: %s"
   ),
   vr_ri_ifn_charge = list(
     fr = "IFN charg\u00e9 : archive du %s, campagne %s (mis en cache dans le projet le %s, heure de Paris).",
@@ -10033,8 +10033,8 @@ TRANSLATIONS <- list(
     en = "Hazards and years are assumed independent."
   ),
   vr_ri_indicatif = list(
-    fr = "Statut indicatif tant que les param\u00e8tres de risque (vr_risque_parametres.yml) sont provisoires.",
-    en = "Indicative status while the risk parameters (vr_risque_parametres.yml) are provisional."
+    fr = "Statut indicatif tant que les param\u00e8tres de risque sont provisoires.",
+    en = "Indicative status while the risk parameters are provisional."
   ),
   vr_ri_statut = list(
     fr = "Statut du risque : %s.",
@@ -10277,8 +10277,8 @@ TRANSLATIONS <- list(
     en = "In p4 mode, all hazards are withdrawn from the net time in value, browsing included; the time in volume withdraws the rotation hazards (browsing excluded by default)."
   ),
   vr_ri_rot_p4_val = list(
-    fr = "En mode p4, les \u2113 du temps net en valeur sont non cal\u00e9s m\u00eame si l'IFN est fournie ; le temps en volume, le fond (m_fond) et le niveau restent cal\u00e9s.",
-    en = "In p4 mode, the \u2113 of the net time in value are not calibrated even if the NFI is supplied; the time in volume, the background mortality (m_fond) and the level stay calibrated."
+    fr = "Dans le mode du rendement net, les temps de s\u00e9jour en valeur ne sont pas cal\u00e9s, m\u00eame si l'IFN est fournie ; le temps en volume, la mortalit\u00e9 de fond et le niveau restent cal\u00e9s.",
+    en = "In the net-yield mode, the residence times in value are not calibrated, even if the NFI is supplied; the time in volume, the background mortality and the level stay calibrated."
   ),
   vr_ri_rot_mfond = list(
     fr = "Mortalit\u00e9 de fond retir\u00e9e : %s par an (niveau %s).",
@@ -10534,12 +10534,12 @@ TRANSLATIONS <- list(
     en = "Value"
   ),
   vr_sc_t_climat = list(
-    fr = "Climat : k_climat en deux sc\u00e9narios",
-    en = "Climate: k_climat in two scenarios"
+    fr = "Climat : coefficient climatique en deux sc\u00e9narios",
+    en = "Climate: climate coefficient in two scenarios"
   ),
   vr_sc_climat_expl = list(
-    fr = "k_climat ne touche que la croissance : ni les prix, ni la fr\u00e9quence des al\u00e9as, ni leur gravit\u00e9.",
-    en = "k_climat only affects growth: neither prices, nor hazard frequency, nor severity."
+    fr = "Le coefficient climatique ne touche que la croissance : ni les prix, ni la fr\u00e9quence des al\u00e9as, ni leur gravit\u00e9.",
+    en = "The climate coefficient only affects growth: neither prices, nor hazard frequency, nor severity."
   ),
   vr_sc_sc_central = list(
     fr = "central (k = 1)",
@@ -10570,8 +10570,8 @@ TRANSLATIONS <- list(
     en = "Scenario"
   ),
   vr_sc_col_k = list(
-    fr = "k_climat",
-    en = "k_climat"
+    fr = "Coefficient climatique",
+    en = "Climate coefficient"
   ),
   vr_sc_col_delta_k = list(
     fr = "Gain \u00d7 k (\u20ac/ha/an)",
@@ -11086,8 +11086,8 @@ TRANSLATIONS <- list(
     en = "provisional duration of the drop"
   ),
   vr_sc_r_k_superieur_a_1 = list(
-    fr = "k_climat sup\u00e9rieur \u00e0 1 (accept\u00e9)",
-    en = "k_climat above 1 (accepted)"
+    fr = "Coefficient climatique sup\u00e9rieur \u00e0 1 (accept\u00e9)",
+    en = "Climate coefficient above 1 (accepted)"
   ),
   vr_sc_r_crise_apres_horizon = list(
     fr = "crise apr\u00e8s l'horizon",

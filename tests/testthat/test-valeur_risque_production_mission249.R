@@ -68,7 +68,7 @@ test_that("fourchette (r\u00e9elle, \u00e9chantillonnage) et info P4", {
   h <- .html249(.vr_prod_ui(r, fr))
   expect_match(h, "Fourchette", fixed = TRUE)
   expect_match(h, .vr_prod_eur2(r$fourchette$delta_eur_ha_an[2], fr), fixed = TRUE)
-  expect_match(.html249(.vr_prod_ui(.mes249(), fr)), "p4_gain_valeur", fixed = TRUE)
+  expect_match(.html249(.vr_prod_ui(.mes249(), fr)), "gain en valeur de l", fixed = TRUE)
 })
 
 test_that("\u03b4 < 0 (retour r\u00e9el) : d\u00e9croissance nette", {
