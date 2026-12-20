@@ -2,6 +2,30 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **N5 dit sa référence à l’écran** (mission 299b, temps 2 de la
+  299). (1) La colonne `n5_reference` du cœur 2026.12.21 (`utilisateur`,
+  `defaut`, `relative_foret_ancienne`, `relative_massif`) n’était pas
+  conservée : elle l’est désormais, en colonne annexe `.n5_reference` de
+  `indicators.parquet` (même mécanisme que T2/B4), relue avec le
+  projet. (2) Famille Naturalité, sous la carte de N5 : « Référence
+  relative au massif : les 15 UGF au plus fort N1 en forêt ancienne »
+  (`relative_foret_ancienne`) ou « … au plus fort N1 du projet »
+  (`relative_massif`), suivi de « Note non comparable d’un projet à
+  l’autre » (FR/EN, clés `n5_reference_*`) ; rien pour `defaut` /
+  `utilisateur`. Le 15 est lu dans le défaut de `min_reference` du cœur
+  (repli 15). (3) Statut `skipped_reference_too_small` : « Moins de 15
+  UGF couvertes par l’embedding : la référence est trop petite… ».
+  `DESCRIPTION` : `nemeton (>= 2026.12.21)`. **Contre-épreuve** :
+  colonne retirée du mécanisme annexe = 2 échecs dans
+  `test-service_aef.R`, avec = 0. Un projet déjà calculé n’a pas
+  `.n5_reference` : pas de mention tant que N5 n’est pas recalculé («
+  Tout calculer » › « Forcer » sur Indicateurs). Aucun changement de
+  calcul ni de format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+  **Reprise 1** : tests par le vrai chemin (`save_indicators()` ›
+  `load_indicators()`, `testServer` de la famille N ; appel de la
+  bannière retiré = 2 échecs) ; le 15 du statut
+  `skipped_reference_too_small` reste écrit dans la clé.
+
 - **N5 « référence inutilisable » traduit ; « Sonder les indicateurs »
   dit ses erreurs en français** (mission 293b, suite de la 293). (1)
   Nouvelle clé `n5_skipped_reference_unusable` (FR/EN) pour le statut du
