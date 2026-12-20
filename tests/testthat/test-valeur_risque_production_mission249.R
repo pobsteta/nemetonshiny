@@ -68,7 +68,7 @@ test_that("fourchette (r\u00e9elle, \u00e9chantillonnage) et info P4", {
   h <- .html249(.vr_prod_ui(r, fr))
   expect_match(h, "Fourchette", fixed = TRUE)
   expect_match(h, .vr_prod_eur2(r$fourchette$delta_eur_ha_an[2], fr), fixed = TRUE)
-  expect_match(.html249(.vr_prod_ui(.mes249(), fr)), "p4_gain_valeur", fixed = TRUE)
+  expect_match(.html249(.vr_prod_ui(.mes249(), fr)), "gain en valeur de l", fixed = TRUE)
 })
 
 test_that("\u03b4 < 0 (retour r\u00e9el) : d\u00e9croissance nette", {
@@ -211,8 +211,9 @@ test_that("4. D89 : \u00ab net de la mortalit\u00e9 \u00bb en mode mesur\u00e9 s
     i <- get_i18n(lg)
     hm <- .html249(.vr_prod_ui(.mes249(), i))
     hr <- .html249(.vr_prod_ui(.ref249(), i))
-    expect_match(hm, i$t("vr_prod_net_de"), fixed = TRUE)
+    expect_match(hm, i$t("vr_prod_net_de_sans_sin"), fixed = TRUE)   # fixture reelle : sans fichier de sinistres
     expect_false(grepl(i$t("vr_prod_net_de"), hr, fixed = TRUE), info = lg)
+    expect_false(grepl(i$t("vr_prod_net_de_sans_sin"), hr, fixed = TRUE), info = lg)
     expect_match(hr, i$t("vr_prod_brut_sain"), fixed = TRUE)
     expect_false(grepl(i$t("vr_prod_brut_sain"), hm, fixed = TRUE), info = lg)
   }
@@ -365,4 +366,27 @@ test_that("module : le panneau rend la vue apr\u00e8s Calculer, et l'erreur du c
     expect_match(h, "2026.12.11", fixed = TRUE)
     expect_null(output$message_erreur)
   })
+})
+
+test_that("le texte \u00ab net de \u00bb suit les pertes catastrophiques du c\u0153ur (sortie r\u00e9elle, comptes_actifs modifi\u00e9s)", {
+  r <- .cas249("mesure")                              # retour r\u00e9el du c\u0153ur : sans fichier de sinistres
+  expect_null(r$comptes_actifs)
+  avec <- r
+  avec$comptes_actifs <- list(pertes_catastrophiques = 1200, pertes_catastrophiques_m3 = 30,
+                              pertes_naturelles = NA_real_)   # forme du c\u0153ur (vr_bilan.R) avec sinistres complets
+  sans_na <- r
+  sans_na$comptes_actifs <- list(pertes_catastrophiques = NA_real_)  # fichier non exhaustif : NA
+  for (lg in c("fr", "en")) {
+    i <- get_i18n(lg)
+    h <- function(x) .html249(.vr_prod_ui(x, i))
+    expect_match(h(avec), i$t("vr_prod_net_de"), fixed = TRUE)
+    expect_false(grepl(i$t("vr_prod_net_de_sans_sin"), h(avec), fixed = TRUE))
+    for (x in list(r, sans_na)) {
+      expect_match(h(x), i$t("vr_prod_net_de_sans_sin"), fixed = TRUE)
+      expect_false(grepl(i$t("vr_prod_net_de"), h(x), fixed = TRUE))
+    }
+  }
+  # contre-\u00e9preuve chiffr\u00e9e : 3 cas x 2 langues = 6 choix de texte ; un choix fixe en rate la moiti\u00e9
+  expect_identical(c(.vr_prod_sinistres_a_part(avec), .vr_prod_sinistres_a_part(r),
+                     .vr_prod_sinistres_a_part(sans_na)), c(TRUE, FALSE, FALSE))
 })
