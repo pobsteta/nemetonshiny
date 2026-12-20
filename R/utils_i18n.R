@@ -5054,9 +5054,6 @@ TRANSLATIONS <- list(
   eg_error_fmt = list(fr = "Calcul impossible : %s", en = "Computation failed: %s"),
   eg_no_data = list(fr = "Aucun indicateur calcul\u00e9 pour ce projet : rien \u00e0 comparer.",
                     en = "No computed indicators for this project: nothing to compare."),
-  eg_no_covar = list(
-    fr = "Aucune donn\u00e9e de station (P2, altitude, pente ou SER) dans le projet : le calcul ajust\u00e9 sur la station est impossible.",
-    en = "No site data (P2, altitude, slope or SER) in the project: the site-adjusted computation is impossible."),
   eg_ref_fmt = list(fr = "R\u00e9f\u00e9rence de la comparaison : %s", en = "Comparison reference: %s"),
   eg_col_gestion = list(fr = "Type de gestion", en = "Management type"),
   eg_col_famille = list(fr = "Famille", en = "Family"),
@@ -5070,6 +5067,9 @@ TRANSLATIONS <- list(
   eg_st_trop_peu = list(
     fr = "Trop peu d'UGF pour ce type de gestion : pas de conclusion.",
     en = "Too few units for this management type: no conclusion."),
+  eg_st_sans_variation = list(
+    fr = "Aucune variation dans les deux groupes : diff\u00e9rence sans incertitude mesurable.",
+    en = "No variation in either group: difference with no measurable uncertainty."),
   eg_st_inconnu = list(fr = "Calcul refus\u00e9 par le c\u0153ur.", en = "Computation refused by the core."),
   eg_ref_label = list(
     fr = "R\u00e9f\u00e9rence de la comparaison :",
@@ -5091,6 +5091,9 @@ TRANSLATIONS <- list(
   eg_non_ajuste = list(
     fr = "Comparaison non ajust\u00e9e : station homog\u00e8ne selon les donn\u00e9es disponibles (variables \u00e9cart\u00e9es : %s). Une diff\u00e9rence peut venir d'autre chose que la gestion.",
     en = "Unadjusted comparison: homogeneous site according to the available data (variables dropped: %s). A difference may come from something other than management."),
+  eg_non_ajuste_sans_station = list(
+    fr = "Comparaison non ajust\u00e9e. Aucune donn\u00e9e de station (P2, altitude, pente ou SER) : la diff\u00e9rence peut venir de la station autant que de la gestion.",
+    en = "Unadjusted comparison. No site data (P2, elevation, slope or SER): the difference may come from the site as much as from management."),
   eg_col_effet_brut = list(fr = "Diff\u00e9rence de moyennes (Welch, IC 90 %)",
                            en = "Difference in means (Welch, 90 % CI)"),
   eg_mention_non_ajuste = list(
