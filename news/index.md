@@ -2,6 +2,21 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Un « i » explique « Ce que la gestion a produit sur ce massif »**
+  (mission 305). Dans l’en-tête de la carte de la Synthèse, à côté du
+  titre, une icône d’information (même motif que les commentaires) ouvre
+  une explication en langage de gestionnaire : ce qui est comparé
+  (moyenne des UGF d’un type de gestion déclaré contre le type de
+  référence, par famille), comment (à station comparable, sinon
+  comparaison non ajustée dite par le bandeau), comment lire (effet =
+  différence de score avec la référence, positive = meilleur score ;
+  intervalle à 90 % contenant 0 = pas de différence établie), limite
+  (association, pas une preuve causale ; au moins 10 UGF par type). Clés
+  `eg_aide` et `eg_aide_titre` (FR/EN). **Contre-épreuve** : popover
+  retiré = 4 échecs dans `test-effet_gestion.R`, avec = 0 ; le seuil 10
+  est vérifié contre `min_par_traitement` du cœur. Aucun changement de
+  calcul ni de format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **« Tout calculer » bloque la sélection des parcelles du lancement à
   la fin, et le dit** (mission 300, suite de la 298 ; décision de Pascal
   du 2026-12-20). Constat : seul `app_state$computation_running` (posé
