@@ -2520,10 +2520,17 @@ mod_ug_server <- function(id, app_state) {
       ids <- as.character(projet$ugs$ug_id %||% projet$indicators_sf$ug_id)
       dg_ugf <- tryCatch(p4_diametre_ugf(projet), error = function(e) NULL)
       cats <- tryCatch(p4_categories_ugf(ids, dg_ugf), error = function(e) NULL)
+      # P4 du coeur : un prix par UGF, celui de l'essence de l'UGF (`species`) ;
+      # le tableau ne montre que cette essence, avec le Dg de cette essence.
       ess <- tryCatch({
         dg_ess <- p4_diametre_ugf_essence(projet)
-        if (nrow(dg_ess)) do.call(rbind, lapply(codes, function(cd)
-          p4_categories_essence(ids, rep(cd, length(ids)), dg_ugf, dg_ess))) else NULL
+        ind <- projet$indicators_sf
+        esp <- if (is.data.frame(ind) && all(c("ug_id", "species") %in% names(ind)))
+          as.character(ind$species[match(ids, as.character(ind$ug_id))]) else
+          rep(NA_character_, length(ids))
+        suit <- !is.na(esp) & esp %in% .p4_prix_codes_par_diametre(projet) & nrow(dg_ess) > 0L
+        if (any(suit))
+          p4_categories_essence(ids[suit], esp[suit], dg_ugf, dg_ess) else NULL
       }, error = function(e) NULL)
       lib <- stats::setNames(t$libelle, t$code)
       output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats, ess, lib))

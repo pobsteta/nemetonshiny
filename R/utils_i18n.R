@@ -4592,8 +4592,8 @@ TRANSLATIONS <- list(
   p4_prix_sans_diametre_fmt = list(
     fr = "Prix toutes grosseurs : pas de diam\u00e8tre mesur\u00e9 pour %d UGF.",
     en = "All-sizes price: no measured diameter for %d UGF."),
-  p4_prix_ugf_titre = list(fr = "Diam\u00e8tre et cat\u00e9gorie de prix par UGF",
-    en = "Diameter and price category per UGF"),
+  p4_prix_ugf_titre = list(fr = "Diam\u00e8tre et cat\u00e9gorie de prix par UGF (essence qui fixe le prix)",
+    en = "Diameter and price category per UGF (species that sets the price)"),
   p4_prix_ugf_col_ugf = list(fr = "UGF", en = "UGF"),
   p4_prix_ugf_col_diametre = list(fr = "Diam\u00e8tre (cm)", en = "Diameter (cm)"),
   p4_prix_ugf_col_source = list(fr = "Source du diam\u00e8tre", en = "Diameter source"),

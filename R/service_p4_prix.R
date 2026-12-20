@@ -286,18 +286,32 @@ P4_SEUIL_TIGES_ESSENCE <- 10L
   list(dg = dg, source = src)
 }
 
-#' Measured stems of the inventory with their weights (or `NULL`)
+#' Measured groups of the inventory with their weights (or `NULL`)
+#'
+#' Each row of the core's table is a group of stems (one stem in `plein` mode);
+#' `d` is its quadratic mean diameter (`dg_mesure_cm`), `w` its weight at the
+#' hectare (`nb_tiges * 10000 / surface_placette_m2`), `n` its number of stems.
+#' The Dg of a set of groups is `sqrt(sum(w * d^2) / sum(w))`: exact, because
+#' `n * d^2` is the sum of the squared diameters of the group. In `plein` mode
+#' the plot surface is `NA`: the weight is then the number of stems (per stem).
 #' @noRd
 .p4_tiges_inventaire <- function(projet) {
   inv <- tryCatch(suppressWarnings(.vr_placettes(projet)), error = function(e) NULL)
   t1 <- inv$t1
-  if (!is.data.frame(t1) || !all(c("id_ugf", "diametre_cm") %in% names(t1))) return(NULL)
-  d <- suppressWarnings(as.numeric(t1$diametre_cm))
-  ok <- !is.na(d) & d > 0 & !is.na(t1$id_ugf)
+  if (!is.data.frame(t1) || !"id_ugf" %in% names(t1)) return(NULL)
+  # Le coeur (>= 2026.12.22) rend `dg_mesure_cm` : Dg quadratique des tiges
+  # mesurees du groupe (placette x essence x classe x perche), egal a
+  # `diametre_cm` en mode plein. En mode echantillon `diametre_cm` est NA.
+  dgm <- if ("dg_mesure_cm" %in% names(t1)) suppressWarnings(as.numeric(t1$dg_mesure_cm)) else rep(NA_real_, nrow(t1))
+  if ("diametre_cm" %in% names(t1)) {
+    d1 <- suppressWarnings(as.numeric(t1$diametre_cm))
+    dgm[is.na(dgm)] <- d1[is.na(dgm)]
+  }
+  ok <- !is.na(dgm) & dgm > 0 & !is.na(t1$id_ugf)
   if (!any(ok)) return(NULL)
   pw <- .p4_poids_hectare(t1)
   ess <- if ("essence" %in% names(t1)) as.character(t1$essence) else rep(NA_character_, nrow(t1))
-  data.frame(id_ugf = as.character(t1$id_ugf)[ok], essence = ess[ok], d = d[ok],
+  data.frame(id_ugf = as.character(t1$id_ugf)[ok], essence = ess[ok], d = dgm[ok],
              w = pw$w[ok], ha = pw$ha[ok], n = pw$n[ok], stringsAsFactors = FALSE)
 }
 
