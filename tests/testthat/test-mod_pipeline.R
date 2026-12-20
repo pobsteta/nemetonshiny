@@ -316,10 +316,10 @@ test_that("la fenetre de Tout calculer avertit que la selection est bloquee pend
     expect_true(grepl(phrase, html, fixed = TRUE), info = lang)
     # Visible AVANT le bouton qui lance.
     expect_lt(regexpr(phrase, html, fixed = TRUE)[1],
-              regexpr("start", html, fixed = TRUE)[1])
+              regexpr("id=\"[^\"]*-start\"", html)[1])
   }
   expect_match(nemetonshiny:::get_i18n("fr")$t("pipeline_selection_warning"),
-               "Pendant les calculs")
+               "Pendant le calcul des indicateurs")
   expect_match(nemetonshiny:::get_i18n("en")$t("pipeline_selection_warning"),
-               "While calculations are running")
+               "While indicators are being computed")
 })
