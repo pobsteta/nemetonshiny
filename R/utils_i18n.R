@@ -2563,6 +2563,10 @@ TRANSLATIONS <- list(
     fr = "L'embedding ne couvre pas ces unit\u00e9s : N5 n'a pas pu \u00eatre calcul\u00e9.",
     en = "The embedding does not cover these units: N5 could not be computed."
   ),
+  n5_skipped_reference_unusable = list(
+    fr = "La couche \u00ab for\u00eat ancienne \u00bb est inutilisable sur cette emprise (g\u00e9om\u00e9trie invalide) : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "The \"ancient forest\" layer is unusable over this area (invalid geometry): N5 could not be computed."
+  ),
   # N5 calcule : la famille N compte un indicateur de plus que sans embedding.
   n5_calculated = list(
     fr = "N5 est calcul\u00e9 \u00e0 partir d'un embedding : la famille N compte un indicateur de plus, son score peut donc diff\u00e9rer d'un calcul fait sans embedding.",
@@ -5072,7 +5076,14 @@ TRANSLATIONS <- list(
   sd_busy = list(fr = "Calcul en cours...", en = "Computing..."),
   sd_running = list(fr = "Sondes des indicateurs en cours...", en = "Probing the indicators..."),
   sd_done = list(fr = "Sondes calcul\u00e9es.", en = "Probes computed."),
-  sd_error_fmt = list(fr = "Calcul impossible : %s", en = "Computation failed: %s"),
+  sd_error_fmt = list(fr = "Sonder les indicateurs a \u00e9chou\u00e9 : %s", en = "Probing the indicators failed: %s"),
+  sd_error_phrase_fmt = list(fr = "Sonder les indicateurs est impossible. %s", en = "Probing the indicators is not possible. %s"),
+  sd_err_blocs = list(
+    fr = "Validation crois\u00e9e spatiale impossible : les unit\u00e9s tiennent dans un seul bloc, la taille de bloc est trop grande pour cette emprise.",
+    en = "Spatial cross-validation impossible: the units fall in a single block, the block size is too large for this area."),
+  sd_err_inconnue = list(
+    fr = "cause inattendue du calcul (le d\u00e9tail est au journal de l'application).",
+    en = "unexpected cause (details are in the application log)."),
   sd_no_data = list(fr = "Aucun indicateur calcul\u00e9 pour ce projet : rien \u00e0 sonder.",
                     en = "No computed indicators for this project: nothing to probe."),
   sd_no_embedding = list(

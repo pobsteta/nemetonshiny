@@ -154,7 +154,8 @@ mod_sondes_embedding_server <- function(id, app_state) {
         sondes_cache_ecrire(shiny::isolate(chemin_r()), rv$signature, res)
         shiny::showNotification(i18n$t("sd_done"), type = "message", duration = 5)
       } else {
-        shiny::showNotification(sprintf(i18n$t("sd_error_fmt"), .sd_erreur_lisible(res$erreur, i18n)),
+        .sd_journaliser_erreur(res$erreur)
+        shiny::showNotification(.sd_erreur_complete(res$erreur, i18n),
                                 type = "error", duration = 10)
       }
     })
@@ -193,7 +194,7 @@ mod_sondes_embedding_server <- function(id, app_state) {
       if (is.null(res)) return(NULL)
       if (!is.null(res$erreur)) {
         return(htmltools::div(class = "alert alert-warning",
-                              .sd_erreur_lisible(res$erreur, i18n)))
+                              .sd_erreur_complete(res$erreur, i18n)))
       }
       NULL
     })
@@ -226,5 +227,40 @@ mod_sondes_embedding_server <- function(id, app_state) {
     sans_unites = i18n$t("sd_no_data"),
     sans_embedding = i18n$t("sd_no_embedding"),
     reponse_inattendue = i18n$t("sd_reponse_inattendue"),
-    strip_ansi(as.character(erreur)))
+    if (.sd_erreur_blocs(erreur)) i18n$t("sd_err_blocs") else i18n$t("sd_err_inconnue"))
+}
+
+#' Phrase complete d'une erreur : sujet + cause, sans double deux-points
+#'
+#' Les codes du service (`sans_unites`...) sont deja des phrases entieres : on
+#' les rend telles quelles. Les autres prennent le sujet `sd_error_fmt`.
+#' @noRd
+.sd_erreur_complete <- function(erreur, i18n) {
+  lisible <- .sd_erreur_lisible(erreur, i18n)
+  if (as.character(erreur) %in% c("sans_unites", "sans_embedding", "reponse_inattendue")) {
+    return(sprintf(i18n$t("sd_error_phrase_fmt"), lisible))
+  }
+  sprintf(i18n$t("sd_error_fmt"), lisible)
+}
+
+#' Erreur de validation croisee par blocs du coeur ?
+#'
+#' Le coeur (`.cv_blocs_spatiaux()`) ne pose pas de classe : on reconnait le
+#' motif stable "spatial cross-validation is impossible" de son message.
+#' @noRd
+.sd_erreur_blocs <- function(erreur) {
+  txt <- gsub("\\s+", " ", strip_ansi(paste(as.character(erreur), collapse = " ")))
+  grepl("spatial cross-validation is impossible", txt, fixed = TRUE)
+}
+
+#' Texte brut d'une erreur du coeur, au journal de l'app seulement
+#' @noRd
+.sd_journaliser_erreur <- function(erreur) {
+  if (!nzchar(trimws(as.character(erreur))[1]) ||
+      as.character(erreur) %in% c("sans_unites", "sans_embedding", "reponse_inattendue")) {
+    return(invisible(NULL))
+  }
+  brut <- strip_ansi(as.character(erreur))
+  cli::cli_alert_danger("Sondes des indicateurs : {brut}")
+  invisible(NULL)
 }
