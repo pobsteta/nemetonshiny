@@ -606,7 +606,49 @@ test_that("UGF a prix fixe : une phrase sous le tableau, FR et EN", {
   for (l in c("fr", "en")) {
     html <- as.character(nemetonshiny:::.p4_prix_ugf_ui(get_i18n(l), cats, ess, NULL, n_fixes = 2L))
     expect_match(html, "2 UGF")
+    expect_match(html, if (l == "fr") "gardent" else "keep their")
+    h1 <- as.character(nemetonshiny:::.p4_prix_ugf_ui(get_i18n(l), cats, ess, NULL, n_fixes = 1L))
+    expect_match(h1, "1 UGF")
+    expect_match(h1, if (l == "fr") "garde son" else "keeps its")
     html0 <- as.character(nemetonshiny:::.p4_prix_ugf_ui(get_i18n(l), cats, ess, NULL, n_fixes = 0L))
     expect_false(grepl("2 UGF", html0, fixed = TRUE))
   }
+})
+
+test_that("n_fixes : seules les UGF avec essence a prix fixe sont comptees", {
+  f <- nemetonshiny:::.p4_n_ugf_prix_fixe
+  # QURO suit le diametre ; XXXX garde son prix ; NA = UGF sans essence (non comptee)
+  expect_identical(f(c("QURO", "XXXX", NA, "YYYY", NA), "QURO"), 2L)
+  expect_identical(f(c(NA, NA), "QURO"), 0L)
+  expect_identical(f("QURO", "QURO"), 0L)
+})
+
+# --- mission 301b, reprise 1 : groupe a diametres differents, forme reelle du coeur
+
+test_that("groupe a diametres differents sur le vrai retour du coeur, poids et surface", {
+  skip_if_not("dg_mesure_cm" %in% names(inv_coeur_301()))
+  pl <- data.frame(plot_id = c("p1", "p2"), date_visite = as.Date("2025-05-01"),
+                   surface_placette_m2 = c(100, 400), poids = c(1, 3))
+  # p1 : 12 chenes de 50 cm ; p2 : 2 hetres de 20 et 24 cm (MEME placette, essence, classe de 5 cm)
+  ar <- data.frame(plot_id = c(rep("p1", 12), "p2", "p2"),
+                   essence_arbre = c(rep("chene", 12), "hetre", "hetre"),
+                   dbh_cm = c(rep(50, 12), 20, 24), volume_m3 = 1,
+                   date_visite = as.Date("2025-05-01"))
+  t1 <- suppressWarnings(nemeton::inventaire_depuis_projet(
+    list(placettes = pl, arbres = ar), ugf = data.frame(id_ugf = "U1", surface_ugf_ha = 5),
+    essences = c(chene = "QURO", hetre = "FASY")))$t1
+  h <- t1[t1$essence %in% "FASY", ]
+  skip_if(nrow(h) != 1L, "le coeur ne regroupe pas les deux hetres")
+  expect_equal(h$nb_tiges, 2L)
+  expect_equal(h$dg_mesure_cm, sqrt(488))       # sqrt((20^2 + 24^2) / 2)
+  mock_inv(t1)
+  d <- nemetonshiny:::p4_diametre_ugf(list())
+  # w = nb * 1e4 / surface * poids : chenes 12*1e4/100*1 = 1200 ; hetres 2*1e4/400*3 = 150
+  attendu <- sqrt((1200 * 50^2 + 150 * 488) / (1200 + 150))
+  expect_equal(d$dg_cm, attendu)
+  # contre-epreuve : sans le poids, ou en comptant 1 par groupe, la valeur change
+  sans_poids <- sqrt((1200 * 50^2 + 50 * 488) / 1250)
+  par_groupe <- sqrt((50^2 + 488) / 2)
+  expect_gt(abs(attendu - sans_poids), 0.5)
+  expect_gt(abs(attendu - par_groupe), 3)
 })

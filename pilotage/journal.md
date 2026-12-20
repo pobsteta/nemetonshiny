@@ -584,3 +584,9 @@ Relecture « à reprendre » : en mode échantillon le cœur rendait `diametre_c
 
 ## 2026-12-20 - mission 301b
 Choix tranchés (délégation du 2026-12-18) : `poids` absent/NA/<=0 vaut 1 (valeur la plus prudente : placettes égales) ; `chene` ambigu (QURO/QUPE) n'est plus deviné : l'essence sort du Dg par essence, l'UGF garde son Dg (réversible : le cœur peut fournir le code via `essences=`) ; la phrase des UGF à prix fixe n'apparaît que si le tableau par essence existe.
+
+## 2026-12-20 - mission 308b : IFN charge, confirmation avant rechargement
+Choix tranches : (1) la date affichee est celle de l'archive (`ifn_date`), le chargement dans le projet est dit a part, heure de Paris ; (2) cache sans les nouveaux champs : « date et campagne inconnues », pas de rechargement force ; (3) `hors_ligne` n'est pas expose par le coeur (`.ifn_archive_lue` ne garde que campagne/millesime/date/archive) : non affiche, demande a formuler cote coeur (je ne modifie pas le coeur) ; (4) confirmation par modale (« Recharger » en vert, « Annuler » en brun) ; (5) plancher `nemeton (>= 2026.12.22)` deja en place. Mesure memoire : ARBRE memoise ~1,05 Go, 2,5 M lignes, 121 s (archive locale deja en cache, aucun telechargement).
+
+## 2026-12-20 - mission 301b, reprise 1
+Le coeur groupe par classe de 5 cm (borne basse) : l'exemple 20 et 40 cm donne deux groupes ; le test utilise 20 et 24 cm (meme classe), dg_mesure = sqrt(488), verifie sur le vrai retour. UGF sans essence : non comptees dans « gardent leur prix » (choix prudent : on ne dit rien de ce qu'on ne sait pas).

@@ -547,6 +547,15 @@ mod_ug_table_actions_bar <- function(id) {
     licence = .p4_prix_licence_libelle(i18n, t$source[i], t$licence[i]))
 }
 
+#' Number of UGF that keep a recorded price independent of the diameter
+#'
+#' Only UGF that HAVE a species (`esp` not `NA`) whose species is not among the
+#' codes whose price follows the diameter; UGF without species are not counted.
+#' @noRd
+.p4_n_ugf_prix_fixe <- function(esp, codes_par_diametre) {
+  sum(!is.na(esp) & !esp %in% codes_par_diametre)
+}
+
 #' Tableau "diametre et categorie de prix par UGF" de la fenetre des prix
 #'
 #' @param cats Sortie de `p4_categories_ugf()` (ou `NULL`).
@@ -597,7 +606,8 @@ mod_ug_table_actions_bar <- function(id) {
       htmltools::tags$tbody(lignes)),
     if (par_essence && isTRUE(n_fixes > 0L))
       htmltools::p(class = "small text-muted",
-                   sprintf(i18n$t("p4_prix_ugf_fixes"), as.integer(n_fixes))))
+                   sprintf(i18n$t(if (n_fixes == 1L) "p4_prix_ugf_fixe" else "p4_prix_ugf_fixes"),
+                           as.integer(n_fixes))))
 }
 
 #' Fenetre des prix du bois sur pied (P4)
@@ -2535,7 +2545,7 @@ mod_ug_server <- function(id, app_state) {
           as.character(ind$species[match(ids, as.character(ind$ug_id))]) else
           rep(NA_character_, length(ids))
         suit <- !is.na(esp) & esp %in% .p4_prix_codes_par_diametre(projet) & nrow(dg_ess) > 0L
-        n_fixes <- sum(!suit)
+        n_fixes <- .p4_n_ugf_prix_fixe(esp, .p4_prix_codes_par_diametre(projet))
         if (any(suit))
           p4_categories_essence(ids[suit], esp[suit], dg_ugf, dg_ess) else NULL
       }, error = function(e) NULL)

@@ -4595,6 +4595,8 @@ TRANSLATIONS <- list(
   p4_prix_ugf_titre = list(fr = "Diam\u00e8tre et cat\u00e9gorie de prix par UGF (essence qui fixe le prix)",
     en = "Diameter and price category per UGF (species that sets the price)"),
   p4_prix_ugf_col_ugf = list(fr = "UGF", en = "UGF"),
+  p4_prix_ugf_fixe = list(fr = "%d UGF garde son prix enregistr\u00e9, ind\u00e9pendant du diam\u00e8tre.",
+    en = "%d UGF keeps its recorded price, independent of diameter."),
   p4_prix_ugf_fixes = list(fr = "%d UGF gardent leur prix enregistr\u00e9, ind\u00e9pendant du diam\u00e8tre.",
     en = "%d UGF keep their recorded price, independent of diameter."),
   p4_prix_ugf_col_diametre = list(fr = "Diam\u00e8tre (cm)", en = "Diameter (cm)"),
@@ -9978,6 +9980,26 @@ TRANSLATIONS <- list(
   vr_ri_ifn_echec = list(
     fr = "Lecture de l'IFN en \u00e9chec (ifn_lecture_echec) : %s",
     en = "NFI reading failed (ifn_lecture_echec): %s"
+  ),
+  vr_ri_ifn_charge = list(
+    fr = "IFN charg\u00e9 : archive du %s, campagne %s (mis en cache dans le projet le %s, heure de Paris).",
+    en = "NFI loaded: archive of %s, campaign %s (cached in the project on %s, Paris time)."
+  ),
+  vr_ri_ifn_charge_ancien = list(
+    fr = "IFN charg\u00e9 (date et campagne inconnues : cache ant\u00e9rieur \u00e0 leur enregistrement).",
+    en = "NFI loaded (date and campaign unknown: cache older than their recording)."
+  ),
+  vr_ri_ifn_recharger_titre = list(
+    fr = "Recharger l'IFN ?",
+    en = "Reload the NFI?"
+  ),
+  vr_ri_ifn_recharger_texte = list(
+    fr = "L'IFN est d\u00e9j\u00e0 charg\u00e9 pour ce projet. Le recharger relit l'archive (longue, plusieurs minutes) et remplace les tables en cache.",
+    en = "The NFI is already loaded for this project. Reloading reads the archive again (long, several minutes) and replaces the cached tables."
+  ),
+  vr_ri_ifn_recharger_oui = list(
+    fr = "Recharger",
+    en = "Reload"
   ),
   vr_ri_ifn_cache = list(
     fr = "Tables IFN en cache dans le projet (nemeton %s).",
