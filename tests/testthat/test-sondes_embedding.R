@@ -286,8 +286,10 @@ test_that("erreur du coeur : message, pas de table, pas de plantage, rien en cac
     session$setInputs(run = 1L)
     .sd_attendre(session)
     expect_equal(session$returned$status(), "success")   # le service rend l'erreur
-    expect_true(any(grepl("echec du coeur", notes)))
-    expect_match(output$etat$html, "echec du coeur", fixed = TRUE)
+    # texte brut du coeur absent de l'ecran, phrase francaise a la place
+    expect_false(any(grepl("echec du coeur", notes)))
+    expect_true(any(grepl("a \u00e9chou\u00e9", notes)))
+    expect_false(grepl("echec du coeur", output$etat$html, fixed = TRUE))
     expect_null(output$tableau)
     expect_false(file.exists(nemetonshiny:::.sondes_cache_fichier(app_state$current_project$path)))
   })
@@ -524,4 +526,27 @@ test_that("option active + cache present : le coeur est appele", {
     expect_equal(appele, 1L)
     expect_match(output$tableau, "C2 - ", fixed = TRUE)
   })
+})
+
+test_that("erreur de blocs du coeur : phrase francaise, brut au journal seulement", {
+  i18n <- nemetonshiny:::get_i18n("fr")
+  brut <- "All units fall in one 2000 m block: spatial cross-validation is impossible."
+  expect_match(nemetonshiny:::.sd_erreur_lisible(brut, i18n), "Validation crois\u00e9e spatiale impossible")
+  expect_false(grepl("2000 m block", nemetonshiny:::.sd_erreur_lisible(brut, i18n)))
+  # autre erreur : cause lisible, jamais le brut
+  autre <- nemetonshiny:::.sd_erreur_lisible("boom interne", i18n)
+  expect_match(autre, "cause inattendue")
+  expect_false(grepl("boom", autre))
+  # le brut va au journal (cli) ; les codes du service ne sont pas journalises
+  msgs <- testthat::capture_messages(nemetonshiny:::.sd_journaliser_erreur(brut))
+  expect_match(paste(msgs, collapse = ""), "2000 m block")
+  expect_length(testthat::capture_messages(nemetonshiny:::.sd_journaliser_erreur("sans_unites")), 0L)
+  # EN
+  expect_match(nemetonshiny:::.sd_erreur_lisible(brut, nemetonshiny:::get_i18n("en")), "Spatial cross-validation")
+})
+
+test_that("n5_skipped_reference_unusable : cle FR/EN, phrase demandee", {
+  fr <- nemetonshiny:::get_i18n("fr")$t("n5_skipped_reference_unusable")
+  expect_match(fr, "inutilisable sur cette emprise (g\u00e9om\u00e9trie invalide)", fixed = TRUE)
+  expect_match(nemetonshiny:::get_i18n("en")$t("n5_skipped_reference_unusable"), "unusable")
 })

@@ -154,6 +154,7 @@ mod_sondes_embedding_server <- function(id, app_state) {
         sondes_cache_ecrire(shiny::isolate(chemin_r()), rv$signature, res)
         shiny::showNotification(i18n$t("sd_done"), type = "message", duration = 5)
       } else {
+        .sd_journaliser_erreur(res$erreur)
         shiny::showNotification(sprintf(i18n$t("sd_error_fmt"), .sd_erreur_lisible(res$erreur, i18n)),
                                 type = "error", duration = 10)
       }
@@ -226,5 +227,26 @@ mod_sondes_embedding_server <- function(id, app_state) {
     sans_unites = i18n$t("sd_no_data"),
     sans_embedding = i18n$t("sd_no_embedding"),
     reponse_inattendue = i18n$t("sd_reponse_inattendue"),
-    strip_ansi(as.character(erreur)))
+    if (.sd_erreur_blocs(erreur)) i18n$t("sd_err_blocs") else i18n$t("sd_err_inconnue"))
+}
+
+#' Erreur de validation croisee par blocs du coeur ?
+#'
+#' Le coeur (`.cv_blocs_spatiaux()`) ne pose pas de classe : on reconnait le
+#' motif stable "spatial cross-validation is impossible" de son message.
+#' @noRd
+.sd_erreur_blocs <- function(erreur) {
+  grepl("spatial cross-validation is impossible", strip_ansi(as.character(erreur)),
+        fixed = TRUE)
+}
+
+#' Texte brut d'une erreur du coeur, au journal de l'app seulement
+#' @noRd
+.sd_journaliser_erreur <- function(erreur) {
+  if (as.character(erreur) %in% c("sans_unites", "sans_embedding", "reponse_inattendue")) {
+    return(invisible(NULL))
+  }
+  brut <- strip_ansi(as.character(erreur))
+  cli::cli_alert_danger("Sondes des indicateurs : {brut}")
+  invisible(NULL)
 }
