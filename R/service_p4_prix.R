@@ -250,38 +250,126 @@ p4_classe_diametre <- function(dg) {
   ifelse(is.na(dg) | !is.finite(dg) | dg <= 0, NA_real_, floor(dg / 5 + 0.5) * 5)
 }
 
+#' Minimum measured stems for a species to have its own Dg in a UGF
+#'
+#' Below it the Dg of the whole UGF is used and the source says so
+#' (`"dg_ugf"`). Chosen by delegation (mission 301): 10 stems.
+#' @noRd
+P4_SEUIL_TIGES_ESSENCE <- 10L
+
+#' Per-hectare weight of every inventoried stem
+#'
+#' `nb_tiges * 10000 / surface_placette_m2` (stems per hectare represented by
+#' the row). When a row has no usable plot surface the weight falls back to
+#' `nb_tiges` (per stem) and `ha` is `FALSE` for that row. Variable-radius
+#' (relascope) plots are not handled: the core exposes no basal-area factor in
+#' the inventory, only `surface_placette_m2`.
+#' @param t1 Inventory table of the core (`.vr_placettes()$t1`).
+#' @return A list `w` (weights) and `ha` (logical, weight at the hectare).
+#' @noRd
+.p4_poids_hectare <- function(t1) {
+  n <- if ("nb_tiges" %in% names(t1)) suppressWarnings(as.numeric(t1$nb_tiges)) else rep(1, nrow(t1))
+  n[is.na(n) | n <= 0] <- 1
+  s <- if ("surface_placette_m2" %in% names(t1)) suppressWarnings(as.numeric(t1$surface_placette_m2)) else rep(NA_real_, nrow(t1))
+  ha <- !is.na(s) & is.finite(s) & s > 0
+  list(w = ifelse(ha, n * 10000 / s, n), ha = ha, n = n)
+}
+
+#' Quadratic mean diameter of a set of stems
+#' @return A list `dg`, `source` (`"dg"` per hectare, `"dg_par_tige"` when a
+#'   weight is per stem, `"moyenne"` when the quadratic mean is not finite).
+#' @noRd
+.p4_dg <- function(d, w, ha) {
+  dg <- sqrt(sum(w * d^2) / sum(w))
+  src <- if (all(ha)) "dg" else "dg_par_tige"
+  if (!is.finite(dg)) { dg <- sum(w * d) / sum(w); src <- "moyenne" }
+  list(dg = dg, source = src)
+}
+
+#' Measured stems of the inventory with their weights (or `NULL`)
+#' @noRd
+.p4_tiges_inventaire <- function(projet) {
+  inv <- tryCatch(suppressWarnings(.vr_placettes(projet)), error = function(e) NULL)
+  t1 <- inv$t1
+  if (!is.data.frame(t1) || !all(c("id_ugf", "diametre_cm") %in% names(t1))) return(NULL)
+  d <- suppressWarnings(as.numeric(t1$diametre_cm))
+  ok <- !is.na(d) & d > 0 & !is.na(t1$id_ugf)
+  if (!any(ok)) return(NULL)
+  pw <- .p4_poids_hectare(t1)
+  ess <- if ("essence" %in% names(t1)) as.character(t1$essence) else rep(NA_character_, nrow(t1))
+  data.frame(id_ugf = as.character(t1$id_ugf)[ok], essence = ess[ok], d = d[ok],
+             w = pw$w[ok], ha = pw$ha[ok], n = pw$n[ok], stringsAsFactors = FALSE)
+}
+
 #' Diameter of every UGF, from the project's plot inventory
 #'
-#' Quadratic mean diameter (Dg) of the inventoried stems of each UGF (the core
-#' converts the project's field data, `.vr_placettes()`); the number of stems
-#' is kept. When the quadratic mean cannot be computed the arithmetic mean is
-#' used and the source says so. Nothing is estimated: a project without
-#' inventory (or a UGF without measured stem) gives no row.
+#' Quadratic mean diameter (Dg) of the inventoried stems of each UGF, every
+#' stem weighted by its number of stems per hectare (`nb_tiges * 10000 /
+#' surface_placette_m2`); the number of stems is kept. A stem without plot
+#' surface weighs `nb_tiges`: the source then says `"dg_par_tige"`. When the
+#' quadratic mean cannot be computed the arithmetic mean is used. Nothing is
+#' estimated: a project without inventory (or a UGF without measured stem)
+#' gives no row.
 #' @param projet A project list.
-#' @return A data.frame `id_ugf`, `dg_cm`, `n_tiges`, `source`
-#'   (`"dg"` or `"moyenne"`); zero rows when none.
+#' @return A data.frame `id_ugf`, `dg_cm`, `n_tiges`, `source` (`"dg"`,
+#'   `"dg_par_tige"` or `"moyenne"`); zero rows when none.
 #' @noRd
 p4_diametre_ugf <- function(projet) {
   vide <- data.frame(id_ugf = character(0), dg_cm = numeric(0),
                      n_tiges = integer(0), source = character(0),
                      stringsAsFactors = FALSE)
-  inv <- tryCatch(suppressWarnings(.vr_placettes(projet)), error = function(e) NULL)
-  t1 <- inv$t1
-  if (!is.data.frame(t1) || !all(c("id_ugf", "diametre_cm") %in% names(t1))) return(vide)
-  d <- suppressWarnings(as.numeric(t1$diametre_cm))
-  ok <- !is.na(d) & d > 0 & !is.na(t1$id_ugf)
-  if (!any(ok)) return(vide)
-  n <- if ("nb_tiges" %in% names(t1)) suppressWarnings(as.numeric(t1$nb_tiges)) else rep(1, nrow(t1))
-  n[is.na(n) | n <= 0] <- 1
-  u <- unique(as.character(t1$id_ugf[ok]))
-  do.call(rbind, lapply(u, function(k) {
-    i <- ok & as.character(t1$id_ugf) == k
-    w <- n[i]
-    dg <- sqrt(sum(w * d[i]^2) / sum(w))
-    src <- "dg"
-    if (!is.finite(dg)) { dg <- sum(w * d[i]) / sum(w); src <- "moyenne" }
-    data.frame(id_ugf = k, dg_cm = dg, n_tiges = as.integer(round(sum(w))),
-               source = src, stringsAsFactors = FALSE)
+  x <- .p4_tiges_inventaire(projet)
+  if (is.null(x)) return(vide)
+  do.call(rbind, lapply(unique(x$id_ugf), function(k) {
+    i <- x$id_ugf == k
+    r <- .p4_dg(x$d[i], x$w[i], x$ha[i])
+    data.frame(id_ugf = k, dg_cm = r$dg, n_tiges = as.integer(round(sum(x$n[i]))),
+               source = r$source, stringsAsFactors = FALSE)
+  }))
+}
+
+#' P4 code of an inventory species code (identity when not in the core table)
+#' @noRd
+.p4_code_essence_inventaire <- function(codes) {
+  cor <- .p4_prix_correspondance()
+  codes <- as.character(codes)
+  m <- if (nrow(cor)) cor$code_p4[match(codes, cor$essence)] else rep(NA_character_, length(codes))
+  ifelse(is.na(m), codes, m)
+}
+
+#' Diameter of every species of every UGF (Dg per hectare)
+#'
+#' One row per UGF and P4 species code. A species with fewer than
+#' [P4_SEUIL_TIGES_ESSENCE] measured stems in the UGF takes the Dg of the whole
+#' UGF (`source = "dg_ugf"`).
+#' @param projet A project list.
+#' @return A data.frame `id_ugf`, `code_p4`, `dg_cm`, `n_tiges`, `source`
+#'   (`"par_essence"`, `"dg_ugf"` or `"par_tige"`); zero rows without inventory.
+#' @noRd
+p4_diametre_ugf_essence <- function(projet) {
+  vide <- data.frame(id_ugf = character(0), code_p4 = character(0), dg_cm = numeric(0),
+                     n_tiges = integer(0), source = character(0), stringsAsFactors = FALSE)
+  x <- .p4_tiges_inventaire(projet)
+  if (is.null(x)) return(vide)
+  x$code <- .p4_code_essence_inventaire(x$essence)
+  x <- x[!is.na(x$code), , drop = FALSE]
+  if (!nrow(x)) return(vide)
+  do.call(rbind, lapply(unique(x$id_ugf), function(k) {
+    u <- x[x$id_ugf == k, , drop = FALSE]
+    r_ugf <- .p4_dg(u$d, u$w, u$ha)
+    do.call(rbind, lapply(unique(u$code), function(cd) {
+      e <- u[u$code == cd, , drop = FALSE]
+      n <- as.integer(round(sum(e$n)))
+      if (n < P4_SEUIL_TIGES_ESSENCE) {
+        dg <- r_ugf$dg; src <- "dg_ugf"
+      } else {
+        r <- .p4_dg(e$d, e$w, e$ha)
+        dg <- r$dg
+        src <- if (identical(r$source, "dg")) "par_essence" else "par_tige"
+      }
+      data.frame(id_ugf = k, code_p4 = cd, dg_cm = dg, n_tiges = n,
+                 source = src, stringsAsFactors = FALSE)
+    }))
   }))
 }
 
@@ -300,6 +388,29 @@ p4_categories_ugf <- function(ug_ids, dg) {
   out <- data.frame(ug_id = ug_ids, dg_cm = dg$dg_cm[i], n_tiges = dg$n_tiges[i],
                     source = ifelse(is.na(i), "aucune", dg$source[i]),
                     stringsAsFactors = FALSE)
+  out$classe_cm <- p4_classe_diametre(out$dg_cm)
+  out
+}
+
+#' Diameter class of a species in a UGF (its own Dg, else the UGF's)
+#'
+#' @param ug_ids,codes Vectors of the same length (UGF, P4 code).
+#' @param dg_ugf Output of [p4_diametre_ugf()].
+#' @param dg_ess Output of [p4_diametre_ugf_essence()].
+#' @return A data.frame `ug_id`, `code_p4`, `dg_cm`, `n_tiges`, `source`
+#'   (`"par_essence"`, `"dg_ugf"`, `"par_tige"`, `"dg_ugf_defaut"` when the
+#'   species is not in the inventory of the UGF, or `"aucune"`), `classe_cm`.
+#' @noRd
+p4_categories_essence <- function(ug_ids, codes, dg_ugf, dg_ess) {
+  ug_ids <- as.character(ug_ids); codes <- as.character(codes)
+  j <- match(paste(ug_ids, codes), paste(dg_ess$id_ugf, dg_ess$code_p4))
+  u <- match(ug_ids, as.character(dg_ugf$id_ugf))
+  dg <- ifelse(is.na(j), dg_ugf$dg_cm[u], dg_ess$dg_cm[j])
+  n <- ifelse(is.na(j), dg_ugf$n_tiges[u], dg_ess$n_tiges[j])
+  src <- ifelse(!is.na(j), dg_ess$source[j],
+                ifelse(is.na(u), "aucune", "dg_ugf_defaut"))
+  out <- data.frame(ug_id = ug_ids, code_p4 = codes, dg_cm = dg, n_tiges = n,
+                    source = src, stringsAsFactors = FALSE)
   out$classe_cm <- p4_classe_diametre(out$dg_cm)
   out
 }

@@ -472,8 +472,18 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
   if (is.null(p) || !length(codes)) {
     return(nemeton::indicateur_p4_rendement_net(ud, parametres = p, ndp = ndp))
   }
-  cats <- p4_categories_ugf(ud$ug_id, p4_diametre_ugf(project))
-  cle <- ifelse(is.na(cats$classe_cm), "aucune", as.character(cats$classe_cm))
+  dg_ugf <- p4_diametre_ugf(project)
+  cats <- p4_categories_ugf(ud$ug_id, dg_ugf)
+  dg_ess <- p4_diametre_ugf_essence(project)
+  # classe de chaque essence dans chaque UGF : son propre Dg (ou celui de l'UGF)
+  ess <- do.call(rbind, lapply(codes, function(cd) {
+    p4_categories_essence(ud$ug_id, rep(cd, nrow(ud)), dg_ugf, dg_ess)
+  }))
+  cle_de <- function(u) {
+    cl <- ess$classe_cm[ess$ug_id == as.character(u)]
+    paste(ifelse(is.na(cl), "aucune", as.character(cl)), collapse = "|")
+  }
+  cle <- vapply(as.character(ud$ug_id), cle_de, character(1), USE.NAMES = FALSE)
   refs <- list()
   ref_de <- function(k) {
     if (is.null(refs[[k]])) {
@@ -484,8 +494,10 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
   }
   parties <- lapply(unique(cle), function(g) {
     pk <- p
-    classe <- if (g == "aucune") NA_real_ else as.numeric(g)
-    for (cd in codes) {
+    classes <- strsplit(g, "|", fixed = TRUE)[[1]]
+    for (m in seq_along(codes)) {
+      cd <- codes[m]
+      classe <- if (classes[m] == "aucune") NA_real_ else as.numeric(classes[m])
       k <- p4_categorie_diametre(classe, p4_prix_categories_onf(cd))
       ref <- ref_de(k)
       if (cd %in% names(ref)) pk$prix$par_essence[[cd]] <- unname(ref[[cd]])
@@ -497,5 +509,6 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
   r <- r[match(as.character(ud$ug_id), as.character(r$ug_id)), , drop = FALSE]
   rownames(r) <- NULL
   attr(r, "prix_ugf") <- cats
+  attr(r, "prix_essence") <- ess
   r
 }

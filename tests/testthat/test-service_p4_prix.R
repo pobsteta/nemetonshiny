@@ -98,7 +98,7 @@ test_that("diametre par UGF : Dg et nombre de tiges de l'inventaire, rien sans i
   expect_equal(d$dg_cm[d$id_ugf == "a"], sqrt((400 + 1600) / 2))   # Dg, pas la moyenne (30)
   expect_identical(d$n_tiges[d$id_ugf == "a"], 2L)
   cats <- nemetonshiny:::p4_categories_ugf(c("a", "b", "c"), d)
-  expect_identical(cats$source, c("dg", "dg", "aucune"))
+  expect_identical(cats$source, c("dg_par_tige", "dg_par_tige", "aucune"))   # surface inconnue
   expect_identical(cats$classe_cm, c(30, 30, NA))
 })
 
@@ -134,7 +134,7 @@ test_that("P4 par UGF : le prix suit la classe de diametre, sans diametre = tout
   expect_equal(prix_de("c"), ref("total"))
   expect_false(isTRUE(all.equal(prix_de("a"), prix_de("b"))))   # contre-epreuve
   expect_identical(r$ug_id, c("a", "b", "c"))
-  expect_identical(attr(r, "prix_ugf")$source, c("dg", "dg", "aucune"))
+  expect_identical(attr(r, "prix_ugf")$source, c("dg_par_tige", "dg_par_tige", "aucune"))
 })
 
 test_that("saisie manuelle prioritaire : un prix saisi n'est pas recalcule par diametre", {
@@ -405,4 +405,105 @@ test_that("la fenetre se construit avec les sources lues dans le coeur", {
   expect_match(html, "btn-primary", fixed = TRUE)
   expect_match(html, "CC BY 4.0", fixed = TRUE)
   expect_match(html, "btn-outline-primary", fixed = TRUE)
+})
+
+# --- mission 301 : Dg a l'hectare, par essence -----------------------------------
+
+inv_301 <- function() {
+  # UGF u1 : placette A (100 m2) 2 chenes de 50 cm ; placette B (400 m2) 12 charmes
+  # de 20 cm et 1 chene de 30 cm. UGF u2 : 3 hetres de 40 cm (sous le seuil).
+  data.frame(
+    id_ugf = c("u1", "u1", "u1", "u2"),
+    essence = c("QURO", "CABE", "QURO", "FASY"),
+    diametre_cm = c(50, 20, 30, 40),
+    nb_tiges = c(2, 12, 1, 3),
+    surface_placette_m2 = c(100, 400, 400, 500),
+    stringsAsFactors = FALSE)
+}
+mock_inv <- function(t1) testthat::local_mocked_bindings(
+  .vr_placettes = function(projet) list(t1 = t1), .package = "nemetonshiny",
+  .env = parent.frame())
+
+test_that("Dg a l'hectare : les placettes de surfaces differentes ne pesent pas pareil", {
+  mock_inv(inv_301())
+  d <- nemetonshiny:::p4_diametre_ugf(list())
+  # poids/ha : 2*10000/100 = 200 ; 12*10000/400 = 300 ; 1*10000/400 = 25
+  attendu <- sqrt((200 * 50^2 + 300 * 20^2 + 25 * 30^2) / (200 + 300 + 25))
+  par_tige <- sqrt((2 * 50^2 + 12 * 20^2 + 1 * 30^2) / 15)
+  expect_equal(d$dg_cm[d$id_ugf == "u1"], attendu)
+  expect_identical(d$source[d$id_ugf == "u1"], "dg")
+  expect_false(isTRUE(all.equal(attendu, par_tige)))   # contre-epreuve : le poids compte
+  expect_identical(d$n_tiges[d$id_ugf == "u1"], 15L)
+})
+
+test_that("Dg par essence : gros chenes et petits charmes, deux categories", {
+  mock_inv(inv_301())
+  t <- inv_301(); t$nb_tiges[1] <- 12L   # chenes : 12 + 1 tiges
+  mock_inv(t)
+  de <- nemetonshiny:::p4_diametre_ugf_essence(list())
+  chene <- de[de$id_ugf == "u1" & de$code_p4 == "QURO", ]
+  charme <- de[de$id_ugf == "u1" & de$code_p4 == "CABE", ]
+  w <- c(12 * 10000 / 100, 10000 / 400)
+  expect_equal(chene$dg_cm, sqrt(sum(w * c(50, 30)^2) / sum(w)))
+  expect_equal(charme$dg_cm, 20)
+  expect_identical(chene$source, "par_essence")
+  f <- nemetonshiny:::p4_categorie_diametre
+  expect_false(identical(f(chene$dg_cm, nemetonshiny:::p4_prix_categories_onf("QURO")),
+                         f(charme$dg_cm, nemetonshiny:::p4_prix_categories_onf("QURO"))))
+})
+
+test_that("essence sous le seuil : Dg de l'UGF entiere, source dite", {
+  mock_inv(inv_301())
+  de <- nemetonshiny:::p4_diametre_ugf_essence(list())
+  fa <- de[de$id_ugf == "u2" & de$code_p4 == "FASY", ]
+  expect_identical(fa$source, "dg_ugf")
+  expect_equal(fa$dg_cm, 40)
+  qu <- de[de$id_ugf == "u1" & de$code_p4 == "QURO", ]   # 3 tiges < 10
+  expect_identical(qu$source, "dg_ugf")
+  expect_equal(qu$dg_cm, nemetonshiny:::p4_diametre_ugf(list())$dg_cm[1])
+})
+
+test_that("surface de placette manquante : poids par tige, source par_tige / dg_par_tige", {
+  t <- inv_301(); t$surface_placette_m2 <- NA_real_; t$nb_tiges <- c(12, 12, 1, 12)
+  mock_inv(t)
+  expect_identical(nemetonshiny:::p4_diametre_ugf(list())$source[1], "dg_par_tige")
+  de <- nemetonshiny:::p4_diametre_ugf_essence(list())
+  expect_identical(de$source[de$code_p4 == "CABE"], "par_tige")
+})
+
+test_that("sans inventaire : aucune ligne par essence, categorie total", {
+  testthat::local_mocked_bindings(
+    .vr_placettes = function(projet) stop("pas d'inventaire"), .package = "nemetonshiny")
+  expect_equal(nrow(nemetonshiny:::p4_diametre_ugf_essence(list())), 0L)
+  c0 <- nemetonshiny:::p4_categories_essence("u1", "QURO",
+          nemetonshiny:::p4_diametre_ugf(list()), nemetonshiny:::p4_diametre_ugf_essence(list()))
+  expect_identical(c0$source, "aucune")
+  expect_identical(nemetonshiny:::p4_categorie_diametre(c0$dg_cm, c("total", "25_et_moins")), "total")
+})
+
+test_that("P4 : dans une meme UGF chaque essence prend la categorie de son Dg", {
+  capture <- list()
+  t <- data.frame(id_ugf = "u1", essence = rep(c("QURO", "FASY"), each = 12),
+                  diametre_cm = rep(c(55, 22), each = 12), nb_tiges = 1,
+                  surface_placette_m2 = 400, stringsAsFactors = FALSE)
+  testthat::local_mocked_bindings(
+    .vr_placettes = function(projet) list(t1 = t),
+    project_ndp_level = function(project) 0L, .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    indicateur_p4_rendement_net = function(x, parametres = NULL, ndp = 0L) {
+      capture[[length(capture) + 1L]] <<- parametres$prix$par_essence
+      x$P4 <- 1; x
+    }, .package = "nemeton")
+  org <- function(cd) list(source = "foret_publique", categorie = "diametre_ugf", annee = 2024L)
+  projet <- list(metadata = list(p4_parametres = list(prix = list(
+    par_essence = list(QURO = 90, FASY = 40), origine = list(QURO = org(), FASY = org())))))
+  p <- list(prix = list(par_essence = list(QURO = 90, FASY = 40)))
+  r <- nemetonshiny:::.p4_rendement_par_diametre(projet, data.frame(ug_id = "u1"), p)
+  ref <- function(k, cd) unname(nemeton::p4_prix_par_essence("publique", categorie = k)[[cd]])
+  f <- nemetonshiny:::p4_categorie_diametre
+  kq <- f(55, nemetonshiny:::p4_prix_categories_onf("QURO"))
+  kc <- f(22, nemetonshiny:::p4_prix_categories_onf("FASY"))
+  expect_equal(capture[[1]]$QURO, ref(kq, "QURO"))
+  expect_equal(capture[[1]]$FASY, ref(kc, "FASY"))
+  expect_identical(attr(r, "prix_essence")$source, c("par_essence", "par_essence"))
 })

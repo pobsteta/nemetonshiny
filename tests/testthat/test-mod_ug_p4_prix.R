@@ -214,9 +214,25 @@ test_that("tableau par UGF : diametre, source et classe ; sans inventaire, le di
                      stringsAsFactors = FALSE)
   h <- as.character(.p4_prix_ugf_ui(i18n, cats))
   expect_match(h, "28.2", fixed = TRUE)
-  expect_match(h, "Dg de 40 tiges")
+  expect_match(h, "Dg à l.hectare de 40 tiges")
   expect_match(h, "classe 30 cm")
   expect_match(h, "aucun diam\u00e8tre mesur\u00e9")
   cats$source <- "aucune"
   expect_match(as.character(.p4_prix_ugf_ui(i18n, cats)), "Aucun inventaire dans ce projet")
+})
+
+test_that("tableau par UGF et par essence : Dg, source et categorie ONF lisibles (mission 301)", {
+  i18n <- get_i18n("fr")
+  cats <- data.frame(ug_id = "u1", dg_cm = 40, n_tiges = 30L, source = "dg",
+                     classe_cm = 40, stringsAsFactors = FALSE)
+  ess <- data.frame(ug_id = c("u1", "u1"), code_p4 = c("QURO", "FASY"),
+                    dg_cm = c(55, 40), n_tiges = c(12L, 4L),
+                    source = c("par_essence", "dg_ugf"), classe_cm = c(55, 40),
+                    stringsAsFactors = FALSE)
+  h <- as.character(.p4_prix_ugf_ui(i18n, cats, ess, c(QURO = "Chêne rouvre", FASY = "Hêtre")))
+  expect_match(h, "Chêne rouvre")
+  expect_match(h, "Dg de l'essence à l'hectare, 12 tiges")
+  expect_match(h, "trop peu de tiges de l'essence (4)", fixed = TRUE)
+  expect_false(grepl(">par_essence<|>dg_ugf<", h))   # pas de code brut
+  expect_match(h, "<td>55</td>", fixed = TRUE)
 })
