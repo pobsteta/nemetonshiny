@@ -131,6 +131,12 @@ mod_map_ui <- function(id) {
 }
 
 
+# Selection bloquee pendant un calcul d'indicateurs OU pendant « Tout calculer »
+# (drapeau `pipeline_running`, pose par mod_pipeline, mission 300).
+.selection_bloquee <- function(app_state) {
+  isTRUE(app_state$computation_running) || isTRUE(app_state$pipeline_running)
+}
+
 mod_map_server <- function(id, app_state, commune_geometry, parcels,
                            active_tab = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
@@ -490,7 +496,7 @@ mod_map_server <- function(id, app_state, commune_geometry, parcels,
       i18n <- get_i18n(app_state$language)
 
       # Block parcel modification during computation (T089)
-      if (isTRUE(app_state$computation_running)) {
+      if (.selection_bloquee(app_state)) {
         shiny::showNotification(
           i18n$t("selection_blocked_during_computation"),
           type = "warning"
@@ -553,7 +559,7 @@ mod_map_server <- function(id, app_state, commune_geometry, parcels,
       if (length(rv$selected_ids) == 0) return()
 
       # Block during computation (T089)
-      if (isTRUE(app_state$computation_running)) {
+      if (.selection_bloquee(app_state)) {
         shiny::showNotification(
           get_i18n(app_state$language)$t("selection_blocked_during_computation"),
           type = "warning"
