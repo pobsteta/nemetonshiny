@@ -558,3 +558,32 @@ test_that("le bouton « Calculer l'effet » est a bordure (outline-primary), lie
   expect_match(tag, "btn-outline-primary", fixed = TRUE)
   expect_false(grepl("btn-primary", tag, fixed = TRUE))
 })
+
+# --- Mission 305 : le « i » de l'en-tete -------------------------------------------
+
+test_that("l'en-tete de la carte porte un popover explicatif, FR et EN, sans code brut", {
+  skip_if_not_installed("bslib")
+  for (lg in c("fr", "en")) {
+    h <- testthat::with_mocked_bindings(
+      get_app_options = function() list(language = lg),
+      as.character(nemetonshiny:::mod_effet_gestion_ui("eg")),
+      .package = "nemetonshiny")
+    i18n <- nemetonshiny:::get_i18n(lg)
+    entete <- sub("(?s).*?(<div class=\"card-header.*?</div>\\s*<div class=\"card-body).*", "\\1", h, perl = TRUE)
+    expect_match(entete, "fa-circle-info", fixed = TRUE, info = lg)
+    expect_match(entete, "bslib-popover", fixed = TRUE, info = lg)
+    expect_match(entete, i18n$t("eg_title"), fixed = TRUE, info = lg)
+    txt <- c(i18n$t("eg_aide"), i18n$t("eg_aide_titre"))
+    expect_false(any(grepl("%s|%d|eg_aide", txt)), info = lg)
+  }
+  fr <- nemetonshiny:::get_i18n("fr")$t("eg_aide")
+  expect_match(fr, "au moins 10 UGF", fixed = TRUE)
+  expect_match(fr, "90 %", fixed = TRUE)
+  expect_match(fr, "pas une preuve", fixed = TRUE)
+  expect_match(nemetonshiny:::get_i18n("en")$t("eg_aide"), "At least 10 units", fixed = TRUE)
+})
+
+test_that("le seuil de 10 UGF du texte d'aide est celui du coeur", {
+  seuil <- formals(nemeton::effet_gestion)$min_par_traitement
+  expect_identical(as.integer(seuil), 10L)
+})

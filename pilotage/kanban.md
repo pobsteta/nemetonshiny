@@ -49,7 +49,7 @@ _(vide)_
 
 - 285-onglet-rendement-plan (fiche de l'orchestrateur nemetonplateforme) · Synthèse : 4e onglet « Rendement et plan d'actions » (blocs P4 déplacés) + message de prix P4 corrigé · PR #416
 - 287-effet-gestion-station-homogene (fiche de l'orchestrateur nemetonplateforme) · Synthèse : effet de la gestion lisible quand la station est homogène (covariables sans variation écartées, erreurs traduites, chemin Sélection › Tableau UGF) · PR #418
-- 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR #429
+- 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR #419
 - 295-nemetonshiny-plan-p4-capital (fiche de l'orchestrateur nemetonplateforme) · Plan IA P4 avec capital issu des prix, erreurs précises, avertissements par N UGF · PR #420
 - 297-nemetonshiny-famille-p4-bandeau (fiche de l'orchestrateur nemetonplateforme) · P4 dans la famille Production, avertissement au-dessus des cartes · PR #421
 - 290-nemetonshiny-s3-filosofi (fiche de l'orchestrateur nemetonplateforme) · grille INSEE Filosofi jusqu'à S3 (accès `layers$vectors`, emprise numérique, avertissement visible) · PR #423 (fusionnée)
@@ -61,6 +61,7 @@ _(vide)_
 - 293b-nemetonshiny-n5-sondes-messages (fiche de l'orchestrateur nemetonplateforme) · statut N5 reference_unusable + erreurs des sondes en français · PR #427
 - 291b-nemetonshiny-effet-gestion-non-ajuste (fiche de l'orchestrateur nemetonplateforme) · station homogène = comparaison non ajustée du cœur avec mention visible · PR #426
 - 299b-nemetonshiny-n5-reference-affichee (fiche de l'orchestrateur nemetonplateforme) · N5 dit sa référence relative à l'écran, colonne `n5_reference` conservée, plancher cœur 2026.12.21 · PR #428
+- 305-nemetonshiny-effet-gestion-aide (fiche de l'orchestrateur nemetonplateforme) · « i » explicatif sur le titre « Ce que la gestion a produit sur ce massif » · PR #432
 - [046-era5-attente-file-cds](missions/046-era5-attente-file-cds.md) · cycle 3 · PR #321 (`1fbda17c`), `.9002`
 - [045-era5-textes-justes](missions/045-era5-textes-justes.md) · cycle 3 · PR #320 (`ac460fc3`), `.9001`
 - [044-eobs-nouveau-format-cds](missions/044-eobs-nouveau-format-cds.md) · cycle 3 · PR #318 (`b2d9117f`), `.9003`

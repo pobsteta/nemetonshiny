@@ -15,7 +15,18 @@ mod_effet_gestion_ui <- function(id) {
   i18n <- get_i18n(get_app_options()$language)
   bslib::card(
     id = ns("carte"),
-    bslib::card_header(i18n$t("eg_title")),
+    bslib::card_header(
+      class = "d-flex align-items-center gap-2",
+      i18n$t("eg_title"),
+      bslib::popover(
+        htmltools::tags$span(
+          class = "text-info", style = "cursor: help;",
+          shiny::icon("circle-info", class = "fa-sm")
+        ),
+        htmltools::HTML(i18n$t("eg_aide")),
+        title = i18n$t("eg_aide_titre")
+      )
+    ),
     bslib::card_body(
       shiny::uiOutput(ns("intro")),
       shiny::uiOutput(ns("exclues")),
