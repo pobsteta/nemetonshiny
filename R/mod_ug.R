@@ -547,11 +547,22 @@ mod_ug_table_actions_bar <- function(id) {
     licence = .p4_prix_licence_libelle(i18n, t$source[i], t$licence[i]))
 }
 
+#' Number of UGF that keep a recorded price independent of the diameter
+#'
+#' Only UGF that HAVE a species (`esp` not `NA`) whose species is not among the
+#' codes whose price follows the diameter; UGF without species are not counted.
+#' @noRd
+.p4_n_ugf_prix_fixe <- function(esp, codes_par_diametre) {
+  sum(!is.na(esp) & !esp %in% codes_par_diametre)
+}
+
 #' Tableau "diametre et categorie de prix par UGF" de la fenetre des prix
 #'
 #' @param cats Sortie de `p4_categories_ugf()` (ou `NULL`).
+#' @param n_fixes Number of UGF whose recorded price does not follow the
+#'   diameter (left out of the table); a sentence says so when > 0.
 #' @noRd
-.p4_prix_ugf_ui <- function(i18n, cats, ess = NULL, libelles = NULL) {
+.p4_prix_ugf_ui <- function(i18n, cats, ess = NULL, libelles = NULL, n_fixes = 0L) {
   if (!is.data.frame(cats) || !nrow(cats)) return(NULL)
   if (all(cats$source == "aucune")) {
     return(htmltools::p(class = "small text-muted", i18n$t("p4_prix_ugf_vide")))
@@ -592,7 +603,11 @@ mod_ug_table_actions_bar <- function(id) {
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_diametre")),
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_source")),
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_classe")))),
-      htmltools::tags$tbody(lignes)))
+      htmltools::tags$tbody(lignes)),
+    if (par_essence && isTRUE(n_fixes > 0L))
+      htmltools::p(class = "small text-muted",
+                   sprintf(i18n$t(if (n_fixes == 1L) "p4_prix_ugf_fixe" else "p4_prix_ugf_fixes"),
+                           as.integer(n_fixes))))
 }
 
 #' Fenetre des prix du bois sur pied (P4)
@@ -2522,6 +2537,7 @@ mod_ug_server <- function(id, app_state) {
       cats <- tryCatch(p4_categories_ugf(ids, dg_ugf), error = function(e) NULL)
       # P4 du coeur : un prix par UGF, celui de l'essence de l'UGF (`species`) ;
       # le tableau ne montre que cette essence, avec le Dg de cette essence.
+      n_fixes <- 0L
       ess <- tryCatch({
         dg_ess <- p4_diametre_ugf_essence(projet)
         ind <- projet$indicators_sf
@@ -2529,11 +2545,12 @@ mod_ug_server <- function(id, app_state) {
           as.character(ind$species[match(ids, as.character(ind$ug_id))]) else
           rep(NA_character_, length(ids))
         suit <- !is.na(esp) & esp %in% .p4_prix_codes_par_diametre(projet) & nrow(dg_ess) > 0L
+        n_fixes <- .p4_n_ugf_prix_fixe(esp, .p4_prix_codes_par_diametre(projet))
         if (any(suit))
           p4_categories_essence(ids[suit], esp[suit], dg_ugf, dg_ess) else NULL
       }, error = function(e) NULL)
       lib <- stats::setNames(t$libelle, t$code)
-      output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats, ess, lib))
+      output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats, ess, lib, n_fixes))
       shiny::showModal(.p4_prix_modal(session$ns, i18n(), t))
     })
 

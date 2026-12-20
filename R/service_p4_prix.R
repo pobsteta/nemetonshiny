@@ -259,8 +259,10 @@ P4_SEUIL_TIGES_ESSENCE <- 10L
 
 #' Per-hectare weight of every inventoried stem
 #'
-#' `nb_tiges * 10000 / surface_placette_m2` (stems per hectare represented by
-#' the row). When a row has no usable plot surface the weight falls back to
+#' `nb_tiges * 10000 / surface_placette_m2 * poids` (stems per hectare
+#' represented by the row, times the statistical weight `poids` of its plot in
+#' a stratified inventory; a missing, `NA` or non-positive `poids` counts as 1,
+#' i.e. equal weights). When a row has no usable plot surface the weight falls back to
 #' `nb_tiges` (per stem) and `ha` is `FALSE` for that row. Variable-radius
 #' (relascope) plots are not handled: the core exposes no basal-area factor in
 #' the inventory, only `surface_placette_m2`.
@@ -272,7 +274,11 @@ P4_SEUIL_TIGES_ESSENCE <- 10L
   n[is.na(n) | n <= 0] <- 1
   s <- if ("surface_placette_m2" %in% names(t1)) suppressWarnings(as.numeric(t1$surface_placette_m2)) else rep(NA_real_, nrow(t1))
   ha <- !is.na(s) & is.finite(s) & s > 0
-  list(w = ifelse(ha, n * 10000 / s, n), ha = ha, n = n)
+  # `poids` du coeur : poids statistique de la placette (inventaire stratifie).
+  # Absent, NA, non fini ou <= 0 : 1 (la placette compte pour elle-meme).
+  po <- if ("poids" %in% names(t1)) suppressWarnings(as.numeric(t1$poids)) else rep(1, nrow(t1))
+  po[is.na(po) | !is.finite(po) | po <= 0] <- 1
+  list(w = ifelse(ha, n * 10000 / s, n) * po, ha = ha, n = n)
 }
 
 #' Quadratic mean diameter of a set of stems
@@ -342,13 +348,25 @@ p4_diametre_ugf <- function(projet) {
   }))
 }
 
-#' P4 code of an inventory species code (identity when not in the core table)
+#' P4 code of an inventory species code
+#'
+#' The core already returns four-letter P4 codes (`code_p1`, e.g. `QURO`): such
+#' a code is kept. A French name is translated only when it has ONE P4 code;
+#' `chene` has two (QURO, QUPE), so it is NOT guessed: `NA`, and the species is
+#' then left out of the per-species Dg (the UGF Dg applies). Never "first match".
 #' @noRd
 .p4_code_essence_inventaire <- function(codes) {
   cor <- .p4_prix_correspondance()
   codes <- as.character(codes)
-  m <- if (nrow(cor)) cor$code_p4[match(codes, cor$essence)] else rep(NA_character_, length(codes))
-  ifelse(is.na(m), codes, m)
+  if (!nrow(cor)) return(codes)
+  un <- vapply(codes, function(k) {
+    if (is.na(k)) return(NA_character_)
+    if (k %in% cor$code_p4) return(k)
+    m <- unique(cor$code_p4[cor$essence == k])
+    if (length(m) == 1L) m else NA_character_
+  }, character(1), USE.NAMES = FALSE)
+  # code inconnu de la table et pas un nom : conserve tel quel
+  ifelse(is.na(un) & !is.na(codes) & !codes %in% cor$essence, codes, un)
 }
 
 #' Diameter of every species of every UGF (Dg per hectare)

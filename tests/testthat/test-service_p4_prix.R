@@ -412,7 +412,8 @@ test_that("la fenetre se construit avec les sources lues dans le coeur", {
 # Inventaire produit par le vrai nemeton::inventaire_depuis_projet() (mode
 # echantillon par defaut : `diametre_cm` NA, `dg_mesure_cm` rendu depuis le
 # coeur 2026.12.22) sur un mini-projet factice.
-inv_coeur_301 <- function(surfaces = c(p1 = 100, p2 = 400), mode = "echantillon", n_chene = 12L) {
+inv_coeur_301 <- function(surfaces = c(p1 = 100, p2 = 400), mode = "echantillon", n_chene = 12L,
+                          poids = NULL, essences = c(chene = "QURO", hetre = "FASY")) {
   skip_if_not("dg_mesure_cm" %in% names(
     suppressWarnings(nemeton::inventaire_depuis_projet(
       list(placettes = data.frame(plot_id = "x", date_visite = as.Date("2025-05-01"),
@@ -423,6 +424,7 @@ inv_coeur_301 <- function(surfaces = c(p1 = 100, p2 = 400), mode = "echantillon"
       essences = c(chene = "QURO")))$t1))
   pl <- data.frame(plot_id = names(surfaces), date_visite = as.Date("2025-05-01"),
                    surface_placette_m2 = unname(surfaces))
+  if (!is.null(poids)) pl$poids <- unname(poids)
   # p1 : 12 gros chenes (50 cm) ; p2 : 12 petits hetres (20 cm) + 1 chene (30 cm)
   ar <- data.frame(
     plot_id = c(rep("p1", n_chene), rep("p2", 13)),
@@ -431,7 +433,7 @@ inv_coeur_301 <- function(surfaces = c(p1 = 100, p2 = 400), mode = "echantillon"
     date_visite = as.Date("2025-05-01"))
   r <- suppressWarnings(nemeton::inventaire_depuis_projet(
     list(placettes = pl, arbres = ar), ugf = data.frame(id_ugf = "U1", surface_ugf_ha = 5),
-    mode = mode, essences = c(chene = "QURO", hetre = "FASY")))
+    mode = mode, essences = essences))
   r$t1
 }
 mock_inv <- function(t1) testthat::local_mocked_bindings(
@@ -539,4 +541,114 @@ test_that("P4 : un prix par UGF, celui de son essence, categorie du Dg de CETTE 
   expect_identical(pe$code_p4, c("QURO", "FASY"))                # une essence par UGF
   expect_identical(pe$source[1], "par_essence")
   expect_identical(pe$source[2], "aucune")
+})
+
+# --- mission 301b : poids des placettes, codes d'essence -------------------------
+
+test_that("poids egaux : resultat inchange (non-regression sur la 301)", {
+  w0 <- c(1200 * 50^2 + 300 * 20^2 + 25 * 30^2) / (1200 + 300 + 25)
+  for (po in list(NULL, c(p1 = 1, p2 = 1), c(p1 = 5, p2 = 5))) {
+    mock_inv(inv_coeur_301(poids = po))
+    expect_equal(nemetonshiny:::p4_diametre_ugf(list())$dg_cm, sqrt(w0))
+  }
+  expect_equal(round(sqrt(w0), 2), 45.39)
+})
+
+test_that("poids inegaux : Dg pondere, calcule a la main, le poids compte", {
+  t1 <- inv_coeur_301(poids = c(p1 = 1, p2 = 3))
+  expect_true("poids" %in% names(t1))            # colonne du vrai retour du coeur
+  mock_inv(t1)
+  d <- nemetonshiny:::p4_diametre_ugf(list())
+  # w = nb*1e4/surface*poids : chenes p1 1200 ; hetres p2 300*3 = 900 ; chene p2 25*3 = 75
+  a <- sqrt((1200 * 50^2 + 900 * 20^2 + 75 * 30^2) / (1200 + 900 + 75))
+  expect_equal(d$dg_cm, a)
+  ignore <- sqrt((1200 * 50^2 + 300 * 20^2 + 25 * 30^2) / 1525)
+  expect_gt(abs(a - ignore), 3)                  # contre-epreuve : poids ignore -> echec
+  de <- nemetonshiny:::p4_diametre_ugf_essence(list())
+  expect_equal(de$dg_cm[de$code_p4 == "QURO"], sqrt((1200 * 50^2 + 75 * 30^2) / 1275))
+})
+
+test_that("poids absent, NA ou <= 0 : vaut 1", {
+  t1 <- inv_coeur_301()
+  t1$poids <- 1
+  base <- nemetonshiny:::.p4_poids_hectare(t1)$w
+  t1$poids <- c(NA_real_, 0, -2)
+  expect_equal(nemetonshiny:::.p4_poids_hectare(t1)$w, base)
+  t1$poids <- NULL
+  expect_equal(nemetonshiny:::.p4_poids_hectare(t1)$w, base)
+})
+
+test_that("codes d'essence : code P4 garde, nom unique traduit, nom ambigu non devine", {
+  f <- nemetonshiny:::.p4_code_essence_inventaire
+  expect_identical(f(c("QURO", "FASY", "hetre")), c("QURO", "FASY", "FASY"))
+  expect_true(is.na(f("chene")))                 # QURO ou QUPE : pas « le premier »
+  expect_identical(f("XXXX"), "XXXX")
+  # chene non traduit par le coeur : exclu du Dg par essence, l'UGF garde son Dg
+  mock_inv(inv_coeur_301(essences = c(hetre = "FASY")))
+  de <- nemetonshiny:::p4_diametre_ugf_essence(list())
+  expect_false("QURO" %in% de$code_p4)
+})
+
+test_that("libelle du mode plein : « inventaire en plein », FR et EN", {
+  for (l in c("fr", "en")) {
+    i <- get_i18n(l)
+    for (k in c("p4_prix_ugf_src_dg_par_tige", "p4_prix_ugf_src_par_tige")) {
+      expect_false(grepl("inconnue|unknown", i$t(k)))
+      expect_match(i$t(k), if (l == "fr") "en plein" else "full inventory")
+    }
+  }
+})
+
+test_that("UGF a prix fixe : une phrase sous le tableau, FR et EN", {
+  cats <- data.frame(ug_id = "u1", dg_cm = 30, n_tiges = 20L, source = "dg", classe_cm = 30)
+  ess <- data.frame(ug_id = "u1", code_p4 = "QURO", dg_cm = 30, n_tiges = 20L,
+                    source = "par_essence", classe_cm = 30)
+  for (l in c("fr", "en")) {
+    html <- as.character(nemetonshiny:::.p4_prix_ugf_ui(get_i18n(l), cats, ess, NULL, n_fixes = 2L))
+    expect_match(html, "2 UGF")
+    expect_match(html, if (l == "fr") "gardent" else "keep their")
+    h1 <- as.character(nemetonshiny:::.p4_prix_ugf_ui(get_i18n(l), cats, ess, NULL, n_fixes = 1L))
+    expect_match(h1, "1 UGF")
+    expect_match(h1, if (l == "fr") "garde son" else "keeps its")
+    html0 <- as.character(nemetonshiny:::.p4_prix_ugf_ui(get_i18n(l), cats, ess, NULL, n_fixes = 0L))
+    expect_false(grepl("2 UGF", html0, fixed = TRUE))
+  }
+})
+
+test_that("n_fixes : seules les UGF avec essence a prix fixe sont comptees", {
+  f <- nemetonshiny:::.p4_n_ugf_prix_fixe
+  # QURO suit le diametre ; XXXX garde son prix ; NA = UGF sans essence (non comptee)
+  expect_identical(f(c("QURO", "XXXX", NA, "YYYY", NA), "QURO"), 2L)
+  expect_identical(f(c(NA, NA), "QURO"), 0L)
+  expect_identical(f("QURO", "QURO"), 0L)
+})
+
+# --- mission 301b, reprise 1 : groupe a diametres differents, forme reelle du coeur
+
+test_that("groupe a diametres differents sur le vrai retour du coeur, poids et surface", {
+  skip_if_not("dg_mesure_cm" %in% names(inv_coeur_301()))
+  pl <- data.frame(plot_id = c("p1", "p2"), date_visite = as.Date("2025-05-01"),
+                   surface_placette_m2 = c(100, 400), poids = c(1, 3))
+  # p1 : 12 chenes de 50 cm ; p2 : 2 hetres de 20 et 24 cm (MEME placette, essence, classe de 5 cm)
+  ar <- data.frame(plot_id = c(rep("p1", 12), "p2", "p2"),
+                   essence_arbre = c(rep("chene", 12), "hetre", "hetre"),
+                   dbh_cm = c(rep(50, 12), 20, 24), volume_m3 = 1,
+                   date_visite = as.Date("2025-05-01"))
+  t1 <- suppressWarnings(nemeton::inventaire_depuis_projet(
+    list(placettes = pl, arbres = ar), ugf = data.frame(id_ugf = "U1", surface_ugf_ha = 5),
+    essences = c(chene = "QURO", hetre = "FASY")))$t1
+  h <- t1[t1$essence %in% "FASY", ]
+  skip_if(nrow(h) != 1L, "le coeur ne regroupe pas les deux hetres")
+  expect_equal(h$nb_tiges, 2L)
+  expect_equal(h$dg_mesure_cm, sqrt(488))       # sqrt((20^2 + 24^2) / 2)
+  mock_inv(t1)
+  d <- nemetonshiny:::p4_diametre_ugf(list())
+  # w = nb * 1e4 / surface * poids : chenes 12*1e4/100*1 = 1200 ; hetres 2*1e4/400*3 = 150
+  attendu <- sqrt((1200 * 50^2 + 150 * 488) / (1200 + 150))
+  expect_equal(d$dg_cm, attendu)
+  # contre-epreuve : sans le poids, ou en comptant 1 par groupe, la valeur change
+  sans_poids <- sqrt((1200 * 50^2 + 50 * 488) / 1250)
+  par_groupe <- sqrt((50^2 + 488) / 2)
+  expect_gt(abs(attendu - sans_poids), 0.5)
+  expect_gt(abs(attendu - par_groupe), 3)
 })
