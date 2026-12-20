@@ -322,3 +322,14 @@ test_that(".indicator_na_units cuts long lists", {
     nemetonshiny:::.indicator_na_units(d, rep(NA_real_, 8), max_n = 3L),
     "U1, U2, U3 (+5)")
 })
+
+test_that("N5 : statut skipped_reference_unusable dit la phrase FR/EN dans le bandeau", {
+  sf_n5 <- .mk_sf(c(NA_real_, NA_real_), col = "indicateur_n5_distance")
+  sf_n5$.n5_status <- "skipped_reference_unusable"
+  fr <- as.character(nemetonshiny:::indicator_na_banner(
+    sf_n5, "indicateur_n5_distance", get_i18n("fr")))
+  expect_true(grepl("inutilisable sur cette emprise", fr, fixed = TRUE))
+  en <- as.character(nemetonshiny:::indicator_na_banner(
+    sf_n5, "indicateur_n5_distance", get_i18n("en")))
+  expect_true(grepl("unusable over this area", en, fixed = TRUE))
+})

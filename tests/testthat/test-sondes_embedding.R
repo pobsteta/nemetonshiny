@@ -550,3 +550,36 @@ test_that("n5_skipped_reference_unusable : cle FR/EN, phrase demandee", {
   expect_match(fr, "inutilisable sur cette emprise (g\u00e9om\u00e9trie invalide)", fixed = TRUE)
   expect_match(nemetonshiny:::get_i18n("en")$t("n5_skipped_reference_unusable"), "unusable")
 })
+
+test_that("encadre et notification : meme phrase complete, sans double deux-points", {
+  fr <- nemetonshiny:::get_i18n("fr")
+  inconnue <- nemetonshiny:::.sd_erreur_complete("boom interne", fr)
+  expect_match(inconnue, "^Sonder les indicateurs a \u00e9chou\u00e9 : cause inattendue")
+  code <- nemetonshiny:::.sd_erreur_complete("sans_unites", fr)
+  expect_match(code, "^Sonder les indicateurs est impossible\\. Aucun indicateur")
+  expect_false(grepl(": Aucun indicateur", code, fixed = TRUE))
+  expect_match(nemetonshiny:::.sd_erreur_complete("sans_embedding", nemetonshiny:::get_i18n("en")),
+               "^Probing the indicators is not possible")
+})
+
+test_that("erreur de blocs : motif reconnu meme coupe par cli a console etroite (vraie condition)", {
+  withr::local_options(cli.width = 40, cli.num_colors = 256)
+  taille_bloc_m <- 2000; quoi <- "units"
+  e <- tryCatch(
+    cli::cli_abort(c(
+      "All {quoi} fall in one {taille_bloc_m} m block: spatial cross-validation is impossible.",
+      "i" = "Lower {.arg taille_bloc_m}.")),
+    error = function(e) e)
+  msg <- conditionMessage(e)
+  expect_true(nemetonshiny:::.sd_erreur_blocs(msg))
+  # coupure de ligne au milieu du motif (largeur de console etroite d'un autre poste)
+  coupe <- sub("is impossible", "is\n  impossible", sub("spatial ", "spatial\n  ", msg, fixed = TRUE), fixed = TRUE)
+  expect_false(grepl("spatial cross-validation is impossible", coupe, fixed = TRUE))
+  expect_true(nemetonshiny:::.sd_erreur_blocs(coupe))
+  expect_match(nemetonshiny:::.sd_erreur_complete(msg, nemetonshiny:::get_i18n("fr")),
+               "Validation crois\u00e9e spatiale impossible")
+})
+
+test_that("journal : une erreur vide n'ecrit aucune ligne", {
+  expect_length(testthat::capture_messages(nemetonshiny:::.sd_journaliser_erreur("")), 0L)
+})

@@ -5077,6 +5077,7 @@ TRANSLATIONS <- list(
   sd_running = list(fr = "Sondes des indicateurs en cours...", en = "Probing the indicators..."),
   sd_done = list(fr = "Sondes calcul\u00e9es.", en = "Probes computed."),
   sd_error_fmt = list(fr = "Sonder les indicateurs a \u00e9chou\u00e9 : %s", en = "Probing the indicators failed: %s"),
+  sd_error_phrase_fmt = list(fr = "Sonder les indicateurs est impossible. %s", en = "Probing the indicators is not possible. %s"),
   sd_err_blocs = list(
     fr = "Validation crois\u00e9e spatiale impossible : les unit\u00e9s tiennent dans un seul bloc, la taille de bloc est trop grande pour cette emprise.",
     en = "Spatial cross-validation impossible: the units fall in a single block, the block size is too large for this area."),
