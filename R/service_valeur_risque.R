@@ -597,6 +597,26 @@ service_production_valeur <- function(projet, taux_proprietaire = NULL, prix = N
   x
 }
 
+#' One-line label of the IFN cached in the project (Paris time)
+#'
+#' @param ifn Result of `.vr_ifn_tables()`.
+#' @param i18n i18n object.
+#' @return A character string, or `NULL` when no usable cache.
+#' @noRd
+.vr_ifn_libelle <- function(ifn, i18n) {
+  if (is.null(ifn$mortalite) && is.null(ifn$accroissement)) return(NULL)
+  paris <- function(x, f) {
+    if (is.null(x) || length(x) != 1L || is.na(x)) return(NA_character_)
+    format(as.POSIXct(x), f, tz = "Europe/Paris")
+  }
+  camp <- if (length(ifn$campagne) == 1L && !is.na(ifn$campagne)) as.character(ifn$campagne) else NA_character_
+  arch <- paris(ifn$date_archive, "%d/%m/%Y")
+  charge <- paris(ifn$charge_le, "%d/%m/%Y %H:%M")
+  if (is.na(arch) && is.na(charge)) return(i18n$t("vr_ri_ifn_charge_ancien"))
+  sprintf(i18n$t("vr_ri_ifn_charge"), if (is.na(arch)) "?" else arch, if (is.na(camp)) "?" else camp,
+          if (is.na(charge)) "?" else charge)
+}
+
 #' Load the IFN through the core and cache the result in the project
 #'
 #' Explicit user action only (heavy download). The core reads the IFN export
@@ -616,7 +636,12 @@ service_ifn_charger <- function(projet) {
                    if (!is.null(a$e)) paste0("ifn_accroissement_diametre: ", a$e)), collapse = " ; ")
     return(list(ok = FALSE, erreur = list(raison = "ifn_lecture_echec", message = msg), tables = NULL))
   }
-  tab <- list(mortalite = m$v, accroissement = a$v, version = .vr_nemeton_version())
+  # Ce que le coeur dit de l'archive lue (attributs `ifn_*`, nemeton >= 2026.12.22) ; la date du
+  # chargement dans le projet est a part (`charge_le`). `hors_ligne` n'est pas expose par le coeur.
+  at <- function(nom) { x <- attr(m$v, nom, exact = TRUE); if (is.null(x)) NA else x }
+  tab <- list(mortalite = m$v, accroissement = a$v, version = .vr_nemeton_version(),
+              charge_le = Sys.time(), campagne = at("ifn_campagne"),
+              millesime = at("ifn_millesime"), date_archive = at("ifn_date"))
   f <- .vr_ifn_cache(projet)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   saved <- tryCatch({ saveRDS(tab, f); TRUE }, error = function(e) FALSE)

@@ -9977,6 +9977,26 @@ TRANSLATIONS <- list(
     fr = "Lecture de l'IFN en \u00e9chec (ifn_lecture_echec) : %s",
     en = "NFI reading failed (ifn_lecture_echec): %s"
   ),
+  vr_ri_ifn_charge = list(
+    fr = "IFN charg\u00e9 : archive du %s, campagne %s (mis en cache dans le projet le %s, heure de Paris).",
+    en = "NFI loaded: archive of %s, campaign %s (cached in the project on %s, Paris time)."
+  ),
+  vr_ri_ifn_charge_ancien = list(
+    fr = "IFN charg\u00e9 (date et campagne inconnues : cache ant\u00e9rieur \u00e0 leur enregistrement).",
+    en = "NFI loaded (date and campaign unknown: cache older than their recording)."
+  ),
+  vr_ri_ifn_recharger_titre = list(
+    fr = "Recharger l'IFN ?",
+    en = "Reload the NFI?"
+  ),
+  vr_ri_ifn_recharger_texte = list(
+    fr = "L'IFN est d\u00e9j\u00e0 charg\u00e9 pour ce projet. Le recharger relit l'archive (longue, plusieurs minutes) et remplace les tables en cache.",
+    en = "The NFI is already loaded for this project. Reloading reads the archive again (long, several minutes) and replaces the cached tables."
+  ),
+  vr_ri_ifn_recharger_oui = list(
+    fr = "Recharger",
+    en = "Reload"
+  ),
   vr_ri_ifn_cache = list(
     fr = "Tables IFN en cache dans le projet (nemeton %s).",
     en = "NFI tables cached in the project (nemeton %s)."
