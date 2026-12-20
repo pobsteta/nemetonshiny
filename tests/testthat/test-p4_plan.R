@@ -742,7 +742,7 @@ test_that("cles i18n du plan P4 : FR et EN presentes, cles nouvelles de 30 carac
   }
   # Liste explicite des motifs de rejet : elle doit etre celle des cles `p4r_*`.
   motifs <- c("reponse_illisible", "action_illisible", "champ_manquant", "champ_en_trop",
-              "ugf_inconnue", "ugf_doublon", "ugf_manquante", "statut_invalide",
+              "ugf_inconnue", "ugf_doublon", "reponse_sans_action", "ugf_manquante", "statut_invalide",
               "option_inventee", "signal_hors_acquisition", "tableau_invalide",
               "tableau_incoherent", "tableau_modifie", "coupe_hors_vocation",
               "texte_invalide", "annee_invalide", "conflit_profils_invalide")
@@ -1117,4 +1117,66 @@ test_that("cliquer sur Rediger ne touche pas a la carte du rendement (current_pr
   expect_false(grepl("app_state\\$current_project\\s*<-", src))
   expect_gt(nchar(h0), 500L)
   expect_match(h0, nemetonshiny:::get_i18n("fr")$t("p4_synth_titre"), fixed = TRUE)
+})
+
+# ---- Mission 306 (reprise 1) : cause de « UGF sans reponse » + clic simule ------
+
+test_that("UGF attendues = UGF qui ont des options dans le contexte envoye, et une reponse realiste n'a aucun rejet", {
+  prep <- .plan_prep()
+  corr <- prep$correspondance
+  avec <- vapply(prep$contexte, function(x) length(x$options) > 0L, logical(1))
+  attendues <- corr$ugf_contexte[corr$ugf %in% prep$choix$ug_id]
+  expect_setequal(attendues, vapply(prep$contexte, function(x) x$ugf, character(1))[avec])
+  expect_identical(nemetonshiny:::p4_plan_valider_reponse(as.character(.reponse_json(prep)), prep)$rejets, list())
+})
+
+test_that("contexte du coeur sans options pour une UGF a choix : les options du choix sont injectees", {
+  prep <- .plan_prep()
+  ctx <- prep$contexte
+  attr(ctx, "correspondance") <- NULL
+  for (i in seq_along(ctx)) ctx[[i]]$options <- list()
+  ctx2 <- nemetonshiny:::.p4_plan_enrichir_contexte(ctx, prep$correspondance, prep$choix)
+  avec <- vapply(ctx2, function(x) length(x$options) > 0L, logical(1))
+  attendues <- prep$correspondance$ugf_contexte[prep$correspondance$ugf %in% prep$choix$ug_id]
+  expect_setequal(vapply(ctx2, function(x) x$ugf, character(1))[avec], attendues)
+})
+
+test_that("JSON valide sans aucune action : un seul motif clair, pas N ugf_manquante", {
+  prep <- .plan_prep()
+  v <- nemetonshiny:::p4_plan_valider_reponse('{"actions": []}', prep)
+  expect_false(v$ok)
+  expect_identical(vapply(v$rejets, function(r) r$code, character(1)), "reponse_sans_action")
+  expect_match(nemetonshiny:::get_i18n("fr")$t("p4r_reponse_sans_action"), "aucune action")
+})
+
+test_that("le premier lot est reessaye comme les autres", {
+  appels <- 0L
+  testthat::local_mocked_bindings(
+    create_llm_chat = function(system_prompt) list(chat = function(prompt, echo = FALSE) {
+      appels <<- appels + 1L
+      if (appels == 1L) stop("panne") else "ok"
+    }), .package = "nemetonshiny")
+  r <- nemetonshiny:::.llm_batch_run("s", list(a = "x"), retries = 1L, retry_first = TRUE)
+  expect_identical(r$results$a, "ok")
+  expect_identical(appels, 2L)
+})
+
+test_that("clic sur Rediger : la sortie p4_synthese n'est ni invalidee ni videe (testServer)", {
+  projet <- .p4_projet_ref(ndp = 3L)
+  testthat::local_mocked_bindings(
+    p4_plan_lancer = function(prep) promises::promise(function(resolve, reject) NULL),
+    deny_if_readonly = function(...) FALSE,
+    get_llm_api_key_var = function(...) NULL,
+    .package = "nemetonshiny")
+  app_state <- shiny::reactiveValues(current_project = projet, language = "fr",
+                                     project_id = "p306", current_user = NULL)
+  shiny::testServer(nemetonshiny:::mod_synthesis_server, args = list(app_state = app_state), {
+    avant <- as.character(output$p4_synthese$html)
+    n_avant <- nchar(avant)
+    expect_gt(n_avant, 500L)
+    session$setInputs(`p4_plan-generer` = 1L)
+    session$flushReact()
+    apres <- as.character(output$p4_synthese$html)
+    expect_identical(apres, avant)
+  })
 })

@@ -4869,6 +4869,8 @@ TRANSLATIONS <- list(
     en = "unknown UGF"),
   p4r_ugf_doublon = list(fr = "UGF r\u00e9pondue deux fois",
     en = "UGF answered twice"),
+  p4r_reponse_sans_action = list(fr = "l'IA a r\u00e9pondu sans aucune action : relancer la r\u00e9daction",
+    en = "the AI answered with no action at all: run the drafting again"),
   p4r_ugf_manquante = list(fr = "UGF sans r\u00e9ponse de l'IA (r\u00e9ponse incompl\u00e8te ou lot en \u00e9chec) : relancer la r\u00e9daction",
     en = "UGF without an answer from the AI (incomplete answer or failed batch): run the drafting again"),
   p4r_statut_invalide = list(fr = "statut diff\u00e9rent de \u00ab proposee \u00bb",

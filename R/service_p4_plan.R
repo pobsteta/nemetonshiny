@@ -291,6 +291,14 @@ p4_plan_preparer <- function(project, res, profil = "generalist", language = "fr
       ctx[[i]]$options <- lapply(seq_len(nrow(ch)), function(k) {
         list(id = ch$option[k], tableau = ch$tableau[k], recolte = ch$recolte[k])
       })
+    } else if (!length(ctx[[i]]$options) && nrow(ch)) {
+      # Mission 306 : le validateur ATTEND une action pour toute UGF qui a un
+      # choix ; si le contexte du coeur n'en montre aucune, l'IA lirait
+      # "options vide : ne produis aucune action". On lui donne les options
+      # du meme `choix` que le validateur.
+      ctx[[i]]$options <- lapply(seq_len(nrow(ch)), function(k) {
+        list(id = ch$option[k], tableau = ch$tableau[k], recolte = ch$recolte[k])
+      })
     } else {
       ctx[[i]]$options <- lapply(ctx[[i]]$options, function(o) {
         k <- match(o$id, ch$option)
@@ -530,7 +538,12 @@ p4_plan_valider_reponse <- function(reponse, prep) {
   }
   # Toute UGF qui a un choix doit etre repondue.
   attendues <- corr$ugf_contexte[corr$ugf %in% prep$choix$ug_id]
-  for (m in setdiff(attendues, vus)) rej("ugf_manquante", m)
+  if (!length(parsed$actions) && length(attendues)) {
+    # Mission 306 : JSON valide mais aucune action (au lieu de N motifs identiques).
+    rej("reponse_sans_action")
+  } else {
+    for (m in setdiff(attendues, vus)) rej("ugf_manquante", m)
+  }
   if (length(rejets)) return(list(ok = FALSE, actions = NULL, rejets = rejets))
   list(ok = TRUE, actions = actions, rejets = list())
 }
@@ -793,8 +806,8 @@ p4_plan_lancer <- function(prep) {
   appel <- tryCatch(
     if (length(lots) <= 1L) llm_chat_async(prep$system, prep$prompt)
     else promises::then(
-      llm_batch_async(prep$system, lots, retries = 1L),
-      function(r) .p4_plan_fusionner_lots(r, length(lots))),
+      llm_batch_async(prep$system, lots, retries = 1L, retry_first = TRUE),
+      function(r) .p4_plan_fusionner_lots(r)),
     error = function(e) e)
   if (inherits(appel, "error")) {
     return(promises::promise_resolve(.p4_plan_finaliser_sur(prep, erreur = appel)))
@@ -834,7 +847,7 @@ p4_plan_lancer <- function(prep) {
 #' reported as `ugf_manquante` by the validator, never silently accepted.
 #' @param r Output of [.llm_batch_run()].
 #' @noRd
-.p4_plan_fusionner_lots <- function(r, n) {
+.p4_plan_fusionner_lots <- function(r) {
   actions <- list()
   for (txt in r$results) {
     parsed <- .p4_plan_extraire_json(txt)

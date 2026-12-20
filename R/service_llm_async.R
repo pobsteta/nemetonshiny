@@ -39,6 +39,7 @@
 #'   family comments make no sense).
 #' @param retries Attempts per prompt after the first one (an empty response
 #'   counts as a failure: free tiers throttle bursts of requests).
+#' @param retry_first Logical. Also retry the first prompt (default `FALSE`).
 #' @param progress_file Path or `NULL`. Before each prompt, receives one
 #'   tab-separated line `i, n, name`, read back by the session (see
 #'   [.llm_progress_read()]): the worker cannot update the UI itself.
@@ -46,7 +47,7 @@
 #'   character>)`.
 #' @noRd
 .llm_batch_run <- function(system_prompt, prompts, retries = 1L,
-                           progress_file = NULL) {
+                           progress_file = NULL, retry_first = FALSE) {
   results <- list()
   errors <- character(0)
   for (i in seq_along(prompts)) {
@@ -54,7 +55,7 @@
     .llm_progress_write(progress_file, i, length(prompts), nom)
     rep <- NULL
     derniere <- NULL
-    for (essai in seq_len(1L + if (i == 1L) 0L else retries)) {
+    for (essai in seq_len(1L + if (i == 1L && !retry_first) 0L else retries)) {
       rep <- tryCatch({
         chat <- create_llm_chat(system_prompt)
         out <- as.character(chat$chat(prompts[[i]], echo = FALSE))
@@ -117,7 +118,7 @@
 #' @return A promise resolving to the value of [.llm_batch_run()].
 #' @noRd
 llm_batch_async <- function(system_prompt, prompts, retries = 1L,
-                            progress_file = NULL) {
+                            progress_file = NULL, retry_first = FALSE) {
   env <- .llm_env_snapshot()
   app_opts <- getOption("nemeton.app_options")
   dev_path <- .dev_pkg_path_courant()
@@ -126,7 +127,7 @@ llm_batch_async <- function(system_prompt, prompts, retries = 1L,
     return(promises::promise(function(resolve, reject) {
       .later_sur(function() {
         tryCatch(resolve(.llm_batch_run(system_prompt, prompts, retries,
-                                        progress_file)),
+                                        progress_file, retry_first)),
                  error = function(e) reject(e))
       })
     }))
@@ -146,7 +147,7 @@ llm_batch_async <- function(system_prompt, prompts, retries = 1L,
     }
     options(nemeton.app_options = app_opts)
     utils::getFromNamespace(".llm_batch_run", "nemetonshiny")(
-      system_prompt, prompts, retries, progress_file)
+      system_prompt, prompts, retries, progress_file, retry_first)
   }, seed = TRUE)
 }
 
