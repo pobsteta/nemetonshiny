@@ -2555,9 +2555,24 @@ TRANSLATIONS <- list(
     fr = "Aucune r\u00e9f\u00e9rence peu perturb\u00e9e disponible sur cette emprise : N5 n'a pas pu \u00eatre calcul\u00e9.",
     en = "No low-disturbance reference available over this area: N5 could not be computed."
   ),
+  # Le 15 est celui de `min_reference` du coeur (defaut) ; la cle n est pas
+  # formatee par l appelant (`<code>_<statut>`), il est donc ecrit en dur ici.
   n5_skipped_reference_too_small = list(
-    fr = "La r\u00e9f\u00e9rence peu perturb\u00e9e est trop petite pour servir de point de comparaison : N5 n'a pas pu \u00eatre calcul\u00e9.",
-    en = "The low-disturbance reference is too small to serve as a baseline: N5 could not be computed."
+    fr = "Moins de 15 UGF couvertes par l'embedding : la r\u00e9f\u00e9rence est trop petite et N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "Fewer than 15 units covered by the embedding: the reference is too small and N5 could not be computed."
+  ),
+  # N5 : reference relative (mission 299b), `%d` = min_reference lu du coeur.
+  n5_reference_foret_ancienne = list(
+    fr = "R\u00e9f\u00e9rence relative au massif : les %d UGF au plus fort N1 en for\u00eat ancienne.",
+    en = "Reference relative to the massif: the %d units with the highest N1 in ancient forest."
+  ),
+  n5_reference_massif = list(
+    fr = "R\u00e9f\u00e9rence relative au massif : les %d UGF au plus fort N1 du projet.",
+    en = "Reference relative to the massif: the %d units with the highest N1 in the project."
+  ),
+  n5_reference_non_comparable = list(
+    fr = "Note non comparable d'un projet \u00e0 l'autre.",
+    en = "Score not comparable from one project to another."
   ),
   n5_skipped_no_coverage = list(
     fr = "L'embedding ne couvre pas ces unit\u00e9s : N5 n'a pas pu \u00eatre calcul\u00e9.",
