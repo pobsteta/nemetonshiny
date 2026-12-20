@@ -242,18 +242,7 @@ mod_effet_gestion_server <- function(id, app_state) {
         return(htmltools::div(class = "alert alert-warning",
                               .eg_erreur_lisible(res$erreur, i18n, res$ecartees)))
       }
-      ecart <- .eg_ecartees_texte(res$ecartees, i18n)
-      htmltools::tagList(
-        if (identical(res$ajustement, "aucun")) {
-          htmltools::div(class = "alert alert-warning fw-bold", role = "alert",
-                         .eg_non_ajuste_texte(i18n, ecart))
-        },
-        htmltools::p(class = "small", sprintf(
-          i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n))),
-        if (nzchar(ecart)) {
-          htmltools::p(class = "small text-muted",
-                       sprintf(i18n$t("eg_ecartees_fmt"), ecart))
-        })
+      .eg_etat_tags(res, i18n)
     })
 
     output$tableau <- shiny::renderTable({
@@ -272,6 +261,26 @@ mod_effet_gestion_server <- function(id, app_state) {
     list(status = shiny::reactive(task$status()),
          resultat = shiny::reactive(rv$resultat))
   })
+}
+
+#' Bandeau, reference et liste des variables ecartees d'un resultat valide
+#' @noRd
+.eg_etat_tags <- function(res, i18n) {
+  ecart <- .eg_ecartees_texte(res$ecartees, i18n)
+  htmltools::tagList(
+    if (identical(res$ajustement, "aucun")) {
+      htmltools::div(class = "alert alert-warning fw-bold", role = "alert",
+                     if (isTRUE(res$sans_station)) i18n$t("eg_non_ajuste_sans_station")
+                     else .eg_non_ajuste_texte(i18n, ecart))
+    },
+    htmltools::p(class = "small", sprintf(
+      i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n))),
+    # La liste des variables ecartees n'est montree qu'une fois : le bandeau
+    # non ajuste la porte deja (mission 303b).
+    if (nzchar(ecart) && !identical(res$ajustement, "aucun")) {
+      htmltools::p(class = "small text-muted",
+                   sprintf(i18n$t("eg_ecartees_fmt"), ecart))
+    })
 }
 
 #' Covariables ecartees, en une phrase (vide si aucune)
@@ -301,7 +310,6 @@ mod_effet_gestion_server <- function(id, app_state) {
 .eg_erreur_lisible <- function(erreur, i18n, ecartees = NULL) {
   code <- as.character(erreur)
   switch(code,
-    sans_covariable = i18n$t("eg_no_covar"),
     sans_unites = i18n$t("eg_no_data"),
     un_seul_type = .eg_chemin_texte(i18n, "eg_need_types"),
     station_homogene = {

@@ -154,13 +154,9 @@ test_that("le coeur recoit la bonne colonne de traitement et la reference", {
   expect_equal(nrow(r$resume), 5L)
 })
 
-test_that("sans covariable de station ou si le coeur echoue : une erreur rendue, pas de plantage", {
-  appele <- FALSE
-  fn <- function(...) { appele <<- TRUE; stop("boom") }
+test_that("si le coeur echoue : une erreur rendue, pas de plantage", {
+  fn <- function(...) stop("boom")
   u <- data.frame(type_gestion = c("a", "b"), famille_x = 1:2)
-  r <- nemetonshiny:::effet_gestion_calculer(u, fn = fn)
-  expect_identical(r$erreur, "sans_covariable")
-  expect_false(appele)
   u$P2 <- 1:2
   r <- nemetonshiny:::effet_gestion_calculer(u, fn = fn)
   expect_identical(r$erreur, "calcul_impossible")
@@ -270,7 +266,7 @@ test_that("chaque code d'erreur rendu en fr et en est sans %s ni %d, avec libell
   for (lang in c("fr", "en")) {
     i18n <- nemetonshiny:::get_i18n(lang)
     for (code in c("un_seul_type", "station_homogene", "calcul_impossible",
-                   "sans_covariable", "sans_unites", "inconnu")) {
+                   "sans_unites", "inconnu")) {
       txt <- nemetonshiny:::.eg_erreur_lisible(code, i18n, ec)
       expect_false(grepl("%[sd]", txt), info = paste(lang, code))
     }
@@ -586,4 +582,65 @@ test_that("l'en-tete de la carte porte un popover explicatif, FR et EN, sans cod
 test_that("le seuil de 10 UGF du texte d'aide est celui du coeur", {
   seuil <- formals(nemeton::effet_gestion)$min_par_traitement
   expect_identical(as.integer(seuil), 10L)
+})
+
+# --- 303b : sans donnee de station, sans_variation, liste unique ------------------
+
+test_that("sans aucune donnee de station : le coeur est appele sans covariable, bandeau prudent", {
+  recu <- new.env()
+  fn <- function(units, traitement, reference, covariables, ...) {
+    recu$cov <- covariables
+    r <- .eg_resume(); r$ajustement <- "aucun"
+    structure(list(resume = r, reference = "reguliere", apprenant = "welch",
+                   covariables = covariables), class = "effet_gestion")
+  }
+  r <- nemetonshiny:::effet_gestion_calculer(.eg_u(), fn = fn)
+  expect_identical(recu$cov, character(0))
+  expect_null(r$erreur)
+  expect_identical(r$ajustement, "aucun")
+  expect_true(r$sans_station)
+  expect_equal(nrow(r$ecartees), 0L)
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    html <- as.character(nemetonshiny:::.eg_etat_tags(r, i18n))
+    expect_true(grepl(i18n$t("eg_non_ajuste_sans_station"), html, fixed = TRUE))
+    expect_false(grepl("%s", html, fixed = TRUE))
+  }
+  expect_true(grepl(
+    "Aucune donn\u00e9e de station (P2, altitude, pente ou SER) : la diff\u00e9rence peut venir de la station autant que de la gestion.",
+    nemetonshiny:::get_i18n("fr")$t("eg_non_ajuste_sans_station"), fixed = TRUE))
+  expect_true(grepl(
+    "No site data (P2, elevation, slope or SER): the difference may come from the site as much as from management.",
+    nemetonshiny:::get_i18n("en")$t("eg_non_ajuste_sans_station"), fixed = TRUE))
+  # distinct du bandeau de la station homogene
+  r2 <- nemetonshiny:::effet_gestion_calculer(.eg_u(P2 = 4.32), fn = fn)
+  expect_false(isTRUE(r2$sans_station))
+  html2 <- as.character(nemetonshiny:::.eg_etat_tags(r2, nemetonshiny:::get_i18n("fr")))
+  expect_false(grepl("Aucune donn\u00e9e de station", html2, fixed = TRUE))
+})
+
+test_that("sans_variation : effet affiche, aucun intervalle, aucun NA, quelle que soit la voie", {
+  r <- .eg_resume()[1, ]
+  r$statut <- "sans_variation"; r$ic_bas <- NA_real_; r$ic_haut <- NA_real_
+  for (aj in c("aucun", "aipw")) for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    tab <- nemetonshiny:::effet_gestion_tableau(r, i18n, aj)
+    expect_equal(nrow(tab), 1L)
+    expect_equal(tab[[i18n$t("eg_col_ic")]], i18n$t("eg_st_sans_variation"))
+    expect_equal(tab[[4]], if (lang == "fr") "5,9" else "5.9")
+    expect_equal(tab[[i18n$t("eg_col_n")]], "12 / 30")
+    expect_false(any(grepl("NA", unlist(tab), fixed = TRUE)))
+    expect_false(grepl("\u2013", tab[[i18n$t("eg_col_ic")]], fixed = TRUE))
+  }
+})
+
+test_that("la liste des variables ecartees n'est montree qu'une fois", {
+  i18n <- nemetonshiny:::get_i18n("fr")
+  ec <- data.frame(nom = "P2", raison = "constante")
+  base <- list(reference = "reguliere", ecartees = ec)
+  n <- function(html) lengths(regmatches(html, gregexpr(i18n$t("eg_cov_P2"), html, fixed = TRUE)))
+  h_aucun <- as.character(nemetonshiny:::.eg_etat_tags(c(base, list(ajustement = "aucun")), i18n))
+  h_aipw <- as.character(nemetonshiny:::.eg_etat_tags(c(base, list(ajustement = "aipw")), i18n))
+  expect_equal(n(h_aucun), 1L)   # bandeau seul
+  expect_equal(n(h_aipw), 1L)    # ligne seule
 })

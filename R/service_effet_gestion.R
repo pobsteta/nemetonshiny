@@ -185,8 +185,8 @@ effet_gestion_unites <- function(family_sf, ugs) {
 #'   prend le plus frequent).
 #' @param fn Fonction de calcul, le coeur par defaut (doublure en test).
 #' @return Une liste : `resume` (data.frame du coeur, `NULL` si erreur),
-#'   `reference`, `ajustement` (`aucun` ou `aipw`), `apprenant`, `covariables`, `ecartees`, `erreur` (`NULL`, ou un
-#'   code : `sans_unites`, `sans_covariable`, `station_homogene`,
+#'   `reference`, `ajustement` (`aucun` ou `aipw`), `apprenant`, `covariables`, `ecartees`, `sans_station` (aucune donnee de station), `erreur` (`NULL`, ou un
+#'   code : `sans_unites`, `station_homogene`,
 #'   `un_seul_type`, `calcul_impossible`).
 #' @noRd
 effet_gestion_calculer <- function(units, reference = NULL,
@@ -198,7 +198,9 @@ effet_gestion_calculer <- function(units, reference = NULL,
   if (is.null(units) || !is.data.frame(units) || nrow(units) == 0L) {
     return(rien("sans_unites"))
   }
-  if (length(.eg_covariables(units)) == 0L) return(rien("sans_covariable"))
+  # Aucune donnee de station : comparaison NON AJUSTEE, bandeau prudent
+  # (`sans_station`), plus une erreur (mission 303b).
+  sans_station <- length(.eg_covariables(units)) == 0L
   tri <- .eg_covariables_retenues(units)
   ecartees <- tri$ecartees
   # Station homogene : comparaison NON AJUSTEE du coeur (>= 2026.12.19),
@@ -217,6 +219,7 @@ effet_gestion_calculer <- function(units, reference = NULL,
        apprenant = res$apprenant %||% NA_character_,
        covariables = res$covariables %||% tri$retenues,
        ecartees = ecartees,
+       sans_station = sans_station,
        erreur = NULL)
 }
 
@@ -237,6 +240,7 @@ effet_gestion_libelle_type <- function(type, i18n) {
   switch(as.character(statut),
     recouvrement_insuffisant = "eg_st_recouvrement",
     trop_peu_unites = "eg_st_trop_peu",
+    sans_variation = "eg_st_sans_variation",
     "eg_st_inconnu")
 }
 
@@ -268,7 +272,9 @@ effet_gestion_libelle_type <- function(type, i18n) {
 #' Une ligne par contraste et par famille calculee ; l'intervalle a 90 %
 #' (`ic_bas` - `ic_haut`) est la colonne **avant** l'effet. Un contraste dont le
 #' `statut` n'est pas `calcule` tient en UNE ligne : le statut traduit dans la
-#' colonne de l'intervalle, rien d'autre (ni effet, ni effectifs).
+#' colonne de l'intervalle, rien d'autre (ni effet, ni effectifs), sauf
+#' `sans_variation` : une ligne par famille, effet et effectifs affiches, le
+#' statut traduit tenant lieu d'intervalle (jamais de « NA »).
 #'
 #' @param resume Le `resume` rendu par le coeur.
 #' @param i18n Objet i18n (la langue en vient : `i18n$language`).
@@ -286,6 +292,14 @@ effet_gestion_tableau <- function(resume, i18n, ajustement = "aipw") {
   for (i in seq_len(nrow(resume))) {
     r <- resume[i, , drop = FALSE]
     gestion <- effet_gestion_libelle_type(r$traitement, i18n)
+    if (identical(as.character(r$statut), "sans_variation")) {
+      # Effet affiche, aucun intervalle (jamais de « NA »), quelle que soit la voie.
+      lignes[[length(lignes) + 1L]] <- c(
+        gestion, .eg_libelle_famille(r$resultat, lang),
+        i18n$t(.eg_cle_statut(r$statut)), .eg_nombre(r$effet_moyen, lang),
+        sprintf("%d / %d", as.integer(r$n_traite), as.integer(r$n_reference)))
+      next
+    }
     if (!identical(as.character(r$statut), "calcule")) {
       cle <- paste(r$traitement, r$statut)
       if (cle %in% vus) next
