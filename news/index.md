@@ -2,6 +2,26 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Effet de la gestion : station homogène = comparaison non ajustée
+  affichée** (mission 291b, temps 2 de la 291). Quand aucune covariable
+  de station ne varie (Marsannay), l’app ne s’arrête plus : elle appelle
+  `nemeton::effet_gestion(covariables = character(0))` (cœur 2026.12.19)
+  et affiche, **au-dessus et en gras**, « Comparaison non ajustée :
+  station homogène selon les données disponibles (variables écartées :
+  …). Une différence peut venir d’autre chose que la gestion. » (FR/EN).
+  La colonne d’effet devient « Différence de moyennes (Welch, IC 90 %)
+  », la mention de bas de tableau dit « différence brute, non ajustée »
+  ; la part de support (NA) n’est pas montrée. Le message « la
+  comparaison non ajustée n’est pas encore disponible dans le cœur » est
+  retiré. `DESCRIPTION` : `nemeton (>= 2026.12.19)`. **Contre-épreuve**
+  : avec l’ancien arrêt `station_homogene` rétabli, 7 échecs dans
+  `test-effet_gestion.R` ; avec le correctif, 0. Vérifié sur le vrai
+  cœur 2026.12.19 (30 UGF, deux types) : différence 5,82, IC 90 % \[2,89
+  ; 8,74\], `ajustement = "aucun"`. Choix : le cas « aucune colonne de
+  covariable » (`sans_covariable`) reste un message, hors mission. Aucun
+  changement de format de projet ; pas d’incrément de
+  `ETAPE_VERSION_LOGIQUE`.
+
 - **Un seul point d’entrée du calcul : « Tout calculer »** (mission
   298). Le bouton « Lancer les calculs » (et sa fenêtre de confirmation)
   et le « Réessayer » d’un projet calculé (qui ne recalculait rien : il
