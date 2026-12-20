@@ -2,6 +2,29 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **La vue Risque dit « IFN chargé » et demande confirmation avant de
+  recharger** (mission 308b, temps 2 de la 308 ; cœur 2026.12.22). (1)
+  `service_ifn_charger()` garde dans le cache du projet la campagne, le
+  millésime et la date de l’archive lus sur les attributs `ifn_campagne`
+  / `ifn_millesime` / `ifn_date` du cœur, plus la date du chargement
+  ([`Sys.time()`](https://rdrr.io/r/base/Sys.time.html)), notée à
+  part. (2) Près du bouton : « IFN chargé : archive du JJ/MM/AAAA,
+  campagne AAAA (mis en cache dans le projet le JJ/MM/AAAA HH:MM, heure
+  de Paris). » (FR/EN) ; un cache d’une autre version du cœur garde le
+  message « périmé » existant ; un cache d’avant ces champs dit « date
+  et campagne inconnues ». (3) Un clic sur « Charger l’IFN » avec un IFN
+  déjà chargé ouvre « Recharger l’IFN ? » ; sans cache, le chargement
+  part comme avant. **Contre-épreuve** : confirmation retirée = 2
+  échecs, fuseau de Paris remplacé par UTC = 4 échecs dans
+  `test-valeur_risque_ifn_mission308b.R` ; avec = 0. **Mesuré** sur
+  l’archive déjà en cache (export 2005-2025, 71 Mo) : la table ARBRE
+  mémoïsée par le cœur pèse environ **1,05 Go** (2,5 M de lignes),
+  première lecture 121 s, pic R mesuré 4,5 Go ; elle reste en mémoire
+  toute la session. `hors_ligne` n’est pas exposé par le cœur (attribut
+  du seul zip, perdu avant les résultats) : non affiché, à demander au
+  cœur. Aucun téléchargement dans les tests. Aucun changement de format
+  ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **P4 : la catégorie de prix ONF suit le Dg de l’essence de l’UGF,
   pondéré à l’hectare** (mission 301, suite de la 296 ; cœur 2026.12.22,
   mission 304). (1) Le Dg vient de `dg_mesure_cm` que
