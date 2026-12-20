@@ -1039,3 +1039,80 @@ test_that("panneau : plan degrade, options du coeur proposees, accepter et modif
   expect_equal(sum(grepl(paste0(">", i18n$t("p4p_accepter"), "$"), desactives)), 3L)
   expect_equal(sum(grepl(paste0(">", i18n$t("p4p_rejeter"), "$"), desactives)), 0L)
 })
+
+# ---- Mission 306 : plan par lots, rendement toujours visible --------------------
+
+# LLM simule : repond, pour chaque requete, aux seules UGF presentes dans le prompt.
+.chat_par_lot <- function(prep, tronquer_apres = Inf) {
+  force(prep)
+  n_appels <- 0L
+  function(system_prompt) {
+    list(chat = function(prompt, echo = FALSE) {
+      n_appels <<- n_appels + 1L
+      tout <- jsonlite::fromJSON(as.character(.reponse_json(prep)), simplifyVector = FALSE)
+      pres <- Filter(function(a) grepl(paste0('"', a$ugf, '"'), prompt, fixed = TRUE), tout$actions)
+      if (n_appels > tronquer_apres) pres <- list()
+      as.character(jsonlite::toJSON(list(actions = pres), auto_unbox = TRUE))
+    })
+  }
+}
+
+test_that("le plan est demande par lots d'UGF et reassemble : aucune UGF manquante", {
+  prep <- .plan_prep()
+  testthat::local_mocked_bindings(.P4_PLAN_LOT_UGF = 2L, .package = "nemetonshiny")
+  lots <- nemetonshiny:::.p4_plan_lots(prep)
+  expect_gt(length(lots), 1L)
+  withr::local_options(nemetonshiny.llm_inline = TRUE)
+  testthat::local_mocked_bindings(create_llm_chat = .chat_par_lot(prep), .env = environment())
+  out <- NULL
+  promises::then(nemetonshiny:::p4_plan_lancer(prep), function(p) out <<- p)
+  for (i in 1:60) { later::run_now(0.05); if (!is.null(out)) break }
+  expect_identical(out$origine, "llm")
+  expect_length(out$actions, 4L)
+  expect_length(out$rejets, 0L)
+})
+
+test_that("un lot sans reponse n'est jamais accepte en silence : motif ugf_manquante dit en francais", {
+  prep <- .plan_prep()
+  testthat::local_mocked_bindings(.P4_PLAN_LOT_UGF = 2L, .package = "nemetonshiny")
+  withr::local_options(nemetonshiny.llm_inline = TRUE)
+  testthat::local_mocked_bindings(create_llm_chat = .chat_par_lot(prep, tronquer_apres = 1L),
+                                  .env = environment())
+  out <- NULL
+  promises::then(nemetonshiny:::p4_plan_lancer(prep), function(p) out <<- p)
+  for (i in 1:60) { later::run_now(0.05); if (!is.null(out)) break }
+  expect_identical(out$origine, "repli")
+  expect_true("ugf_manquante" %in% .rejets_codes(out))
+  expect_match(nemetonshiny:::get_i18n("fr")$t("p4r_ugf_manquante"), "relancer")
+})
+
+test_that("une foret de 50 UGF donne 7 requetes, chacune bornee a 8 UGF", {
+  ctx <- lapply(1:50, function(i) list(ugf = paste0("ugf_", i), options = list(list(id = "a"))))
+  lots <- nemetonshiny:::.p4_plan_lots(list(contexte = ctx, language = "fr", profil = "generalist",
+                                            annee_base = 2026L, horizon_annees = 20L))
+  expect_length(lots, 7L)
+  expect_equal(vapply(lots, function(p) lengths(regmatches(p, gregexpr('"ugf": "ugf_', p))), 1L, USE.NAMES = FALSE),
+               c(rep(8L, 6L), 2L))
+})
+
+test_that("les cartes du rendement et du plan ne se remplissent ni ne se retrecissent", {
+  i18n <- nemetonshiny:::get_i18n("fr")
+  h <- as.character(nemetonshiny:::p4_synthese_panel(list(synthese = NULL, ruine = NULL), i18n))
+  expect_match(h, "flex-shrink-0", fixed = TRUE)
+  expect_false(grepl("html-fill-item", h, fixed = TRUE))
+  hp <- as.character(nemetonshiny:::p4_plan_panel(NULL, i18n, shiny::NS("t"), c(G = "generalist")))
+  expect_match(hp, "flex-shrink-0", fixed = TRUE)
+  expect_false(grepl("html-fill-item", hp, fixed = TRUE))
+})
+
+test_that("cliquer sur Rediger ne touche pas a la carte du rendement (current_project inchange)", {
+  prep <- .plan_prep()
+  projet <- .p4_projet_ref(ndp = 3L)
+  h0 <- as.character(nemetonshiny:::p4_synthese_panel(
+    suppressWarnings(nemetonshiny:::p4_calculer(projet, projet$indicators_sf)), nemetonshiny:::get_i18n("fr")))
+  # L'ecriture du plan passe par `plan_rv`/disque, pas par app_state$current_project.
+  src <- paste(readLines(testthat::test_path("../../R/mod_p4_plan.R"), warn = FALSE), collapse = "\n")
+  expect_false(grepl("app_state\\$current_project\\s*<-", src))
+  expect_gt(nchar(h0), 500L)
+  expect_match(h0, nemetonshiny:::get_i18n("fr")$t("p4_synth_titre"), fixed = TRUE)
+})

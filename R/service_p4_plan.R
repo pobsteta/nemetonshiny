@@ -789,13 +789,59 @@ p4_plan_repli_erreur <- function(prep, e = NULL) {
 #'   the degraded plan.
 #' @noRd
 p4_plan_lancer <- function(prep) {
-  appel <- tryCatch(llm_chat_async(prep$system, prep$prompt), error = function(e) e)
+  lots <- .p4_plan_lots(prep)
+  appel <- tryCatch(
+    if (length(lots) <= 1L) llm_chat_async(prep$system, prep$prompt)
+    else promises::then(
+      llm_batch_async(prep$system, lots, retries = 1L),
+      function(r) .p4_plan_fusionner_lots(r, length(lots))),
+    error = function(e) e)
   if (inherits(appel, "error")) {
     return(promises::promise_resolve(.p4_plan_finaliser_sur(prep, erreur = appel)))
   }
   promises::then(appel,
     onFulfilled = function(txt) .p4_plan_finaliser_sur(prep, reponse = txt),
     onRejected = function(e) .p4_plan_finaliser_sur(prep, erreur = e))
+}
+
+#' UGF per LLM request (a plan of 50 UGF in one answer is truncated)
+#' @noRd
+.P4_PLAN_LOT_UGF <- 8L
+
+#' One user prompt per batch of UGF that have an option
+#'
+#' Mission 306: a single request for a forest of 50 UGF exceeds the output
+#' limit of the model, so the answer lacks UGF. The context is cut in batches;
+#' the system prompt, the schema and the validation are unchanged.
+#' @return A named list of prompts (empty when no UGF has an option).
+#' @noRd
+.p4_plan_lots <- function(prep, taille = .P4_PLAN_LOT_UGF) {
+  ctx <- prep$contexte
+  avec <- which(vapply(ctx, function(x) length(x$options) > 0L, logical(1)))
+  if (length(avec) <= taille) return(list(tout = prep$prompt))
+  groupes <- split(avec, ceiling(seq_along(avec) / taille))
+  out <- lapply(groupes, function(idx) {
+    p <- prep
+    p$contexte <- ctx[idx]
+    p4_plan_prompts(p)$prompt
+  })
+  stats::setNames(out, paste0("lot", seq_along(out)))
+}
+
+#' Merge the answers of the batches into one `{"actions": [...]}` text
+#'
+#' A batch that failed or is unreadable contributes nothing: its UGF are then
+#' reported as `ugf_manquante` by the validator, never silently accepted.
+#' @param r Output of [.llm_batch_run()].
+#' @noRd
+.p4_plan_fusionner_lots <- function(r, n) {
+  actions <- list()
+  for (txt in r$results) {
+    parsed <- .p4_plan_extraire_json(txt)
+    if (is.list(parsed) && is.list(parsed$actions)) actions <- c(actions, unname(parsed$actions))
+  }
+  if (!length(r$results)) stop(r$errors[[1L]] %||% "LLM error", call. = FALSE)
+  as.character(jsonlite::toJSON(list(actions = actions), auto_unbox = TRUE, null = "null"))
 }
 
 
