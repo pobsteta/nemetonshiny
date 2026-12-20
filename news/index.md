@@ -2,25 +2,26 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
-- **Les messages du bas à droite s’empilent sans se recouvrir** (mission
-  302). Après « Tout calculer », le toast de tâche « Initialisation des
-  calculs… » et la notification « Tous les calculs en cours… » étaient
-  ancrés chacun au même coin et se superposaient. Le panneau de
-  notifications Shiny et le toast de tâche vivent désormais dans une
-  seule pile `#nemeton-pile-messages` (colonne flex fixée à 13 px du
-  coin, `max-width: calc(100vw - 26px)`, défilante si trop haute, même
-  `z-index` 99999 que l’ancien panneau). Shiny supprime son panneau
-  quand la dernière notification disparaît puis le recrée dans `<body>`
-  : `custom.js` (`MutationObserver`) le replace dans la pile à chaque
-  recréation. Règle CSS dans `custom.css` seulement. Mesuré dans Chrome
-  (1000×600, scénario « notification affichée puis retirée, puis deux
-  notifications + toast ») : avant, toast 523–600 px et panneau 300–580
-  px (recouvrement de 57 px) ; après, toast 254–299 px et panneau
-  307–587 px (disjoints) ; à 360 px de large rien ne sort de l’écran.
-  Test `test-pile_messages-e2e.R` (shinytest2, rectangles mesurés) :
-  sans le replacement du panneau, 2 échecs ; avec, 0. Captures et script
-  : `pilotage/notes/302/`. Aucun changement de calcul ni de format ; pas
-  d’incrément de `ETAPE_VERSION_LOGIQUE`.
+- **Rendement net visible ; plan par IA : diagnostic conservé, cause à
+  établir au prochain essai** (mission 306). (1) Onglet « Rendement et
+  plan d’actions » : cartes du rendement et du plan en `fill = FALSE` +
+  `flex-shrink-0`, car le conteneur `page_navbar(fillable = TRUE)`
+  écrasait la carte du rendement (mesure par le test e2e
+  `test-p4_layout-e2e.R`, vraie
+  `mod_synthesis_ui`/`mod_synthesis_server`, fenêtre 1000 x 450 : carte
+  du rendement 574 px avant et après le clic avec le correctif ; avec
+  l’ancien code 138 px avant et 55 px après ; sans le correctif le test
+  échoue). (2) « UGF sans réponse » : le plan réel de Marsannay avait 46
+  rejets `ugf_manquante` et aucun autre, c’est-à-dire une réponse dont
+  l’objet extrait était `{"actions": []}`. **La cause n’est pas
+  établie** : le prompt ne contient aucun objet `{"actions": []}` (un
+  écho est exclu) ; la piste principale est que l’IA rend une liste
+  vide, à confirmer par le diagnostic conservé ci-dessous ; l’extraction
+  qui aurait pris un objet vide avant le vrai est aussi corrigée.
+  Changements : (a) `.p4_plan_extraire_json()` choisit désormais, parmi
+  les objets lisibles de la réponse (blocs
+  \`\``et texte libre), le premier de forme`{“actions”:
+  \[…\]}`qui porte des actions (test avec un exemple vide AVANT le vrai : l'ancien extracteur échoue, le nouveau réussit) ; (b) une réponse sans aucune action donne un seul motif`reponse_sans_action`(« l'IA a répondu sans aucune action : relancer la rédaction ») ; (c) quand une réponse est rejetée, le plan enregistré porte un champ`diagnostic`: réponse brute de l'IA (tronquée à 20 000 caractères), sa longueur, le fournisseur/modèle et le nombre d'UGF envoyées, jamais la clé d'API ; au prochain essai sur Marsannay,`data/plan_p4.json`dira ce que l'IA a rendu. Aucun changement de calcul ; pas d'incrément de`ETAPE_VERSION_LOGIQUE\`.
 
 - **Un « i » explique « Ce que la gestion a produit sur ce massif »**
   (mission 305). Dans l’en-tête de la carte de la Synthèse, à côté du
