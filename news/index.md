@@ -2,6 +2,34 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **P4 : la catégorie de prix ONF suit le Dg de l’essence de l’UGF,
+  pondéré à l’hectare** (mission 301, suite de la 296 ; cœur 2026.12.22,
+  mission 304). (1) Le Dg vient de `dg_mesure_cm` que
+  `inventaire_depuis_projet()` rend désormais (Dg quadratique des tiges
+  mesurées de chaque groupe placette × essence × classe ; en mode
+  échantillon `diametre_cm` est vide, c’est le chemin réel) ; chaque
+  groupe pèse `nb_tiges × 10 000 / surface_placette_m2` et Dg = √(Σ
+  w·dg² / Σ w), exact puisque dg est déjà quadratique par groupe. En
+  mode plein la surface de placette est vide : poids par tige, et la
+  source le dit (« Dg par tige »). (2) P4 du cœur prend **un seul prix
+  par UGF**, celui de l’essence de l’UGF (`species`) : la catégorie ONF
+  appliquée est celle du Dg de **cette** essence dans l’UGF (de gros
+  chênes et de petits hêtres d’une même UGF n’ont donc pas le même Dg).
+  Sous 10 tiges mesurées de cette essence dans l’UGF
+  (`P4_SEUIL_TIGES_ESSENCE`), repli sur le Dg de l’UGF toutes essences,
+  source dite. (3) Le tableau « Diamètre et catégorie de prix par UGF
+  (essence qui fixe le prix) » de la fenêtre des prix montre une ligne
+  par UGF, avec l’essence qui fixe son prix P4, son Dg, la source
+  (FR/EN, sans code brut) et la catégorie ONF ; les autres essences de
+  l’UGF sont retirées du tableau (P4 ne les prix pas). Sans inventaire :
+  « toutes grosseurs », inchangé. Limite : placettes à rayon variable
+  (relascope) non gérées, le cœur n’expose pas de facteur. Tests sur le
+  retour du vrai `inventaire_depuis_projet()` (mini-projet factice) ;
+  contre-épreuve : le Dg à l’hectare (45,4 cm) diffère du Dg par tige
+  (37,8 cm). `DESCRIPTION` : `nemeton (>= 2026.12.22)`. Aucun changement
+  de format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE` (P4 n’est pas
+  une étape du pipeline).
+
 - **Rendement net visible ; plan par IA : diagnostic conservé, cause à
   établir au prochain essai** (mission 306). (1) Onglet « Rendement et
   plan d’actions » : cartes du rendement et du plan en `fill = FALSE` +
