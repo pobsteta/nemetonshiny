@@ -606,7 +606,12 @@ test_that("sans aucune donnee de station : le coeur est appele sans covariable, 
     expect_true(grepl(i18n$t("eg_non_ajuste_sans_station"), html, fixed = TRUE))
     expect_false(grepl("%s", html, fixed = TRUE))
   }
-  expect_true(grepl("Aucune donn\u00e9e de station", nemetonshiny:::get_i18n("fr")$t("eg_non_ajuste_sans_station")))
+  expect_true(grepl(
+    "Aucune donn\u00e9e de station (P2, altitude, pente ou SER) : la diff\u00e9rence peut venir de la station autant que de la gestion.",
+    nemetonshiny:::get_i18n("fr")$t("eg_non_ajuste_sans_station"), fixed = TRUE))
+  expect_true(grepl(
+    "No site data (P2, elevation, slope or SER): the difference may come from the site as much as from management.",
+    nemetonshiny:::get_i18n("en")$t("eg_non_ajuste_sans_station"), fixed = TRUE))
   # distinct du bandeau de la station homogene
   r2 <- nemetonshiny:::effet_gestion_calculer(.eg_u(P2 = 4.32), fn = fn)
   expect_false(isTRUE(r2$sans_station))

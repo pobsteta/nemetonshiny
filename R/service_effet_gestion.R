@@ -272,7 +272,9 @@ effet_gestion_libelle_type <- function(type, i18n) {
 #' Une ligne par contraste et par famille calculee ; l'intervalle a 90 %
 #' (`ic_bas` - `ic_haut`) est la colonne **avant** l'effet. Un contraste dont le
 #' `statut` n'est pas `calcule` tient en UNE ligne : le statut traduit dans la
-#' colonne de l'intervalle, rien d'autre (ni effet, ni effectifs).
+#' colonne de l'intervalle, rien d'autre (ni effet, ni effectifs), sauf
+#' `sans_variation` : une ligne par famille, effet et effectifs affiches, le
+#' statut traduit tenant lieu d'intervalle (jamais de « NA »).
 #'
 #' @param resume Le `resume` rendu par le coeur.
 #' @param i18n Objet i18n (la langue en vient : `i18n$language`).
