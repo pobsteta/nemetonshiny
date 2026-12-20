@@ -644,3 +644,67 @@ test_that("Sources & parametres dit l'annee utilisee quand elle est connue", {
   expect_false(grepl(attendu, rendre(proj, FALSE), fixed = TRUE))
   expect_false(grepl("Ann\u00e9e AlphaEarth", rendre(.aef_projet(), TRUE), fixed = TRUE))
 })
+
+# ---- N5 : reference relative dite a l'ecran (mission 299b) -------------------
+
+.n5_res_coeur <- function(ref) {
+  data.frame(N5 = c(40, 80), n5_status = "calculated",
+             n5_reference = ref, n5_annee = 2025L)
+}
+
+test_that("n5_reference survit a la capture, a l'ecriture et a la relecture", {
+  skip_if_not_installed("arrow")
+  res <- .n5_res_coeur("relative_foret_ancienne")
+  vals <- nemetonshiny:::.capture_annex_attr(
+    res$N5, res, "indicateur_n5_distance_reference")
+  expect_named(attr(vals, "nemeton_annex"), ".n5_reference")
+
+  results <- data.frame(ug_id = c("1", "2"),
+                        indicateur_n5_distance_reference = res$N5)
+  results <- nemetonshiny:::.write_production_annex(
+    results, "indicateur_n5_distance_reference", vals, NULL)
+  f <- withr::local_tempfile(fileext = ".parquet")
+  arrow::write_parquet(results, f)
+  relu <- as.data.frame(arrow::read_parquet(f))
+  expect_equal(relu$.n5_reference, rep("relative_foret_ancienne", 2))
+  expect_equal(nemetonshiny:::get_indicator_cols(relu),
+               "indicateur_n5_distance_reference")
+})
+
+test_that("la mention de reference relative : deux valeurs relatives, pas defaut", {
+  i18n <- get_i18n("fr")
+  col <- "indicateur_n5_distance_reference"
+  mk <- function(ref) {
+    d <- data.frame(c(40, 80)); names(d) <- col
+    d$.n5_reference <- ref
+    d
+  }
+  fa <- as.character(nemetonshiny:::n5_reference_banner(
+    mk("relative_foret_ancienne"), col, i18n))
+  expect_match(fa, "R\u00e9f\u00e9rence relative au massif : les 15 UGF au plus fort N1 en for\u00eat ancienne", fixed = TRUE)
+  expect_match(fa, "non comparable d'un projet \u00e0 l'autre", fixed = TRUE)
+  ma <- as.character(nemetonshiny:::n5_reference_banner(
+    mk("relative_massif"), col, i18n))
+  expect_match(ma, "les 15 UGF au plus fort N1 du projet", fixed = TRUE)
+  expect_false(grepl("en for\u00eat ancienne", ma, fixed = TRUE))
+  # Contre-epreuve : defaut / utilisateur / autre indicateur / N5 vide / anglais.
+  expect_null(nemetonshiny:::n5_reference_banner(mk("defaut"), col, i18n))
+  expect_null(nemetonshiny:::n5_reference_banner(mk("utilisateur"), col, i18n))
+  expect_null(nemetonshiny:::n5_reference_banner(
+    mk("relative_massif"), "indicateur_b4_div_spectrale", i18n))
+  vide <- mk("relative_massif"); vide[[col]] <- NA_real_
+  expect_null(nemetonshiny:::n5_reference_banner(vide, col, i18n))
+  expect_match(as.character(nemetonshiny:::n5_reference_banner(
+    mk("relative_massif"), col, get_i18n("en"))), "not comparable", fixed = TRUE)
+  # Meme mention sur la colonne normalisee.
+  d <- mk("relative_massif"); d$indicateur_n5_distance_reference_norm <- c(1, 2)
+  expect_false(is.null(nemetonshiny:::n5_reference_banner(
+    d, "indicateur_n5_distance_reference_norm", i18n)))
+})
+
+test_that("le statut skipped_reference_too_small dit 15 UGF couvertes", {
+  expect_match(get_i18n("fr")$t("n5_skipped_reference_too_small"),
+               "Moins de 15 UGF couvertes par l'embedding", fixed = TRUE)
+  expect_match(get_i18n("en")$t("n5_skipped_reference_too_small"),
+               "Fewer than 15 units covered", fixed = TRUE)
+})

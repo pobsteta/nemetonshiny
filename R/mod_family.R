@@ -224,7 +224,9 @@ mod_family_server <- function(id, family_code, app_state) {
           methode_banner(enriched_sf(), ind_cols[i], i18n),
           # N5 (spec 064) : l'annee de l'embedding AlphaEarth lu.
           n5_annee_banner(sf_data, ind_cols[i],
-                          aef_annee(app_state$current_project$path), i18n)
+                          aef_annee(app_state$current_project$path), i18n),
+          # N5 calcule sur une reference RELATIVE (mission 299b) : a dire.
+          n5_reference_banner(enriched_sf(), ind_cols[i], i18n)
         )
       })
 
@@ -1105,6 +1107,56 @@ n5_annee_banner <- function(data, ind_col, annee, i18n) {
     class = "small text-muted px-1 pb-1",
     bsicons::bs_icon("info-circle", class = "me-1"),
     sprintf(i18n$t("aef_annee_n5"), annee)
+  )
+}
+
+
+#' Minimum number of reference units of N5, read from the core
+#'
+#' @return Integer; the default of `min_reference` in the core, 15 if unreadable.
+#' @noRd
+.n5_min_reference <- function() {
+  v <- tryCatch(
+    eval(formals(nemeton::indicateur_n5_distance_reference)$min_reference),
+    error = function(e) NULL
+  )
+  if (length(v) == 1L && is.numeric(v) && is.finite(v)) as.integer(v) else 15L
+}
+
+
+#' Banner saying N5 was measured against a relative reference
+#'
+#' @description
+#' With `n5_reference` = `relative_foret_ancienne` or `relative_massif` the
+#' score reads "close to what the massif has least disturbed" and does not
+#' compare from one project to another. `NULL` for any other indicator, for
+#' `defaut` / `utilisateur`, and when N5 holds no value.
+#'
+#' @param data data.frame / sf carrying the `.n5_reference` annex column.
+#' @param ind_col Character. Indicator column (raw or `_norm`).
+#' @param i18n Translator object.
+#' @return A [htmltools::div] or `NULL`.
+#' @noRd
+n5_reference_banner <- function(data, ind_col, i18n) {
+  if (!identical(sub("_norm$", "", ind_col), "indicateur_n5_distance_reference") ||
+      is.null(data) || !ind_col %in% names(data) ||
+      all(is.na(data[[ind_col]]))) {
+    return(NULL)
+  }
+  refs <- .annex_values(data, ".n5_reference")
+  cle <- c(relative_foret_ancienne = "n5_reference_foret_ancienne",
+           relative_massif = "n5_reference_massif")
+  cle <- unname(cle[intersect(names(cle), refs)])
+  if (length(cle) == 0L) return(NULL)
+  n <- .n5_min_reference()
+  txt <- paste(
+    vapply(cle, function(k) sprintf(i18n$t(k), n), character(1)),
+    i18n$t("n5_reference_non_comparable")
+  )
+  htmltools::div(
+    class = "small text-muted px-1 pb-1",
+    bsicons::bs_icon("info-circle", class = "me-1"),
+    txt
   )
 }
 

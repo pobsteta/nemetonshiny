@@ -79,6 +79,12 @@ PRODUCTION_ANNEX_COLS <- list(
     b5_s3      = ".b5_s3",
     b5_s4      = ".b5_s4",
     b5_s5      = ".b5_s5"
+  ),
+  # N5 (mission 299b) : la reference sur laquelle la distance est mesuree
+  # (`utilisateur`, `defaut`, `relative_foret_ancienne`, `relative_massif`) ;
+  # une reference relative ne se compare pas d'un projet a l'autre.
+  indicateur_n5_distance_reference = c(
+    n5_reference = ".n5_reference"
   )
 )
 
