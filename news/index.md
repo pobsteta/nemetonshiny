@@ -2,6 +2,28 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **« Tout calculer » bloque la sélection des parcelles du lancement à
+  la fin, et le dit** (mission 300, suite de la 298 ; décision de Pascal
+  du 2026-12-20). Constat : seul `app_state$computation_running` (posé
+  par l’étape « indicateurs », `R/mod_home.R:1076`) bloquait la carte
+  (`R/mod_map.R`) ; les autres étapes ne bloquaient rien. Nouveau
+  drapeau distinct `app_state$pipeline_running`, posé par `mod_pipeline`
+  dans `.poser_etat()` (toute transition du run) : vrai dès le clic sur
+  « Lancer », faux dès que le run est fini (succès, erreur, étape sautée
+  ou décochée, annulation, projet changé). Dérivé de `rv$state`, propre
+  à la session (NULL à un rechargement) : il ne reste jamais collé.
+  `computation_running` n’est pas détourné (il pilote aussi la
+  progression d’`mod_home`). La carte refuse le clic parcelle et « Tout
+  désélectionner » si l’un OU l’autre drapeau est vrai
+  (`.selection_bloquee()`), avec le message existant. Phrase dans la
+  fenêtre, avant le bouton : « Pendant « Tout calculer », la sélection
+  des parcelles est bloquée. » (EN « While “Run everything” is running,
+  parcel selection is blocked. »), clé `pipeline_selection_warning`.
+  **Contre-épreuve** : drapeau et garde retirés = 8 échecs (5 dans
+  `test-mod_pipeline.R`, 3 dans `test-mod_map.R`) ; avec = 0. Aucun vrai
+  calcul dans les tests. Aucun changement de calcul ni de format ; pas
+  d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **N5 dit sa référence à l’écran** (mission 299b, temps 2 de la
   299). (1) La colonne `n5_reference` du cœur 2026.12.21 (`utilisateur`,
   `defaut`, `relative_foret_ancienne`, `relative_massif`) n’était pas
