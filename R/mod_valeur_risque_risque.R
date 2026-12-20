@@ -264,3 +264,15 @@
 .vr_taux_saisi <- function(x) {
   if (is.null(x) || length(x) != 1L || is.na(x)) NULL else x
 }
+
+#' "NFI loaded on ..." line next to the load button (nothing without cache)
+#' @param projet Project list or `NULL`.
+#' @param ifn_version Reactive counter (dependency only).
+#' @param i18n i18n object.
+#' @noRd
+.vr_ifn_etat_ui <- function(projet, ifn_version, i18n) {
+  if (is.null(projet)) return(NULL)
+  lib <- .vr_ifn_libelle(.vr_ifn_tables(projet), i18n)
+  if (is.null(lib)) return(NULL)
+  htmltools::tags$div(class = "text-muted small mt-1", id = "vr_ifn_etat", lib)
+}

@@ -707,7 +707,29 @@ mod_valeur_risque_server <- function(id, app_state) {
     # Un autre projet : l'echec de lecture de l'IFN du precedent ne le concerne pas.
     shiny::observeEvent(app_state$current_project$path, ifn_erreur(NULL), ignoreNULL = FALSE)
 
+    # Clic : si l'IFN est deja charge (meme version du coeur), on demande confirmation avant de relancer.
     shiny::observeEvent(input$ifn_charger, {
+      projet <- projet_courant()
+      if (is.null(projet)) return()
+      if (!is.null(.vr_ifn_libelle(.vr_ifn_tables(projet), i18n()))) {
+        shiny::showModal(shiny::modalDialog(
+          title = i18n()$t("vr_ri_ifn_recharger_titre"),
+          i18n()$t("vr_ri_ifn_recharger_texte"),
+          footer = htmltools::tagList(
+            shiny::modalButton(i18n()$t("cancel")),
+            shiny::actionButton(session$ns("ifn_recharger_oui"), i18n()$t("vr_ri_ifn_recharger_oui"),
+                                class = "btn-primary")),
+          easyClose = TRUE))
+      } else {
+        lancer_ifn()
+      }
+    })
+    shiny::observeEvent(input$ifn_recharger_oui, {
+      shiny::removeModal()
+      lancer_ifn()
+    })
+
+    lancer_ifn <- function() {
       projet <- projet_courant()
       if (is.null(projet)) return()
       shiny::showNotification(i18n()$t("vr_ri_ifn_en_cours"), id = "vr_ifn", duration = NULL, type = "message")
@@ -720,7 +742,7 @@ mod_valeur_risque_server <- function(id, app_state) {
         ifn_erreur(res$erreur)
       }
       ifn_version(ifn_version() + 1L)
-    })
+    }
 
     shiny::observeEvent(list(resultat(), ifn_version(), production()), {
       bilan <- resultat()
@@ -805,6 +827,7 @@ mod_valeur_risque_server <- function(id, app_state) {
                             class = "btn-outline-secondary btn-sm",
                             icon = bsicons::bs_icon("cloud-download")),
         htmltools::tags$span(class = "text-muted small ms-2", i18n()$t("vr_ri_ifn_aide")),
+        .vr_ifn_etat_ui(projet_courant(), ifn_version(), i18n()),
         .vr_ri_ui(risque(), resultat(), i18n()))
     })
 
