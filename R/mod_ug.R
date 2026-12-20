@@ -551,22 +551,35 @@ mod_ug_table_actions_bar <- function(id) {
 #'
 #' @param cats Sortie de `p4_categories_ugf()` (ou `NULL`).
 #' @noRd
-.p4_prix_ugf_ui <- function(i18n, cats) {
+.p4_prix_ugf_ui <- function(i18n, cats, ess = NULL, libelles = NULL) {
   if (!is.data.frame(cats) || !nrow(cats)) return(NULL)
   if (all(cats$source == "aucune")) {
     return(htmltools::p(class = "small text-muted", i18n$t("p4_prix_ugf_vide")))
   }
+  par_essence <- is.data.frame(ess) && nrow(ess) > 0L
+  tab <- if (par_essence) ess else cats
   src <- function(i) {
-    if (cats$source[i] == "aucune") return(i18n$t("p4_prix_ugf_src_aucune"))
-    sprintf(i18n$t(paste0("p4_prix_ugf_src_", cats$source[i])), cats$n_tiges[i])
+    if (tab$source[i] == "aucune") return(i18n$t("p4_prix_ugf_src_aucune"))
+    sprintf(i18n$t(paste0("p4_prix_ugf_src_", tab$source[i])), tab$n_tiges[i])
   }
-  lignes <- lapply(seq_len(nrow(cats)), function(i) {
+  essence <- function(i) {
+    cd <- tab$code_p4[i]
+    lib <- if (!is.null(libelles)) unname(libelles[cd]) else NA_character_
+    if (is.na(lib) || !nzchar(lib)) cd else lib
+  }
+  categorie <- function(i) {
+    if (is.na(tab$classe_cm[i])) return(i18n$t("p4_prix_cat_total"))
+    if (!par_essence) return(sprintf(i18n$t("p4_prix_ugf_classe_fmt"), tab$classe_cm[i]))
+    .p4_prix_categorie_libelle(i18n, p4_categorie_diametre(
+      tab$dg_cm[i], p4_prix_categories_onf(tab$code_p4[i])))
+  }
+  lignes <- lapply(seq_len(nrow(tab)), function(i) {
     htmltools::tags$tr(
-      htmltools::tags$td(cats$ug_id[i]),
-      htmltools::tags$td(if (is.na(cats$dg_cm[i])) "" else format(round(cats$dg_cm[i], 1))),
+      htmltools::tags$td(tab$ug_id[i]),
+      if (par_essence) htmltools::tags$td(essence(i)),
+      htmltools::tags$td(if (is.na(tab$dg_cm[i])) "" else format(round(tab$dg_cm[i], 1))),
       htmltools::tags$td(src(i)),
-      htmltools::tags$td(if (is.na(cats$classe_cm[i])) i18n$t("p4_prix_cat_total") else
-        sprintf(i18n$t("p4_prix_ugf_classe_fmt"), cats$classe_cm[i])))
+      htmltools::tags$td(categorie(i)))
   })
   htmltools::tags$details(
     class = "mb-2",
@@ -575,6 +588,7 @@ mod_ug_table_actions_bar <- function(id) {
       class = "table table-sm",
       htmltools::tags$thead(htmltools::tags$tr(
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_ugf")),
+        if (par_essence) htmltools::tags$th(i18n$t("p4_prix_col_essence")),
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_diametre")),
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_source")),
         htmltools::tags$th(i18n$t("p4_prix_ugf_col_classe")))),
@@ -2504,9 +2518,22 @@ mod_ug_server <- function(id, app_state) {
       p4_prix_etat(t)
       .p4_prix_sorties(codes)
       ids <- as.character(projet$ugs$ug_id %||% projet$indicators_sf$ug_id)
-      cats <- tryCatch(p4_categories_ugf(ids, p4_diametre_ugf(projet)),
-                       error = function(e) NULL)
-      output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats))
+      dg_ugf <- tryCatch(p4_diametre_ugf(projet), error = function(e) NULL)
+      cats <- tryCatch(p4_categories_ugf(ids, dg_ugf), error = function(e) NULL)
+      # P4 du coeur : un prix par UGF, celui de l'essence de l'UGF (`species`) ;
+      # le tableau ne montre que cette essence, avec le Dg de cette essence.
+      ess <- tryCatch({
+        dg_ess <- p4_diametre_ugf_essence(projet)
+        ind <- projet$indicators_sf
+        esp <- if (is.data.frame(ind) && all(c("ug_id", "species") %in% names(ind)))
+          as.character(ind$species[match(ids, as.character(ind$ug_id))]) else
+          rep(NA_character_, length(ids))
+        suit <- !is.na(esp) & esp %in% .p4_prix_codes_par_diametre(projet) & nrow(dg_ess) > 0L
+        if (any(suit))
+          p4_categories_essence(ids[suit], esp[suit], dg_ugf, dg_ess) else NULL
+      }, error = function(e) NULL)
+      lib <- stats::setNames(t$libelle, t$code)
+      output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats, ess, lib))
       shiny::showModal(.p4_prix_modal(session$ns, i18n(), t))
     })
 

@@ -232,6 +232,7 @@ p4_calculer <- function(project, family_sf = NULL) {
   for (cc in intersect(names(r), c("P4", "P4_norm"))) full[[cc]] <- r[[cc]][i]
   res$units <- full
   res$prix_ugf <- attr(r, "prix_ugf")
+  res$prix_essence <- attr(r, "prix_essence")
   res$synthese <- out$synthese
   res$ruine <- out$ruine
   res$pareto <- list(axes = axes$axes %||% character(0),
@@ -455,7 +456,8 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
 
 #' Core P4 on the UGF, with the ONF price of each UGF's diameter class
 #'
-#' The core takes one price per species for the whole table: UGF are therefore
+#' The core takes ONE price per UGF, the one of the UGF's species (`species`),
+#' and one price per species for the whole table: UGF are therefore
 #' handed to it by group of ONF category, each group with the prices of its
 #' category (species whose price was typed by hand, or is not ONF, keep their
 #' stored price; so does a species the category does not list). Without any
@@ -463,8 +465,10 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
 #' @param project A project list.
 #' @param ud UGF table (`ug_id`, ...).
 #' @param p Parameters of the project (or `NULL`).
-#' @return The core's table, in the order of `ud`, with attribute `prix_ugf`
-#'   (output of [p4_categories_ugf()]) when prices follow the diameter.
+#' @return The core's table, in the order of `ud`, with attributes `prix_ugf`
+#'   (output of [p4_categories_ugf()]) and `prix_essence` (one row per UGF whose
+#'   price follows the diameter: the species that sets the UGF's P4 price and
+#'   the class of its own Dg) when prices follow the diameter.
 #' @noRd
 .p4_rendement_par_diametre <- function(project, ud, p) {
   ndp <- project_ndp_level(project)
@@ -472,8 +476,18 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
   if (is.null(p) || !length(codes)) {
     return(nemeton::indicateur_p4_rendement_net(ud, parametres = p, ndp = ndp))
   }
-  cats <- p4_categories_ugf(ud$ug_id, p4_diametre_ugf(project))
-  cle <- ifelse(is.na(cats$classe_cm), "aucune", as.character(cats$classe_cm))
+  dg_ugf <- p4_diametre_ugf(project)
+  cats <- p4_categories_ugf(ud$ug_id, dg_ugf)
+  dg_ess <- p4_diametre_ugf_essence(project)
+  # Le coeur prend UN prix par UGF : celui de l'essence de l'UGF (`species`).
+  # Sa categorie ONF est celle du Dg de CETTE essence dans l'UGF.
+  esp <- if ("species" %in% names(ud)) as.character(ud$species) else rep(NA_character_, nrow(ud))
+  suit <- !is.na(esp) & esp %in% codes
+  ess <- p4_categories_essence(ud$ug_id, ifelse(suit, esp, NA_character_), dg_ugf, dg_ess)
+  ess <- ess[suit, , drop = FALSE]
+  classe <- ifelse(is.na(cats$classe_cm), "aucune", as.character(cats$classe_cm))
+  classe[suit] <- ifelse(is.na(ess$classe_cm), "aucune", as.character(ess$classe_cm))
+  cle <- ifelse(suit, paste(esp, classe, sep = "|"), "sans")
   refs <- list()
   ref_de <- function(k) {
     if (is.null(refs[[k]])) {
@@ -484,11 +498,11 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
   }
   parties <- lapply(unique(cle), function(g) {
     pk <- p
-    classe <- if (g == "aucune") NA_real_ else as.numeric(g)
-    for (cd in codes) {
-      k <- p4_categorie_diametre(classe, p4_prix_categories_onf(cd))
-      ref <- ref_de(k)
-      if (cd %in% names(ref)) pk$prix$par_essence[[cd]] <- unname(ref[[cd]])
+    if (g != "sans") {
+      v <- strsplit(g, "|", fixed = TRUE)[[1]]
+      cl <- if (v[2] == "aucune") NA_real_ else as.numeric(v[2])
+      ref <- ref_de(p4_categorie_diametre(cl, p4_prix_categories_onf(v[1])))
+      if (v[1] %in% names(ref)) pk$prix$par_essence[[v[1]]] <- unname(ref[[v[1]]])
     }
     nemeton::indicateur_p4_rendement_net(
       ud[cle == g, , drop = FALSE], parametres = pk, ndp = ndp)
@@ -497,5 +511,6 @@ p4_colonnes_export <- function(family_sf, project, on_echec = function() NULL) {
   r <- r[match(as.character(ud$ug_id), as.character(r$ug_id)), , drop = FALSE]
   rownames(r) <- NULL
   attr(r, "prix_ugf") <- cats
+  attr(r, "prix_essence") <- ess
   r
 }

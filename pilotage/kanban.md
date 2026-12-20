@@ -194,6 +194,7 @@ _(vide)_
   - Homme : `dev` (opus)
   - Mission : #261 fusionnée (348ff3df)
   - Moyens : —
+- 301-nemetonshiny-dg-par-essence-hectare (fiche de l'orchestrateur nemetonplateforme) · prix ONF par essence selon son Dg pondéré à l'hectare, seuil 10 tiges · PR #430
 
 ## Abandonné
 
