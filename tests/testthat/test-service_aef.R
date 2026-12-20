@@ -708,3 +708,57 @@ test_that("le statut skipped_reference_too_small dit 15 UGF couvertes", {
   expect_match(get_i18n("en")$t("n5_skipped_reference_too_small"),
                "Fewer than 15 units covered", fixed = TRUE)
 })
+
+# ---- N5 : chemin reel (reprise 1, mission 299b) -------------------------------
+
+test_that("n5_reference survit a save_indicators() puis load_indicators()", {
+  skip_if_not_installed("arrow")
+  withr::with_tempdir({
+    with_mocked_bindings(
+      get_app_options = function() list(project_dir = getwd()),
+      {
+        pid <- nemetonshiny:::create_project(name = "N5", parcels = NULL)$id
+        ind <- data.frame(ug_id = c("1", "2"),
+                          indicateur_n5_distance_reference = c(40, 80))
+        ind[[".n5_reference"]] <- c("relative_massif", "relative_massif")
+        expect_true(isTRUE(nemetonshiny:::save_indicators(pid, ind)))
+        relu <- nemetonshiny:::load_indicators(pid)
+        expect_equal(as.character(relu$.n5_reference),
+                     rep("relative_massif", 2))
+        expect_true("indicateur_n5_distance_reference" %in% names(relu))
+      }
+    )
+  })
+})
+
+.n5_famille_html <- function(ref) {
+  geom <- sf::st_sfc(
+    sf::st_polygon(list(matrix(c(0,0,1,0,1,1,0,1,0,0), ncol = 2, byrow = TRUE))),
+    sf::st_polygon(list(matrix(c(1,0,2,0,2,1,1,1,1,0), ncol = 2, byrow = TRUE))),
+    crs = 2154)
+  sfd <- sf::st_sf(ug_id = c("1", "2"),
+                   indicateur_n5_distance_reference = c(40, 80),
+                   indicateur_n5_distance_reference_norm = c(40, 80),
+                   geometry = geom)
+  sfd[[".n5_reference"]] <- ref
+  st <- shiny::reactiveValues(
+    current_project = list(parcels = sfd, indicators = sf::st_drop_geometry(sfd),
+                           indicators_sf = sfd),
+    language = "fr", family_comments = list())
+  html <- NULL
+  shiny::testServer(
+    nemetonshiny:::mod_family_server,
+    args = list(family_code = "N", app_state = st),
+    { html <<- as.character(output$maps_row$html) }
+  )
+  html
+}
+
+test_that("la carte de N5 de la famille N porte la mention (appel de mod_family)", {
+  skip_if_not_installed("sf")
+  h <- .n5_famille_html("relative_massif")
+  expect_match(h, "R\u00e9f\u00e9rence relative au massif", fixed = TRUE)
+  expect_match(h, "non comparable d'un projet", fixed = TRUE)
+  expect_false(grepl("R\u00e9f\u00e9rence relative au massif",
+                     .n5_famille_html("defaut"), fixed = TRUE))
+})

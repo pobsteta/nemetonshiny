@@ -2555,6 +2555,8 @@ TRANSLATIONS <- list(
     fr = "Aucune r\u00e9f\u00e9rence peu perturb\u00e9e disponible sur cette emprise : N5 n'a pas pu \u00eatre calcul\u00e9.",
     en = "No low-disturbance reference available over this area: N5 could not be computed."
   ),
+  # Le 15 est celui de `min_reference` du coeur (defaut) ; la cle n est pas
+  # formatee par l appelant (`<code>_<statut>`), il est donc ecrit en dur ici.
   n5_skipped_reference_too_small = list(
     fr = "Moins de 15 UGF couvertes par l'embedding : la r\u00e9f\u00e9rence est trop petite et N5 n'a pas pu \u00eatre calcul\u00e9.",
     en = "Fewer than 15 units covered by the embedding: the reference is too small and N5 could not be computed."
