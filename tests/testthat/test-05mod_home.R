@@ -1155,6 +1155,16 @@ for (.statut in c("computing", "downloading", "pending")) {
       lance <- new.env()
       lance$n <- 0L
       lance$recalculer <- NA
+      # Aucun processus enfant, telechargement ni connexion : le corps de la
+      # tache (`promises::future_promise({...})`, qui recharge le paquet puis
+      # lance le vrai calcul) n'est JAMAIS evalue ; on compte seulement l'appel.
+      testthat::local_mocked_bindings(
+        future_promise = function(expr, ...) {
+          lance$n <- lance$n + 1L
+          promises::promise_resolve(list(success = TRUE))
+        },
+        .package = "promises"
+      )
 
       mock_project <- list(
         id = "proj_perime",
@@ -1176,12 +1186,6 @@ for (.statut in c("computing", "downloading", "pending")) {
           list(project_id = project_id, status = "cancelled")
         },
         .ensure_async_plan = function(...) invisible(NULL),
-        # Calcul lourd simule : il ne fait que compter l'appel.
-        .compute_run_capped = function(project_id, app_opts, recalculer = FALSE) {
-          lance$n <- lance$n + 1L
-          lance$recalculer <- recalculer
-          list(success = TRUE)
-        },
         mod_search_server = mock_search_server,
         mod_map_server = mock_map_server,
         mod_project_server = mock_project_server,
@@ -1211,6 +1215,7 @@ for (.statut in c("computing", "downloading", "pending")) {
               # Le lancement a bien eu lieu, sans " Forcer " : reprise.
               expect_true(isTRUE(as$computation_running))
               expect_identical(computing_project_id(), "proj_perime")
+              expect_identical(lance$n, 1L)
             }
           ))
         }
