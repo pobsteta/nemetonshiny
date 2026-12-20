@@ -2,6 +2,22 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **N5 « référence inutilisable » traduit ; « Sonder les indicateurs »
+  dit ses erreurs en français** (mission 293b, suite de la 293). (1)
+  Nouvelle clé `n5_skipped_reference_unusable` (FR/EN) pour le statut du
+  cœur 2026.12.20 : « La couche « forêt ancienne » est inutilisable sur
+  cette emprise (géométrie invalide) : N5 n’a pas pu être calculé. » (2)
+  Une erreur du cœur dans les sondes ne s’affiche plus en anglais brut :
+  « Sonder les indicateurs a échoué : Validation croisée spatiale
+  impossible : … » quand l’erreur porte sur les blocs (reconnue par le
+  motif stable « spatial cross-validation is impossible », le cœur ne
+  posant pas de classe), sinon « … cause inattendue du calcul (le détail
+  est au journal de l’application) ». Le texte brut du cœur va au
+  journal (`cli`). **Contre-épreuve** : avec l’affichage brut rétabli, 8
+  lignes d’échec dans `test-sondes_embedding.R` ; avec le correctif, 0.
+  `DESCRIPTION` : `nemeton (>= 2026.12.20)`. Aucun changement de calcul
+  ni de format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **Effet de la gestion : station homogène = comparaison non ajustée
   affichée** (mission 291b, temps 2 de la 291). Quand aucune covariable
   de station ne varie (Marsannay), l’app ne s’arrête plus : elle appelle
