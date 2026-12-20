@@ -186,6 +186,11 @@ mod_pipeline_server <- function(id, app_state) {
           bsicons::bs_icon("hourglass-split", class = "me-1"),
           i18n$t("pipeline_duration_warning")
         ),
+        htmltools::div(
+          class = "alert alert-warning py-2 small pipeline-selection-warning",
+          bsicons::bs_icon("lock", class = "me-1"),
+          i18n$t("pipeline_selection_warning")
+        ),
         .pipeline_scope_inputs(ns, i18n, choix),
         shiny::checkboxInput(
           ns("forcer"), i18n$t("pipeline_forcer"), value = FALSE
@@ -241,6 +246,13 @@ mod_pipeline_server <- function(id, app_state) {
     # aucune trace : le setter rend la persistance non-optionnelle.
     .poser_etat <- function(nouvel_etat) {
       rv$state <- nouvel_etat
+      # Verrou de selection (mission 300) : pose des le lancement, leve des que
+      # le run est fini quelle qu'en soit la cause (succes, erreur, annulation,
+      # projet change). Derive de l'etat du run, donc jamais colle : `rv$state`
+      # est propre a la session et repart de NULL a un rechargement. Drapeau
+      # DISTINCT de `computation_running` (qui pilote aussi la progression et
+      # le bouton d'indicateurs de mod_home).
+      app_state$pipeline_running <- !pipeline_is_done(nouvel_etat)
       # L'etat s'ecrit dans le dossier du projet DU RUN, pas dans celui du
       # projet ouvert a cet instant.
       projet <- if (!is.null(nouvel_etat$project_path)) {

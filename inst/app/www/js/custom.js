@@ -539,6 +539,22 @@
   });
 
 
+  // Mission 302 : Shiny supprime #shiny-notification-panel quand la derniere
+  // notification disparait et le recree dans <body> a la suivante. On replace
+  // tout nouveau panneau dans la pile unique des messages.
+  function nemetonRangerPanneau() {
+    var pile = document.getElementById('nemeton-pile-messages');
+    var panneau = document.getElementById('shiny-notification-panel');
+    if (pile && panneau && panneau.parentNode !== pile) pile.appendChild(panneau);
+  }
+  function nemetonObserverPanneau() {
+    new MutationObserver(nemetonRangerPanneau)
+      .observe(document.body, { childList: true });
+    nemetonRangerPanneau();
+  }
+  if (document.body) nemetonObserverPanneau();
+  else document.addEventListener('DOMContentLoaded', nemetonObserverPanneau);
+
   // ============================================================
   // Task Toast (fixed position, no DOM churn)
   // ============================================================

@@ -802,13 +802,24 @@ html[data-shiny-busy] .bslib-card::after {
   right: 20px !important;
   left: auto !important;
 }
-/* Mission 302 : le panneau vit dans #nemeton-pile-messages (flex en colonne,
-   cf. app_ui.R) avec le toast de tache ; il n'est plus ancre au coin lui-meme. */
-#nemeton-pile-messages #shiny-notification-panel {
-  position: static !important;
-  bottom: auto !important;
-  right: auto !important;
+/* Mission 302 : pile UNIQUE des messages (seule source de la regle). Le panneau
+   Shiny et le toast de tache s'y empilent en colonne, jamais superposes ;
+   custom.js (nemetonRangerPanneau) y replace le panneau, que Shiny supprime et
+   recree dans <body> a chaque fois que la derniere notification disparait.
+   z-index 99999 = celui du panneau Shiny d'origine (voile de la carte inclus). */
+#nemeton-pile-messages {
+  position: fixed; bottom: 13px; right: 13px; z-index: 99999;
+  display: flex; flex-direction: column-reverse; align-items: flex-end;
+  gap: 8px; max-width: calc(100vw - 26px); max-height: calc(100vh - 26px);
+  overflow-y: auto; pointer-events: none;
 }
+#nemeton-pile-messages > * { pointer-events: auto; max-width: 100%; }
+#nemeton-pile-messages #shiny-notification-panel {
+  position: static !important; top: auto !important; bottom: auto !important;
+  left: auto !important; right: auto !important; flex: none;
+}
+#nemeton-pile-messages .nemeton-task-toast { position: static; }
+.nemeton-task-toast { position: fixed; bottom: 13px; right: 13px; z-index: 1080; }
 
 /* ============================================================
    Action plan — clickable commentaire cells (v0.52.10)
