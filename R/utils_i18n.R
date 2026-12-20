@@ -5013,6 +5013,18 @@ TRANSLATIONS <- list(
     en = "Yield and action plan"),
   eg_title = list(fr = "Ce que la gestion a produit sur ce massif",
                   en = "What management has produced on this forest"),
+  eg_aide_titre = list(fr = "Que montre ce tableau ?", en = "What does this table show?"),
+  eg_aide = list(
+    fr = paste0(
+      "<p><b>Ce qui est compar\u00e9.</b> Pour chaque famille d'indicateurs, la moyenne des UGF d'un type de gestion d\u00e9clar\u00e9 (S\u00e9lection \u203a Tableau UGF \u203a \u00ab Type de gestion \u00bb) face \u00e0 celle du type choisi comme r\u00e9f\u00e9rence.</p>",
+      "<p><b>Comment.</b> \u00c0 station comparable quand des donn\u00e9es de station varient (production P2, altitude, pente, sylvo\u00e9cor\u00e9gion) ; sinon, comparaison non ajust\u00e9e, ce que le bandeau indique.</p>",
+      "<p><b>Comment lire.</b> L'effet est la diff\u00e9rence de score avec la r\u00e9f\u00e9rence : positive, le type de gestion a un meilleur score que la r\u00e9f\u00e9rence. L'intervalle \u00e0 90 % dit la marge d'incertitude : s'il contient 0, aucune diff\u00e9rence n'est \u00e9tablie.</p>",
+      "<p><b>Limite.</b> C'est une association observ\u00e9e sur ce massif, pas une preuve que la gestion en est la cause. Il faut au moins 10 UGF par type pour conclure.</p>"),
+    en = paste0(
+      "<p><b>What is compared.</b> For each indicator family, the mean of the units of a declared management type (Selection \u203a UGF table \u203a \"Management type\") against that of the type chosen as reference.</p>",
+      "<p><b>How.</b> On a comparable site when site data vary (production P2, elevation, slope, forest ecoregion); otherwise an unadjusted comparison, which the banner states.</p>",
+      "<p><b>How to read it.</b> The effect is the score difference from the reference: positive means the management type scores better than the reference. The 90 % interval gives the uncertainty: if it contains 0, no difference is established.</p>",
+      "<p><b>Limit.</b> This is an association observed on this forest, not proof that management is the cause. At least 10 units per type are needed to conclude.</p>")),
   eg_intro = list(
     fr = "Compare, famille par famille, les UGF selon le type de gestion que vous avez d\u00e9clar\u00e9 (%s \u203a %s, panneau lat\u00e9ral, \u00ab %s \u00bb), \u00e0 station comparable. Calcul \u00e0 la demande : il peut prendre quelques dizaines de secondes.",
     en = "Compares management units family by family according to the management type you declared (%s \u203a %s, side panel, \"%s\"), on a comparable site. Computed on request: it may take a few dozen seconds."),
