@@ -8526,6 +8526,10 @@ TRANSLATIONS <- list(
     fr = "Un lancement complet peut durer plusieurs heures. Laissez l'onglet ouvert.",
     en = "A full run can take several hours. Keep the tab open."
   ),
+  pipeline_selection_warning = list(
+    fr = "Pendant \u00ab Tout calculer \u00bb, la s\u00e9lection des parcelles est bloqu\u00e9e.",
+    en = "While \"Run everything\" is running, parcel selection is blocked."
+  ),
   pipeline_scope = list(
     fr = "\u00c9tapes \u00e0 ex\u00e9cuter",
     en = "Steps to run"
