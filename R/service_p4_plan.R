@@ -406,7 +406,7 @@ p4_plan_prompts <- function(prep) {
   }
   # 2. Sinon les objets `{...}` qui se lisent : chaque accolade ouvrante avec
   #    chaque accolade fermante, de la plus longue a la plus courte.
-  if (!length(candidats)) {
+  {
     ch <- strsplit(texte, "", fixed = TRUE)[[1L]]
     ouv <- which(ch == "{")
     fer <- which(ch == "}")
@@ -424,8 +424,14 @@ p4_plan_prompts <- function(prep) {
     }
   }
   if (!length(candidats)) return(NULL)
-  avec <- vapply(candidats, function(r) is.list(r$actions) && length(r$actions) > 0L, logical(1))
-  if (any(avec)) candidats[[which(avec)[1L]]] else candidats[[1L]]
+  # Forme attendue : un objet dont l'unique champ est `actions`. Parmi eux, le
+  # premier qui porte des actions ; sinon le premier de cette forme ; sinon le
+  # premier lisible (le validateur le rejettera comme illisible).
+  forme <- vapply(candidats, function(r) identical(names(r), "actions") && is.list(r$actions), logical(1))
+  avec <- forme & vapply(candidats, function(r) length(r$actions) > 0L, logical(1))
+  if (any(avec)) candidats[[which(avec)[1L]]]
+  else if (any(forme)) candidats[[which(forme)[1L]]]
+  else candidats[[1L]]
 }
 
 #' Is `x` a non-empty single string within a length bound?

@@ -1091,6 +1091,10 @@ test_that("un exemple vide AVANT le vrai objet : l'extraction prend le vrai", {
     expect_gt(length(ex$actions), 0L)
     expect_identical(nemetonshiny:::p4_plan_finaliser(prep, r)$origine, "llm")
   }
+  # Bloc ``` lisible mais vide, puis le vrai objet HORS bloc.
+  hors <- paste0("```json\n{\"actions\": []}\n```\nPuis le plan : ", vrai)
+  expect_gt(length(nemetonshiny:::.p4_plan_extraire_json(hors)$actions), 0L)
+  expect_identical(nemetonshiny:::p4_plan_finaliser(prep, hors)$origine, "llm")
   # Le prompt ne contient pas d'exemple d'actions vide.
   # (la cle `actions` du contexte par UGF existe, elle, avec des listes vides :
   # c'est la liste des regles du coeur, pas un objet reponse.)

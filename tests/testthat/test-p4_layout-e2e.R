@@ -9,7 +9,8 @@ test_that("cliquer sur Rediger le plan par IA ne reduit pas la carte du rendemen
   skip_if_not_installed("shinytest2")
   withr::local_envvar(c(NOT_CRAN = "true", NEMETON_DB_LOCAL = "1", ANTHROPIC_API_KEY = NA, MISTRAL_API_KEY = NA,
                         NEMETON_MISTRAL_API_KEY = NA, OPENAI_API_KEY = NA, GOOGLE_API_KEY = NA,
-                        GEMINI_API_KEY = NA, DEEPSEEK_API_KEY = NA))
+                        GEMINI_API_KEY = NA, DEEPSEEK_API_KEY = NA,
+                        OLLAMA_BASE_URL = NA, OLLAMA_HOST = NA))
   projet <- .p4_projet_ref(ndp = 3L)
   # Meme conteneur que l'app : page_navbar(fillable = TRUE), onglet « Synthese ».
   ui <- bslib::page_navbar(
@@ -20,7 +21,12 @@ test_that("cliquer sur Rediger le plan par IA ne reduit pas la carte du rendemen
   # developpement, paquet installe sous R CMD check).
   dev <- tryCatch(if (pkgload::is_dev_package("nemetonshiny")) find.package("nemetonshiny"),
                   error = function(e) NULL)
+  cles <- c("ANTHROPIC_API_KEY", "MISTRAL_API_KEY", "NEMETON_MISTRAL_API_KEY", "OPENAI_API_KEY",
+            "GOOGLE_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY", "OLLAMA_BASE_URL", "OLLAMA_HOST")
   server <- function(input, output, session) {
+    # Le .Renviron du projet repose les cles au demarrage du processus fils :
+    # on les retire ICI, avant tout clic. Aucun appel IA ne doit partir.
+    Sys.unsetenv(cles)
     if (!is.null(dev)) suppressMessages(pkgload::load_all(dev, quiet = TRUE))
     else loadNamespace("nemetonshiny")
     mod_synthesis_server <- getFromNamespace("mod_synthesis_server", "nemetonshiny")
@@ -51,6 +57,9 @@ test_that("cliquer sur Rediger le plan par IA ne reduit pas la carte du rendemen
   Sys.sleep(1)
   apres <- hauteur()
 
+  # Aucune cle : le clic ne lance pas d'appel (pas de toast « appel en cours »).
+  expect_false(isTRUE(app$get_js(paste0("document.body.innerText.indexOf(",
+    jsonlite::toJSON(nemetonshiny:::get_i18n("fr")$t("p4p_lance"), auto_unbox = TRUE), ") >= 0"))))
   expect_gt(avant, 150)
   expect_gte(apres, avant - 1)
   expect_identical(html_p4(), html_avant)
