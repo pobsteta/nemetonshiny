@@ -2,6 +2,26 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Un seul point d’entrée du calcul : « Tout calculer »** (mission
+  298). Le bouton « Lancer les calculs » (et sa fenêtre de confirmation)
+  et le « Réessayer » d’un projet calculé (qui ne recalculait rien : il
+  vidait `indicators.parquet` et repassait le projet en brouillon)
+  disparaissent ; le « Réessayer » de la carte d’erreur est remplacé par
+  une phrase « Pour reprendre, relancez « Tout calculer » ». Il reste «
+  Voir les résultats » pour un projet calculé. **Vérifié** : « Forcer »
+  sur l’étape indicateurs (`reprendre = FALSE`) recalcule tous les
+  indicateurs, y compris ceux déjà dans le parquet, ce que le vidage
+  forçait ; rien n’est porté. Le vidage effaçait aussi les fichiers de
+  progression, de toute façon réécrits au lancement ; les caches de
+  téléchargement des couches n’étaient pas touchés et ne le sont
+  toujours pas. Un projet resté en « computing / downloading / pending
+  », en erreur ou en brouillon garde « Tout calculer » lançable (le
+  bouton n’a pas de condition de statut). Clés i18n retirées :
+  `compute_button`, `confirm_computation_*`, `start_computation`,
+  `retry`, `retry_toast`, `retry_in_progress` ; ajoutée :
+  `computation_error_relancer`. Aucun changement de calcul ni de format
+  ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **« Tout calculer » : forcer une seule étape se voit et se fait en un
   clic** (mission 292). La case devient « Forcer le recalcul des étapes
   cochées » (EN « Force recomputing the ticked steps ») et une aide sous
