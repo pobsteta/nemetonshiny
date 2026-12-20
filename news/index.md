@@ -2,6 +2,28 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Valeur & risque : plus de nom de colonne ni de numéro de lot à
+  l’écran** (mission 321, reprise 1). (1) « Net de… » ne dit plus « tant
+  que le lot 3 n’est pas là » (faux, le lot 3 est livré) ; deux textes
+  selon les comptes du cœur : avec fichier de sinistres complet
+  (`comptes_actifs$pertes_catastrophiques` chiffré), « Net de la
+  mortalité naturelle constatée entre les deux inventaires ; les pertes
+  des sinistres exceptionnels déclarés n’en sont pas retirées, elles
+  sont comptées à part (pertes catastrophiques) » ; sans, « … et des
+  pertes des sinistres exceptionnels, qui ne peuvent pas en être
+  séparées sans fichier de sinistres » (clé
+  `vr_prod_net_de_sans_sin`). (2) Info-bulle de δ : « le gain en valeur
+  de l’indicateur P4 ». (3) « Vc t1 » retiré. (4) Vues Risque et
+  Scénarios : `data/field_data.gpkg`, `d_obs`, `λ_obs`,
+  `ifn_lecture_echec`, `vr_risque_parametres.yml`, `m_fond`, `k_climat`
+  réécrits ; le texte du mode p4 (ℓ) garde « mode p4 ».
+  **Contre-épreuve** : `test-valeur_risque_jargon_mission321.R` parcourt
+  les 1194 chaînes `vr_*`/`valeur_risque_*`/`eg_*` : 24 chaînes (12
+  clés) signalées sur main, 0 sur la branche ; le choix du texte « net
+  de » est testé sur les trois cas (sinistres complets, sans fichier,
+  NA). Aucun changement de calcul ni de format ; pas d’incrément de
+  `ETAPE_VERSION_LOGIQUE`.
+
 - **P4 : le Dg par UGF tient compte du poids des placettes** (mission
   301b, suite de la 301 ; décision de Pascal du 2026-12-20). (1)
   `.p4_poids_hectare` multiplie le poids à l’hectare de chaque groupe
