@@ -58,7 +58,7 @@ _(vide)_
 - 298-nemetonshiny-un-seul-bouton-calcul (fiche de l'orchestrateur nemetonplateforme) · « Tout calculer » seul point d'entrée du calcul, carte d'erreur renvoyée vers lui · PR #425
 - 293b-nemetonshiny-n5-sondes-messages (fiche de l'orchestrateur nemetonplateforme) · statut N5 reference_unusable + erreurs des sondes en français · PR #427
 - 291b-nemetonshiny-effet-gestion-non-ajuste (fiche de l'orchestrateur nemetonplateforme) · station homogène = comparaison non ajustée du cœur avec mention visible · PR #426
-- 299b-nemetonshiny-n5-reference-affichee (fiche de l'orchestrateur nemetonplateforme) · N5 dit sa référence relative à l'écran, colonne `n5_reference` conservée, plancher cœur 2026.12.21 · PR à venir
+- 299b-nemetonshiny-n5-reference-affichee (fiche de l'orchestrateur nemetonplateforme) · N5 dit sa référence relative à l'écran, colonne `n5_reference` conservée, plancher cœur 2026.12.21 · PR #428
 - [046-era5-attente-file-cds](missions/046-era5-attente-file-cds.md) · cycle 3 · PR #321 (`1fbda17c`), `.9002`
 - [045-era5-textes-justes](missions/045-era5-textes-justes.md) · cycle 3 · PR #320 (`ac460fc3`), `.9001`
 - [044-eobs-nouveau-format-cds](missions/044-eobs-nouveau-format-cds.md) · cycle 3 · PR #318 (`b2d9117f`), `.9003`
