@@ -2,6 +2,20 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Effet de la gestion : sans donnée de station, `sans_variation`,
+  liste unique** (mission 303b ; cœur 2026.12.22, plancher
+  `nemeton (>= 2026.12.22)`). (1) Sans aucune donnée de station, la
+  comparaison non ajustée s’affiche sous un bandeau prudent distinct de
+  celui de la station homogène (`sans_covariable` n’est plus une erreur,
+  clé `eg_no_covar` retirée). (2) Statut `sans_variation` : effet
+  affiché, sans intervalle ni « NA », quelle que soit la voie (prêt pour
+  la 303c). (3) La liste des variables écartées n’est montrée qu’une
+  fois (bandeau OU ligne). **Contre-épreuve** : correctifs retirés
+  (liste unique, bandeau sans station, statut `sans_variation`,
+  détection sans station) = 8 échecs dans `test-effet_gestion.R`
+  (mesurés, sur les 3 tests de la mission), avec = 0. Aucun changement
+  de calcul ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **La vue Risque dit « IFN chargé » et demande confirmation avant de
   recharger** (mission 308b, temps 2 de la 308 ; cœur 2026.12.22). (1)
   `service_ifn_charger()` garde dans le cache du projet la campagne, le
