@@ -1111,7 +1111,9 @@ test_that("cliquer sur Rediger ne touche pas a la carte du rendement (current_pr
   h0 <- as.character(nemetonshiny:::p4_synthese_panel(
     suppressWarnings(nemetonshiny:::p4_calculer(projet, projet$indicators_sf)), nemetonshiny:::get_i18n("fr")))
   # L'ecriture du plan passe par `plan_rv`/disque, pas par app_state$current_project.
-  src <- paste(readLines(testthat::test_path("../../R/mod_p4_plan.R"), warn = FALSE), collapse = "\n")
+  f <- testthat::test_path("../../R/mod_p4_plan.R")
+  testthat::skip_if_not(file.exists(f), "sources R/ absentes (paquet installe)")
+  src <- paste(readLines(f, warn = FALSE), collapse = "\n")
   expect_false(grepl("app_state\\$current_project\\s*<-", src))
   expect_gt(nchar(h0), 500L)
   expect_match(h0, nemetonshiny:::get_i18n("fr")$t("p4_synth_titre"), fixed = TRUE)
