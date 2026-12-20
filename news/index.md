@@ -2,6 +2,25 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **P4 : le Dg par UGF tient compte du poids des placettes** (mission
+  301b, suite de la 301 ; décision de Pascal du 2026-12-20). (1)
+  `.p4_poids_hectare` multiplie le poids à l’hectare de chaque groupe
+  par la colonne `poids` de `inventaire_depuis_projet()` (poids
+  statistique de la placette, inventaire stratifié) ; `poids` absent, NA
+  ou ≤ 0 vaut 1 (placettes égales). Poids égaux : résultat inchangé
+  (45,39 sur le cas de la 301). (2) Le libellé du mode plein dit «
+  inventaire en plein » (le Dg par tige y est exact), et non plus «
+  surface de placette inconnue ». (3) Sous le tableau des prix par UGF,
+  une phrase indique combien d’UGF gardent leur prix enregistré,
+  indépendant du diamètre. (4) Codes d’essence : le cœur rend déjà des
+  codes P4 à quatre lettres, conservés tels quels ; un nom français
+  n’est traduit que s’il n’a qu’un code (`chene` en a deux, QURO et QUPE
+  : il n’est plus deviné au « premier trouvé », l’essence est alors
+  laissée hors du Dg par essence et l’UGF garde son Dg). Reprise 1 :
+  phrase des UGF à prix fixe au singulier/pluriel ; le compte ne porte
+  que sur les UGF qui ont une essence (`.p4_n_ugf_prix_fixe`) ; test
+  d’un groupe à diamètres différents sur le vrai retour du cœur.
+
 - **Effet de la gestion : sans donnée de station, `sans_variation`,
   liste unique** (mission 303b ; cœur 2026.12.22, plancher
   `nemeton (>= 2026.12.22)`). (1) Sans aucune donnée de station, la
@@ -58,14 +77,15 @@
   (essence qui fixe le prix) » de la fenêtre des prix montre une ligne
   par UGF, avec l’essence qui fixe son prix P4, son Dg, la source
   (FR/EN, sans code brut) et la catégorie ONF ; les autres essences de
-  l’UGF sont retirées du tableau (P4 ne les prix pas). Sans inventaire :
-  « toutes grosseurs », inchangé. Limite : placettes à rayon variable
-  (relascope) non gérées, le cœur n’expose pas de facteur. Tests sur le
-  retour du vrai `inventaire_depuis_projet()` (mini-projet factice) ;
-  contre-épreuve : le Dg à l’hectare (45,4 cm) diffère du Dg par tige
-  (37,8 cm). `DESCRIPTION` : `nemeton (>= 2026.12.22)`. Aucun changement
-  de format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE` (P4 n’est pas
-  une étape du pipeline).
+  l’UGF sont retirées du tableau (P4 ne les prend pas en compte pour le
+  prix). Sans inventaire : « toutes grosseurs », inchangé. Limite :
+  placettes à rayon variable (relascope) non gérées, le cœur n’expose
+  pas de facteur. Tests sur le retour du vrai
+  `inventaire_depuis_projet()` (mini-projet factice) ; contre-épreuve :
+  le Dg à l’hectare (45,4 cm) diffère du Dg par tige (37,8 cm).
+  `DESCRIPTION` : `nemeton (>= 2026.12.22)`. Aucun changement de format
+  ; pas d’incrément de `ETAPE_VERSION_LOGIQUE` (P4 n’est pas une étape
+  du pipeline).
 
 - **Rendement net visible ; plan par IA : diagnostic conservé, cause à
   établir au prochain essai** (mission 306). (1) Onglet « Rendement et
