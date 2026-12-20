@@ -400,10 +400,12 @@ p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_pos
       .p4_plan_blocs_ui(plan, i18n, ns, profils, occupe))
   }
   bslib::card(
+    fill = FALSE, class = "flex-shrink-0",
     bslib::card_header(class = entete_classe,
                        if (llm) bsicons::bs_icon("stars", class = "me-2"),
                        i18n$t("p4p_titre")),
     bslib::card_body(
+      fill = FALSE,
       htmltools::p(class = "text-muted small mb-2", i18n$t("p4p_explication")),
       if (p4_possible) {
         htmltools::div(

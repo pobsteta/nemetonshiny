@@ -528,6 +528,57 @@ test_that("mod_map_server blocks selection during computation", {
   )
 })
 
+test_that("la carte refuse le clic parcelle pendant Tout calculer et l'accepte apres (mission 300)", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("leaflet")
+  skip_if_not_installed("sf")
+  # Garde pure : aucun des deux drapeaux, l'un ou l'autre.
+  sb <- nemetonshiny:::.selection_bloquee
+  expect_false(sb(list()))
+  expect_true(sb(list(computation_running = TRUE)))
+  expect_true(sb(list(pipeline_running = TRUE)))
+  expect_false(sb(list(computation_running = FALSE, pipeline_running = FALSE)))
+
+  parcels <- sf::st_sf(
+    id = "parcel_001", section = "A", numero = "1", contenance = 10000,
+    geometry = sf::st_sfc(sf::st_polygon(list(matrix(
+      c(0, 0, 1, 0, 1, 1, 0, 1, 0, 0), ncol = 2, byrow = TRUE))), crs = 4326)
+  )
+  with_mocked_bindings(
+    get_app_options = function() list(language = "en"),
+    get_app_config = function(key, default = NULL) {
+      if (key == "max_parcels") return(20L)
+      default
+    },
+    get_i18n = function(language = "en") {
+      list(t = function(key, ...) key, has = function(key) TRUE)
+    },
+    {
+      app_state <- shiny::reactiveValues(
+        language = "en", computation_running = FALSE, pipeline_running = TRUE,
+        commune_transitioning = FALSE, restore_project = NULL,
+        restore_in_progress = FALSE, clear_map_selection = NULL
+      )
+      shiny::testServer(
+        nemetonshiny:::mod_map_server,
+        args = list(app_state = app_state,
+                    commune_geometry = shiny::reactiveVal(NULL),
+                    parcels = shiny::reactiveVal(parcels)),
+        {
+          result <- session$getReturned()
+          session$setInputs(map_shape_click = list(id = "parcel_001"))
+          session$flushReact()
+          expect_equal(result$selection_count(), 0)   # pendant : refuse
+          app_state$pipeline_running <- FALSE
+          session$setInputs(map_shape_click = list(id = "parcel_001", t = 2))
+          session$flushReact()
+          expect_equal(result$selection_count(), 1)   # apres : accepte
+        }
+      )
+    }
+  )
+})
+
 test_that("mod_map_server clear_selection button works", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

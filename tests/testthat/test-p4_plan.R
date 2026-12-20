@@ -742,7 +742,7 @@ test_that("cles i18n du plan P4 : FR et EN presentes, cles nouvelles de 30 carac
   }
   # Liste explicite des motifs de rejet : elle doit etre celle des cles `p4r_*`.
   motifs <- c("reponse_illisible", "action_illisible", "champ_manquant", "champ_en_trop",
-              "ugf_inconnue", "ugf_doublon", "ugf_manquante", "statut_invalide",
+              "ugf_inconnue", "ugf_doublon", "reponse_sans_action", "ugf_manquante", "statut_invalide",
               "option_inventee", "signal_hors_acquisition", "tableau_invalide",
               "tableau_incoherent", "tableau_modifie", "coupe_hors_vocation",
               "texte_invalide", "annee_invalide", "conflit_profils_invalide")
@@ -1038,4 +1038,85 @@ test_that("panneau : plan degrade, options du coeur proposees, accepter et modif
   desactives <- regmatches(h, gregexpr("<button[^>]*disabled[^>]*>[^<]*", h))[[1]]
   expect_equal(sum(grepl(paste0(">", i18n$t("p4p_accepter"), "$"), desactives)), 3L)
   expect_equal(sum(grepl(paste0(">", i18n$t("p4p_rejeter"), "$"), desactives)), 0L)
+})
+
+# ---- Mission 306 : plan par lots, rendement toujours visible --------------------
+
+test_that("UGF attendues = UGF qui ont des options dans le contexte envoye, et une reponse realiste n'a aucun rejet", {
+  prep <- .plan_prep()
+  corr <- prep$correspondance
+  avec <- vapply(prep$contexte, function(x) length(x$options) > 0L, logical(1))
+  attendues <- corr$ugf_contexte[corr$ugf %in% prep$choix$ug_id]
+  expect_setequal(attendues, vapply(prep$contexte, function(x) x$ugf, character(1))[avec])
+  expect_identical(nemetonshiny:::p4_plan_valider_reponse(as.character(.reponse_json(prep)), prep)$rejets, list())
+})
+
+test_that("JSON valide sans aucune action : un seul motif clair, pas N ugf_manquante", {
+  prep <- .plan_prep()
+  v <- nemetonshiny:::p4_plan_valider_reponse('{"actions": []}', prep)
+  expect_false(v$ok)
+  expect_identical(vapply(v$rejets, function(r) r$code, character(1)), "reponse_sans_action")
+  expect_match(nemetonshiny:::get_i18n("fr")$t("p4r_reponse_sans_action"), "aucune action")
+})
+
+test_that("clic sur Rediger : la sortie p4_synthese n'est ni invalidee ni videe (testServer)", {
+  projet <- .p4_projet_ref(ndp = 3L)
+  n_appels <- 0L
+  testthat::local_mocked_bindings(
+    p4_plan_lancer = function(prep) { n_appels <<- n_appels + 1L; promises::promise(function(resolve, reject) NULL) },
+    deny_if_readonly = function(...) FALSE,
+    get_llm_api_key_var = function(...) NULL,
+    .package = "nemetonshiny")
+  app_state <- shiny::reactiveValues(current_project = projet, language = "fr",
+                                     project_id = "p306", current_user = NULL)
+  shiny::testServer(nemetonshiny:::mod_synthesis_server, args = list(app_state = app_state), {
+    avant <- as.character(output$p4_synthese$html)
+    n_avant <- nchar(avant)
+    expect_gt(n_avant, 500L)
+    session$setInputs(`p4_plan-generer` = 1L)
+    session$flushReact()
+    apres <- as.character(output$p4_synthese$html)
+    expect_identical(apres, avant)
+    expect_identical(n_appels, 1L)
+  })
+})
+
+test_that("un exemple vide AVANT le vrai objet : l'extraction prend le vrai", {
+  prep <- .plan_prep()
+  vrai <- as.character(.reponse_json(prep))
+  rep_texte <- paste0('Format attendu : {"actions": []}\nVoici mon plan : ', vrai)
+  rep_bloc <- paste0("```json\n{\"actions\": []}\n```\nPuis :\n```json\n", vrai, "\n```")
+  for (r in list(rep_texte, rep_bloc)) {
+    ex <- nemetonshiny:::.p4_plan_extraire_json(r)
+    expect_gt(length(ex$actions), 0L)
+    expect_identical(nemetonshiny:::p4_plan_finaliser(prep, r)$origine, "llm")
+  }
+  # Bloc ``` lisible mais vide, puis le vrai objet HORS bloc.
+  hors <- paste0("```json\n{\"actions\": []}\n```\nPuis le plan : ", vrai)
+  expect_gt(length(nemetonshiny:::.p4_plan_extraire_json(hors)$actions), 0L)
+  expect_identical(nemetonshiny:::p4_plan_finaliser(prep, hors)$origine, "llm")
+  # Le prompt ne contient pas d'exemple d'actions vide.
+  # (la cle `actions` du contexte par UGF existe, elle, avec des listes vides :
+  # c'est la liste des regles du coeur, pas un objet reponse.)
+  expect_false(grepl('\\{\\s*"actions"\\s*:\\s*\\[\\s*\\]\\s*\\}', prep$prompt, perl = TRUE))
+})
+
+test_that("reponse rejetee : diagnostic conserve (reponse brute tronquee, longueur, modele, UGF), sans cle d'API", {
+  prep <- .plan_prep()
+  withr::local_envvar(c(ANTHROPIC_API_KEY = "sk-secret-306"))
+  longue <- paste0('{"actions": []} ', strrep("x", 25000L))
+  plan <- nemetonshiny:::p4_plan_finaliser(prep, longue)
+  expect_identical(plan$erreur, "reponse_rejetee")
+  d <- plan$diagnostic
+  expect_lte(nchar(d$reponse), 20000L)
+  expect_identical(d$longueur, nchar(longue))
+  expect_identical(d$ugf_envoyees, length(prep$contexte))
+  expect_true(nzchar(d$modele))
+  expect_false(grepl("sk-secret-306", jsonlite::toJSON(d, auto_unbox = TRUE), fixed = TRUE))
+  # Survit a la normalisation (format enregistre).
+  n <- suppressWarnings(nemetonshiny:::.p4_plan_normaliser(jsonlite::fromJSON(
+    jsonlite::toJSON(plan, auto_unbox = TRUE, null = "null"), simplifyVector = FALSE)))
+  expect_identical(n$diagnostic$longueur, nchar(longue))
+  # Une reponse acceptee n'a pas de diagnostic.
+  expect_null(nemetonshiny:::p4_plan_finaliser(prep, as.character(.reponse_json(prep)))$diagnostic)
 })

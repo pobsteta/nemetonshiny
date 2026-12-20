@@ -286,3 +286,102 @@ test_that("le rapport affiche la ligne d'avertissement d'une etape ok (mission 0
     }
   ))
 })
+
+test_that("la fenetre de Tout calculer avertit que la selection est bloquee pendant Tout calculer (mission 300)", {
+  # Constat (R/mod_map.R, clic et "Tout deselectionner") : la selection n'est
+  # bloquee que tant que `computation_running` est vrai ; remis a FALSE a la
+  # fin ou a l'erreur du calcul. La phrase dit donc "pendant", pas "definitif".
+  for (lang in c("fr", "en")) {
+    html <- NULL
+    testthat::local_mocked_bindings(
+      showModal = function(ui, ...) {
+        html <<- paste(format(ui), collapse = " ")
+        invisible(NULL)
+      },
+      .package = "shiny"
+    )
+    app_state <- shiny::reactiveValues(
+      language = lang, current_project = list(id = "p1", metadata = list()),
+      pipeline_request = NULL, pipeline_answer = NULL
+    )
+    phrase <- nemetonshiny:::get_i18n(lang)$t("pipeline_selection_warning")
+    shiny::testServer(
+      nemetonshiny:::mod_pipeline_server,
+      args = list(app_state = app_state),
+      {
+        session$setInputs(open = 1)
+      }
+    )
+    expect_false(is.null(html), info = lang)
+    expect_true(grepl(phrase, html, fixed = TRUE), info = lang)
+    # Visible AVANT le bouton qui lance.
+    expect_lt(regexpr(phrase, html, fixed = TRUE)[1],
+              regexpr("id=\"[^\"]*-start\"", html)[1])
+  }
+  expect_match(nemetonshiny:::get_i18n("fr")$t("pipeline_selection_warning"),
+               "Pendant « Tout calculer »")
+  expect_match(nemetonshiny:::get_i18n("en")$t("pipeline_selection_warning"),
+               "While \"Run everything\" is running")
+})
+
+test_that("le verrou de selection `pipeline_running` tombe dans tous les cas de fin (mission 300, reprise 2)", {
+  withr::local_options(nemeton.app_options = list(language = "fr"))
+  etape <- nemetonshiny:::pipeline_all_step_ids()[1]
+  neuf <- function() shiny::reactiveValues(
+    language = "fr", project_id = "p1",
+    current_project = list(id = "p1", path = withr::local_tempdir()),
+    pipeline_request = NULL, pipeline_answer = NULL)
+  repondre <- function(app_state, run_id, statut, k) {
+    app_state$pipeline_answer <- list(run_id = run_id, step_id = etape,
+                                      status = statut, message = NULL,
+                                      ts = Sys.time() + k)
+  }
+
+  for (statut in c("ok", "error", "skipped")) {
+    app_state <- neuf()
+    suppressWarnings(shiny::testServer(
+      nemetonshiny:::mod_pipeline_server, args = list(app_state = app_state),
+      {
+        expect_false(isTRUE(app_state$pipeline_running))
+        session$setInputs(scope = etape, profil = "generalist")
+        session$setInputs(start = 1)
+        expect_true(isTRUE(app_state$pipeline_running), info = statut)
+        repondre(app_state, rv$state$run_id, statut, 1)
+        session$flushReact()
+        expect_true(nemetonshiny:::pipeline_is_done(rv$state))
+        expect_false(isTRUE(app_state$pipeline_running), info = statut)
+      }
+    ))
+  }
+
+  # Annulation manuelle.
+  app_state <- neuf()
+  suppressWarnings(shiny::testServer(
+    nemetonshiny:::mod_pipeline_server, args = list(app_state = app_state),
+    {
+      session$setInputs(scope = etape, profil = "generalist")
+      session$setInputs(start = 1)
+      expect_true(isTRUE(app_state$pipeline_running))
+      session$setInputs(cancel = 1)
+      expect_false(isTRUE(app_state$pipeline_running))
+    }
+  ))
+
+  # Projet change pendant le run : le run est clos, le verrou tombe.
+  etapes2 <- nemetonshiny:::pipeline_all_step_ids()[1:2]
+  app_state <- neuf()
+  suppressWarnings(shiny::testServer(
+    nemetonshiny:::mod_pipeline_server, args = list(app_state = app_state),
+    {
+      session$setInputs(scope = etapes2, profil = "generalist")
+      session$setInputs(start = 1)
+      expect_true(isTRUE(app_state$pipeline_running))
+      app_state$project_id <- "p2"
+      app_state$pipeline_answer <- list(run_id = rv$state$run_id,
+                                        step_id = etapes2[1], status = "ok",
+                                        message = NULL, ts = Sys.time())
+      session$flushReact()
+      expect_false(isTRUE(app_state$pipeline_running))
+    }
+  ))
+})
