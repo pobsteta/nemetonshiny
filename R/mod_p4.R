@@ -190,8 +190,9 @@ p4_synthese_panel <- function(res, i18n) {
   s <- res$synthese
   r <- res$ruine
   if (!is.null(res$erreur) || is.null(s) || is.null(r)) {
-    return(bslib::card(bslib::card_header(i18n$t("p4_synth_titre")),
-                       bslib::card_body(.p4_notes(res, i18n))))
+    return(bslib::card(fill = FALSE, class = "flex-shrink-0",
+                       bslib::card_header(i18n$t("p4_synth_titre")),
+                       bslib::card_body(fill = FALSE, .p4_notes(res, i18n))))
   }
   resume <- .p4_table(
     lapply(c("p4_synth_net", "p4_synth_part_neg", "p4_synth_pertes", "p4_synth_alea"),
@@ -222,9 +223,13 @@ p4_synthese_panel <- function(res, i18n) {
              "p4_ruine_proba", "p4_ruine_concentrante", "p4_ruine_plafond"),
            .p4_entete_aide, i18n = i18n),
     lignes)
+  # Mission 306 : ni remplissage ni retrecissement, sinon la carte du plan
+  # (plus haute) l'ecrase dans l'onglet.
   bslib::card(
+    fill = FALSE, class = "flex-shrink-0",
     bslib::card_header(i18n$t("p4_synth_titre")),
     bslib::card_body(
+      fill = FALSE,
       if (isTRUE(res$signal_seulement)) {
         htmltools::div(class = "alert alert-warning py-1 mb-2", i18n$t("p4_signal_msg"))
       },

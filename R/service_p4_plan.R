@@ -393,27 +393,45 @@ p4_plan_prompts <- function(prep) {
     return(NULL)
   }
   essai <- function(x) tryCatch(jsonlite::fromJSON(x, simplifyVector = FALSE), error = function(e) NULL)
-  # 1. Un bloc ```json (ou ```) : le premier qui se lit.
+  lisible <- function(r) is.list(r) && !is.null(names(r))
+  # Mission 306 : plusieurs objets lisibles peuvent figurer dans la reponse
+  # (exemple vide recopie avant le vrai) ; on prend le premier qui porte des
+  # actions, sinon le premier lisible.
+  candidats <- list()
+  # 1. Les blocs ```json (ou ```) qui se lisent.
   blocs <- regmatches(texte, gregexpr("(?s)```(?:json)?[ \\t]*\\r?\\n?(.*?)```", texte, perl = TRUE))[[1L]]
   for (b in blocs) {
     r <- essai(sub("```$", "", sub("^```(?:json)?[ \\t]*\\r?\\n?", "", b, perl = TRUE)))
-    if (is.list(r) && !is.null(names(r))) return(r)
+    if (lisible(r)) candidats[[length(candidats) + 1L]] <- r
   }
-  # 2. Sinon le premier objet `{...}` qui se lit : on essaie chaque accolade
-  #    ouvrante avec chaque accolade fermante, de la plus longue a la plus courte.
-  ch <- strsplit(texte, "", fixed = TRUE)[[1L]]
-  ouv <- which(ch == "{")
-  fer <- which(ch == "}")
-  n <- 0L
-  for (o in ouv) {
-    for (f in rev(fer[fer > o])) {
-      n <- n + 1L
-      if (n > 400L) return(NULL)
-      r <- essai(paste(ch[o:f], collapse = ""))
-      if (is.list(r) && !is.null(names(r))) return(r)
+  # 2. Sinon les objets `{...}` qui se lisent : chaque accolade ouvrante avec
+  #    chaque accolade fermante, de la plus longue a la plus courte.
+  {
+    ch <- strsplit(texte, "", fixed = TRUE)[[1L]]
+    ouv <- which(ch == "{")
+    fer <- which(ch == "}")
+    n <- 0L
+    fin <- 0L
+    for (o in ouv) {
+      if (o <= fin) next
+      for (f in rev(fer[fer > o])) {
+        n <- n + 1L
+        if (n > 400L) break
+        r <- essai(paste(ch[o:f], collapse = ""))
+        if (lisible(r)) { candidats[[length(candidats) + 1L]] <- r; fin <- f; break }
+      }
+      if (n > 400L) break
     }
   }
-  NULL
+  if (!length(candidats)) return(NULL)
+  # Forme attendue : un objet dont l'unique champ est `actions`. Parmi eux, le
+  # premier qui porte des actions ; sinon le premier de cette forme ; sinon le
+  # premier lisible (le validateur le rejettera comme illisible).
+  forme <- vapply(candidats, function(r) identical(names(r), "actions") && is.list(r$actions), logical(1))
+  avec <- forme & vapply(candidats, function(r) length(r$actions) > 0L, logical(1))
+  if (any(avec)) candidats[[which(avec)[1L]]]
+  else if (any(forme)) candidats[[which(forme)[1L]]]
+  else candidats[[1L]]
 }
 
 #' Is `x` a non-empty single string within a length bound?
@@ -530,7 +548,12 @@ p4_plan_valider_reponse <- function(reponse, prep) {
   }
   # Toute UGF qui a un choix doit etre repondue.
   attendues <- corr$ugf_contexte[corr$ugf %in% prep$choix$ug_id]
-  for (m in setdiff(attendues, vus)) rej("ugf_manquante", m)
+  if (!length(parsed$actions) && length(attendues)) {
+    # Mission 306 : JSON valide mais aucune action (au lieu de N motifs identiques).
+    rej("reponse_sans_action")
+  } else {
+    for (m in setdiff(attendues, vus)) rej("ugf_manquante", m)
+  }
   if (length(rejets)) return(list(ok = FALSE, actions = NULL, rejets = rejets))
   list(ok = TRUE, actions = actions, rejets = list())
 }
@@ -757,10 +780,26 @@ p4_plan_finaliser <- function(prep, reponse = NULL, erreur = NULL, motif = "api"
   }
   v <- p4_plan_valider_reponse(reponse, prep)
   if (!v$ok) {
-    return(.p4_plan_assembler(prep, .p4_plan_repli_reponses(prep), "repli",
-                              rejets = v$rejets, erreur = "reponse_rejetee"))
+    plan <- .p4_plan_assembler(prep, .p4_plan_repli_reponses(prep), "repli",
+                               rejets = v$rejets, erreur = "reponse_rejetee")
+    plan$diagnostic <- .p4_plan_diagnostic(prep, reponse)
+    return(plan)
   }
   .p4_plan_assembler(prep, v$actions, "llm")
+}
+
+#' Diagnostic kept with a rejected answer (never the API key)
+#'
+#' The raw answer (cut at 20 000 characters), its length, the model and the
+#' number of UGF sent, so that a rejection can be understood afterwards.
+#' @noRd
+.p4_plan_diagnostic <- function(prep, reponse) {
+  p <- tryCatch(get_app_config("llm_provider", "anthropic"), error = function(e) NA_character_)
+  m <- tryCatch(as.character(get_app_config("llm_models", list())[[p]])[1L], error = function(e) NA_character_)
+  list(reponse = substr(as.character(reponse)[1L], 1L, 20000L),
+       longueur = nchar(as.character(reponse)[1L]),
+       modele = paste(c(p, m)[!is.na(c(p, m))], collapse = "/"),
+       ugf_envoyees = length(prep$contexte))
 }
 
 #' Finalise without ever raising: an internal error gives the degraded plan
@@ -817,6 +856,11 @@ p4_plan_lancer <- function(prep) {
   plan$horizon_annees <- as.integer(plan$horizon_annees)
   plan$annee_base <- as.integer(plan$annee_base)
   plan$erreur <- .p4_chr(plan$erreur)
+  if (!is.null(plan$diagnostic)) {
+    plan$diagnostic <- list(
+      reponse = .p4_txt(plan$diagnostic$reponse), longueur = as.integer(.p4_num(plan$diagnostic$longueur)),
+      modele = .p4_txt(plan$diagnostic$modele), ugf_envoyees = as.integer(.p4_num(plan$diagnostic$ugf_envoyees)))
+  }
   plan$regles <- list(
     version_regles = .p4_num(plan$regles$version_regles),
     version_parametres = .p4_num(plan$regles$version_parametres),
