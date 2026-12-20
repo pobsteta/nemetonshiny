@@ -291,14 +291,6 @@ p4_plan_preparer <- function(project, res, profil = "generalist", language = "fr
       ctx[[i]]$options <- lapply(seq_len(nrow(ch)), function(k) {
         list(id = ch$option[k], tableau = ch$tableau[k], recolte = ch$recolte[k])
       })
-    } else if (!length(ctx[[i]]$options) && nrow(ch)) {
-      # Mission 306 : le validateur ATTEND une action pour toute UGF qui a un
-      # choix ; si le contexte du coeur n'en montre aucune, l'IA lirait
-      # "options vide : ne produis aucune action". On lui donne les options
-      # du meme `choix` que le validateur.
-      ctx[[i]]$options <- lapply(seq_len(nrow(ch)), function(k) {
-        list(id = ch$option[k], tableau = ch$tableau[k], recolte = ch$recolte[k])
-      })
     } else {
       ctx[[i]]$options <- lapply(ctx[[i]]$options, function(o) {
         k <- match(o$id, ch$option)
@@ -401,27 +393,39 @@ p4_plan_prompts <- function(prep) {
     return(NULL)
   }
   essai <- function(x) tryCatch(jsonlite::fromJSON(x, simplifyVector = FALSE), error = function(e) NULL)
-  # 1. Un bloc ```json (ou ```) : le premier qui se lit.
+  lisible <- function(r) is.list(r) && !is.null(names(r))
+  # Mission 306 : plusieurs objets lisibles peuvent figurer dans la reponse
+  # (exemple vide recopie avant le vrai) ; on prend le premier qui porte des
+  # actions, sinon le premier lisible.
+  candidats <- list()
+  # 1. Les blocs ```json (ou ```) qui se lisent.
   blocs <- regmatches(texte, gregexpr("(?s)```(?:json)?[ \\t]*\\r?\\n?(.*?)```", texte, perl = TRUE))[[1L]]
   for (b in blocs) {
     r <- essai(sub("```$", "", sub("^```(?:json)?[ \\t]*\\r?\\n?", "", b, perl = TRUE)))
-    if (is.list(r) && !is.null(names(r))) return(r)
+    if (lisible(r)) candidats[[length(candidats) + 1L]] <- r
   }
-  # 2. Sinon le premier objet `{...}` qui se lit : on essaie chaque accolade
-  #    ouvrante avec chaque accolade fermante, de la plus longue a la plus courte.
-  ch <- strsplit(texte, "", fixed = TRUE)[[1L]]
-  ouv <- which(ch == "{")
-  fer <- which(ch == "}")
-  n <- 0L
-  for (o in ouv) {
-    for (f in rev(fer[fer > o])) {
-      n <- n + 1L
-      if (n > 400L) return(NULL)
-      r <- essai(paste(ch[o:f], collapse = ""))
-      if (is.list(r) && !is.null(names(r))) return(r)
+  # 2. Sinon les objets `{...}` qui se lisent : chaque accolade ouvrante avec
+  #    chaque accolade fermante, de la plus longue a la plus courte.
+  if (!length(candidats)) {
+    ch <- strsplit(texte, "", fixed = TRUE)[[1L]]
+    ouv <- which(ch == "{")
+    fer <- which(ch == "}")
+    n <- 0L
+    fin <- 0L
+    for (o in ouv) {
+      if (o <= fin) next
+      for (f in rev(fer[fer > o])) {
+        n <- n + 1L
+        if (n > 400L) break
+        r <- essai(paste(ch[o:f], collapse = ""))
+        if (lisible(r)) { candidats[[length(candidats) + 1L]] <- r; fin <- f; break }
+      }
+      if (n > 400L) break
     }
   }
-  NULL
+  if (!length(candidats)) return(NULL)
+  avec <- vapply(candidats, function(r) is.list(r$actions) && length(r$actions) > 0L, logical(1))
+  if (any(avec)) candidats[[which(avec)[1L]]] else candidats[[1L]]
 }
 
 #' Is `x` a non-empty single string within a length bound?
@@ -770,10 +774,26 @@ p4_plan_finaliser <- function(prep, reponse = NULL, erreur = NULL, motif = "api"
   }
   v <- p4_plan_valider_reponse(reponse, prep)
   if (!v$ok) {
-    return(.p4_plan_assembler(prep, .p4_plan_repli_reponses(prep), "repli",
-                              rejets = v$rejets, erreur = "reponse_rejetee"))
+    plan <- .p4_plan_assembler(prep, .p4_plan_repli_reponses(prep), "repli",
+                               rejets = v$rejets, erreur = "reponse_rejetee")
+    plan$diagnostic <- .p4_plan_diagnostic(prep, reponse)
+    return(plan)
   }
   .p4_plan_assembler(prep, v$actions, "llm")
+}
+
+#' Diagnostic kept with a rejected answer (never the API key)
+#'
+#' The raw answer (cut at 20 000 characters), its length, the model and the
+#' number of UGF sent, so that a rejection can be understood afterwards.
+#' @noRd
+.p4_plan_diagnostic <- function(prep, reponse) {
+  p <- tryCatch(get_app_config("llm_provider", "anthropic"), error = function(e) NA_character_)
+  m <- tryCatch(as.character(get_app_config("llm_models", list())[[p]])[1L], error = function(e) NA_character_)
+  list(reponse = substr(as.character(reponse)[1L], 1L, 20000L),
+       longueur = nchar(as.character(reponse)[1L]),
+       modele = paste(c(p, m)[!is.na(c(p, m))], collapse = "/"),
+       ugf_envoyees = length(prep$contexte))
 }
 
 #' Finalise without ever raising: an internal error gives the degraded plan
@@ -802,59 +822,13 @@ p4_plan_repli_erreur <- function(prep, e = NULL) {
 #'   the degraded plan.
 #' @noRd
 p4_plan_lancer <- function(prep) {
-  lots <- .p4_plan_lots(prep)
-  appel <- tryCatch(
-    if (length(lots) <= 1L) llm_chat_async(prep$system, prep$prompt)
-    else promises::then(
-      llm_batch_async(prep$system, lots, retries = 1L, retry_first = TRUE),
-      function(r) .p4_plan_fusionner_lots(r)),
-    error = function(e) e)
+  appel <- tryCatch(llm_chat_async(prep$system, prep$prompt), error = function(e) e)
   if (inherits(appel, "error")) {
     return(promises::promise_resolve(.p4_plan_finaliser_sur(prep, erreur = appel)))
   }
   promises::then(appel,
     onFulfilled = function(txt) .p4_plan_finaliser_sur(prep, reponse = txt),
     onRejected = function(e) .p4_plan_finaliser_sur(prep, erreur = e))
-}
-
-#' UGF per LLM request (a plan of 50 UGF in one answer is truncated)
-#' @noRd
-.P4_PLAN_LOT_UGF <- 8L
-
-#' One user prompt per batch of UGF that have an option
-#'
-#' Mission 306: a single request for a forest of 50 UGF exceeds the output
-#' limit of the model, so the answer lacks UGF. The context is cut in batches;
-#' the system prompt, the schema and the validation are unchanged.
-#' @return A named list of prompts (empty when no UGF has an option).
-#' @noRd
-.p4_plan_lots <- function(prep, taille = .P4_PLAN_LOT_UGF) {
-  ctx <- prep$contexte
-  avec <- which(vapply(ctx, function(x) length(x$options) > 0L, logical(1)))
-  if (length(avec) <= taille) return(list(tout = prep$prompt))
-  groupes <- split(avec, ceiling(seq_along(avec) / taille))
-  out <- lapply(groupes, function(idx) {
-    p <- prep
-    p$contexte <- ctx[idx]
-    p4_plan_prompts(p)$prompt
-  })
-  stats::setNames(out, paste0("lot", seq_along(out)))
-}
-
-#' Merge the answers of the batches into one `{"actions": [...]}` text
-#'
-#' A batch that failed or is unreadable contributes nothing: its UGF are then
-#' reported as `ugf_manquante` by the validator, never silently accepted.
-#' @param r Output of [.llm_batch_run()].
-#' @noRd
-.p4_plan_fusionner_lots <- function(r) {
-  actions <- list()
-  for (txt in r$results) {
-    parsed <- .p4_plan_extraire_json(txt)
-    if (is.list(parsed) && is.list(parsed$actions)) actions <- c(actions, unname(parsed$actions))
-  }
-  if (!length(r$results)) stop(r$errors[[1L]] %||% "LLM error", call. = FALSE)
-  as.character(jsonlite::toJSON(list(actions = actions), auto_unbox = TRUE, null = "null"))
 }
 
 
@@ -876,6 +850,11 @@ p4_plan_lancer <- function(prep) {
   plan$horizon_annees <- as.integer(plan$horizon_annees)
   plan$annee_base <- as.integer(plan$annee_base)
   plan$erreur <- .p4_chr(plan$erreur)
+  if (!is.null(plan$diagnostic)) {
+    plan$diagnostic <- list(
+      reponse = .p4_txt(plan$diagnostic$reponse), longueur = as.integer(.p4_num(plan$diagnostic$longueur)),
+      modele = .p4_txt(plan$diagnostic$modele), ugf_envoyees = as.integer(.p4_num(plan$diagnostic$ugf_envoyees)))
+  }
   plan$regles <- list(
     version_regles = .p4_num(plan$regles$version_regles),
     version_parametres = .p4_num(plan$regles$version_parametres),

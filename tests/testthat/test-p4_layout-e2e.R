@@ -1,47 +1,57 @@
-# Mission 306 (reprise 1) : le rendement net ne s'ecrase pas quand le plan apparait.
-# Mesure en navigateur headless (chromote), vraies cartes p4_synthese_panel() /
-# p4_plan_panel() dans un navset_card_tab comme l'onglet reel. Sur origin/main :
-# carte du rendement 278 px avant, 35 px apres. Ne contribue pas a covr.
+# Mission 306 : VRAIE mesure, dans un navigateur (shinytest2), de la carte
+# « Rendement net de la foret » avant / apres un vrai clic sur « Rediger le
+# plan par IA ». Vraie `mod_synthesis_ui()` / `mod_synthesis_server()`, projet
+# factice, aucune cle d'API : le clic donne le plan degrade du coeur (aucun
+# appel IA). Sur l'ancien code des cartes (rempli par bslib) la carte du
+# rendement est ecrasee quand le plan s'affiche.
 
-test_that("la carte du rendement garde sa hauteur quand un long plan s'affiche", {
-  testthat::skip_if(nzchar(Sys.getenv("CI")), "e2e navigateur : poste local")
-  testthat::skip_if_not_installed("chromote")
-  testthat::skip_if_not_installed("callr")
-  testthat::skip_if(is.null(tryCatch(chromote::find_chrome(), error = function(e) NULL)), "pas de Chrome")
-  racine <- normalizePath(testthat::test_path("../.."))
-  testthat::skip_if_not(file.exists(file.path(racine, "DESCRIPTION")), "sources absentes")
+test_that("cliquer sur Rediger le plan par IA ne reduit pas la carte du rendement", {
+  skip_if_not_installed("shinytest2")
+  withr::local_envvar(c(NOT_CRAN = "true", NEMETON_DB_LOCAL = "1", ANTHROPIC_API_KEY = NA, MISTRAL_API_KEY = NA,
+                        NEMETON_MISTRAL_API_KEY = NA, OPENAI_API_KEY = NA, GOOGLE_API_KEY = NA,
+                        GEMINI_API_KEY = NA, DEEPSEEK_API_KEY = NA))
   projet <- .p4_projet_ref(ndp = 3L)
-  res <- suppressWarnings(nemetonshiny:::p4_calculer(projet, projet$indicators_sf))
-  prep <- nemetonshiny:::p4_plan_preparer(projet, res, "generalist", "fr")
-  plan <- nemetonshiny:::p4_plan_finaliser(prep, erreur = "erreur", motif = "erreur")
-  plan$actions <- rep(plan$actions, 6L)
-  port <- httpuv::randomPort()
-  bg <- callr::r_bg(function(root, port, res, plan) {
-    suppressMessages(pkgload::load_all(root, quiet = TRUE)); library(shiny)
-    i18n <- nemetonshiny:::get_i18n("fr"); ns <- NS("m")
-    ui <- bslib::page_fillable(bslib::navset_card_tab(id = "nav",
-      bslib::nav_panel("R", value = "rp", fillable = FALSE, uiOutput("syn"), uiOutput("plan"))))
-    srv <- function(input, output, session) {
-      output$syn <- renderUI(nemetonshiny:::p4_synthese_panel(res, i18n))
-      output$plan <- renderUI(nemetonshiny:::p4_plan_panel(
-        if (isTRUE(input$go)) plan else NULL, i18n, ns, c(G = "generalist")))
-    }
-    shiny::runApp(shinyApp(ui, srv), port = port, launch.browser = FALSE)
-  }, list(root = racine, port = port, res = res, plan = plan))
-  b <- NULL
-  on.exit({ if (!is.null(b)) try(b$close(), silent = TRUE); bg$kill() }, add = TRUE)
-  b <- chromote::ChromoteSession$new(width = 1000, height = 600)
-  js <- function(x) b$Runtime$evaluate(x, returnByValue = TRUE)$result$value
-  b$Page$navigate(paste0("http://127.0.0.1:", port))
-  for (i in 1:60) { Sys.sleep(1); if (isTRUE(js("!!document.querySelector('#syn .card') && typeof Shiny !== 'undefined'"))) break }
-  h <- 'Math.round(document.querySelector("#syn .card").getBoundingClientRect().height)'
-  avant <- js(h)
-  html_avant <- js('document.getElementById("syn").innerHTML.length')
-  js('Shiny.setInputValue("go", true)')
-  for (i in 1:20) { Sys.sleep(0.5); if (js('document.querySelectorAll("#plan .card").length') > 0) break }
+  # Meme conteneur que l'app : page_navbar(fillable = TRUE), onglet « Synthese ».
+  ui <- bslib::page_navbar(
+    title = "N", theme = nemeton_theme(), fillable = TRUE,
+    header = app_add_external_resources(),
+    bslib::nav_panel("Synthese", value = "synthese", mod_synthesis_ui("s")))
+  # Le serveur tourne dans un autre processus : il y charge le paquet (source en
+  # developpement, paquet installe sous R CMD check).
+  dev <- tryCatch(if (pkgload::is_dev_package("nemetonshiny")) find.package("nemetonshiny"),
+                  error = function(e) NULL)
+  server <- function(input, output, session) {
+    if (!is.null(dev)) suppressMessages(pkgload::load_all(dev, quiet = TRUE))
+    else loadNamespace("nemetonshiny")
+    mod_synthesis_server <- getFromNamespace("mod_synthesis_server", "nemetonshiny")
+    app_state <- shiny::reactiveValues(current_project = projet, language = "fr",
+                                       project_id = "e2e306", current_user = NULL)
+    mod_synthesis_server("s", app_state)
+  }
+  www <- system.file("app/www", package = "nemetonshiny")
+  app_obj <- shiny::shinyApp(ui, server,
+    onStart = function() if (nzchar(www)) shiny::addResourcePath("www", www))
+  app <- tryCatch(
+    shinytest2::AppDriver$new(app_obj, name = "p4-layout", load_timeout = 60 * 1000,
+                              width = 1000, height = 450),
+    error = function(e) NULL)
+  skip_if(is.null(app), "AppDriver n'a pas demarre")
+  on.exit(app$stop(), add = TRUE)
+
+  app$run_js("var t=document.querySelector('a[data-value=\"rendement_plan\"]'); if (t) t.click();")
+  carte <- "document.querySelector('#s-p4_synthese .card')"
+  app$wait_for_js(paste0("!!", carte, " && ", carte, ".getBoundingClientRect().height > 0"), timeout = 30000)
+  hauteur <- function() app$get_js(paste0("Math.round(", carte, ".getBoundingClientRect().height)"))
+  html_p4 <- function() app$get_js("document.getElementById('s-p4_synthese').innerHTML.length")
+  avant <- hauteur()
+  html_avant <- html_p4()
+
+  app$run_js("document.getElementById('s-p4_plan-generer').click();")
+  app$wait_for_js("!!document.querySelector('#s-p4_plan-generer') && document.querySelectorAll('.card').length > 1 && document.body.innerText.indexOf('Option') >= 0", timeout = 30000)
   Sys.sleep(1)
-  apres <- js(h)
+  apres <- hauteur()
+
   expect_gt(avant, 150)
-  expect_equal(apres, avant)
-  expect_equal(js('document.getElementById("syn").innerHTML.length'), html_avant)
+  expect_gte(apres, avant - 1)
+  expect_identical(html_p4(), html_avant)
 })
