@@ -2,6 +2,50 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Effet de la gestion : `hydric` et `bioclim` du livrable de station
+  en covariables d’ajustement** (mission 314, ADR 0007 de
+  nemetonplateforme ; suite de la 313). (1) Avec un livrable importé,
+  les moyennes par UGF de `station/<producteur>/moyennes_ugf.csv`
+  (`livrable_station_actif()`) fournissent `hydric` et `bioclim` à
+  `effet_gestion_unites()` ; liste blanche stricte : `trophic`, une
+  bande `utilisable_covariable = FALSE` (dont `avant_traitement: non`),
+  `types.tif` et CarHab ne passent jamais. Elles subissent les mêmes
+  écarts que les autres (constante, peu renseignée), raison dite. (2)
+  **Plafond d’ajout** (décision de l’orchestrateur du 2026-12-21, à
+  présenter au bilan) : il ne RETIRE JAMAIS une covariable retenue sans
+  livrable (`P2`, `altitude`, `pente`, `ser` restent comme avant, **dans
+  le même ordre** envoyé au cœur, `hydric`/`bioclim` en fin) ; il limite
+  seulement l’AJOUT de `hydric` puis `bioclim`, tant que le total retenu
+  reste \< `min(3, floor(n_UGF_comparées / 15))` (constantes `EG_COV_*`)
+  ; les non ajoutées sont dites « au-delà du nombre permis » et un
+  bandeau propre dit « Comparaison non ajustée sur la station : trop peu
+  d’UGF comparées… » (jamais « station homogène »). **Conséquence** : 24
+  UGF sans autre covariable = `hydric` seule ; 12 UGF avec `altitude` =
+  `altitude` seule. Sans livrable, comportement inchangé, ordre
+  compris. (3) **UGF sans valeur de station** (couverture \< 50 %, `NA`)
+  : le cœur les retire de toute la comparaison ; l’écran dit « N UGF
+  sans valeur de station : exclues de la comparaison ajustée ». Si ce
+  retrait faisait passer un groupe de 10 UGF ou plus sous 10 (minimum du
+  cœur), `hydric`/`bioclim` sont écartées (raison dite, bandeau « des
+  UGF sans valeur de station feraient tomber un groupe sous 10 UGF »)
+  plutôt que de perdre la comparaison. (4) Mention : « Ajusté sur la
+  station : hydric, bioclim (carte sylvostation, SER C20, non validée,
+  part extrapolée 29,6 %). » (FR/EN) ; **ajustement seulement**, aucune
+  carte ni valeur de gradient affichée. Un seul livrable par analyse
+  (l’actif, le plus récent s’il y en a plusieurs) ; une UGF hors emprise
+  reste `NA`, jamais complétée par un autre livrable. **Essai** sur
+  Marsannay (24 UGF, livrable C20, lecture seule) : `hydric` et
+  `bioclim` renseignées pour les 24, aucune exclue ; les UGF n’ont pas
+  de type de gestion déclaré, donc l’écran montre le message de saisie
+  (« au moins deux types ») et ne lance aucun calcul. **Contre-épreuve**
+  : `test-effet_gestion_station_mission314.R` ; ordre de priorité à la
+  place de l’ancien ordre = 2 échecs, plafond d’ajout retiré = 13,
+  bandeau « homogène » rétabli = 4 ; un test `testServer` couvre le
+  branchement `livrable_station_actif()`. Le texte « Aucune donnée de
+  station (P2, altitude, pente ou SER) » n’a pas été retouché. Aucun
+  changement de format ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`
+  (rien dans le pipeline « Tout calculer »).
+
 - **Import d’un livrable de station (carte GeoTIFF + contrat), copie
   découpée et moyenne par UGF** (mission 313, ADR 0007 de
   nemetonplateforme ; cœur 2026.12.23, plancher
