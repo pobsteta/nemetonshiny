@@ -281,7 +281,7 @@
 # Libelle d'un bloc dans la langue de l'ecran (le `bloc` du coeur porte les cles de type et
 # la langue du coeur) : essence, puis type de gestion, classe CarHab dite, ou type inconnu.
 .vr_ri_bloc_lib <- function(essence, type, type_source, i18n) {
-  ess <- if (is.na(essence)) i18n$t("vr_ri_bloc_essence_inconnue") else essence
+  ess <- if (is.na(essence)) i18n$t("vr_ri_bloc_essence_inconnue") else p4_essence_nom(i18n, essence)
   typ <- switch(type_source,
     type = i18n$t(paste0("ug_gestion_", type)),
     carhab = sprintf(i18n$t("vr_ri_bloc_type_carhab"), type),
@@ -328,5 +328,6 @@
   htmltools::tagList(titre,
     htmltools::tags$div(class = "table-responsive", .vr_table(ent, lignes)),
     note("vr_ri_blocs_limite"),
-    if (!isTRUE(b$carhab_cache) && "inconnu" %in% b$blocs$type_source) note("vr_ri_blocs_carhab_absent"))
+    if (!isTRUE(b$carhab_cache) && "inconnu" %in% b$blocs$type_source) note("vr_ri_blocs_carhab_absent"),
+    if (isTRUE(b$carhab_sans_physio) && "inconnu" %in% b$blocs$type_source) note("vr_ri_blocs_carhab_sans_physio"))
 }

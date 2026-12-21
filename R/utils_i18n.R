@@ -10434,6 +10434,10 @@ TRANSLATIONS <- list(
     fr = "Pour compl\u00e9ter les types manquants, chargez CarHab avec le bouton \u00ab Charger CarHab \u00bb de la carte.",
     en = "To fill the missing types, load CarHab with the \"Load CarHab\" button of the map."
   ),
+  vr_ri_blocs_carhab_sans_physio = list(
+    fr = "La carte CarHab charg\u00e9e ne donne pas de physionomie (for\u00eat, lande, etc.) : les types non saisis restent inconnus.",
+    en = "The loaded CarHab map gives no physiognomy (forest, heath, etc.): stand types not entered remain unknown."
+  ),
   vr_ri_blocs_coeur = list(
     fr = "Le temps de rotation par bloc demande une version plus r\u00e9cente du paquet nemeton.",
     en = "The turnover time by block needs a newer version of the nemeton package."

@@ -92,15 +92,23 @@ test_that("contre-epreuve : moyenne ponderee du coeur reel, et rendu FR/EN", {
   expect_equal(x$n_comptees, 2L)
 
   fr <- as.character(.vr_ri_blocs(b, get_i18n("fr")))
-  expect_match(fr, "FASY \u2014 R\u00e9guli\u00e8re", fixed = TRUE)
+  nom_fr <- p4_essence_nom(get_i18n("fr"), "FASY")
+  expect_false(identical(nom_fr, "FASY"))
+  expect_match(fr, paste0(nom_fr, " \u2014 R\u00e9guli\u00e8re"), fixed = TRUE)
+  expect_no_match(fr, "FASY|PIAB")
   expect_match(fr, "Foret fermee (type d'apr\u00e8s la carte CarHab", fixed = TRUE)
-  expect_match(fr, "PIAB \u2014 type inconnu", fixed = TRUE)
+  expect_match(fr, paste0(p4_essence_nom(get_i18n("fr"), "PIAB"), " \u2014 type inconnu"), fixed = TRUE)
   expect_match(fr, "2 / 2", fixed = TRUE)
   expect_match(fr, "65", fixed = TRUE)
   expect_match(fr, "m\u00eale 20 et 80 ans")
   expect_match(fr, "aucune UGF du bloc")
   expect_no_match(fr, "raison non reconnue|Charger CarHab|reguliere")
   en <- as.character(.vr_ri_blocs(b, get_i18n("en")))
+  nom_en <- p4_essence_nom(get_i18n("en"), "FASY")
+  # Le referentiel des essences n'a qu'un libelle francais : en anglais, meme nom (jamais le code).
+  expect_false(identical(nom_en, "FASY"))
+  expect_no_match(en, "FASY|PIAB")
+  expect_match(en, paste0(nom_en, " \u2014 Even-aged (regular)"), fixed = TRUE)
   expect_match(en, "type taken from the CarHab map", fixed = TRUE)
   expect_match(en, "a block mixing 20 and 80 years", fixed = TRUE)
   b$carhab_cache <- FALSE
@@ -116,4 +124,24 @@ test_that("coeur sans la fonction, ou en erreur : une phrase, pas d'ecran casse"
   b <- service_rotation_blocs(list(path = NULL), .blocs_ugf(), list())
   expect_equal(b$etat, "erreur")
   expect_match(as.character(.vr_ri_blocs(b, get_i18n("en"))), "could not be computed")
+})
+
+test_that("cache CarHab sans nom_physio : type inconnu, et l'ecran le dit", {
+  skip_if(is.null(.vr_coeur("temps_rotation_blocs")), "nemeton sans temps_rotation_blocs()")
+  testthat::local_mocked_bindings(ug_build_sf = function(projet) .blocs_geom())
+  withr::with_tempdir({
+    projet <- .blocs_projet("p", carhab = FALSE)
+    d <- sf::st_sf(code_physio = "F1",
+                   geometry = sf::st_sfc(.blocs_carre(200, 300), crs = 2154))
+    dir.create(.carhab_cache("p")$dir, recursive = TRUE)
+    sf::write_sf(sf::st_transform(d, 4326), .carhab_cache("p")$geo)
+    b <- service_rotation_blocs(projet, .blocs_ugf(),
+      list(u1 = .blocs_rot(20), u2 = .blocs_rot(80), u3 = .blocs_rot(40), u4 = .blocs_rot(30)))
+  })
+  expect_true(b$carhab_sans_physio)
+  expect_false("carhab" %in% b$blocs$type_source)
+  fr <- as.character(.vr_ri_blocs(b, get_i18n("fr")))
+  expect_match(fr, "ne donne pas de physionomie", fixed = TRUE)
+  expect_no_match(fr, "Charger CarHab|nom_physio")
+  expect_match(as.character(.vr_ri_blocs(b, get_i18n("en"))), "gives no physiognomy", fixed = TRUE)
 })

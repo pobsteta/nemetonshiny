@@ -628,3 +628,7 @@ Corrections de la relecture. Le journal ci-dessus (mission 326) est a lire ainsi
 ## 2026-12-21 (heure de la fiche) — mission 328 : temps de rotation par bloc d'UGF
 
 Fait : vue Risque, tableau par bloc (`R/service_rotation_blocs.R`, `nemeton::temps_rotation_blocs()`). Choix tranchés par l'agent (délégation de Pascal du 2026-11-18), tous réversibles : (1) type de peuplement = type de gestion de l'UG (choix de la fiche), `non_renseigne` = manquant ; (2) classe CarHab = `nom_physio` (physionomie), niveau nommé le plus grossier (`cd_hab` plus fin ; la 1re lettre de `code_physio` n'a pas de libellé), majoritaire en surface, recouvrement de 1 m² ou moins ignoré ; (3) libellé du bloc recomposé à l'écran (essence — type) pour être traduit, au lieu de la colonne `bloc` du cœur (clés brutes, langue du cœur) ; (4) une ligne par bloc et par mesure (six mesures, comme les tableaux par UGF) ; (5) plancher `Imports: nemeton` non relevé : avec un cœur sans la fonction, une phrase remplace le tableau.
+
+## 2026-12-21 — mission 328, reprise 1 (relecture)
+
+Libellé des blocs : nom d'essence traduit (`p4_essence_nom()`, repli sur le code) au lieu du code. Limite : le référentiel des essences n'a qu'un libellé français, l'écran anglais affiche donc le nom français. Cache CarHab sans physionomie (champ `nom_physio` absent ou vide partout) : une phrase à l'écran en plus du « type inconnu ». Gardé tel quel (orchestrateur) : `nom_physio` majoritaire en surface, six lignes par bloc.
