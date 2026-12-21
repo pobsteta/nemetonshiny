@@ -40,6 +40,14 @@ mod_map_ui <- function(id) {
       htmltools::div(
         class = "d-flex gap-2 align-items-center",
 
+        # Couches d'affichage station (mission 326) : CarHab, mis en cache
+        shiny::actionButton(
+          ns("charger_carhab"),
+          label = i18n$t("station_aff_charger_carhab"),
+          icon = bsicons::bs_icon("layers"),
+          class = "btn btn-outline-secondary btn-sm"
+        ),
+
         # Clear selection button
         shiny::actionButton(
           ns("clear_selection"),
@@ -554,6 +562,53 @@ mod_map_server <- function(id, app_state, commune_geometry, parcels,
     # ========================================
     # Clear Selection
     # ========================================
+
+    # ---- Couches d'affichage station (mission 326) : lecture seule -------
+    # Cache seul a l'ouverture (jamais de reseau) ; CarHab se telecharge au
+    # clic, une fois, puis vit dans le projet.
+    afficher_station <- function() {
+      i18n <- get_i18n(get_app_options()$language)
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else tryCatch(get_project_path(pid), error = function(e) NULL)
+      prox <- leaflet::leafletProxy(ns("map")) |>
+        leaflet::clearGroup("station_types") |>
+        leaflet::clearGroup("station_carhab") |>
+        leaflet::removeControl("station_types_legende")
+      if (is.null(pp)) return(invisible(NULL))
+      a <- station_affichage_ajoute(prox, pp, i18n)
+      a$proxy |>
+        leaflet::addLayersControl(
+          baseGroups = c("OSM", "Satellite"),
+          overlayGroups = a$groupes,
+          options = leaflet::layersControlOptions(collapsed = TRUE)
+        ) |>
+        leaflet::hideGroup(a$groupes)
+      invisible(a)
+    }
+    shiny::observeEvent(app_state$project_id, afficher_station(), ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$charger_carhab, {
+      i18n <- get_i18n(get_app_options()$language)
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else tryCatch(get_project_path(pid), error = function(e) NULL)
+      t <- station_types_couche(pp)
+      p <- parcels()
+      emp <- tryCatch(
+        if (isTRUE(t$ok)) .emprise_2154(t$raster) else .emprise_2154(p),
+        error = function(e) NULL)
+      if (is.null(pp) || is.null(emp)) {
+        shiny::showNotification(i18n$t("station_aff_pas_livrable"), type = "warning")
+        return(invisible(NULL))
+      }
+      shiny::showNotification(i18n$t("station_aff_charger_carhab"), type = "message")
+      r <- carhab_couche(pp, emp)
+      if (isTRUE(r$ok)) {
+        shiny::showNotification(i18n$t("station_aff_carhab_charge"), type = "message")
+        afficher_station()
+      } else {
+        shiny::showNotification(station_affichage_raison(r$raison, i18n), type = "warning")
+      }
+    })
 
     shiny::observeEvent(input$clear_selection, {
       if (length(rv$selected_ids) == 0) return()
