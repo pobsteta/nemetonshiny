@@ -2,6 +2,55 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Livrable de station périmé : bandeau avec la raison, comparaison
+  avec l’ancien** (mission 315, ADR 0007 de nemetonplateforme, décision
+  9). (1) À l’import, l’empreinte de la géométrie de chaque UGF est
+  gardée (`station/<producteur>/empreinte_ugf.json`) ;
+  `station_peremption()` dit si le livrable est périmé : géométrie d’UGF
+  changée depuis l’import, UGF hors de l’emprise de découpage,
+  couverture d’une UGF sous 50 %, commit du producteur différent d’un
+  livrable plus récent **connu**. L’application ne peut pas connaître la
+  dernière version du producteur sans le lancer : sans `commit_connu`,
+  le bandeau le dit et ne compare que les UGF et la couverture. (2)
+  `station_bandeau()` (FR/EN) liste chaque raison avec le nombre d’UGF,
+  dit que « la comparaison utilise un livrable périmé » et que les
+  résultats restent utilisables, et annonce « recalculer la station » en
+  texte d’aide, **sans bouton** ni calcul (mission 317). Affiché dans
+  Informations du projet ; `station_bandeau_projet(project_id, i18n)`
+  est la porte unique pour Effet de la gestion (mission 314). (3)
+  `comparer_livrables_station()` : tableau par UGF (moyenne
+  `hydric`/`bioclim` actif contre le plus récent des `anciens/`, écart,
+  couverture) ; deux livrables ne sont jamais mêlés. **Cartes de la
+  relecture 313** : la nouvelle copie est écrite, revalidée et moyennée
+  dans un dossier de travail **avant** de ranger l’actif dans `anciens/`
+  (un échec simulé laisse l’actif intact) ; `lire_livrable_station()`
+  relit le producteur présent sous `station/` (plus figé sur
+  `sylvostation`) ; mention « `trophic` n’est pas une covariable » ;
+  bloc d’import remplacé par sa raison sans projet chargé ; dates avec
+  fractions de seconde lues (le schéma du cœur, lui, n’en accepte pas :
+  un contrat avec fraction reste refusé à l’import) ; motif de date du
+  test resserré. **Choix** (délégation du 2026-11-18) : une UGF ajoutée
+  depuis l’import compte comme « géométrie modifiée » ; la plus récente
+  des `anciens/` sert de comparaison. **Contre-épreuve** : empreinte des
+  UGF ignorée = 6 échecs dans `test-service_station.R`, avec = 0. Aucun
+  changement de calcul ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+  **Reprise 1** : (1) le même bandeau s’affiche dans Effet de la gestion
+  (`station_bandeau_projet()`, sortie `bandeau_station`) ; (2) UNE seule
+  règle de choix du livrable actif (`.station_producteur_actif()`,
+  partagée par `lire_livrable_station()` et `livrable_station_actif()`)
+  : jamais un dossier commençant par un point (`.import_<producteur>`
+  d’un import interrompu) ni `anciens/` ; (3) livrable importé sans
+  `empreinte_ugf.json` : ligne « Empreinte des UGF absente (import
+  antérieur)… » ; (4) la version du producteur « ne peut pas être connue
+  sans le lancer » est dite aussi dans les mentions d’un livrable à jour
+  ; (5) décisions : une UGF déjà sous 50 % à l’import est « exclue »,
+  pas une péremption ; la couverture (c) ne joue que pour une UGF
+  modifiée ou ajoutée dont la couverture recalculée passe sous 50 % ;
+  une UGF ajoutée depuis l’import est une raison distincte ; (6) accords
+  singulier/pluriel, tri des anciens par date (« -10 » après « -9 »),
+  test du bloc d’import sans projet. **Contre-épreuve** : règle du point
+  retirée = 3 échecs.
+
 - **Effet de la gestion : `hydric` et `bioclim` du livrable de station
   en covariables d’ajustement** (mission 314, ADR 0007 de
   nemetonplateforme ; suite de la 313). (1) Avec un livrable importé,
