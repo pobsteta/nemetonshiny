@@ -233,6 +233,30 @@ lire_livrable_station <- function(project_path, producteur = "sylvostation") {
        moyennes = moy, exclues = unique(as.character(moy$ugf[moy$exclue])))
 }
 
+#' Livrable actif d'un projet, quel que soit le producteur (mission 314)
+#'
+#' Les dossiers `station/<producteur>/` portant `moyennes_ugf.csv` et le contrat
+#' sont des candidats (`anciens/` est ignore) ; sans ambiguite on prend le seul,
+#' sinon le plus recemment importe. **Un seul livrable par analyse** : jamais de
+#' melange.
+#' @param project_path Dossier du projet (ou `NULL`).
+#' @return Comme [lire_livrable_station()], ou `NULL`.
+#' @noRd
+livrable_station_actif <- function(project_path) {
+  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
+  racine <- file.path(project_path, "station")
+  if (!dir.exists(racine)) return(NULL)
+  prod <- setdiff(list.dirs(racine, full.names = FALSE, recursive = FALSE), c("", "anciens"))
+  ok <- prod[file.exists(file.path(racine, prod, "moyennes_ugf.csv")) &
+               file.exists(file.path(racine, prod, "station-gradients.json"))]
+  if (!length(ok)) return(NULL)
+  if (length(ok) > 1L) {
+    t <- file.mtime(file.path(racine, ok, "moyennes_ugf.csv"))
+    ok <- ok[order(t, decreasing = TRUE)][1L]
+  }
+  tryCatch(lire_livrable_station(project_path, ok), error = function(e) NULL)
+}
+
 #' Mentions affichees avec un livrable de station
 #'
 #' Producteur, SER, date du calcul (heure de Paris), "carte non validee",

@@ -140,7 +140,12 @@ mod_effet_gestion_server <- function(id, app_state) {
         return()
       }
       project <- shiny::isolate(app_state$current_project)
-      units <- effet_gestion_unites(project_family_scores(project), project$ugs)
+      # Livrable de station importe (mission 314) : hydric / bioclim en
+      # covariables d'ajustement ; sans livrable, comportement inchange.
+      pid_liv <- shiny::isolate(app_state$project_id %||% project$id)
+      livrable <- if (is.null(pid_liv)) NULL else
+        tryCatch(livrable_station_actif(get_project_path(pid_liv)), error = function(e) NULL)
+      units <- effet_gestion_unites(project_family_scores(project), project$ugs, livrable)
       if (is.null(units)) {
         shiny::showNotification(i18n$t("eg_no_data"), type = "warning", duration = 8)
         return()
@@ -275,12 +280,39 @@ mod_effet_gestion_server <- function(id, app_state) {
     },
     htmltools::p(class = "small", sprintf(
       i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n))),
+    .eg_station_tags(res$station, i18n),
     # La liste des variables ecartees n'est montree qu'une fois : le bandeau
     # non ajuste la porte deja (mission 303b).
     if (nzchar(ecart) && !identical(res$ajustement, "aucun")) {
       htmltools::p(class = "small text-muted",
                    sprintf(i18n$t("eg_ecartees_fmt"), ecart))
     })
+}
+
+#' Mentions de l'ajustement sur la station (mission 314)
+#'
+#' « Ajuste sur la station : hydric, bioclim (carte <producteur>, SER <ser>,
+#' non validee ; part extrapolee 29,6 %) » et le nombre d'UGF sans valeur de
+#' station exclues. Aucune carte ni valeur de gradient : ajustement seulement.
+#' @noRd
+.eg_station_tags <- function(st, i18n) {
+  if (is.null(st)) return(NULL)
+  pct <- function(x) format(round(100 * x, 1), nsmall = 1,
+                            decimal.mark = if (identical(i18n$language, "fr")) "," else ".")
+  noms <- vapply(st$utilisees, function(n) {
+    t <- i18n$t(paste0("eg_cov_", n)); if (identical(t, paste0("eg_cov_", n))) n else t
+  }, character(1))
+  detail <- c(sprintf(i18n$t("eg_station_carte"), st$producteur %||% "-"),
+              if (!is.null(st$ser) && !is.na(st$ser)) sprintf(i18n$t("eg_station_ser"), st$ser),
+              if (identical(st$statut, "non_valide")) i18n$t("eg_station_non_validee"),
+              if (!is.null(st$part_extrapolee) && !is.na(st$part_extrapolee))
+                sprintf(i18n$t("eg_station_extrapolee"), pct(st$part_extrapolee)))
+  htmltools::tagList(
+    if (length(st$utilisees)) htmltools::p(class = "small", sprintf(
+      i18n$t("eg_station_ajuste"), paste(noms, collapse = ", "), paste(detail, collapse = ", "))),
+    if (isTRUE(st$n_sans_valeur > 0L)) htmltools::p(class = "small text-muted",
+      if (st$n_sans_valeur == 1L) i18n$t("eg_station_sans_valeur_un")
+      else sprintf(i18n$t("eg_station_sans_valeur"), st$n_sans_valeur)))
 }
 
 #' Covariables ecartees, en une phrase (vide si aucune)
