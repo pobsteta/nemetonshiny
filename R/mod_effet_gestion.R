@@ -41,6 +41,7 @@ mod_effet_gestion_ui <- function(id) {
         )
       ),
       shiny::uiOutput(ns("reference")),
+      shiny::uiOutput(ns("bandeau_station")),
       shiny::uiOutput(ns("etat")),
       shiny::tableOutput(ns("tableau")),
       shiny::uiOutput(ns("mention"))
@@ -248,6 +249,12 @@ mod_effet_gestion_server <- function(id, app_state) {
                               .eg_erreur_lisible(res$erreur, i18n, res$ecartees)))
       }
       .eg_etat_tags(res, i18n)
+    })
+
+    # Meme bandeau de livrable perime que dans Informations du projet (mission 315).
+    output$bandeau_station <- shiny::renderUI({
+      pid <- app_state$project_id %||% app_state$current_project$id
+      tryCatch(station_bandeau_projet(pid, i18n_r()), error = function(e) NULL)
     })
 
     output$tableau <- shiny::renderTable({

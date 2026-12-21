@@ -275,3 +275,19 @@ test_that("le module lit le livrable actif du projet et passe hydric/bioclim au 
     expect_match(output$etat$html, "Ajust\u00e9 sur la station : hydric, bioclim", fixed = TRUE)
   })
 })
+
+# ---- Mission 315 : bandeau de livrable perime dans Effet de la gestion ----
+
+test_that("Effet de la gestion montre le meme bandeau de livrable perime que Informations du projet", {
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    station_bandeau_projet = function(pid, i18n, ...) htmltools::div("BANDEAU_PERIME"),
+    .package = "nemetonshiny")
+  st <- shiny::reactiveValues(language = "fr", project_id = "p", current_project = list(id = "p"))
+  shiny::testServer(nemetonshiny:::mod_effet_gestion_server, args = list(app_state = st), {
+    expect_match(output$bandeau_station$html, "BANDEAU_PERIME", fixed = TRUE)
+  })
+  expect_match(as.character(testthat::with_mocked_bindings(
+    nemetonshiny:::mod_effet_gestion_ui("eg"), get_app_options = function() list(language = "fr"),
+    .package = "nemetonshiny")), "eg-bandeau_station", fixed = TRUE)
+})

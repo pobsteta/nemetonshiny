@@ -153,16 +153,7 @@ mod_project_ui <- function(id) {
           # Livrable de station (mission 313) : place dans les donnees du
           # projet, a cote du dossier de stockage, car c'est une donnee
           # copiee dans ce dossier (station/<producteur>/).
-          htmltools::div(
-            class = "mb-3 border-top pt-3",
-            htmltools::tags$label(class = "form-label fw-semibold", i18n$t("station_titre")),
-            htmltools::tags$small(class = "d-block text-muted mb-2", i18n$t("station_aide")),
-            shiny::fileInput(ns("station_fichiers"), label = i18n$t("station_fichiers"),
-                             multiple = TRUE, accept = c(".json", ".tif", ".tiff")),
-            shiny::actionButton(ns("station_importer"), i18n$t("station_importer"),
-                                class = "btn-outline-primary btn-sm"),
-            shiny::uiOutput(ns("station_mentions"))
-          )
+          shiny::uiOutput(ns("station_bloc"))
         ),
         # Footer
         htmltools::tags$div(
@@ -673,12 +664,39 @@ mod_project_server <- function(id, app_state, selected_parcels,
       })
     })
 
+    # Sans projet charge : bloc d'import remplace par la raison.
+    output$station_bloc <- shiny::renderUI({
+      if (is.null(app_state$project_id)) {
+        return(htmltools::div(
+          class = "mb-3 border-top pt-3 small text-muted",
+          i18n$t("station_pas_de_projet")
+        ))
+      }
+      htmltools::div(
+        class = "mb-3 border-top pt-3",
+        htmltools::tags$label(class = "form-label fw-semibold", i18n$t("station_titre")),
+        htmltools::tags$small(class = "d-block text-muted mb-2", i18n$t("station_aide")),
+        shiny::fileInput(ns("station_fichiers"), label = i18n$t("station_fichiers"),
+                         multiple = TRUE, accept = c(".json", ".tif", ".tiff")),
+        shiny::actionButton(ns("station_importer"), i18n$t("station_importer"),
+                            class = "btn-outline-primary btn-sm"),
+        shiny::uiOutput(ns("station_mentions"))
+      )
+    })
+
     output$station_mentions <- shiny::renderUI({
       res <- station_res()
       if (is.null(res)) return(NULL)
-      htmltools::tags$ul(
-        class = "small mt-2 mb-0",
-        lapply(station_mentions(res, i18n), htmltools::tags$li)
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      cmp <- if (is.null(pp)) NULL else tryCatch(comparer_livrables_station(pp), error = function(e) NULL)
+      htmltools::tagList(
+        station_bandeau_projet(pid, i18n),
+        htmltools::tags$ul(
+          class = "small mt-2 mb-0",
+          lapply(station_mentions(res, i18n), htmltools::tags$li)
+        ),
+        if (!is.null(cmp)) station_comparaison_ui(cmp, i18n)
       )
     })
 
