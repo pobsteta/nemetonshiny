@@ -2,6 +2,50 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Carte : couches `types.tif` et CarHab, en affichage seulement**
+  (mission 326, ADR 0007 de nemetonplateforme, décisions 5 bis et 14 ;
+  étude 309, voie B). (1) Deux couches qu’on allume ou éteint (masquées
+  par défaut) dans le contrôle de couches de la carte : « types de
+  station » (`types.tif` du livrable actif) et « habitats CarHab », avec
+  leurs **mentions sous la carte** : pour `types.tif`, « Carte non
+  validée », accord de clé (valeur et critère), « affichage seulement,
+  jamais utilisé dans un calcul » ; pour CarHab, source, licence et
+  millésime. `types.tif` absent (pas de livrable, pas de fichier,
+  illisible) : la raison est dite, rien ne disparaît en silence. (2)
+  **Légende des types** : l’import copie désormais `legende_types.csv`
+  (id ; type, ex. `T1-H1-B1`, 19 classes) à côté de `types.tif`
+  (facultatif) ; la légende lit ces libellés, et sans le fichier retombe
+  sur les codes en le disant. (3) CarHab : WFS de la Géoplateforme IGN
+  (`Carhab_habitat:habitats_carhab`), emprise des UGF du projet, **mis
+  en cache dans le projet** (`station/affichage/carhab.geojson` +
+  `carhab.json` : source, licence, emprise demandée, date de
+  téléchargement) au bouton « Charger CarHab » ; le cache est refait si
+  l’emprise a changé (à plus d’un mètre) ; à l’ouverture, cache seul,
+  aucun réseau. Hors ligne ou service en panne : message. **Plafond de
+  20 pages** (constante `CARHAB_PAGES_MAX`) : au-delà, « emprise trop
+  grande pour l’affichage CarHab », rien d’écrit. Pagination protégée :
+  une page sans identifiant nouveau l’arrête. Popup : `nom_physio`,
+  `code_physio`, `cd_hab` ; couleur par grande physionomie (premier
+  chiffre de `code_physio`) avec légende. (4) **Licence et millésime**
+  (décision de l’orchestrateur, à confirmer par Pascal) : « Licence
+  Ouverte (Etalab) » sans numéro de version tant qu’aucune source lue ne
+  le donne ; millésime en deux parties : fiche de métadonnées du
+  2025-06-01 (livrables départementaux de juin 2024, étude 309 ;
+  millésime de la Côte-d’Or non vérifié) et « téléchargé le JJ/MM/AAAA
+  (heure de Paris) ». (5) **Jamais covariable ni indicateur** : test de
+  source sur `service_effet_gestion.R`, `service_compute.R`,
+  `service_synthesis.R` (motif
+  `types.tif|carhab|station/affichage|legende_types|…`).
+  **Contre-épreuve** : une lecture de `carhab.geojson` injectée dans
+  `service_effet_gestion.R` = 3 échecs, retirée = 0 ; mentions
+  neutralisées = 2 échecs dans `test-mod_map.R` ; copie de la légende
+  retirée à l’import = 3 échecs dans `test-service_station.R`. Les
+  couches se rafraîchissent après un nouvel import
+  (`app_state$station_maj`). Tests : `test-station_affichage.R`,
+  `test-mod_map.R` (`testServer`), `test-service_station.R` (import avec
+  et sans légende), WFS doublé par `fixtures/carhab_wfs.geojson`, aucun
+  réseau.
+
 - **Bouton « Recalculer la station » : relance du calcul de sylvostation
   depuis Informations du projet** (mission 317, ADR 0007 de
   nemetonplateforme, décisions 7/12, 9 et 13 ; suite des 313-315). (1)
