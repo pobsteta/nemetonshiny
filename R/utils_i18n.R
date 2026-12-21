@@ -1574,6 +1574,38 @@ TRANSLATIONS <- list(
   ug_map_summary_surface = list(fr = "Surface cadastrale : %s ha | Surface SIG : %s ha", en = "Cadastral area: %s ha | SIG area: %s ha"),
 
   # ============================================================
+  # Station (import d'un livrable GeoTIFF, mission 313)
+  # ============================================================
+  station_titre = list(fr = "Carte de station (livrable import\u00e9)", en = "Site map (imported deliverable)"),
+  station_aide = list(fr = "S\u00e9lectionnez le contrat station-gradients.json et son GeoTIFF (gradients.tif ; incertitude.tif et types.tif facultatifs). Le livrable est copi\u00e9 et d\u00e9coup\u00e9 dans le projet ; il n'est pas utilis\u00e9 comme covariable.", en = "Select the station-gradients.json contract and its GeoTIFF (gradients.tif; incertitude.tif and types.tif optional). The deliverable is copied and clipped into the project; it is not used as a covariate."),
+  station_fichiers = list(fr = "Fichiers du livrable", en = "Deliverable files"),
+  station_importer = list(fr = "Importer le livrable", en = "Import deliverable"),
+  station_import_ok = list(fr = "Livrable de station import\u00e9.", en = "Site deliverable imported."),
+  station_import_ancien = list(fr = "L'ancien livrable a \u00e9t\u00e9 gard\u00e9 dans un sous-dossier dat\u00e9.", en = "The previous deliverable was kept in a dated subfolder."),
+  station_pas_de_contrat = list(fr = "Aucun fichier station-gradients.json s\u00e9lectionn\u00e9.", en = "No station-gradients.json file selected."),
+  station_pas_d_ugf = list(fr = "Le projet n'a pas encore d'UGF : cr\u00e9ez-les avant d'importer un livrable.", en = "The project has no management units yet: create them before importing a deliverable."),
+  station_producteur = list(fr = "Producteur : %s (version %s)", en = "Producer: %s (version %s)"),
+  station_ser = list(fr = "Sylvo\u00e9cor\u00e9gion (SER) : %s", en = "Sylvo-ecoregion (SER): %s"),
+  station_date_calcul = list(fr = "Calcul\u00e9 le %s (heure de Paris)", en = "Computed on %s (Paris time)"),
+  station_carte_non_validee = list(fr = "Carte non valid\u00e9e", en = "Unvalidated map"),
+  station_accord_cle = list(fr = "Accord de cl\u00e9 : %s (crit\u00e8re : %s)", en = "Key agreement: %s (criterion: %s)"),
+  station_part_extrapolee = list(fr = "Part extrapol\u00e9e : %s %%", en = "Extrapolated share: %s %%"),
+  station_ugf_exclues = list(fr = "UGF exclues (couverture < 50 %%) : %d", en = "Excluded units (coverage < 50 %%): %d"),
+  station_ugf_exclues_liste = list(fr = "UGF exclues : %s", en = "Excluded units: %s"),
+  station_err_synth = list(fr = "Les fichiers de synth\u00e8se (synth_) ne sont pas des livrables de station : import refus\u00e9.", en = "Synthetic files (synth_) are not site deliverables: import refused."),
+  station_err_ugf = list(fr = "Import impossible : UGF absentes, sans identifiant ou sans syst\u00e8me de coordonn\u00e9es.", en = "Import impossible: management units missing, without identifier or without coordinate system."),
+  station_err_hors_emprise = list(fr = "Aucune UGF du projet ne se trouve dans l'emprise du livrable (tampon de 300 m compris) : import refus\u00e9.", en = "No management unit of the project lies within the deliverable extent (300 m buffer included): import refused."),
+  station_err_introuvable = list(fr = "Contrat introuvable.", en = "Contract not found."),
+  station_err_json = list(fr = "Contrat illisible (JSON invalide).", en = "Unreadable contract (invalid JSON)."),
+  station_err_version = list(fr = "Version de contrat inconnue : mettez nemeton \u00e0 jour ou demandez au producteur un contrat compatible.", en = "Unknown contract version: update nemeton or ask the producer for a compatible contract."),
+  station_err_champ = list(fr = "Contrat invalide : champ obligatoire manquant.", en = "Invalid contract: required field missing."),
+  station_err_invalide = list(fr = "Contrat invalide : il ne respecte pas le sch\u00e9ma station-gradients.", en = "Invalid contract: it does not follow the station-gradients schema."),
+  station_err_tif = list(fr = "GeoTIFF introuvable ou illisible \u00e0 c\u00f4t\u00e9 du contrat.", en = "GeoTIFF missing or unreadable next to the contract."),
+  station_err_grille = list(fr = "La grille du contrat ne concorde pas avec le GeoTIFF.", en = "The contract grid does not match the GeoTIFF."),
+  station_err_bande = list(fr = "Une bande d\u00e9clar\u00e9e dans le contrat est absente du GeoTIFF.", en = "A band declared in the contract is missing from the GeoTIFF."),
+  station_err_generique = list(fr = "Livrable de station refus\u00e9.", en = "Site deliverable refused."),
+
+  # ============================================================
   # Search & Selection
   # ============================================================
   search_title = list(fr = "Recherche", en = "Search"),

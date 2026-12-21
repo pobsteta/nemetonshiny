@@ -148,7 +148,21 @@ mod_project_ui <- function(id) {
           ),
 
           # Storage directory (visible only when a project is loaded)
-          shiny::uiOutput(ns("path_display"))
+          shiny::uiOutput(ns("path_display")),
+
+          # Livrable de station (mission 313) : place dans les donnees du
+          # projet, a cote du dossier de stockage, car c'est une donnee
+          # copiee dans ce dossier (station/<producteur>/).
+          htmltools::div(
+            class = "mb-3 border-top pt-3",
+            htmltools::tags$label(class = "form-label fw-semibold", i18n$t("station_titre")),
+            htmltools::tags$small(class = "d-block text-muted mb-2", i18n$t("station_aide")),
+            shiny::fileInput(ns("station_fichiers"), label = i18n$t("station_fichiers"),
+                             multiple = TRUE, accept = c(".json", ".tif", ".tiff")),
+            shiny::actionButton(ns("station_importer"), i18n$t("station_importer"),
+                                class = "btn-outline-primary btn-sm"),
+            shiny::uiOutput(ns("station_mentions"))
+          )
         ),
         # Footer
         htmltools::tags$div(
@@ -613,6 +627,60 @@ mod_project_server <- function(id, app_state, selected_parcels,
       })
     })
 
+
+    # ========================================
+    # Livrable de station (mission 313)
+    # ========================================
+
+    station_res <- shiny::reactiveVal(NULL)
+
+    shiny::observeEvent(app_state$project_id, {
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      station_res(if (is.null(pp)) NULL else tryCatch(lire_livrable_station(pp), error = function(e) NULL))
+    }, ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$station_importer, {
+      if (deny_if_readonly(app_state)) return()
+      f <- input$station_fichiers
+      pid <- app_state$project_id
+      if (is.null(f) || !any(f$name == "station-gradients.json")) {
+        shiny::showNotification(i18n$t("station_pas_de_contrat"), type = "warning")
+        return()
+      }
+      shiny::showNotification(i18n$t("station_importer"), type = "message", duration = 3)
+      tryCatch({
+        ugf <- .station_ugf_projet(pid)
+        if (is.null(ugf)) {
+          shiny::showNotification(i18n$t("station_pas_d_ugf"), type = "warning")
+          return()
+        }
+        # Les fichiers televerses sont renommes par Shiny : on les range sous
+        # leur nom d'origine dans un dossier temporaire.
+        tmp <- tempfile("station_")
+        dir.create(tmp)
+        on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+        file.copy(f$datapath, file.path(tmp, f$name))
+        res <- importer_livrable_station(file.path(tmp, "station-gradients.json"),
+                                         ugf, get_project_path(pid))
+        station_res(res)
+        shiny::showNotification(i18n$t("station_import_ok"), type = "message")
+        if (!is.null(res$ancien)) {
+          shiny::showNotification(i18n$t("station_import_ancien"), type = "message")
+        }
+      }, error = function(e) {
+        shiny::showNotification(station_message_erreur(e, i18n), type = "error", duration = 15)
+      })
+    })
+
+    output$station_mentions <- shiny::renderUI({
+      res <- station_res()
+      if (is.null(res)) return(NULL)
+      htmltools::tags$ul(
+        class = "small mt-2 mb-0",
+        lapply(station_mentions(res, i18n), htmltools::tags$li)
+      )
+    })
 
     # ========================================
     # Return Values
