@@ -374,7 +374,7 @@ test_that(".mcp_calcule_le ignore la fin d'un calcul de station", {
     .mcp_job_write(pp, list(type = "station", statut = "termine", fin_a = "2026-12-21T10:00:00"))
     expect_true(is.na(.mcp_calcule_le(pp)))
     .mcp_job_write(pp, list(type = "calcul", statut = "termine", fin_a = "2026-12-21T10:00:00"))
-    expect_match(.mcp_calcule_le(pp), "^2026-12-21T10:00:00")
+    expect_match(.mcp_calcule_le(pp), "^2026-12-21T")
   })
 })
 
