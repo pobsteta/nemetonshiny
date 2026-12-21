@@ -22,9 +22,9 @@ Suggests: shinyOAuth, knitr, rmarkdown, RPostgres, RSQLite, DBI, uuid,
     golem, cicerone, quarto, rappdirs,
     happign, lasR, lidR, leaflet.extras, curl, jpeg, maptiles, pkgload,
     png, viridisLite, reticulate, callr, shinytest2 (>= 0.3.0), webshot2,
-    meteoland, ecmwfr, mcptools, alphaearthnemeton, chromote, httpuv
+    meteoland, ecmwfr, mcptools, alphaearthnemeton, chromote, httpuv, sylvostation
 Remotes: pobsteta/nemeton@*release, pobsteta/foretaccess@*release, r-lidar/lasR,
-    pobsteta/alphaearthnemeton@*release
+    pobsteta/alphaearthnemeton@*release, pobsteta/sylvostation@*release
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
