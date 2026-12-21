@@ -780,6 +780,7 @@ mod_project_server <- function(id, app_state, selected_parcels,
         shiny::showNotification(conditionMessage(e), type = "error", duration = 15)
       })
       station_tic(station_tic() + 1L)
+      app_state$station_maj <- (app_state$station_maj %||% 0L) + 1L
     })
 
     shiny::observeEvent(input$station_arreter, {
@@ -788,6 +789,7 @@ mod_project_server <- function(id, app_state, selected_parcels,
       station_relance_annuler(pid)
       shiny::showNotification(i18n$t("station_rel_annule"), type = "message")
       station_tic(station_tic() + 1L)
+      app_state$station_maj <- (app_state$station_maj %||% 0L) + 1L
     })
 
     # Suivi de la fin du calcul : import du livrable produit (ou message d'echec).
@@ -810,6 +812,7 @@ mod_project_server <- function(id, app_state, selected_parcels,
                                 type = "error", duration = 20)
       }
       station_tic(station_tic() + 1L)
+      app_state$station_maj <- (app_state$station_maj %||% 0L) + 1L
     })
 
     output$station_mentions <- shiny::renderUI({

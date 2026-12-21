@@ -1265,3 +1265,54 @@ test_that("mod_map_server accepte active_tab et garde un defaut", {
   expect_true("active_tab" %in% names(f))
   expect_null(eval(f$active_tab))
 })
+
+# ==============================================================================
+# Couches d'affichage station (mission 326)
+# ==============================================================================
+
+test_that("mod_map : mentions des couches station, raison si types.tif manque, ui presente", {
+  skip_if_not_installed("shiny"); skip_if_not_installed("leaflet")
+  expect_true(grepl("station_mentions", as.character(nemetonshiny:::mod_map_ui("t"))))
+  expect_true(grepl("charger_carhab", as.character(nemetonshiny:::mod_map_ui("t"))))
+  withr::with_tempdir({
+    pp <- normalizePath(".")
+    testthat::local_mocked_bindings(
+      get_project_path = function(id) pp,
+      livrable_station_actif = function(project_path) {
+        f <- file.path(project_path, "station", "sylvostation")
+        if (!dir.exists(f)) return(NULL)
+        list(dossier = f, contrat = list(validation = list(
+          statut = "non_valide", accord_cle = list(valeur = 0.432, critere = 0.7))))
+      },
+      .package = "nemetonshiny")
+    st <- shiny::reactiveValues(project_id = "p1", language = "fr", station_maj = 0L,
+                                computation_running = FALSE, commune_transitioning = FALSE,
+                                restore_project = NULL, restore_in_progress = FALSE,
+                                clear_map_selection = NULL)
+    shiny::testServer(
+      nemetonshiny:::mod_map_server,
+      args = list(app_state = st, commune_geometry = shiny::reactiveVal(NULL),
+                  parcels = shiny::reactiveVal(NULL)),
+      {
+        session$setInputs(zzz = 1)
+        # pas de livrable : la raison est dite
+        expect_match(output$station_mentions$html, "Aucun livrable")
+        # livrable avec types.tif : mentions de la fiche
+        d <- file.path(pp, "station", "sylvostation"); dir.create(d, recursive = TRUE)
+        r <- terra::rast(nrows = 4, ncols = 4, xmin = 845000, xmax = 845400, ymin = 6686000,
+                         ymax = 6686400, crs = "EPSG:2154")
+        terra::values(r) <- rep(1:2, 8)
+        terra::writeRaster(r, file.path(d, "types.tif"), datatype = "INT4S")
+        st$station_maj <- 1L
+        session$setInputs(zzz = 2)
+        h <- output$station_mentions$html
+        expect_match(h, "non valid"); expect_match(h, "0,432"); expect_match(h, "jamais utilis")
+        # types.tif retire : raison, pas de disparition silencieuse
+        unlink(file.path(d, "types.tif"))
+        st$station_maj <- 2L
+        session$setInputs(zzz = 3)
+        expect_match(output$station_mentions$html, "types.tif")
+      }
+    )
+  })
+})
