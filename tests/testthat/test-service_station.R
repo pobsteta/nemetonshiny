@@ -441,3 +441,19 @@ test_that("comparaison : les anciens sont tries par date, pas par nom (-10 apres
     expect_equal(attr(comparer_livrables_station("projet"), "ancien"), "20261221T025606Z-10")
   })
 })
+
+test_that("import : legende_types.csv copiee a cote de types.tif, facultative (mission 326)", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    ct <- .fab_livrable("src")
+    res0 <- importer_livrable_station(ct, .fab_ugf()[1, ], "projet0")
+    expect_false(file.exists("projet0/station/sylvostation/legende_types.csv"))
+    expect_true(file.exists("projet0/station/sylvostation/types.tif"))
+    writeLines(c('"id";"type";"azonal"', '1;"T1-H1-B1";FALSE'), "src/legende_types.csv")
+    importer_livrable_station(ct, .fab_ugf()[1, ], "projet1")
+    f <- "projet1/station/sylvostation/legende_types.csv"
+    expect_true(file.exists(f))
+    expect_equal(readLines(f), readLines("src/legende_types.csv"))
+    expect_equal(.lire_legende_types("projet1/station/sylvostation")$type, "T1-H1-B1")
+  })
+})

@@ -78,7 +78,7 @@ station_message_erreur <- function(e, i18n) {
 }
 
 .STATION_FICHIERS_ACTIFS <- c("gradients.tif", "station-gradients.json", "incertitude.tif",
-                              "types.tif", "moyennes_ugf.csv", "empreinte_ugf.json")
+                              "types.tif", "legende_types.csv", "moyennes_ugf.csv", "empreinte_ugf.json")
 
 #' Date du contrat (UTC, fractions de seconde acceptees) -> POSIXct
 #' @noRd
@@ -193,6 +193,9 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
                          datatype = if (f == "types.tif") "INT4S" else "FLT4S")
     }
   }
+  # Libelles des types (facultatif, mission 326) : copie telle quelle a cote de types.tif
+  leg <- file.path(dossier_src, "legende_types.csv")
+  if (file.exists(leg)) file.copy(leg, file.path(travail, "legende_types.csv"), overwrite = TRUE)
   e_new <- .station_emprise(coupe)
   copie <- unclass(ct)
   copie$origine <- list(emprise_calcul = ct$emprise, emprise_decoupage = e_new)
