@@ -15,11 +15,14 @@ EG_COLONNE_TRAITEMENT <- "type_gestion"
 # Covariables de station venant d'un livrable importe (mission 314) : seules
 # `hydric` et `bioclim` (jamais `trophic`, jamais CarHab), en ajustement seulement.
 EG_COV_LIVRABLE <- c("hydric", "bioclim")
-# Ordre de priorite FIXE quand le nombre de covariables est plafonne (choix
-# provisoire de l'orchestrateur, mission 314, a presenter au bilan).
-EG_COV_PRIORITE <- c("hydric", "bioclim", "altitude", "pente", "P2", "ser")
-# Plafond general : au plus `floor(n_ugf_comparees / EG_COV_UGF_PAR_COV)`
-# covariables, jamais plus de `EG_COV_MAX` (etude 288 : 2 ou 3 pour ~50 UGF).
+# Ordre des covariables envoyees au coeur : l'ANCIEN (P2, altitude, pente, ser),
+# puis celles du livrable a la fin. Il ne doit pas bouger sans livrable (mission 314).
+EG_COV_ORDRE <- c("P2", "altitude", "pente", "ser", "hydric", "bioclim")
+# Plafond (decision de l'orchestrateur, mission 314, a presenter au bilan) : il ne
+# RETIRE JAMAIS une covariable retenue sans livrable ; il limite seulement l'AJOUT
+# de celles du livrable (hydric puis bioclim, dans cet ordre) tant que le total
+# retenu reste < min(EG_COV_MAX, floor(n_ugf_comparees / EG_COV_UGF_PAR_COV))
+# (etude 288 : 2 ou 3 pour ~50 UGF).
 EG_COV_MAX <- 3L
 EG_COV_UGF_PAR_COV <- 15L
 # Minimum d'UGF par groupe du coeur (`min_par_traitement`, defaut 10).
@@ -153,7 +156,7 @@ effet_gestion_unites <- function(family_sf, ugs, livrable = NULL) {
 
 #' Covariables de station presentes dans des unites
 #' @noRd
-.eg_covariables <- function(units) intersect(EG_COV_PRIORITE, names(units))
+.eg_covariables <- function(units) intersect(EG_COV_ORDRE, names(units))
 
 #' Covariables a garder, et celles ecartees avec la raison
 #'
@@ -194,39 +197,38 @@ effet_gestion_unites <- function(family_sf, ugs, livrable = NULL) {
        ecartees = data.frame(nom = noms, raison = raisons, stringsAsFactors = FALSE))
 }
 
-#' Plafond de covariables et UGF sans valeur de station (mission 314)
+#' Plafond d'ajout des covariables du livrable et UGF sans valeur (mission 314)
 #'
 #' Actif seulement quand `units` porte une bande du livrable (`hydric` /
-#' `bioclim`) : sans livrable, rien ne change. (1) **Plafond** : au plus
-#' `min(EG_COV_MAX, floor(n_comparees / EG_COV_UGF_PAR_COV))` covariables, choisies
-#' dans l'ordre fixe `EG_COV_PRIORITE` ; les autres sont ecartees
-#' (`au_dela_nombre_permis`). (2) **UGF sans valeur** de station (`NA`) : le coeur
-#' les retire de TOUTE la comparaison ; on les compte pour le dire. Si ce retrait
-#' ferait passer un groupe de `EG_MIN_PAR_TRAITEMENT` ou plus a moins que ce minimum,
-#' les covariables du livrable sont ecartees (`exclusion_ugf`) plutot que de perdre
-#' la comparaison.
+#' `bioclim`) : sans livrable, rien ne change. (1) **Plafond** : les covariables
+#' retenues sans livrable ne sont JAMAIS retirees ; `hydric` puis `bioclim` ne sont
+#' ajoutees que tant que le total reste < `min(EG_COV_MAX, floor(n_comparees /
+#' EG_COV_UGF_PAR_COV))` ; les autres sont ecartees (`au_dela_nombre_permis`).
+#' (2) **UGF sans valeur** de station (`NA`) : le coeur les retire de TOUTE la
+#' comparaison ; on les compte pour le dire. Si ce retrait ferait passer un groupe
+#' de `EG_MIN_PAR_TRAITEMENT` ou plus a moins que ce minimum, les covariables du
+#' livrable sont ecartees (`exclusion_ugf`) plutot que de perdre la comparaison.
 #'
 #' @param units Sortie de [effet_gestion_unites()].
 #' @param retenues Covariables retenues par [.eg_covariables_retenues()].
 #' @return Liste `retenues`, `ecartees` (data.frame `nom`, `raison`),
-#'   `utilisees` (covariables du livrable gardees), `n_sans_valeur`.
+#'   `utilisees` (covariables du livrable gardees), `n_sans_valeur`, `n_comparees`.
 #' @noRd
 .eg_plafonner_station <- function(units, retenues) {
   vide <- data.frame(nom = character(0), raison = character(0), stringsAsFactors = FALSE)
   rien <- list(retenues = retenues, ecartees = vide, utilisees = character(0),
-               n_sans_valeur = 0L)
+               n_sans_valeur = 0L, n_comparees = NA_integer_)
   if (!any(EG_COV_LIVRABLE %in% names(units))) return(rien)
   tr <- if (EG_COLONNE_TRAITEMENT %in% names(units)) as.character(units[[EG_COLONNE_TRAITEMENT]]) else rep("x", nrow(units))
   comp <- !is.na(tr)
   nom <- character(0); raison <- character(0)
   ecarte <- function(n, r) { nom <<- c(nom, n); raison <<- c(raison, r) }
-  # Plafond, dans l'ordre de priorite.
-  ordre <- intersect(EG_COV_PRIORITE, retenues)
+  base <- setdiff(retenues, EG_COV_LIVRABLE)
+  cand <- intersect(EG_COV_LIVRABLE, retenues)
   permis <- min(EG_COV_MAX, sum(comp) %/% EG_COV_UGF_PAR_COV)
-  gardees <- ordre[seq_len(min(permis, length(ordre)))]
-  for (n in setdiff(ordre, gardees)) ecarte(n, "au_dela_nombre_permis")
-  # UGF sans valeur de station parmi les comparees.
-  liv <- intersect(EG_COV_LIVRABLE, gardees)
+  places <- max(0L, permis - length(base))
+  liv <- cand[seq_len(min(places, length(cand)))]
+  for (n in setdiff(cand, liv)) ecarte(n, "au_dela_nombre_permis")
   sans <- if (length(liv)) {
     comp & Reduce(`|`, lapply(liv, function(v) is.na(units[[v]])))
   } else rep(FALSE, nrow(units))
@@ -235,12 +237,13 @@ effet_gestion_unites <- function(family_sf, ugs, livrable = NULL) {
     apres <- apres[names(avant)]; apres[is.na(apres)] <- 0L
     if (any(avant >= EG_MIN_PAR_TRAITEMENT & apres < EG_MIN_PAR_TRAITEMENT)) {
       for (n in liv) ecarte(n, "exclusion_ugf")
-      gardees <- setdiff(gardees, liv); liv <- character(0); sans[] <- FALSE
+      liv <- character(0); sans[] <- FALSE
     }
   }
-  list(retenues = gardees,
+  list(retenues = c(base, liv),
        ecartees = data.frame(nom = nom, raison = raison, stringsAsFactors = FALSE),
-       utilisees = liv, n_sans_valeur = as.integer(sum(sans)))
+       utilisees = liv, n_sans_valeur = as.integer(sum(sans)),
+       n_comparees = as.integer(sum(comp)))
 }
 
 #' Erreur du coeur traduite en code de l'application
@@ -297,7 +300,8 @@ effet_gestion_calculer <- function(units, reference = NULL,
   station <- if (length(plan$utilisees) || plan$n_sans_valeur > 0L ||
                  any(plan$ecartees$nom %in% EG_COV_LIVRABLE)) {
     c(attr(units, "station"), list(utilisees = plan$utilisees,
-                                   n_sans_valeur = plan$n_sans_valeur))
+                                   n_sans_valeur = plan$n_sans_valeur,
+                                   n_comparees = plan$n_comparees))
   }
   # Station homogene : comparaison NON AJUSTEE du coeur (>= 2026.12.19),
   # `covariables = character(0)`, au lieu de s'arreter (mission 291b).

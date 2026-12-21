@@ -68,7 +68,7 @@ test_that("le coeur recoit hydric et bioclim ; le bandeau dit la station, en FR 
                              statut = "non_valide", part_extrapolee = 0.296)
   recu <- new.env()
   r <- nemetonshiny:::effet_gestion_calculer(u, fn = .m314_fn(recu))
-  expect_setequal(recu$cov, c("hydric", "bioclim"))
+  expect_identical(recu$cov, c("hydric", "bioclim"))
   expect_setequal(r$station$utilisees, c("hydric", "bioclim"))
   html_fr <- as.character(nemetonshiny:::.eg_etat_tags(r, nemetonshiny:::get_i18n("fr")))
   expect_match(html_fr, "Ajust\u00e9 sur la station : hydric, bioclim (carte sylvostation, SER C20, non valid\u00e9e, part extrapol\u00e9e 29,6 %).", fixed = TRUE)
@@ -77,29 +77,72 @@ test_that("le coeur recoit hydric et bioclim ; le bandeau dit la station, en FR 
   expect_false(grepl("%[sd]", html_fr)); expect_false(grepl("%[sd]", html_en))
 })
 
-test_that("plafond : 4 candidates et 60 UGF -> 3 gardees, la 4e dite ; 30 UGF -> 2", {
-  n <- 60L; set.seed(3)
-  u <- .m314_unites(n, hydric = stats::rnorm(n), bioclim = stats::rnorm(n),
-                    altitude = stats::rnorm(n, 400, 50), pente = stats::rnorm(n, 10, 3))
-  recu <- new.env()
-  r <- nemetonshiny:::effet_gestion_calculer(u, fn = .m314_fn(recu))
-  expect_identical(recu$cov, c("hydric", "bioclim", "altitude"))
-  expect_identical(r$ecartees$nom, "pente")
-  expect_identical(r$ecartees$raison, "au_dela_nombre_permis")
+test_that("plafond : jamais une covariable retenue sans livrable retiree ; il limite l'AJOUT de hydric/bioclim", {
+  cov <- function(n, ...) {
+    set.seed(3)
+    u <- .m314_unites(n, hydric = stats::rnorm(n), bioclim = stats::rnorm(n), ...)
+    recu <- new.env()
+    r <- nemetonshiny:::effet_gestion_calculer(u, fn = .m314_fn(recu))
+    list(cov = recu$cov, r = r)
+  }
+  # 12 UGF avec altitude : altitude gardee, hydric non ajoutee (et bioclim)
+  a <- cov(12L, altitude = stats::rnorm(12, 400, 50))
+  expect_identical(a$cov, "altitude")
+  expect_setequal(a$r$ecartees$nom, c("hydric", "bioclim"))
+  expect_true(all(a$r$ecartees$raison == "au_dela_nombre_permis"))
+  # 45 UGF sans autre covariable : hydric, bioclim ajoutees
+  b <- cov(45L)
+  expect_identical(b$cov, c("hydric", "bioclim"))
+  expect_equal(nrow(b$r$ecartees), 0L)
+  # 45 UGF avec altitude et pente : hydric seule ; bioclim dite
+  c3 <- cov(45L, altitude = stats::rnorm(45, 400, 50), pente = stats::rnorm(45, 10, 3))
+  expect_identical(c3$cov, c("altitude", "pente", "hydric"))
+  expect_identical(c3$r$ecartees$nom, "bioclim")
+  expect_identical(c3$r$ecartees$raison, "au_dela_nombre_permis")
   i18n <- nemetonshiny:::get_i18n("fr")
-  expect_match(nemetonshiny:::.eg_ecartees_texte(r$ecartees, i18n), "pente (au-del\u00e0 du nombre permis)", fixed = TRUE)
-  # 30 UGF : floor(30/15) = 2
-  u30 <- .m314_unites(30L, hydric = stats::rnorm(30), bioclim = stats::rnorm(30),
-                      altitude = stats::rnorm(30, 400, 50))
-  recu30 <- new.env()
-  r30 <- nemetonshiny:::effet_gestion_calculer(u30, fn = .m314_fn(recu30))
-  expect_identical(recu30$cov, c("hydric", "bioclim"))
-  expect_identical(r30$ecartees$nom, "altitude")
-  # 24 UGF (Marsannay) : une seule
-  u24 <- .m314_unites(24L, hydric = stats::rnorm(24), bioclim = stats::rnorm(24))
-  recu24 <- new.env()
-  nemetonshiny:::effet_gestion_calculer(u24, fn = .m314_fn(recu24))
-  expect_identical(recu24$cov, "hydric")
+  expect_match(nemetonshiny:::.eg_ecartees_texte(c3$r$ecartees, i18n),
+               "bioclim (au-del\u00e0 du nombre permis)", fixed = TRUE)
+  # 4 retenues sans livrable (plus que le plafond) : toutes gardees, aucune du livrable
+  d <- cov(60L, altitude = stats::rnorm(60, 400, 50), pente = stats::rnorm(60, 10, 3),
+           P2 = stats::rnorm(60, 5), ser = rep(c("A", "B", "C"), length.out = 60))
+  expect_identical(d$cov, c("P2", "altitude", "pente", "ser"))
+  expect_setequal(d$r$ecartees$nom, c("hydric", "bioclim"))
+  # 24 UGF (Marsannay) sans autre covariable : une seule (floor(24/15) = 1)
+  e <- cov(24L)
+  expect_identical(e$cov, "hydric")
+})
+
+test_that("bandeau : station ecartee par le plafond ou l'exclusion, jamais « station homogene »", {
+  fn <- function(units, traitement, reference, covariables, ...) {
+    r <- .m314_resume(); r$ajustement <- "aucun"
+    structure(list(resume = r, reference = "reguliere", apprenant = "welch",
+                   covariables = covariables), class = "effet_gestion")
+  }
+  # plafond : 12 UGF, aucune autre covariable -> station ecartee
+  set.seed(7)
+  u <- .m314_unites(12L, hydric = stats::rnorm(12), bioclim = stats::rnorm(12))
+  r <- nemetonshiny:::effet_gestion_calculer(u, fn = fn)
+  expect_identical(r$ajustement, "aucun")
+  fr <- as.character(nemetonshiny:::.eg_etat_tags(r, nemetonshiny:::get_i18n("fr")))
+  expect_match(fr, "trop peu d'UGF compar\u00e9es pour ajouter les gradients de station (12 UGF, une covariable par 15 UGF)", fixed = TRUE)
+  expect_false(grepl("homog\u00e8ne", fr, fixed = TRUE))
+  en <- as.character(nemetonshiny:::.eg_etat_tags(r, nemetonshiny:::get_i18n("en")))
+  expect_match(en, "too few units compared to add the site gradients (12 units, one covariate per 15 units)", fixed = TRUE)
+  expect_false(grepl("omogeneous", en, fixed = TRUE))
+  # exclusion : 60 UGF, 21 taillis sans valeur -> groupe sous 10
+  n <- 60L
+  u2 <- .m314_unites(n, hydric = stats::rnorm(n), bioclim = stats::rnorm(n))
+  u2$hydric[which(u2$type_gestion == "taillis")[1:21]] <- NA
+  r2 <- nemetonshiny:::effet_gestion_calculer(u2, fn = fn)
+  fr2 <- as.character(nemetonshiny:::.eg_etat_tags(r2, nemetonshiny:::get_i18n("fr")))
+  expect_match(fr2, "des UGF sans valeur de station feraient tomber un groupe sous 10 UGF", fixed = TRUE)
+  expect_false(grepl("homog\u00e8ne", fr2, fixed = TRUE))
+  en2 <- as.character(nemetonshiny:::.eg_etat_tags(r2, nemetonshiny:::get_i18n("en")))
+  expect_match(en2, "would bring a group below 10 units", fixed = TRUE)
+  # station homogene reelle : le bandeau d'origine est conserve
+  r3 <- nemetonshiny:::effet_gestion_calculer(.m314_unites(60L, P2 = 4.32), fn = fn)
+  expect_match(as.character(nemetonshiny:::.eg_etat_tags(r3, nemetonshiny:::get_i18n("fr"))),
+               "station homog\u00e8ne", fixed = TRUE)
 })
 
 test_that("sans livrable : aucun plafond, comportement inchange", {
@@ -108,7 +151,8 @@ test_that("sans livrable : aucun plafond, comportement inchange", {
                     ser = rep(c("A", "B", "C"), length.out = n))
   recu <- new.env()
   r <- nemetonshiny:::effet_gestion_calculer(u, fn = .m314_fn(recu))
-  expect_setequal(recu$cov, c("P2", "altitude", "pente", "ser"))
+  # ordre EXACT : celui d'avant la mission 314 (l'ordre change l'effet avec ranger)
+  expect_identical(recu$cov, c("P2", "altitude", "pente", "ser"))
   expect_equal(nrow(r$ecartees), 0L)
   expect_null(r$station)
   expect_false(grepl("Ajust\u00e9 sur la station",
@@ -196,4 +240,38 @@ test_that("cles i18n de la mission 314 : FR et EN, 30 caracteres au plus", {
     t <- nemetonshiny:::get_i18n(l)$t(k)
     expect_false(identical(t, k), info = paste(k, l))
   }
+})
+
+test_that("le module lit le livrable actif du projet et passe hydric/bioclim au calcul", {
+  withr::local_options(nemetonshiny.effet_gestion_inline = TRUE,
+                      nemetonshiny.rag_admin_inline = TRUE)
+  n <- 60L; ids <- paste0("u", seq_len(n)); set.seed(9)
+  liv <- .m314_livrable(ids, hydric = stats::rnorm(n), bioclim = stats::rnorm(n))
+  chemin <- NULL; recu <- NULL
+  testthat::local_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    project_family_scores = function(p) .m314_fam(n),
+    get_project_path = function(id) { chemin <<- id; "/chemin/projet" },
+    livrable_station_actif = function(p) { expect_identical(p, "/chemin/projet"); liv },
+    .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    effet_gestion = function(units, traitement, reference, covariables, ...) {
+      recu <<- list(units = units, cov = covariables)
+      structure(list(resume = .m314_resume(), reference = "reguliere", apprenant = "lm",
+                     covariables = covariables), class = "effet_gestion")
+    }, .package = "nemeton")
+  testthat::local_mocked_bindings(
+    showNotification = function(...) invisible("id"),
+    removeNotification = function(...) invisible(NULL), .package = "shiny")
+  st <- shiny::reactiveValues(language = "fr", project_id = "p",
+                              current_project = list(id = "p", ugs = .m314_ugs(n)))
+  shiny::testServer(nemetonshiny:::mod_effet_gestion_server, args = list(app_state = st), {
+    session$setInputs(run = 1L)
+    session$flushReact()
+    for (i in 1:30) { later::run_now(0.05); session$flushReact() }
+    expect_identical(chemin, "p")
+    expect_true(all(c("hydric", "bioclim") %in% names(recu$units)))
+    expect_identical(recu$cov, c("hydric", "bioclim"))
+    expect_match(output$etat$html, "Ajust\u00e9 sur la station : hydric, bioclim", fixed = TRUE)
+  })
 })

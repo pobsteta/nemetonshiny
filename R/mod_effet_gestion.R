@@ -276,7 +276,7 @@ mod_effet_gestion_server <- function(id, app_state) {
     if (identical(res$ajustement, "aucun")) {
       htmltools::div(class = "alert alert-warning fw-bold", role = "alert",
                      if (isTRUE(res$sans_station)) i18n$t("eg_non_ajuste_sans_station")
-                     else .eg_non_ajuste_texte(i18n, ecart))
+                     else .eg_non_ajuste_texte(i18n, ecart, res))
     },
     htmltools::p(class = "small", sprintf(
       i18n$t("eg_ref_fmt"), effet_gestion_libelle_type(res$reference, i18n))),
@@ -330,7 +330,18 @@ mod_effet_gestion_server <- function(id, app_state) {
 
 #' Bandeau comparaison non ajustee (station homogene)
 #' @noRd
-.eg_non_ajuste_texte <- function(i18n, ecart) {
+.eg_non_ajuste_texte <- function(i18n, ecart, res = NULL) {
+  # Station ecartee par le plafond ou par l'exclusion d'UGF : jamais « station
+  # homogene » (faux) ; phrase propre a la raison (mission 314).
+  ec <- res$ecartees
+  liv <- if (!is.null(ec) && nrow(ec)) ec[ec$nom %in% EG_COV_LIVRABLE, , drop = FALSE] else NULL
+  if (!is.null(liv) && any(liv$raison == "au_dela_nombre_permis")) {
+    return(sprintf(i18n$t("eg_non_ajuste_plafond"), res$station$n_comparees %||% 0L,
+                   EG_COV_UGF_PAR_COV))
+  }
+  if (!is.null(liv) && any(liv$raison == "exclusion_ugf")) {
+    return(sprintf(i18n$t("eg_non_ajuste_exclusion"), EG_MIN_PAR_TRAITEMENT))
+  }
   sprintf(i18n$t("eg_non_ajuste"), if (nzchar(ecart)) ecart else "-")
 }
 

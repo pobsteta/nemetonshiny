@@ -5126,6 +5126,12 @@ TRANSLATIONS <- list(
   eg_non_ajuste_sans_station = list(
     fr = "Comparaison non ajust\u00e9e. Aucune donn\u00e9e de station (P2, altitude, pente ou SER) : la diff\u00e9rence peut venir de la station autant que de la gestion.",
     en = "Unadjusted comparison. No site data (P2, elevation, slope or SER): the difference may come from the site as much as from management."),
+  eg_non_ajuste_plafond = list(
+    fr = "Comparaison non ajust\u00e9e sur la station : trop peu d'UGF compar\u00e9es pour ajouter les gradients de station (%d UGF, une covariable par %d UGF).",
+    en = "Comparison not adjusted for site: too few units compared to add the site gradients (%d units, one covariate per %d units)."),
+  eg_non_ajuste_exclusion = list(
+    fr = "Comparaison non ajust\u00e9e sur la station : des UGF sans valeur de station feraient tomber un groupe sous %d UGF.",
+    en = "Comparison not adjusted for site: units with no site value would bring a group below %d units."),
   eg_col_effet_brut = list(fr = "Diff\u00e9rence de moyennes (Welch, IC 90 %)",
                            en = "Difference in means (Welch, 90 % CI)"),
   eg_mention_non_ajuste = list(
