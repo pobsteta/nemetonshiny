@@ -1604,6 +1604,23 @@ TRANSLATIONS <- list(
   station_err_grille = list(fr = "La grille du contrat ne concorde pas avec le GeoTIFF.", en = "The contract grid does not match the GeoTIFF."),
   station_err_bande = list(fr = "Une bande d\u00e9clar\u00e9e dans le contrat est absente du GeoTIFF.", en = "A band declared in the contract is missing from the GeoTIFF."),
   station_err_generique = list(fr = "Livrable de station refus\u00e9.", en = "Site deliverable refused."),
+  station_trophic_pas_covariable = list(fr = "La bande trophic n'est pas une covariable : elle est affich\u00e9e, jamais utilis\u00e9e dans un calcul.", en = "The trophic band is not a covariate: it is displayed, never used in a computation."),
+  station_per_titre = list(fr = "Livrable de station p\u00e9rim\u00e9 :", en = "Outdated site deliverable:"),
+  station_per_geometrie = list(fr = "G\u00e9om\u00e9trie modifi\u00e9e depuis l'import : %d UGF.", en = "Geometry changed since the import: %d units."),
+  station_per_emprise = list(fr = "Hors de l'emprise de d\u00e9coupage du livrable : %d UGF.", en = "Outside the deliverable's clipping extent: %d units."),
+  station_per_couverture = list(fr = "Couverture sous 50 %% : %d UGF.", en = "Coverage below 50 %%: %d units."),
+  station_per_commit = list(fr = "Un livrable plus r\u00e9cent existe (version du producteur %s ; celui import\u00e9 : %s).", en = "A more recent deliverable exists (producer commit %s; the imported one: %s)."),
+  station_per_utilisable = list(fr = "La comparaison utilise un livrable p\u00e9rim\u00e9 : les r\u00e9sultats restent utilisables, mais ils ne refl\u00e8tent peut-\u00eatre plus les UGF actuelles.", en = "The comparison uses an outdated deliverable: the results remain usable, but may no longer reflect the current management units."),
+  station_per_commit_inconnu = list(fr = "La version la plus r\u00e9cente du producteur ne peut pas \u00eatre connue sans lancer le producteur : seuls les UGF et la couverture sont compar\u00e9s.", en = "The producer's latest version cannot be known without running the producer: only the units and the coverage are compared."),
+  station_per_aide = list(fr = "Pour mettre \u00e0 jour : recalculer la station (bient\u00f4t sur bouton). Rien n'est recalcul\u00e9 automatiquement.", en = "To update: recompute the site map (button coming). Nothing is recomputed automatically."),
+  station_comparaison_titre = list(fr = "Comparaison avec l'ancien livrable (%s)", en = "Comparison with the previous deliverable (%s)"),
+  station_col_ugf = list(fr = "UGF", en = "Unit"),
+  station_col_bande = list(fr = "Bande", en = "Band"),
+  station_col_actif = list(fr = "Moyenne actif", en = "Active mean"),
+  station_col_ancien = list(fr = "Moyenne ancien", en = "Previous mean"),
+  station_col_ecart = list(fr = "\u00c9cart", en = "Difference"),
+  station_col_couv = list(fr = "Couverture actif / ancien", en = "Coverage active / previous"),
+  station_pas_de_projet = list(fr = "Chargez ou cr\u00e9ez un projet pour importer un livrable de station.", en = "Load or create a project to import a site deliverable."),
 
   # ============================================================
   # Search & Selection
