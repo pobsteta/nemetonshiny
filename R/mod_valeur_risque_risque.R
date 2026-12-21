@@ -229,6 +229,7 @@
         paste(sr$source_accroissement, collapse = " ; ")))),
     htmltools::tags$div(class = "fw-bold small", i18n$t("vr_ri_indep")),
     rot_html,
+    .vr_ri_blocs(sr$blocs, i18n, err_ifn),
     if (length(sr$rotation_echecs)) htmltools::tags$div(class = "text-warning small",
       sprintf(i18n$t("vr_ri_err_rotation"),
         paste0(sr$rotation_echecs, " (", sr$rotation_messages[sr$rotation_echecs], ")", collapse = ", "))),
@@ -275,4 +276,57 @@
   lib <- .vr_ifn_libelle(.vr_ifn_tables(projet), i18n)
   if (is.null(lib)) return(NULL)
   htmltools::tags$div(class = "text-muted small mt-1", id = "vr_ifn_etat", lib)
+}
+
+# Libelle d'un bloc dans la langue de l'ecran (le `bloc` du coeur porte les cles de type et
+# la langue du coeur) : essence, puis type de gestion, classe CarHab dite, ou type inconnu.
+.vr_ri_bloc_lib <- function(essence, type, type_source, i18n) {
+  ess <- if (is.na(essence)) i18n$t("vr_ri_bloc_essence_inconnue") else essence
+  typ <- switch(type_source,
+    type = i18n$t(paste0("ug_gestion_", type)),
+    carhab = sprintf(i18n$t("vr_ri_bloc_type_carhab"), type),
+    i18n$t("vr_ri_bloc_type_inconnu"))
+  paste0(ess, " \u2014 ", typ)
+}
+
+#' Tableau des temps de rotation par bloc d'UGF (rendu de `service_rotation_blocs()`)
+#' @noRd
+.vr_ri_blocs <- function(b, i18n, ifn_erreur = NULL) {
+  if (is.null(b)) return(NULL)
+  note <- function(cle, classe = "text-muted small") htmltools::tags$div(class = classe, i18n$t(cle))
+  titre <- htmltools::tags$h6(i18n$t("vr_ri_t_blocs"))
+  if (!identical(b$etat, "ok")) {
+    return(htmltools::tagList(titre,
+      note(if (identical(b$etat, "coeur_absent")) "vr_ri_blocs_coeur" else "vr_ri_blocs_erreur",
+           "text-warning small")))
+  }
+  mesures <- c(vol_brut = "vol", vol_net_fond = "vol", vol_net_risque = "vol",
+               val_reference = "val", val_mesure = "val", val_net = "val")
+  lignes <- list()
+  for (k in seq_len(nrow(b$blocs))) {
+    bl <- b$blocs[k, ]
+    lib <- .vr_ri_bloc_lib(bl$essence, bl$type, bl$type_source, i18n)
+    for (i in which(b$rotation$cle_bloc == bl$cle_bloc)) {
+      x <- b$rotation[i, ]
+      mes <- paste0(i18n$t(paste0("vr_ri_", mesures[[x$temps]])), " : ",
+                    i18n$t(paste0("vr_ri_", x$temps)))
+      raisons <- trimws(unlist(strsplit(as.character(x$raison %||% NA), ";")))
+      if (!is.null(ifn_erreur)) raisons <- setdiff(raisons, "ifn_mortalite_absente")
+      raisons <- .vr_ri_raisons(raisons, i18n)
+      temps <- .vr_ri_temps(list(bas = x$bas, central = x$central, haut = x$haut), i18n)
+      lignes[[length(lignes) + 1L]] <- c(list(lib,
+        sprintf("%d / %d", as.integer(x$n_comptees), as.integer(x$n_ugf)),
+        sprintf("%s / %s ha", .vr_num(x$surface_couverte_ha, i18n, 1), .vr_num(x$surface_ha, i18n, 1)),
+        mes), temps,
+        list(paste0(.vr_ri_trad("statut", x$statut, i18n),
+                    if (length(raisons)) paste0(" \u2014 ", paste(raisons, collapse = " ; ")))))
+    }
+  }
+  ent <- vapply(c("vr_ri_col_bloc", "vr_ri_col_ugf_comptees", "vr_ri_col_surface", "vr_ri_col_mesure",
+                  "vr_ri_col_bas", "vr_ri_col_central", "vr_ri_col_haut", "vr_ri_col_statut"),
+                i18n$t, "", USE.NAMES = FALSE)
+  htmltools::tagList(titre,
+    htmltools::tags$div(class = "table-responsive", .vr_table(ent, lignes)),
+    note("vr_ri_blocs_limite"),
+    if (!isTRUE(b$carhab_cache) && "inconnu" %in% b$blocs$type_source) note("vr_ri_blocs_carhab_absent"))
 }

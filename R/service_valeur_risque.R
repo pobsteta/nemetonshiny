@@ -714,7 +714,7 @@ service_ifn_charger <- function(projet) {
 #' @param production Result of [service_production_valeur()] or `NULL`: it gives the volume inputs of
 #'   the core (`volume_m3_ha`, `production_m3_ha_an` per UGF, see [.vr_volume_entrees()]).
 #' @return A list: `risque`, `rotation` (named list by UGF; a failed UGF holds
-#'   `NULL`), `rotation_echecs`, `ugf`, `source_accroissement`, `ifn_erreur`,
+#'   `NULL`), `blocs` ([service_rotation_blocs()]), `rotation_echecs`, `ugf`, `source_accroissement`, `ifn_erreur`,
 #'   `avertissements`.
 #' @noRd
 service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL,
@@ -749,7 +749,8 @@ service_risque_valeur <- function(projet, bilan = NULL, taux_proprietaire = NULL
   src <- if (is.data.frame(ifn$accroissement) && "source" %in% names(ifn$accroissement)) {
     unique(as.character(ifn$accroissement$source))
   } else character(0)
-  list(risque = col$valeur, rotation = rot, rotation_echecs = echecs, ugf = ugf,
+  blocs <- service_rotation_blocs(projet, ugf, rot)
+  list(risque = col$valeur, rotation = rot, rotation_echecs = echecs, ugf = ugf, blocs = blocs,
        p4_surcharge = sur, taux_proprietaire = taux_proprietaire, statut_foret = statut_foret,
        rotation_messages = msgs, signal_seulement = signal, source_accroissement = src,
        ifn_erreur = ifn_erreur, ifn_version = ifn$version, ifn_perime = ifn$perime,
