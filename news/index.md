@@ -2,6 +2,38 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Import d’un livrable de station (carte GeoTIFF + contrat), copie
+  découpée et moyenne par UGF** (mission 313, ADR 0007 de
+  nemetonplateforme ; cœur 2026.12.23, plancher
+  `nemeton (>= 2026.12.23)`). (1) Dans « Informations du projet » (là où
+  sont les données et le dossier du projet), on choisit
+  `station-gradients.json` + `gradients.tif` (+ `incertitude.tif`,
+  `types.tif`) ;
+  [`nemeton::valider_station_gradients()`](https://pobsteta.github.io/nemeton/reference/valider_station_gradients.html)
+  valide, les erreurs du cœur sont traduites FR/EN (version inconnue,
+  champ manquant, grille, bande…), les fichiers `synth_` sont
+  refusés. (2) Copie (jamais un lien) dans `station/<producteur>/`,
+  découpée à l’emprise des UGF + 300 m (calée sur la grille, bornée au
+  raster) ; le contrat copié porte `origine.emprise_calcul` /
+  `origine.emprise_decoupage`, emprise et grille mises à jour, et est
+  revalidé par le cœur ; `masque.empreinte` (empreinte du masque
+  forestier du producteur) est gardée telle quelle. (3)
+  [`nemeton::moyenne_station_ugf()`](https://pobsteta.github.io/nemeton/reference/moyenne_station_ugf.html)
+  (couverture minimale 50 %) ; `station/<producteur>/moyennes_ugf.csv`
+  (CSV, format ouvert, lisible sans R) : moyenne, couverture, part
+  extrapolée, `utilisable_covariable`, `exclue`. `trophic` n’est jamais
+  covariable ; `avant_traitement: non` non plus. (4) Mentions à l’écran
+  : producteur, SER, date (heure de Paris), « Carte non validée »,
+  accord de clé, part extrapolée, UGF exclues et leur liste. (5) Un
+  réimport range l’ancien livrable dans
+  `station/<producteur>/anciens/<date du calcul>/`. **Choix** : la part
+  extrapolée du contrat est globale (pas par UGF) ; elle est répétée sur
+  chaque ligne. Aucun calcul automatique, rien n’est encore utilisé
+  comme covariable (mission 314). **Contre-épreuve** :
+  `test-service_station.R` (52 assertions) ; sans tampon, l’emprise
+  attendue (845600) devient 845900. Aucun changement de format de projet
+  existant ; pas d’incrément de `ETAPE_VERSION_LOGIQUE`.
+
 - **Valeur & risque : plus de nom de colonne ni de numéro de lot à
   l’écran** (mission 321, reprise 1). (1) « Net de… » ne dit plus « tant
   que le lot 3 n’est pas là » (faux, le lot 3 est livré) ; deux textes
