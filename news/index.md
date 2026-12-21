@@ -2,6 +2,18 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Valeur & risque, Scénarios : choisir « aléas enchaînés » à l’écran**
+  (mission 329, suite de la 325). À côté du bouton de simulation : «
+  Indépendants (défaut) / Aléas enchaînés » et, avec le scénario, un
+  multiplicateur de sensibilité (2 à 10 ; vide = valeur du cœur, alors
+  non transmise). Sans choix, l’appel à `simulation_rotation()` est
+  inchangé. L’écran dit les limites rendues par le cœur, les deux
+  nouvelles raisons en clair et que les paramètres sont provisoires. Les
+  deux choix lancés avec la même graine sont comparés côte à côte
+  (sinistres par histoire sur l’horizon fixe de la simulation, 100 ans,
+  durée médiane, seuil de prudence, part au-delà de l’horizon). Cœur
+  sans ce scénario : une phrase à la place du choix.
+
 - **Valeur & risque, vue Risque : temps de rotation par bloc d’UGF**
   (mission 328). Sous la rotation par UGF, un tableau groupe les UGF par
   essence principale et type de peuplement (le type de gestion de l’UG)
