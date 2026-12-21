@@ -10394,6 +10394,66 @@ TRANSLATIONS <- list(
     fr = "Al\u00e9as retir\u00e9s du temps de rotation : %s.",
     en = "Hazards withdrawn from the turnover time: %s."
   ),
+  vr_ri_t_blocs = list(
+    fr = "Temps de rotation par bloc d'UGF",
+    en = "Turnover time by block of management units"
+  ),
+  vr_ri_col_bloc = list(
+    fr = "Bloc (essence principale et type de peuplement)",
+    en = "Block (main species and stand type)"
+  ),
+  vr_ri_col_ugf_comptees = list(
+    fr = "UGF compt\u00e9es / total",
+    en = "Units counted / total"
+  ),
+  vr_ri_col_surface = list(
+    fr = "Surface couverte / totale",
+    en = "Area covered / total"
+  ),
+  vr_ri_col_statut = list(
+    fr = "Statut et raisons",
+    en = "Status and reasons"
+  ),
+  vr_ri_bloc_essence_inconnue = list(
+    fr = "essence inconnue",
+    en = "unknown species"
+  ),
+  vr_ri_bloc_type_carhab = list(
+    fr = "%s (type d'apr\u00e8s la carte CarHab, non saisi)",
+    en = "%s (type taken from the CarHab map, not entered)"
+  ),
+  vr_ri_bloc_type_inconnu = list(
+    fr = "type inconnu",
+    en = "unknown type"
+  ),
+  vr_ri_blocs_limite = list(
+    fr = "Chaque temps est une moyenne pond\u00e9r\u00e9e par la surface : un bloc qui m\u00eale 20 et 80 ans \u00e0 surfaces \u00e9gales donne 50.",
+    en = "Each time is an area-weighted average: a block mixing 20 and 80 years over equal areas gives 50."
+  ),
+  vr_ri_blocs_carhab_absent = list(
+    fr = "Pour compl\u00e9ter les types manquants, chargez CarHab avec le bouton \u00ab Charger CarHab \u00bb de la carte.",
+    en = "To fill the missing types, load CarHab with the \"Load CarHab\" button of the map."
+  ),
+  vr_ri_blocs_carhab_sans_physio = list(
+    fr = "La carte CarHab charg\u00e9e ne donne pas de physionomie (for\u00eat, lande, etc.) : les types non saisis restent inconnus.",
+    en = "The loaded CarHab map gives no physiognomy (forest, heath, etc.): stand types not entered remain unknown."
+  ),
+  vr_ri_blocs_coeur = list(
+    fr = "Le temps de rotation par bloc demande une version plus r\u00e9cente du paquet nemeton.",
+    en = "The turnover time by block needs a newer version of the nemeton package."
+  ),
+  vr_ri_blocs_erreur = list(
+    fr = "Le temps de rotation par bloc n'a pas pu \u00eatre calcul\u00e9.",
+    en = "The turnover time by block could not be computed."
+  ),
+  vr_ri_r_ugf_exclues = list(
+    fr = "certaines UGF du bloc ne sont pas compt\u00e9es",
+    en = "some units of the block are not counted"
+  ),
+  vr_ri_r_aucune_ugf_comptee = list(
+    fr = "aucune UGF du bloc n'a pu \u00eatre compt\u00e9e",
+    en = "no unit of the block could be counted"
+  ),
   vr_ri_rot_abroutissement = list(
     fr = "Hors mode p4, l'abroutissement est exclu de la rotation par d\u00e9faut.",
     en = "Outside p4 mode, browsing is excluded from the turnover by default."
@@ -10832,8 +10892,8 @@ TRANSLATIONS <- list(
     en = "Provisional parameters: calibrated on three events, on spruce."
   ),
   vr_sc_scen_cmp_titre = list(
-    fr = "Ce que change l'encha\u00eenement (m\u00eame graine : %d)",
-    en = "What chaining changes (same seed: %d)"
+    fr = "Ce que change l'encha\u00eenement (m\u00eame graine : %d ; multiplicateur %s)",
+    en = "What chaining changes (same seed: %d; multiplier %s)"
   ),
   vr_sc_scen_cmp_graine = list(
     fr = "Pour comparer, lancez la simulation avec chacun des deux choix en gardant la m\u00eame graine.",
@@ -10844,8 +10904,8 @@ TRANSLATIONS <- list(
     en = "Difference"
   ),
   vr_sc_scen_l_sinistres = list(
-    fr = "Sinistres touchant toute la for\u00eat avant de retrouver le capital (moyenne par histoire)",
-    en = "Forest-wide disasters before the capital is regained (mean per history)"
+    fr = "Sinistres touchant toute la for\u00eat sur %s ans (moyenne par histoire)",
+    en = "Forest-wide disasters over %s years (mean per history)"
   ),
   vr_sc_scen_l_mediane = list(
     fr = "Dur\u00e9e m\u00e9diane de rotation (ans)",

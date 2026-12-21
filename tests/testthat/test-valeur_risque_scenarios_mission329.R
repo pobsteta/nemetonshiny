@@ -10,7 +10,8 @@
     function(risque, rotation = NULL, n_tirages = NULL, graine = NULL, borne = "central", fourchette = FALSE,
              horizon_ans = NULL, parametres = NULL, scenario = NULL, mult_p = NULL) {
       vu$args <- names(match.call())[-1L]; vu$scenario <- scenario; vu$mult_p <- mult_p
-      list(valeurs = list(N_systemique = c(0L, 1L, 2L, 1L)), graine = graine)
+      list(valeurs = list(N_systemique = c(0L, 0L, 0L, 0L)), graine = graine,
+           controle = list(N_systemique_horizon = c(0L, 1L, 2L, 1L), horizon_ans = 100L))
     }
   } else {
     function(risque, rotation = NULL, n_tirages = NULL, graine = NULL, fourchette = FALSE) {
@@ -26,7 +27,8 @@ test_that("defaut : appel identique, ni scenario ni mult_p, meme avec un mult_p 
   r <- service_scenarios_simulation(.sr329(), n_tirages = 100L, graine = 7L, mult_p = 9)
   expect_identical(vu$args, c("risque", "rotation", "n_tirages", "graine", "fourchette"))
   expect_null(r$scenario_demande)
-  expect_identical(r$valeurs$sinistres_moyens, 1)
+  expect_identical(r$valeurs$sinistres_moyens, 1)   # horizon fixe, pas N_systemique (0)
+  expect_null(r$controle$N_systemique_horizon)
 })
 
 test_that("scenario et mult_p transmis ; mult_p non touche non transmis ; bornes", {
@@ -93,7 +95,16 @@ test_that("raisons et provisoire dits en clair, fr et en", {
 test_that("comparaison chiffree a graine egale ; graine differente : on le dit", {
   i <- get_i18n("fr")
   cmp <- list(defaut = .res329(5L, 1.25, 40, 62, "", 0.02), enchaines = .res329(5L, 1.75, 47, 71, "", 0.05))
+  cmp$enchaines$controle <- list(horizon_ans = 100L)
+  cmp$enchaines$mult_p_demande <- 8
   h <- .h329(.vr_sc_comparaison_ui(cmp, i))
+  expect_match(h, "sur 100 ans", fixed = TRUE)
+  expect_match(h, paste("multiplicateur", .vr_sc_n(8, i)), fixed = TRUE)
+  en <- .h329(.vr_sc_comparaison_ui(cmp, get_i18n("en")))
+  expect_match(en, "over 100 years", fixed = TRUE)
+  expect_match(en, paste("multiplier", .vr_sc_n(8, get_i18n("en"))), fixed = TRUE)
+  sans <- cmp; sans$enchaines$mult_p_demande <- NULL
+  expect_match(.h329(.vr_sc_comparaison_ui(sans, i)), paste("multiplicateur", .vr_sc_n(5, i)), fixed = TRUE)
   for (x in c(.vr_sc_n(1.25, i, 2), .vr_sc_n(1.75, i, 2), paste0("+", .vr_sc_n(0.5, i, 2)),
               paste0("+", .vr_sc_n(7, i)), paste0("+", .vr_sc_n(9, i)), paste0("+", .vr_sc_n(3, i)))) {
     expect_match(h, x, fixed = TRUE)

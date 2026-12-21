@@ -156,7 +156,8 @@ service_scenarios_crise <- function(sr) {
 #'   handed over with `scenario` only.
 #' @param langue `"fr"` or `"en"`: language of the limit lines of the scenario.
 #' @return The `simulation_rotation()` result without the raw durations, with
-#'   `valeurs$sinistres_moyens` (mean systemic disasters per history), `scenario_demande` and
+#'   `valeurs$sinistres_moyens` (mean systemic disasters per history over the fixed horizon
+#'   `controle$horizon_ans`), `scenario_demande` and
 #'   `mult_p_demande`.
 #' @noRd
 service_scenarios_simulation <- function(sr, n_tirages = .vr_sc_defauts()$n_tirages, graine = NULL, fourchette = FALSE,
@@ -179,8 +180,12 @@ service_scenarios_simulation <- function(sr, n_tirages = .vr_sc_defauts()$n_tira
     }
   }
   res <- if (is.null(scenario)) do.call(f, args) else .vr_sc_en_langue(langue, do.call(f, args))
-  if (is.list(res$valeurs$N_systemique) || is.numeric(res$valeurs$N_systemique)) {
-    res$valeurs$sinistres_moyens <- mean(unlist(res$valeurs$N_systemique))
+  # Sinistres comptes sur l'horizon fixe (`N_systemique` s'arrete au retour du capital : l'ecart
+  # entre scenarios y melerait frequence et duree).
+  nh <- res$controle$N_systemique_horizon
+  if (length(nh)) {
+    res$valeurs$sinistres_moyens <- mean(nh)
+    res$controle$N_systemique_horizon <- res$controle$N_systemique_horizon_volume <- NULL
   }
   # Les 10 000 durees brutes ne servent pas a l'ecran.
   if (is.list(res$valeurs)) { res$valeurs$T <- NULL; if (is.list(res$valeurs$volume)) res$valeurs$volume$T <- NULL }

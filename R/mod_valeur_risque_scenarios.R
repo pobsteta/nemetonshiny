@@ -312,10 +312,10 @@
   }
   va <- a$valeurs; vb <- b$valeurs
   num <- function(x) { x <- suppressWarnings(as.numeric(x %||% NA))[1]; if (length(x)) x else NA_real_ }
-  ligne <- function(cle, xa, xb, texte, digits = 1, echelle = 1) {
+  ligne <- function(cle, xa, xb, texte, digits = 1, echelle = 1, libelle = .vr_sc_t(cle, i18n)) {
     d <- (num(xb) - num(xa)) * echelle
     ecart <- if (!is.finite(d)) i18n$t("vr_sc_non_dispo") else paste0(if (d > 0) "+" else "", .vr_sc_n(d, i18n, digits))
-    list(.vr_sc_t(cle, i18n), texte(va, xa), texte(vb, xb), ecart)
+    list(libelle, texte(va, xa), texte(vb, xb), ecart)
   }
   duree <- function(v, x) .vr_sc_duree(x, NA, i18n)
   prudence <- function(v, x) .vr_sc_duree(x, v$T_prudence$libelle, i18n)
@@ -325,13 +325,15 @@
   pl[2:3] <- list(prudence(va, va$T_prudence$valeur), prudence(vb, vb$T_prudence$valeur))
   lignes <- list(
     ligne("scen_l_sinistres", va$sinistres_moyens, vb$sinistres_moyens,
-          function(v, x) .vr_sc_n(x, i18n, 2), digits = 2),
+          function(v, x) .vr_sc_n(x, i18n, 2), digits = 2,
+          libelle = sprintf(.vr_sc_t("scen_l_sinistres", i18n), as.character(b$controle$horizon_ans %||% NA))),
     ligne("scen_l_mediane", va$mediane, vb$mediane, duree),
     pl,
     ligne("scen_l_censure", va$part_censuree, vb$part_censuree,
           function(v, x) .vr_sc_p(x, i18n), echelle = 100))
   htmltools::tagList(
-    htmltools::tags$div(class = "small fw-bold", sprintf(.vr_sc_t("scen_cmp_titre", i18n), graine(b))),
+    htmltools::tags$div(class = "small fw-bold", sprintf(.vr_sc_t("scen_cmp_titre", i18n), graine(b),
+      .vr_sc_n(b$mult_p_demande %||% .vr_sc_mult_p()$valeur, i18n, 1))),
     .vr_table(c("", .vr_sc_t("scen_indep", i18n), .vr_sc_t("scen_enchaines", i18n), .vr_sc_t("scen_ecart", i18n)), lignes))
 }
 

@@ -432,8 +432,8 @@ mod_valeur_risque_server <- function(id, app_state) {
     risque <- shiny::reactiveVal(NULL)           # risque_valeur() + temps de rotation (lot 3)
     risque_erreur <- shiny::reactiveVal(NULL)
     scenarios <- shiny::reactiveVal(NULL)        # lot 4 : climat, crise, regret, bilan elargi (rapides)
-    simulation <- shiny::reactiveVal(NULL)
-    comparaison <- shiny::reactiveVal(list())       # lot 4 : simulation de la rotation (sur action seulement)
+    simulation <- shiny::reactiveVal(NULL)       # lot 4 : simulation de la rotation (sur action seulement)
+    comparaison <- shiny::reactiveVal(list())
     simulation_erreur <- shiny::reactiveVal(NULL)
     ifn_erreur <- shiny::reactiveVal(NULL)       # dernier echec de lecture de l'IFN
     taux_utilise <- shiny::reactiveVal(NULL)     # taux du dernier calcul du bilan (meme source)

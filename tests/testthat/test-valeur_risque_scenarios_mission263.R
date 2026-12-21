@@ -671,12 +671,13 @@ test_that("329 vrai chemin : aleas enchaines a graine egale, limites, raisons et
   expect_true(any(c("scenario_aleas_enchaines", "scenario_sans_cible") %in% b$indicatif_raisons))
   if ("scenario_aleas_enchaines" %in% b$indicatif_raisons) {
     expect_match(paste(b$hypotheses, collapse = " "), "4 ans", fixed = TRUE)
-    expect_gte(b$valeurs$sinistres_moyens, 0)
+    expect_gt(b$valeurs$sinistres_moyens, a$valeurs$sinistres_moyens)
+    expect_identical(b$controle$horizon_ans, 100L)
     expect_false(identical(a$valeurs$histogramme$n, b$valeurs$histogramme$n))
   }
   for (l in c("fr", "en")) {
     h <- .html263(.vr_sc_ui(.sc263(), b, .i263(l), ids = c("U1", "U2"), cmp = list(defaut = a, enchaines = b)))
-    expect_match(h, sprintf(.i263(l)$t("vr_sc_scen_cmp_titre"), 329L), fixed = TRUE)
+    expect_match(h, sprintf(.i263(l)$t("vr_sc_scen_cmp_titre"), 329L, .vr_sc_n(10, .i263(l))), fixed = TRUE)
     expect_false(grepl("vr_sc_|scenario_", h))
   }
 })
