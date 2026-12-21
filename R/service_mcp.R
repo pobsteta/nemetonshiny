@@ -291,7 +291,8 @@ mcp_lister_projets <- function(limite = 20) {
   iso <- .mcp_iso_paris(ps$completed_at %||% NA_character_)
   if (!is.na(iso)) return(iso)
   job <- .mcp_job_read(path)
-  if (identical(job$statut %||% "", "termine")) {
+  # Un calcul de station n'est pas un calcul d'indicateurs (mission 317).
+  if (identical(job$statut %||% "", "termine") && !identical(job$type, "station")) {
     iso <- .mcp_iso_paris(job$fin_a %||% NA_character_)
     if (!is.na(iso)) return(iso)
   }
@@ -884,7 +885,11 @@ mcp_annuler_calcul <- function(projet) {
   .mcp_call({
     id <- .mcp_resolve_project(projet)
     job <- .mcp_job_read(get_project_path(id))
-    if (.mcp_job_running(job) && (job$type %||% "calcul") != "calcul") {
+    if (.mcp_job_running(job) && identical(job$type, "station")) {
+      # Le calcul de station s'annule depuis l'application (processus de sa session).
+      list(projet = id, annule = FALSE, type = "station",
+        message = "Un calcul de station est en cours ; il s'annule depuis le bouton de l'application (Informations du projet), pas par ce connecteur.")
+    } else if (.mcp_job_running(job) && (job$type %||% "calcul") != "calcul") {
       # Un rapport ou un croisement ONF n'a pas de point d'arret : le dire.
       list(projet = id, annule = FALSE, type = job$type,
         message = "Ce travail (rapport ou croisement ONF) ne peut pas \u00eatre annul\u00e9 ; attendre sa fin, suivre avec etat_calcul.")

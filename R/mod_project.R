@@ -694,9 +694,7 @@ mod_project_server <- function(id, app_state, selected_parcels,
       pid <- app_state$project_id
       pp <- if (is.null(pid)) NULL else get_project_path(pid)
       if (is.null(pp)) return(NULL)
-      job <- .mcp_job_read(pp)
-      en_cours <- identical(job$type, "station") && .mcp_job_running(job)
-      if (en_cours) {
+      if (.station_actif(pid)) {
         shiny::invalidateLater(3000)
         pg <- station_relance_progression(pid)
         return(htmltools::div(
@@ -714,7 +712,7 @@ mod_project_server <- function(id, app_state, selected_parcels,
             htmltools::tags$pre(class = "small mb-0", paste(pg$journal, collapse = "\n")))
         ))
       }
-      pre <- station_relance_prerequis(i18n, pp)
+      pre <- station_relance_prerequis(i18n, pp, pid)
       btn <- shiny::actionButton(ns("station_recalculer"), i18n$t("station_recalculer"),
                                  class = "btn-outline-primary btn-sm mt-2")
       if (!pre$ok) {
@@ -732,16 +730,16 @@ mod_project_server <- function(id, app_state, selected_parcels,
       pid <- app_state$project_id
       pp <- if (is.null(pid)) NULL else get_project_path(pid)
       if (is.null(pp)) return()
-      pre <- station_relance_prerequis(i18n, pp)
-      if (!pre$ok) {
+      pre <- station_relance_prerequis(i18n, pp, pid)
+      if (!pre$ok && !length(pre$configs)) {
         shiny::showNotification(paste(pre$raisons, collapse = " "), type = "warning", duration = 15)
         return()
       }
       shiny::showModal(shiny::modalDialog(
         title = i18n$t("station_rel_titre"),
-        htmltools::tags$p(i18n$t("station_rel_confirm")),
-        if (length(pre$avertissements)) htmltools::tags$ul(
-          class = "small text-muted", lapply(pre$avertissements, htmltools::tags$li)),
+        shiny::selectInput(ns("station_config"), i18n$t("station_rel_config"),
+                           choices = pre$configs, selected = pre$config),
+        shiny::uiOutput(ns("station_apercu")),
         footer = htmltools::tagList(
           shiny::modalButton(i18n$t("cancel")),
           shiny::actionButton(ns("station_lancer"), i18n$t("station_rel_lancer"),
@@ -749,12 +747,34 @@ mod_project_server <- function(id, app_state, selected_parcels,
         easyClose = TRUE))
     })
 
+    # Ce que le calcul va faire, pour la configuration choisie : jamais en silence.
+    output$station_apercu <- shiny::renderUI({
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      cfg <- input$station_config
+      if (is.null(pp) || is.null(cfg)) return(NULL)
+      pre <- station_relance_prerequis(i18n, pp, pid, cfg)
+      htmltools::tagList(
+        htmltools::tags$ul(
+          class = "small",
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_depot"), pre$depot %||% "?")),
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_config"), pre$config %||% cfg)),
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_ser"), if (is.na(pre$ser %||% NA)) "?" else pre$ser)),
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_store"), pre$store %||% "_targets"))),
+        htmltools::tags$p(i18n$t("station_rel_confirm")),
+        htmltools::tags$p(class = "small text-muted", i18n$t("station_rel_fermer")),
+        if (length(pre$avertissements)) htmltools::tags$ul(
+          class = "small text-muted", lapply(pre$avertissements, htmltools::tags$li)),
+        if (!pre$ok) htmltools::tags$ul(
+          class = "small text-danger", lapply(pre$raisons, htmltools::tags$li)))
+    })
+
     shiny::observeEvent(input$station_lancer, {
       shiny::removeModal()
       if (deny_if_readonly(app_state)) return()
       pid <- app_state$project_id
       tryCatch({
-        station_relance_lancer(pid, i18n)
+        station_relance_lancer(pid, i18n, config = input$station_config)
         shiny::showNotification(i18n$t("station_rel_lance"), type = "message")
       }, error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error", duration = 15)
@@ -772,9 +792,11 @@ mod_project_server <- function(id, app_state, selected_parcels,
 
     # Suivi de la fin du calcul : import du livrable produit (ou message d'echec).
     shiny::observe({
-      shiny::invalidateLater(3000)
-      pid <- shiny::isolate(app_state$project_id)
+      station_tic()
+      pid <- app_state$project_id
       if (is.null(pid)) return()
+      # Ne tourne (toutes les 3 s) que pendant un calcul de station de ce projet.
+      if (.station_suivi(pid)) shiny::invalidateLater(3000)
       fin <- station_relance_finaliser(pid, i18n)
       if (is.null(fin)) return()
       if (identical(fin$statut, "termine")) {
