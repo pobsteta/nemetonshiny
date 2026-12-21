@@ -2,6 +2,53 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Bouton « Recalculer la station » : relance du calcul de sylvostation
+  depuis Informations du projet** (mission 317, ADR 0007 de
+  nemetonplateforme, décisions 7/12, 9 et 13 ; suite des 313-315). (1)
+  `sylvostation` passe en `Suggests` (+ `Remotes`), jamais en `Imports`
+  ; sans le paquet, ou sans dossier de dépôt connu (option
+  `nemetonshiny.sylvostation_depot` ou variable `SYLVOSTATION_DEPOT`,
+  aucun chemin deviné), le bouton est grisé avec la raison (FR/EN) et
+  l’import d’un livrable existant marche toujours. (2) Prérequis
+  vérifiés par
+  [`sylvostation::check_station_prereqs()`](https://pobsteta.github.io/sylvostation/reference/check_station_prereqs.html)
+  : chaque manque (dépôt, script, configuration, `SYLVIGENESE_DIR`,
+  `targets`) est dit en clair ; GRASS et réseau remontent en
+  avertissements dans la confirmation. (3) Le calcul tourne dans un
+  processus séparé
+  ([`callr::r_bg`](https://callr.r-lib.org/reference/r_bg.html), R lancé
+  sous `nice -n 15` par un petit script enveloppe) depuis le dépôt, avec
+  [`sylvostation::run_station()`](https://pobsteta.github.io/sylvostation/reference/run_station.html)
+  ; un seul calcul de station à la fois par projet, suivi dans
+  `data/compute_job.json` (type `station`), journal dans
+  `data/compute_station.log`. (4) Progression « cibles terminées /
+  totales » par
+  [`sylvostation::station_progress()`](https://pobsteta.github.io/sylvostation/reference/station_progress.html),
+  journal visible ; l’annulation arrête seulement le processus lancé,
+  par son identifiant. (5) Jamais automatique : seul le bouton, après
+  une fenêtre de confirmation qui dit que le calcul est long (Marsannay
+  : 61 dalles) et que la machine sera occupée. (6) À la fin, import par
+  `importer_livrable_station()` (contrat validé, copie découpée,
+  `synth_` refusés, moyennes par UGF, ancien rangé dans `anciens/`) ;
+  échec du calcul ou de l’import : message clair, livrable actif intact.
+  La ligne d’aide du bandeau de péremption renvoie au bouton. **Reprise
+  1** : (a) jamais de signal sur un numéro de processus lu dans
+  `compute_job.json` (il peut désigner un autre processus après
+  redémarrage) : seul l’objet `callr` vivant de la session est arrêté ;
+  un travail de station d’une session précédente est classé « perdu » et
+  ne bloque pas un nouveau calcul. (b) Configuration et magasin par
+  projet (`station/relance.json`), choisis dans la fenêtre de
+  confirmation parmi les `config*.yml` du dépôt ; la confirmation montre
+  dépôt, configuration, SER, magasin, durée et « fermer l’application
+  arrête le calcul » ; refus si la SER de la configuration diffère de
+  celle du livrable actif ; variable `SYLVOSTATION_CONFIG`. (c) La
+  relève de fin ne tourne que pendant un calcul de station ; test
+  `testServer` du bouton grisé ; `annuler_calcul` MCP dit la vérité pour
+  un travail de station et `calcule_le` l’ignore ; hors Linux/macOS le
+  bouton est grisé. Tests : `test-service_station_relance.R` (doublures
+  de [`callr::r_bg`](https://callr.r-lib.org/reference/r_bg.html) et de
+  sylvostation ; 4 mutations testées, 1 à 6 échecs chacune).
+
 - **Livrable de station périmé : bandeau avec la raison, comparaison
   avec l’ancien** (mission 315, ADR 0007 de nemetonplateforme, décision
   9). (1) À l’import, l’empreinte de la géométrie de chaque UGF est
