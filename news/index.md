@@ -2,6 +2,18 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Valeur & risque, vue Risque : temps de rotation par bloc d’UGF**
+  (mission 328). Sous la rotation par UGF, un tableau groupe les UGF par
+  essence principale et type de peuplement (le type de gestion de l’UG)
+  et donne le temps de rotation de chaque bloc (moyenne pondérée par la
+  surface, fourchette, UGF comptées, surface couverte, statut et
+  raisons), calculé par
+  [`nemeton::temps_rotation_blocs()`](https://pobsteta.github.io/nemeton/reference/temps_rotation_blocs.html)
+  à partir des résultats par UGF déjà obtenus. Type non renseigné : la
+  physionomie CarHab majoritaire de l’UGF (cache du projet seulement,
+  jamais de téléchargement), et le bloc le dit. Avec un cœur antérieur à
+  2026.12.25, une phrase remplace le tableau.
+
 - **Carte : couches `types.tif` et CarHab, en affichage seulement**
   (mission 326, ADR 0007 de nemetonplateforme, décisions 5 bis et 14 ;
   étude 309, voie B). (1) Deux couches qu’on allume ou éteint (masquées
