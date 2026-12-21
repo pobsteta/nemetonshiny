@@ -396,6 +396,7 @@ mod_valeur_risque_ui <- function(id) {
                             icon = bsicons::bs_icon("play-fill")),
         shiny::numericInput(ns("sc_graine"), i18n$t("vr_sc_sim_graine"), value = NA, min = 1, step = 1, width = "220px"),
         shiny::checkboxInput(ns("sc_fourchette"), i18n$t("vr_sc_sim_fourchette"), value = FALSE),
+        .vr_sc_choix_ui(ns, i18n),
         shiny::selectInput(ns("sc_edition"), i18n$t("vr_sc_prix_edition"),
           choices = stats::setNames(c("lbc", "fs_2025", "fs_2019"),
                                     c(i18n$t("vr_sc_ed_lbc"), i18n$t("vr_sc_ed_fs_2025"), i18n$t("vr_sc_ed_fs_2019"))),
@@ -431,7 +432,8 @@ mod_valeur_risque_server <- function(id, app_state) {
     risque <- shiny::reactiveVal(NULL)           # risque_valeur() + temps de rotation (lot 3)
     risque_erreur <- shiny::reactiveVal(NULL)
     scenarios <- shiny::reactiveVal(NULL)        # lot 4 : climat, crise, regret, bilan elargi (rapides)
-    simulation <- shiny::reactiveVal(NULL)       # lot 4 : simulation de la rotation (sur action seulement)
+    simulation <- shiny::reactiveVal(NULL)
+    comparaison <- shiny::reactiveVal(list())       # lot 4 : simulation de la rotation (sur action seulement)
     simulation_erreur <- shiny::reactiveVal(NULL)
     ifn_erreur <- shiny::reactiveVal(NULL)       # dernier echec de lecture de l'IFN
     taux_utilise <- shiny::reactiveVal(NULL)     # taux du dernier calcul du bilan (meme source)
@@ -771,7 +773,7 @@ mod_valeur_risque_server <- function(id, app_state) {
     # (10 000 histoires) ne part que sur le bouton. Changer l'edition du prix du carbone ne
     # recalcule que le bilan elargi et n'efface pas la simulation.
     shiny::observeEvent(list(risque(), production()), {
-      simulation(NULL); simulation_erreur(NULL)
+      simulation(NULL); simulation_erreur(NULL); comparaison(list())
     }, ignoreNULL = FALSE)
 
     shiny::observeEvent(list(risque(), production(), input$sc_edition), {
@@ -790,12 +792,22 @@ mod_valeur_risque_server <- function(id, app_state) {
       shiny::updateActionButton(session, "sc_simuler", disabled = TRUE)
       on.exit({ shiny::removeNotification("vr_sc_sim"); shiny::updateActionButton(session, "sc_simuler", disabled = FALSE) }, add = TRUE)
       g <- suppressWarnings(as.integer(input$sc_graine))
-      res <- tryCatch(service_scenarios_simulation(sr, graine = if (length(g) && !is.na(g)) g else NULL,
-                                                   fourchette = isTRUE(input$sc_fourchette)),
-                      error = function(e) e)
+      args <- list(sr, graine = if (length(g) && !is.na(g)) g else NULL,
+                   fourchette = isTRUE(input$sc_fourchette))
+      # Sans choix, l'appel reste celui d'avant : ni scenario ni multiplicateur.
+      if (identical(input$sc_scenario, "aleas_enchaines")) {
+        args$scenario <- "aleas_enchaines"
+        m <- suppressWarnings(as.numeric(input$sc_mult_p %||% NA))[1]
+        if (!is.na(m)) args$mult_p <- m
+        args$langue <- i18n()$language
+      }
+      res <- tryCatch(do.call(service_scenarios_simulation, args), error = function(e) e)
       if (inherits(res, "error")) { simulation(NULL); simulation_erreur(res) }
       else {
         simulation(res); simulation_erreur(NULL)
+        cmp <- comparaison()
+        cmp[[if (is.null(args$scenario)) "defaut" else "enchaines"]] <- res
+        comparaison(cmp)
         # la graine tiree est gardee dans la case : rejouer la meme simulation la redonne
         shiny::updateNumericInput(session, "sc_graine", value = res$graine)
       }
@@ -810,7 +822,8 @@ mod_valeur_risque_server <- function(id, app_state) {
       htmltools::tagList(
         if (!is.null(simulation_erreur())) htmltools::tags$div(class = "text-warning small",
           .vr_sc_erreur_txt(simulation_erreur(), i18n())),
-        .vr_sc_ui(sc, simulation(), i18n(), ids = as.character(sr$ugf$id_ugf), signal = sr$signal_seulement))
+        .vr_sc_ui(sc, simulation(), i18n(), ids = as.character(sr$ugf$id_ugf), signal = sr$signal_seulement,
+                  cmp = comparaison()))
     })
 
     output$risque_panel <- shiny::renderUI({

@@ -10795,6 +10795,74 @@ TRANSLATIONS <- list(
     fr = "Fourchette bas / central / haut",
     en = "Low / central / high range"
   ),
+  vr_sc_r_scenario_aleas_enchaines = list(
+    fr = "Al\u00e9as encha\u00een\u00e9s : apr\u00e8s une temp\u00eate ou une s\u00e9cheresse, le risque de d\u00e9p\u00e9rissement par la s\u00e9cheresse est relev\u00e9 pendant quelques ann\u00e9es.",
+    en = "Chained hazards: after a storm or a drought, the risk of drought dieback is raised for a few years."
+  ),
+  vr_sc_r_scenario_sans_cible = list(
+    fr = "Le sc\u00e9nario ne change rien ici : aucun risque de d\u00e9p\u00e9rissement par la s\u00e9cheresse n'est tir\u00e9 pour ce peuplement.",
+    en = "The scenario changes nothing here: no drought dieback risk is drawn for this stand."
+  ),
+  vr_sc_scen_choix = list(
+    fr = "Encha\u00eenement des sinistres",
+    en = "Chaining of disasters"
+  ),
+  vr_sc_scen_indep = list(
+    fr = "Ind\u00e9pendants (d\u00e9faut)",
+    en = "Independent (default)"
+  ),
+  vr_sc_scen_enchaines = list(
+    fr = "Al\u00e9as encha\u00een\u00e9s",
+    en = "Chained hazards"
+  ),
+  vr_sc_scen_mult = list(
+    fr = "Sensibilit\u00e9 : multiplicateur du risque, de %g \u00e0 %g (vide = %g)",
+    en = "Sensitivity: risk multiplier, %g to %g (empty = %g)"
+  ),
+  vr_sc_scen_indispo = list(
+    fr = "Le sc\u00e9nario \u00ab al\u00e9as encha\u00een\u00e9s \u00bb n'est pas disponible avec la version install\u00e9e de nemeton : mettez-la \u00e0 jour.",
+    en = "The \u201cchained hazards\u201d scenario is not available with the installed version of nemeton: update it."
+  ),
+  vr_sc_scen_affiche = list(
+    fr = "Sc\u00e9nario affich\u00e9 : al\u00e9as encha\u00een\u00e9s (multiplicateur %s).",
+    en = "Scenario shown: chained hazards (multiplier %s)."
+  ),
+  vr_sc_scen_provisoire = list(
+    fr = "Param\u00e8tres provisoires : cal\u00e9s sur trois \u00e9v\u00e9nements, sur l'\u00e9pic\u00e9a.",
+    en = "Provisional parameters: calibrated on three events, on spruce."
+  ),
+  vr_sc_scen_cmp_titre = list(
+    fr = "Ce que change l'encha\u00eenement (m\u00eame graine : %d)",
+    en = "What chaining changes (same seed: %d)"
+  ),
+  vr_sc_scen_cmp_graine = list(
+    fr = "Pour comparer, lancez la simulation avec chacun des deux choix en gardant la m\u00eame graine.",
+    en = "To compare, run the simulation with each of the two choices, keeping the same seed."
+  ),
+  vr_sc_scen_ecart = list(
+    fr = "\u00c9cart",
+    en = "Difference"
+  ),
+  vr_sc_scen_l_sinistres = list(
+    fr = "Sinistres touchant toute la for\u00eat avant de retrouver le capital (moyenne par histoire)",
+    en = "Forest-wide disasters before the capital is regained (mean per history)"
+  ),
+  vr_sc_scen_l_mediane = list(
+    fr = "Dur\u00e9e m\u00e9diane de rotation (ans)",
+    en = "Median rotation time (yrs)"
+  ),
+  vr_sc_scen_l_prudence = list(
+    fr = "Seuil de prudence (ans)",
+    en = "Prudence threshold (yrs)"
+  ),
+  vr_sc_scen_l_censure = list(
+    fr = "Histoires au-del\u00e0 de l'horizon (%, \u00e9cart en points)",
+    en = "Histories beyond the horizon (%, difference in points)"
+  ),
+  vr_sc_err_mult_p = list(
+    fr = "Le multiplicateur doit \u00eatre compris entre %g et %g.",
+    en = "The multiplier must be between %g and %g."
+  ),
   vr_sc_sim_attente = list(
     fr = "La simulation ne part pas seule : lancez-la avec le bouton.",
     en = "The simulation does not start by itself: run it with the button."

@@ -659,3 +659,24 @@ test_that("265 B2 : sur le chemin par defaut (LBC) l'annee du bilan est dite, fr
     expect_false(grepl(c(fr = "ann\u00e9e des euros non connue", en = "year of the euros not known")[[l]], h, fixed = TRUE))
   }
 })
+
+test_that("329 vrai chemin : aleas enchaines a graine egale, limites, raisons et comparaison a l'ecran", {
+  .garde263()
+  testthat::skip_if_not(.vr_sc_enchaines_dispo(), "coeur sans le scenario")
+  sr <- .sr_reel263()
+  a <- service_scenarios_simulation(sr, n_tirages = 2000L, graine = 329L)
+  b <- service_scenarios_simulation(sr, n_tirages = 2000L, graine = 329L, scenario = "aleas_enchaines",
+                                    mult_p = 10, langue = "fr")
+  expect_false("scenario_aleas_enchaines" %in% a$indicatif_raisons)
+  expect_true(any(c("scenario_aleas_enchaines", "scenario_sans_cible") %in% b$indicatif_raisons))
+  if ("scenario_aleas_enchaines" %in% b$indicatif_raisons) {
+    expect_match(paste(b$hypotheses, collapse = " "), "4 ans", fixed = TRUE)
+    expect_gte(b$valeurs$sinistres_moyens, 0)
+    expect_false(identical(a$valeurs$histogramme$n, b$valeurs$histogramme$n))
+  }
+  for (l in c("fr", "en")) {
+    h <- .html263(.vr_sc_ui(.sc263(), b, .i263(l), ids = c("U1", "U2"), cmp = list(defaut = a, enchaines = b)))
+    expect_match(h, sprintf(.i263(l)$t("vr_sc_scen_cmp_titre"), 329L), fixed = TRUE)
+    expect_false(grepl("vr_sc_|scenario_", h))
+  }
+})

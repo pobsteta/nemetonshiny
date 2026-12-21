@@ -115,19 +115,78 @@ service_scenarios_crise <- function(sr) {
   out
 }
 
+# Mission 329 : le coeur sait-il jouer le scenario "aleas enchaines" (nemeton >= 2026.12.25) ?
+.vr_sc_enchaines_dispo <- function() {
+  f <- .vr_coeur("simulation_rotation")
+  !is.null(f) && all(c("scenario", "mult_p") %in% names(formals(f)))
+}
+
+# Multiplicateur du scenario : valeur et plage documentee, lues dans le fichier de parametres du coeur.
+.vr_sc_mult_p <- function() {
+  d <- list(valeur = 5, plage = c(2, 10))
+  f <- tryCatch(system.file("extdata", "vr_scenarios_parametres.yml", package = "nemeton"), error = function(e) "")
+  y <- if (nzchar(f) && requireNamespace("yaml", quietly = TRUE)) tryCatch(yaml::read_yaml(f), error = function(e) NULL)
+  m <- tryCatch(y$aleas_enchaines$secheresse_sanitaire$mult_p, error = function(e) NULL)
+  v <- suppressWarnings(as.numeric(m$valeur)[1])
+  p <- suppressWarnings(as.numeric(unlist(m$plage)))
+  if (length(v) && !is.na(v)) d$valeur <- v
+  if (length(p) == 2L && !anyNA(p)) d$plage <- p
+  d
+}
+
+# Les lignes de limites du coeur sortent dans SA langue : on l'aligne sur celle de l'ecran le
+# temps de l'appel, puis on remet la sienne.
+.vr_sc_en_langue <- function(langue, code) {
+  lire <- .vr_coeur("get_language"); ecrire <- .vr_coeur("nemeton_set_language")
+  if (!is.null(langue) && langue %in% c("fr", "en") && !is.null(lire) && !is.null(ecrire)) {
+    avant <- lire()
+    suppressMessages(ecrire(langue))
+    on.exit(if (length(avant) == 1L && avant %in% c("fr", "en")) suppressMessages(ecrire(avant)), add = TRUE)
+  }
+  code
+}
+
 #' Simulation of the rotation time (heavy: run on request only)
+#' @param sr Result of [service_risque_valeur()].
+#' @param n_tirages Number of histories.
 #' @param graine Integer seed or `NULL` (drawn here, returned by the core and shown).
+#' @param fourchette Also run the low, central and high bounds.
+#' @param scenario `NULL` (default: nothing is handed to the core) or `"aleas_enchaines"`.
+#' @param mult_p `NULL` (the value of the core file) or a multiplier within the documented range,
+#'   handed over with `scenario` only.
+#' @param langue `"fr"` or `"en"`: language of the limit lines of the scenario.
+#' @return The `simulation_rotation()` result without the raw durations, with
+#'   `valeurs$sinistres_moyens` (mean systemic disasters per history), `scenario_demande` and
+#'   `mult_p_demande`.
 #' @noRd
-service_scenarios_simulation <- function(sr, n_tirages = .vr_sc_defauts()$n_tirages, graine = NULL, fourchette = FALSE) {
+service_scenarios_simulation <- function(sr, n_tirages = .vr_sc_defauts()$n_tirages, graine = NULL, fourchette = FALSE,
+                                         scenario = NULL, mult_p = NULL, langue = NULL) {
   f <- .vr_sc_f("simulation_rotation")
   if (is.null(graine) || is.na(graine)) graine <- sample.int(1e6, 1L)
   rots <- Filter(Negate(is.null), sr$rotation %||% list())
   rot <- if (length(rots) == 1L && nrow(sr$ugf) == 1L) rots[[1L]] else NULL
-  res <- f(sr$risque, rotation = rot, n_tirages = as.integer(n_tirages),
-           graine = as.integer(graine), fourchette = isTRUE(fourchette))
+  args <- list(sr$risque, rotation = rot, n_tirages = as.integer(n_tirages),
+               graine = as.integer(graine), fourchette = isTRUE(fourchette))
+  if (!is.null(scenario)) {
+    if (!.vr_sc_enchaines_dispo()) .vr_erreur("vr_coeur_absent", "this nemeton has no chained-hazards scenario: update nemeton")
+    args$scenario <- scenario
+    if (!is.null(mult_p)) {
+      p <- .vr_sc_mult_p()$plage
+      if (!is.numeric(mult_p) || length(mult_p) != 1L || is.na(mult_p) || mult_p < p[1] || mult_p > p[2]) {
+        .vr_erreur("vr_sc_mult_p_bornes", sprintf("mult_p must lie between %g and %g", p[1], p[2]))
+      }
+      args$mult_p <- mult_p
+    }
+  }
+  res <- if (is.null(scenario)) do.call(f, args) else .vr_sc_en_langue(langue, do.call(f, args))
+  if (is.list(res$valeurs$N_systemique) || is.numeric(res$valeurs$N_systemique)) {
+    res$valeurs$sinistres_moyens <- mean(unlist(res$valeurs$N_systemique))
+  }
   # Les 10 000 durees brutes ne servent pas a l'ecran.
   if (is.list(res$valeurs)) { res$valeurs$T <- NULL; if (is.list(res$valeurs$volume)) res$valeurs$volume$T <- NULL }
   if (is.list(res$central)) { res$central$valeurs$T <- NULL; if (is.list(res$central$valeurs$volume)) res$central$valeurs$volume$T <- NULL }
+  res$scenario_demande <- scenario
+  res$mult_p_demande <- if (!is.null(scenario)) mult_p
   res
 }
 
