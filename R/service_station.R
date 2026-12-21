@@ -262,6 +262,25 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
   )
 }
 
+#' Producteur du livrable actif (UNE seule regle, partagee par l'app)
+#'
+#' Un dossier de `station/` est un livrable actif s'il ne commence pas par un
+#' point (dossier de travail d'un import), n'est pas `anciens` et porte le
+#' contrat ET les moyennes. Plusieurs : le plus recemment ecrit.
+#' @noRd
+.station_producteur_actif <- function(project_path) {
+  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
+  base <- file.path(project_path, "station")
+  if (!dir.exists(base)) return(NULL)
+  c0 <- list.dirs(base, recursive = FALSE, full.names = FALSE)
+  c0 <- c0[!startsWith(c0, ".") & c0 != "anciens"]
+  c0 <- c0[file.exists(file.path(base, c0, "station-gradients.json")) &
+             file.exists(file.path(base, c0, "moyennes_ugf.csv"))]
+  if (!length(c0)) return(NULL)
+  mt <- file.mtime(file.path(base, c0, "moyennes_ugf.csv"))
+  c0[order(mt, decreasing = TRUE)][1L]
+}
+
 #' Relit le livrable actif d'un projet (copie + moyennes), ou NULL
 #'
 #' Sans `producteur`, relit celui present sous `station/` (le plus recent s'il y
@@ -269,14 +288,8 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
 #' @noRd
 lire_livrable_station <- function(project_path, producteur = NULL) {
   base <- file.path(project_path, "station")
-  if (is.null(producteur)) {
-    cands <- list.dirs(base, recursive = FALSE, full.names = FALSE)
-    cands <- cands[!startsWith(cands, ".")]
-    cands <- cands[file.exists(file.path(base, cands, "station-gradients.json"))]
-    if (!length(cands)) return(NULL)
-    mt <- file.mtime(file.path(base, cands, "station-gradients.json"))
-    producteur <- cands[order(mt, decreasing = TRUE)][1L]
-  }
+  if (is.null(producteur)) producteur <- .station_producteur_actif(project_path)
+  if (is.null(producteur)) return(NULL)
   dossier <- file.path(base, producteur)
   json <- file.path(dossier, "station-gradients.json")
   csv <- file.path(dossier, "moyennes_ugf.csv")
@@ -287,6 +300,19 @@ lire_livrable_station <- function(project_path, producteur = NULL) {
        contrat = nemeton::valider_station_gradients(json, tif = NA),
        moyennes = moy, exclues = unique(as.character(moy$ugf[moy$exclue])),
        empreintes = if (file.exists(emp)) jsonlite::read_json(emp) else NULL)
+}
+
+#' Livrable actif d'un projet, quel que soit le producteur (mission 314)
+#'
+#' Les dossiers `station/<producteur>/` portant `moyennes_ugf.csv` et le contrat
+#' sont des candidats (`anciens/` est ignore) ; sans ambiguite on prend le seul,
+#' sinon le plus recemment importe. **Un seul livrable par analyse** : jamais de
+#' melange.
+#' @param project_path Dossier du projet (ou `NULL`).
+#' @return Comme [lire_livrable_station()], ou `NULL`.
+#' @noRd
+livrable_station_actif <- function(project_path) {
+  tryCatch(lire_livrable_station(project_path), error = function(e) NULL)
 }
 
 #' Mentions affichees avec un livrable de station
@@ -318,7 +344,8 @@ station_mentions <- function(res, i18n) {
             num(ct$validation$accord_cle$critere)),
     sprintf(i18n$t("station_part_extrapolee"), pct(ct$validation$part_extrapolee)),
     sprintf(i18n$t("station_ugf_exclues"), length(res$exclues)),
-    i18n$t("station_trophic_pas_covariable")
+    i18n$t("station_trophic_pas_covariable"),
+    i18n$t("station_commit_non_verifiable")
   )
   if (length(res$exclues)) {
     ms <- c(ms, sprintf(i18n$t("station_ugf_exclues_liste"),
@@ -364,29 +391,42 @@ station_peremption <- function(res, ugf = NULL, commit_connu = NULL, id = "ug_id
     if (length(ids)) rais[[length(rais) + 1L]] <<- data.frame(
       code = code, n = length(ids), ugf = paste(ids, collapse = ", "))
   }
-  # (a) geometries
-  if (!is.null(ugf) && inherits(ugf, "sf") && nrow(ugf) > 0L && !is.null(res$empreintes)) {
+  emp_absente <- is.null(res$empreintes)
+  if (!emp_absente && !is.null(ugf) && inherits(ugf, "sf") && nrow(ugf) > 0L) {
     ancien <- res$empreintes$ugf
     now <- .station_empreintes_ugf(ugf, id)$ugf
-    ids <- union(names(ancien), names(now))
-    chg <- ids[vapply(ids, function(i) !identical(unlist(ancien[[i]]), unlist(now[[i]])), logical(1))]
-    ajoute("geometrie", chg)
+    h <- function(l, i) unlist(l[[i]])
+    modif <- intersect(names(ancien), names(now))
+    modif <- modif[vapply(modif, function(i) !identical(h(ancien, i), h(now, i)), logical(1))]
+    retire <- setdiff(names(ancien), names(now))
+    ajout <- setdiff(names(now), names(ancien))
+    ajoute("geometrie", c(modif, retire))
+    ajoute("ajoutee", ajout)
+    # Emprise de decoupage
     e <- res$contrat$origine$emprise_decoupage %||% res$contrat$emprise
+    u <- sf::st_transform(ugf, sf::st_crs(res$contrat$grille$crs))
     if (!is.null(e)) {
-      u <- sf::st_transform(ugf, sf::st_crs(res$contrat$grille$crs))
-      bbs <- lapply(seq_len(nrow(u)), function(i) sf::st_bbox(u[i, ]))
-      dehors <- vapply(bbs, function(b) b[["xmin"]] < e$xmin || b[["xmax"]] > e$xmax ||
-                         b[["ymin"]] < e$ymin || b[["ymax"]] > e$ymax, logical(1))
+      dehors <- vapply(seq_len(nrow(u)), function(i) {
+        b <- sf::st_bbox(u[i, ])
+        b[["xmin"]] < e$xmin || b[["xmax"]] > e$xmax || b[["ymin"]] < e$ymin || b[["ymax"]] > e$ymax
+      }, logical(1))
       ajoute("emprise", as.character(u[[id]])[dehors])
     }
+    # (c) La couverture ne compte que si elle PASSE sous le minimum apres
+    # l'import : UGF modifiee ou ajoutee dont la couverture recalculee est
+    # sous le minimum (une UGF deja exclue a l'import n'est pas une peremption).
+    tif <- file.path(res$dossier %||% "", "gradients.tif")
+    cand <- intersect(c(modif, ajout), as.character(ugf[[id]]))
+    if (length(cand) && file.exists(tif)) {
+      couv <- tryCatch({
+        m <- nemeton::moyenne_station_ugf(ugf[as.character(ugf[[id]]) %in% cand, ], tif,
+                                          contrat = res$contrat, couverture_min = couverture_min,
+                                          id = id)
+        tapply(m$couverture, as.character(m$ugf), min, na.rm = TRUE)
+      }, error = function(e) NULL)
+      if (!is.null(couv)) ajoute("couverture", names(couv)[is.finite(couv) & couv < couverture_min])
+    }
   }
-  # (c) couverture
-  m <- res$moyennes
-  if (!is.null(m) && nrow(m)) {
-    couv <- tapply(m$couverture, as.character(m$ugf), min, na.rm = TRUE)
-    ajoute("couverture", names(couv)[is.finite(couv) & couv < couverture_min])
-  }
-  # (b) commit
   verif <- !is.null(commit_connu)
   if (verif && !identical(as.character(commit_connu), as.character(res$contrat$producteur$commit))) {
     rais[[length(rais) + 1L]] <- data.frame(code = "commit", n = NA_integer_,
@@ -394,7 +434,7 @@ station_peremption <- function(res, ugf = NULL, commit_connu = NULL, id = "ug_id
   }
   list(raisons = if (length(rais)) do.call(rbind, rais) else
          data.frame(code = character(), n = integer(), ugf = character()),
-       commit_verifiable = verif)
+       commit_verifiable = verif, empreinte_absente = emp_absente)
 }
 
 #' Bandeau "livrable perime" (FR/EN), ou NULL si le livrable est a jour
@@ -403,23 +443,31 @@ station_peremption <- function(res, ugf = NULL, commit_connu = NULL, id = "ug_id
 #' action : "Recalculer la station" n'est qu'un texte d'aide (mission 317).
 #' @noRd
 station_bandeau <- function(res, per, i18n) {
-  if (is.null(res) || is.null(per) || nrow(per$raisons) == 0L) return(NULL)
+  if (is.null(res) || is.null(per)) return(NULL)
+  perime <- nrow(per$raisons) > 0L
+  if (!perime && !isTRUE(per$empreinte_absente)) return(NULL)
+  nb <- function(cle, n) i18n$t(if (n == 1L) paste0(cle, "_un") else cle)
   txt <- vapply(seq_len(nrow(per$raisons)), function(i) {
     r <- per$raisons[i, ]
     switch(r$code,
-      geometrie = sprintf(i18n$t("station_per_geometrie"), r$n),
-      emprise = sprintf(i18n$t("station_per_emprise"), r$n),
-      couverture = sprintf(i18n$t("station_per_couverture"), r$n),
+      geometrie = sprintf(nb("station_per_geometrie", r$n), r$n),
+      ajoutee = sprintf(nb("station_per_ajoutee", r$n), r$n),
+      emprise = sprintf(nb("station_per_emprise", r$n), r$n),
+      couverture = sprintf(nb("station_per_couverture", r$n), r$n),
       commit = sprintf(i18n$t("station_per_commit"), r$ugf, res$contrat$producteur$commit %||% "?"),
       r$code)
   }, character(1))
   htmltools::div(
-    class = "alert alert-warning small mt-2 mb-0", role = "alert",
-    htmltools::tags$strong(i18n$t("station_per_titre")),
-    htmltools::tags$ul(class = "mb-1", lapply(txt, htmltools::tags$li)),
-    htmltools::tags$div(i18n$t("station_per_utilisable")),
-    if (!per$commit_verifiable) htmltools::tags$div(class = "text-muted", i18n$t("station_per_commit_inconnu")),
-    htmltools::tags$div(class = "text-muted", i18n$t("station_per_aide"))
+    class = paste("alert small mt-2 mb-0", if (perime) "alert-warning" else "alert-info"),
+    role = "alert",
+    if (perime) htmltools::tagList(
+      htmltools::tags$strong(i18n$t("station_per_titre")),
+      htmltools::tags$ul(class = "mb-1", lapply(txt, htmltools::tags$li)),
+      htmltools::tags$div(i18n$t("station_per_utilisable")),
+      if (!per$commit_verifiable) htmltools::tags$div(class = "text-muted", i18n$t("station_per_commit_inconnu")),
+      htmltools::tags$div(class = "text-muted", i18n$t("station_per_aide"))
+    ),
+    if (isTRUE(per$empreinte_absente)) htmltools::tags$div(i18n$t("station_per_empreinte_absente"))
   )
 }
 
@@ -446,7 +494,12 @@ comparer_livrables_station <- function(project_path, producteur = NULL) {
   anc <- list.dirs(file.path(act$dossier, "anciens"), recursive = FALSE)
   anc <- anc[file.exists(file.path(anc, "moyennes_ugf.csv"))]
   if (!length(anc)) return(NULL)
-  anc <- sort(anc, decreasing = TRUE)[1L]
+  # Tri par date puis par rang de collision ("-10" apres "-9").
+  nom <- basename(anc)
+  d <- sub("-[0-9]+$", "", nom)
+  k <- suppressWarnings(as.integer(sub("^.*-([0-9]+)$", "\\1", ifelse(grepl("-[0-9]+$", nom), nom, ""))))
+  k[is.na(k)] <- 1L
+  anc <- anc[order(d, k, decreasing = TRUE)][1L]
   m0 <- utils::read.csv(file.path(anc, "moyennes_ugf.csv"), stringsAsFactors = FALSE,
                         fileEncoding = "UTF-8")
   m1 <- act$moyennes

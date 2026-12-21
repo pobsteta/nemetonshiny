@@ -241,49 +241,6 @@ test_that("peremption (a) UGF hors de l'emprise de decoupage", {
   })
 })
 
-test_that("peremption (c) couverture sous 50 % ; (b) commit connu different, sinon dit non verifiable", {
-  skip_si_pas_de_coeur()
-  withr::with_tempdir({
-    p <- .fab_projet()
-    res <- lire_livrable_station("projet")
-    res$moyennes$couverture[res$moyennes$ugf == "ug_b"] <- 0.3
-    per <- station_peremption(res, p$ugf)
-    expect_equal(per$raisons$code, "couverture")
-    expect_equal(per$raisons$n, 1L)
-    expect_false(per$commit_verifiable)
-    b <- station_bandeau(res, per, get_i18n("fr"))
-    expect_match(as.character(b), "ne peut pas \u00eatre connue sans lancer le producteur")
-    res$moyennes$couverture <- 1
-    per2 <- station_peremption(res, p$ugf, commit_connu = "deadbee")
-    expect_equal(per2$raisons$code, "commit")
-    expect_true(per2$commit_verifiable)
-    expect_equal(nrow(station_peremption(res, p$ugf, commit_connu = "95d7c84")$raisons), 0L)
-  })
-})
-
-test_that("les trois raisons ensemble, bandeau FR/EN avec le nombre d'UGF, resultats dits utilisables", {
-  skip_si_pas_de_coeur()
-  withr::with_tempdir({
-    p <- .fab_projet()
-    res <- lire_livrable_station("projet")
-    res$moyennes$couverture[res$moyennes$ugf == "ug_b"] <- 0.3
-    u <- rbind(p$ugf, .fab_ugf()[2, ])
-    sf::st_geometry(u)[1] <- sf::st_geometry(u)[1] + c(10, 0)
-    per <- station_peremption(res, u)
-    expect_setequal(per$raisons$code, c("geometrie", "emprise", "couverture"))
-    fr <- as.character(station_bandeau(res, per, get_i18n("fr")))
-    en <- as.character(station_bandeau(res, per, get_i18n("en")))
-    expect_match(fr, "modifi\u00e9e depuis l'import : 2 UGF")
-    expect_match(fr, "emprise de d\u00e9coupage du livrable : 1 UGF")
-    expect_match(fr, "Couverture sous 50 % : 1 UGF")
-    expect_match(fr, "La comparaison utilise un livrable p\u00e9rim\u00e9")
-    expect_match(fr, "Recalculer|recalculer la station")
-    expect_false(grepl("<button|<input", fr))
-    expect_match(en, "Geometry changed since the import: 2 units")
-    expect_match(en, "outdated deliverable")
-  })
-})
-
 test_that("aucun appel au producteur : seul le coeur de lecture est utilise", {
   skip_si_pas_de_coeur()
   withr::with_tempdir({
@@ -362,5 +319,125 @@ test_that("mentions : trophic n'est pas une covariable", {
     res <- importer_livrable_station(.fab_livrable("src"), .fab_ugf()[1, ], "projet")
     expect_true(any(grepl("trophic n'est pas une covariable", station_mentions(res, get_i18n("fr")))))
     expect_true(any(grepl("trophic band is not a covariate", station_mentions(res, get_i18n("en")))))
+  })
+})
+
+# ---- Mission 315, reprise 1 ----
+
+.deplacer_hors_copie <- function(u, res, i = 2L) {
+  # Deplace l'UGF i pour qu'elle depasse de la copie (couverture ~ 1/3).
+  g <- sf::st_geometry(u)[i]
+  sf::st_geometry(u)[i] <- g + c(res$contrat$emprise$xmax - sf::st_bbox(g)[["xmax"]] + 140, 0)
+  u
+}
+
+test_that("peremption (c) : couverture PASSEE sous 50 % apres l'import ; une UGF deja exclue a l'import n'est pas une raison", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    p <- .fab_projet()
+    res <- lire_livrable_station("projet")
+    res$moyennes$couverture[res$moyennes$ugf == "ug_b"] <- 0.3
+    res$moyennes$exclue[res$moyennes$ugf == "ug_b"] <- TRUE
+    expect_equal(nrow(station_peremption(res, p$ugf)$raisons), 0L)
+    res <- lire_livrable_station("projet")
+    per <- station_peremption(res, .deplacer_hors_copie(p$ugf, res))
+    expect_true(all(c("geometrie", "couverture") %in% per$raisons$code))
+    expect_equal(per$raisons$n[per$raisons$code == "couverture"], 1L)
+    expect_false(per$commit_verifiable)
+  })
+})
+
+test_that("peremption (b) commit connu different ; meme commit = a jour", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    p <- .fab_projet()
+    res <- lire_livrable_station("projet")
+    per2 <- station_peremption(res, p$ugf, commit_connu = "deadbee")
+    expect_equal(per2$raisons$code, "commit")
+    expect_true(per2$commit_verifiable)
+    expect_equal(nrow(station_peremption(res, p$ugf, commit_connu = "95d7c84")$raisons), 0L)
+  })
+})
+
+test_that("une UGF ajoutee est une raison distincte de la geometrie modifiee", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    p <- .fab_projet()
+    res <- lire_livrable_station("projet")
+    u <- p$ugf[1, ]; u$ug_id <- "ug_nouvelle"
+    per <- station_peremption(res, rbind(p$ugf, u))
+    expect_equal(per$raisons$code, "ajoutee")
+    fr <- as.character(station_bandeau(res, per, get_i18n("fr")))
+    expect_match(fr, "UGF ajout\u00e9e depuis l'import : 1 UGF")
+    expect_match(as.character(station_bandeau(res, per, get_i18n("en"))), "Unit added since the import: 1 unit")
+  })
+})
+
+test_that("livrable sans empreinte (import 313) : ligne visible, FR/EN", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    p <- .fab_projet()
+    file.remove("projet/station/sylvostation/empreinte_ugf.json")
+    res <- lire_livrable_station("projet")
+    per <- station_peremption(res, p$ugf)
+    expect_true(per$empreinte_absente)
+    expect_match(as.character(station_bandeau(res, per, get_i18n("fr"))),
+                 "Empreinte des UGF absente (import ant\u00e9rieur) : r\u00e9importer le livrable pour v\u00e9rifier la g\u00e9om\u00e9trie.", fixed = TRUE)
+    expect_match(as.character(station_bandeau(res, per, get_i18n("en"))), "fingerprint missing", fixed = TRUE)
+  })
+})
+
+test_that("a jour : les mentions disent que la version du producteur n'est pas connue", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    p <- .fab_projet()
+    expect_true(any(grepl("ne peut pas \u00eatre connue sans le lancer", station_mentions(p$res, get_i18n("fr")))))
+  })
+})
+
+test_that("les raisons ensemble : bandeau FR/EN, accord et singulier, resultats utilisables", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    p <- .fab_projet()
+    res <- lire_livrable_station("projet")
+    u <- rbind(.deplacer_hors_copie(p$ugf, res), .fab_ugf()[2, ])
+    per <- station_peremption(res, u)
+    expect_true(all(c("geometrie", "ajoutee", "emprise", "couverture") %in% per$raisons$code))
+    fr <- as.character(station_bandeau(res, per, get_i18n("fr")))
+    en <- as.character(station_bandeau(res, per, get_i18n("en")))
+    expect_match(fr, "Couverture pass\u00e9e sous 50 % apr\u00e8s l'import : 2 UGF")
+    expect_match(fr, "La comparaison utilise un livrable p\u00e9rim\u00e9")
+    expect_match(fr, "seules les UGF")
+    expect_false(grepl("<button|<input", fr))
+    expect_match(en, "Geometry changed since the import: 1 unit\\.")
+    expect_match(en, "outdated deliverable")
+  })
+})
+
+test_that("un dossier de travail .import_x n'est jamais le livrable actif (une seule regle)", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    importer_livrable_station(.fab_livrable("src"), .fab_ugf()[1, ], "projet")
+    dir.create("projet/station/.import_x")
+    file.copy(list.files("projet/station/sylvostation", full.names = TRUE, pattern = "json$|csv$"),
+              "projet/station/.import_x")
+    Sys.setFileTime("projet/station/.import_x/moyennes_ugf.csv", Sys.time() + 100)
+    expect_equal(.station_producteur_actif("projet"), "sylvostation")
+    expect_equal(lire_livrable_station("projet")$producteur, "sylvostation")
+    expect_equal(livrable_station_actif("projet")$producteur, "sylvostation")
+  })
+})
+
+test_that("comparaison : les anciens sont tries par date, pas par nom (-10 apres -9)", {
+  skip_si_pas_de_coeur()
+  withr::with_tempdir({
+    importer_livrable_station(.fab_livrable("src"), .fab_ugf()[1, ], "projet")
+    base <- "projet/station/sylvostation/anciens"
+    for (n in c("20261221T025606Z", "20261221T025606Z-9", "20261221T025606Z-10")) {
+      dir.create(file.path(base, n), recursive = TRUE)
+      m <- utils::read.csv("projet/station/sylvostation/moyennes_ugf.csv")
+      utils::write.csv(m, file.path(base, n, "moyennes_ugf.csv"), row.names = FALSE)
+    }
+    expect_equal(attr(comparer_livrables_station("projet"), "ancien"), "20261221T025606Z-10")
   })
 })
