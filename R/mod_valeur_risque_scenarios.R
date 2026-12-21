@@ -257,6 +257,7 @@
   ctl <- sim$controle
   graine <- sim$graine %||% ctl$graine
   htmltools::tagList(
+    .vr_sc_scen_entete(sim, i18n),
     htmltools::tags$div(class = "text-muted small", sprintf(.vr_sc_t("sim_graine_aff", i18n),
       as.character(graine %||% NA), as.character(ctl$n_tirages %||% NA),
       .vr_sc_n(v$moyenne$erreur, i18n, 2))),
@@ -269,6 +270,71 @@
                 .vr_sc_duree(jeux[[b]]$T_prudence$valeur, jeux[[b]]$T_prudence$libelle, i18n)))))),
     .vr_sc_statut(sim, i18n),
     .vr_sc_hypotheses(sim, i18n))
+}
+
+# --- 3 bis. scenario "aleas enchaines" (mission 329) ------------------------------------------
+# Choix du scenario a cote du bouton. Coeur trop ancien : une phrase, pas de choix.
+.vr_sc_choix_ui <- function(ns, i18n) {
+  if (!.vr_sc_enchaines_dispo()) {
+    return(htmltools::tags$div(class = "text-muted small", .vr_sc_t("scen_indispo", i18n)))
+  }
+  m <- .vr_sc_mult_p()
+  htmltools::tagList(
+    shiny::radioButtons(ns("sc_scenario"), .vr_sc_t("scen_choix", i18n),
+      choices = stats::setNames(c("independants", "aleas_enchaines"),
+                                c(.vr_sc_t("scen_indep", i18n), .vr_sc_t("scen_enchaines", i18n))),
+      selected = "independants", inline = TRUE),
+    shiny::conditionalPanel(
+      condition = sprintf("input['%s'] == 'aleas_enchaines'", ns("sc_scenario")),
+      shiny::numericInput(ns("sc_mult_p"),
+        sprintf(.vr_sc_t("scen_mult", i18n), m$plage[1], m$plage[2], m$valeur),
+        value = NA, min = m$plage[1], max = m$plage[2], step = 0.5, width = "340px")))
+}
+
+# Quel scenario est affiche (rien pour le defaut : l'ecran reste celui d'avant).
+.vr_sc_scen_entete <- function(sim, i18n) {
+  if (is.null(sim$scenario_demande)) return(NULL)
+  mult <- sim$mult_p_demande %||% .vr_sc_mult_p()$valeur
+  htmltools::tagList(
+    htmltools::tags$div(class = "small fw-bold", sprintf(.vr_sc_t("scen_affiche", i18n), .vr_sc_n(mult, i18n, 1))),
+    htmltools::tags$div(class = "text-warning small", .vr_sc_t("scen_provisoire", i18n)))
+}
+
+# Comparaison cote a cote des deux derniers lancers (`cmp$defaut`, `cmp$enchaines`). Elle
+# n'a de sens qu'a graine egale : memes tirages, seul le scenario change.
+.vr_sc_comparaison_ui <- function(cmp, i18n) {
+  b <- cmp$enchaines
+  if (is.null(b)) return(NULL)
+  a <- cmp$defaut
+  graine <- function(x) suppressWarnings(as.integer(x$graine %||% x$controle$graine %||% NA))[1]
+  if (is.null(a) || !isTRUE(graine(a) == graine(b))) {
+    return(htmltools::tags$div(class = "text-muted small", .vr_sc_t("scen_cmp_graine", i18n)))
+  }
+  va <- a$valeurs; vb <- b$valeurs
+  num <- function(x) { x <- suppressWarnings(as.numeric(x %||% NA))[1]; if (length(x)) x else NA_real_ }
+  ligne <- function(cle, xa, xb, texte, digits = 1, echelle = 1, libelle = .vr_sc_t(cle, i18n)) {
+    d <- (num(xb) - num(xa)) * echelle
+    ecart <- if (!is.finite(d)) i18n$t("vr_sc_non_dispo") else paste0(if (d > 0) "+" else "", .vr_sc_n(d, i18n, digits))
+    list(libelle, texte(va, xa), texte(vb, xb), ecart)
+  }
+  duree <- function(v, x) .vr_sc_duree(x, NA, i18n)
+  prudence <- function(v, x) .vr_sc_duree(x, v$T_prudence$libelle, i18n)
+  # une duree au-dela de l'horizon n'a pas d'ecart chiffre
+  borne <- function(v) if (nzchar(v$T_prudence$libelle %||% "")) NA_real_ else v$T_prudence$valeur
+  pl <- ligne("scen_l_prudence", borne(va), borne(vb), function(v, x) "")
+  pl[2:3] <- list(prudence(va, va$T_prudence$valeur), prudence(vb, vb$T_prudence$valeur))
+  lignes <- list(
+    ligne("scen_l_sinistres", va$sinistres_moyens, vb$sinistres_moyens,
+          function(v, x) .vr_sc_n(x, i18n, 2), digits = 2,
+          libelle = sprintf(.vr_sc_t("scen_l_sinistres", i18n), as.character(b$controle$horizon_ans %||% NA))),
+    ligne("scen_l_mediane", va$mediane, vb$mediane, duree),
+    pl,
+    ligne("scen_l_censure", va$part_censuree, vb$part_censuree,
+          function(v, x) .vr_sc_p(x, i18n), echelle = 100))
+  htmltools::tagList(
+    htmltools::tags$div(class = "small fw-bold", sprintf(.vr_sc_t("scen_cmp_titre", i18n), graine(b),
+      .vr_sc_n(b$mult_p_demande %||% .vr_sc_mult_p()$valeur, i18n, 1))),
+    .vr_table(c("", .vr_sc_t("scen_indep", i18n), .vr_sc_t("scen_enchaines", i18n), .vr_sc_t("scen_ecart", i18n)), lignes))
 }
 
 # --- 4. tableau de regret ---------------------------------------------------------------------
@@ -401,8 +467,9 @@
 #' @param sc List `climat`, `crise`, `regret`, `bilan` (results of the services), `erreurs`.
 #' @param sim Result of `simulation_rotation()` or `NULL` (not run yet).
 #' @param i18n Translator.
+#' @param cmp List `defaut`, `enchaines`: the last run of each kind, for the comparison.
 #' @noRd
-.vr_sc_ui <- function(sc, sim, i18n, ids = NULL, signal = NULL) {
+.vr_sc_ui <- function(sc, sim, i18n, ids = NULL, signal = NULL, cmp = NULL) {
   if (is.null(sc)) return(htmltools::tags$div(class = "text-muted small", .vr_sc_t("sans_risque", i18n)))
   err <- function(e) if (!is.null(e)) htmltools::tags$div(class = "text-warning small",
     paste(.vr_sc_t("err_titre", i18n), .vr_sc_erreur_txt(e, i18n)))
@@ -414,6 +481,7 @@
     err(sc$erreurs$crise), .vr_sc_crise_ui(sc$crise, i18n),
     htmltools::tags$h6(.vr_sc_t("t_traine", i18n)),
     .vr_sc_sim_ui(sim, i18n),
+    .vr_sc_comparaison_ui(cmp, i18n),
     err(sc$erreurs$regret), .vr_sc_regret_ui(sc$regret, i18n),
     err(sc$erreurs$bilan), .vr_sc_bilan_ui(sc$bilan, i18n))
 }
@@ -421,5 +489,9 @@
 # Erreur typee du coeur : message du coeur, jamais un plantage.
 .vr_sc_erreur_txt <- function(e, i18n) {
   if (inherits(e, "vr_coeur_absent")) return(.vr_sc_t("err_coeur", i18n))
+  if (inherits(e, "vr_sc_mult_p_bornes")) {
+    p <- .vr_sc_mult_p()$plage
+    return(sprintf(.vr_sc_t("err_mult_p", i18n), p[1], p[2]))
+  }
   sprintf(.vr_sc_t("err_autre", i18n), conditionMessage(e))
 }
