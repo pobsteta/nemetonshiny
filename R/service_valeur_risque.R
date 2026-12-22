@@ -456,6 +456,13 @@ service_valeur_risque <- function(projet, taux_proprietaire = NULL, prix = NULL,
   res <- col$valeur
   if (is.list(res)) res$avertissements <- c(lu$avertissements, col$avertissements)
   if (is.list(res)) res$inventaire_info <- inv$info
+  # Surfaces des inventaires, celles qui ont servi aux volumes (mission 333).
+  if (is.list(res)) {
+    surf <- function(d) if (all(c("id_ugf", "surface_ugf_ha") %in% names(d))) {
+      unique(as.data.frame(d)[, c("id_ugf", "surface_ugf_ha")])
+    }
+    res$surfaces_ugf <- list(t0 = surf(inv$t0), t1 = surf(inv$t1))
+  }
   if (is.list(res) && is.null(res$qualite_flux)) {
     res$qualite_flux <- .vr_qualite_flux(lu$paquet)
   }

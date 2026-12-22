@@ -96,12 +96,9 @@ test_that("textes FR/EN presents pour toutes les cles d'affichage", {
 })
 
 test_that("VERROU : ni l'effet de la gestion ni les indicateurs ne lisent types.tif ni CarHab", {
-  skip_si_pas_de_sources <- function() {
-    if (!dir.exists(file.path(testthat::test_path("..", ".."), "R")) &&
-        !dir.exists("R")) testthat::skip("sources R/ absentes")
-  }
-  skip_si_pas_de_sources()
   racine <- if (dir.exists("R")) "R" else file.path(testthat::test_path("..", ".."), "R")
+  # covr : le R/ installe existe mais ne contient aucune source .R
+  if (!length(list.files(racine, "\\.R$"))) testthat::skip("sources R/ absentes")
   fichiers <- list.files(racine, "^(service_effet_gestion|service_compute|service_synthesis)\\.R$",
                          full.names = TRUE)
   expect_gte(length(fichiers), 2L)

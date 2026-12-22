@@ -638,3 +638,15 @@ Libellé des blocs : nom d'essence traduit (`p4_essence_nom()`, repli sur le cod
 
 ## 2026-12-21 - mission 329, reprise 1
 Decisions de l'orchestrateur : les sinistres de la comparaison sont comptes sur l'horizon fixe (`controle$N_systemique_horizon`, `controle$horizon_ans`, 100 ans par defaut), et non plus jusqu'au retour du capital ; le titre de la comparaison donne le multiplicateur du lancer « enchaines ».
+
+## 2026-12-22 - mission 333 : encart « Votre parcelle et la croissance libre »
+
+Choix pris par délégation (les plus prudents et réversibles) :
+- prélèvements par UGF : ceux de la forêt seulement si le projet n'a qu'une UGF, sinon inconnus (choix de l'orchestrateur, à dire au bilan) ;
+- les ventes sur pied non exploitées (encore debout à t1) sont retirées des prélèvements ;
+- sans sommier, ou sans flux sur la période et rien d'exploité : prélèvements inconnus, jamais 0 ;
+- m3/ha calculés avec la surface de l'inventaire (celle qui a servi au volume), sinon celle des ténements ;
+- dates t0/t1 : la période du bilan ; SER par UGF (cache), sinon SER majoritaire du projet ;
+- l'encart suit le bilan calculé (bouton « Calculer ») ; avant calcul, une phrase ;
+- « Effet de la gestion » renvoie à l'encart dès qu'une ligne est en `trop_peu_unites`.
+- CI `coverage` déjà en échec sur `main` (test de la mission 326 lisant des sources `R/` absentes sous `covr`) : le test est désormais sauté quand aucune source `.R` n'est présente.
