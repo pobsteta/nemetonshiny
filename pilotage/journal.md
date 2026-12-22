@@ -649,3 +649,4 @@ Choix pris par délégation (les plus prudents et réversibles) :
 - dates t0/t1 : la période du bilan ; SER par UGF (cache), sinon SER majoritaire du projet ;
 - l'encart suit le bilan calculé (bouton « Calculer ») ; avant calcul, une phrase ;
 - « Effet de la gestion » renvoie à l'encart dès qu'une ligne est en `trop_peu_unites`.
+- CI `coverage` déjà en échec sur `main` (test de la mission 326 lisant des sources `R/` absentes sous `covr`) : le test est désormais sauté quand aucune source `.R` n'est présente.
