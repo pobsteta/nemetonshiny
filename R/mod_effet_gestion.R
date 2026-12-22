@@ -248,7 +248,12 @@ mod_effet_gestion_server <- function(id, app_state) {
         return(htmltools::div(class = "alert alert-warning",
                               .eg_erreur_lisible(res$erreur, i18n, res$ecartees)))
       }
-      .eg_etat_tags(res, i18n)
+      # Trop peu d'unites : renvoi a l'encart de Valeur & risque (mission 333).
+      htmltools::tagList(
+        .eg_etat_tags(res, i18n),
+        if (any(res$resume$statut %in% "trop_peu_unites")) {
+          htmltools::p(class = "small", i18n$t("vr_ecl_renvoi"))
+        })
     })
 
     # Meme bandeau de livrable perime que dans Informations du projet (mission 315).

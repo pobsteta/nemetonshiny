@@ -9730,6 +9730,131 @@ TRANSLATIONS <- list(
     fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
     en = "The computation failed. Check the application logs."
   ),
+  # Mission 333 : encart \u00ab Votre parcelle et la croissance libre \u00bb.
+  vr_ecl_titre = list(
+    fr = "Votre parcelle et la croissance libre",
+    en = "Your plot and free growth"
+  ),
+  vr_ecl_deux_inventaires = list(
+    fr = "Il faut deux inventaires (t0 et t1) pour comparer une parcelle \u00e0 la croissance libre.",
+    en = "Two inventories (t0 and t1) are needed to compare a plot with free growth."
+  ),
+  vr_ecl_calculer = list(
+    fr = "Lancez le calcul du bilan pour comparer chaque UGF \u00e0 la croissance libre.",
+    en = "Run the balance computation to compare each unit with free growth."
+  ),
+  vr_ecl_coeur_absent = list(
+    fr = "La version install\u00e9e de nemeton ne sait pas encore faire cette comparaison : mettez nemeton \u00e0 jour.",
+    en = "The installed nemeton version cannot make this comparison yet: update nemeton."
+  ),
+  vr_ecl_erreur = list(
+    fr = "La comparaison n'a pas pu \u00eatre calcul\u00e9e.",
+    en = "The comparison could not be computed."
+  ),
+  vr_ecl_brute = list(
+    fr = "La r\u00e9f\u00e9rence est brute : la mortalit\u00e9 naturelle n'est pas retir\u00e9e. C'est une borne haute de la croissance libre.",
+    en = "The reference is gross: natural mortality is not removed. It is an upper bound of free growth."
+  ),
+  vr_ecl_hausse = list(
+    fr = "Entre vos deux inventaires, le volume a augment\u00e9 de %s m\u00b3/ha/an ;",
+    en = "Between your two inventories, volume increased by %s m\u00b3/ha/yr;"
+  ),
+  vr_ecl_baisse = list(
+    fr = "Entre vos deux inventaires, le volume a diminu\u00e9 de %s m\u00b3/ha/an ;",
+    en = "Between your two inventories, volume decreased by %s m\u00b3/ha/yr;"
+  ),
+  vr_ecl_variation_inconnue = list(
+    fr = "La variation de volume entre vos deux inventaires n'est pas disponible ;",
+    en = "The volume change between your two inventories is not available;"
+  ),
+  vr_ecl_libre = list(
+    fr = "en croissance libre, une parcelle %s gagnerait %s m\u00b3/ha/an (%s).",
+    en = "in free growth, a plot %s would gain %s m\u00b3/ha/yr (%s)."
+  ),
+  vr_ecl_reference_inconnue = list(
+    fr = "la croissance libre de r\u00e9f\u00e9rence n'est pas disponible.",
+    en = "the free-growth reference is not available."
+  ),
+  vr_ecl_intervalle = list(
+    fr = "de %s \u00e0 %s",
+    en = "from %s to %s"
+  ),
+  vr_ecl_sans_intervalle = list(
+    fr = "intervalle non disponible",
+    en = "interval not available"
+  ),
+  vr_ecl_pas_preuve = list(
+    fr = "Ceci est une comparaison, pas une preuve.",
+    en = "This is a comparison, not a proof."
+  ),
+  vr_ecl_ou_ser = list(
+    fr = "de cette r\u00e9gion foresti\u00e8re",
+    en = "of this forest region"
+  ),
+  vr_ecl_ou_greco = list(
+    fr = "de cette grande r\u00e9gion \u00e9cologique",
+    en = "of this major ecological region"
+  ),
+  vr_ecl_ou_france = list(
+    fr = "moyenne en France",
+    en = "of average French forest"
+  ),
+  vr_ecl_niv_ser = list(
+    fr = "la r\u00e9gion foresti\u00e8re (SER)",
+    en = "the forest region (SER)"
+  ),
+  vr_ecl_niv_greco = list(
+    fr = "la grande r\u00e9gion \u00e9cologique (GRECO)",
+    en = "the major ecological region (GRECO)"
+  ),
+  vr_ecl_niv_france = list(
+    fr = "la France enti\u00e8re",
+    en = "the whole of France"
+  ),
+  vr_ecl_provenance = list(
+    fr = "R\u00e9f\u00e9rence : inventaire forestier national (IFN), niveau utilis\u00e9 : %s ; campagnes : %s.",
+    en = "Reference: French national forest inventory (IFN), level used: %s; campaigns: %s."
+  ),
+  vr_ecl_ecart = list(
+    fr = "\u00c9cart (variation du volume moins croissance libre) : %s m\u00b3/ha/an (de %s \u00e0 %s ; incertitude de la seule r\u00e9f\u00e9rence).",
+    en = "Gap (volume change minus free growth): %s m\u00b3/ha/yr (from %s to %s; uncertainty of the reference only)."
+  ),
+  vr_ecl_observee = list(
+    fr = "Croissance observ\u00e9e, pr\u00e9l\u00e8vements compris : %s m\u00b3/ha/an (pr\u00e9l\u00e8vements : %s m\u00b3/ha/an).",
+    en = "Observed growth, harvest included: %s m\u00b3/ha/yr (harvest: %s m\u00b3/ha/yr)."
+  ),
+  vr_ecl_prel_plusieurs = list(
+    fr = "Pr\u00e9l\u00e8vements inconnus par UGF : le sommier ne les donne ici que pour la for\u00eat enti\u00e8re. La croissance observ\u00e9e n'est donc pas calcul\u00e9e.",
+    en = "Harvest unknown per unit: the ledger only gives it here for the whole forest. Observed growth is therefore not computed."
+  ),
+  vr_ecl_prel_sommier = list(
+    fr = "Pr\u00e9l\u00e8vements inconnus : aucune donn\u00e9e de sommier sur la p\u00e9riode. La croissance observ\u00e9e n'est donc pas calcul\u00e9e.",
+    en = "Harvest unknown: no ledger data over the period. Observed growth is therefore not computed."
+  ),
+  vr_ecl_st_ok = list(
+    fr = "Statut : r\u00e9f\u00e9rence de la r\u00e9gion foresti\u00e8re.",
+    en = "Status: forest-region reference."
+  ),
+  vr_ecl_st_indicatif = list(
+    fr = "Statut : indicatif (r\u00e9f\u00e9rence de repli ou synth\u00e9tique).",
+    en = "Status: indicative (fallback or synthetic reference)."
+  ),
+  vr_ecl_st_ser_inconnue = list(
+    fr = "Statut : r\u00e9gion foresti\u00e8re inconnue, la r\u00e9f\u00e9rence est prise \u00e0 un niveau plus large.",
+    en = "Status: forest region unknown, the reference is taken at a broader level."
+  ),
+  vr_ecl_st_periode_trop_courte = list(
+    fr = "Statut : moins d'un an entre les deux inventaires, p\u00e9riode trop courte.",
+    en = "Status: less than one year between the two inventories, period too short."
+  ),
+  vr_ecl_st_donnees_manquantes = list(
+    fr = "Statut : donn\u00e9es manquantes (volume, date, surface ou r\u00e9f\u00e9rence).",
+    en = "Status: missing data (volume, date, area or reference)."
+  ),
+  vr_ecl_renvoi = list(
+    fr = "Avec trop peu d'unit\u00e9s \u00e0 comparer, voyez \u00ab Votre parcelle et la croissance libre \u00bb dans Valeur & risque (il faut deux inventaires).",
+    en = "With too few units to compare, see \u201cYour plot and free growth\u201d in Value & risk (two inventories are needed)."
+  ),
   vr_prod_titre = list(
     fr = "Production de valeur",
     en = "Value production"

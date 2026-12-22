@@ -388,6 +388,7 @@ mod_valeur_risque_ui <- function(id) {
     bslib::card(shiny::uiOutput(ns("bilan_panel")),
                 shiny::uiOutput(ns("fourchette_panel")),
                 shiny::uiOutput(ns("deflateur_affiche"))),
+    bslib::card(shiny::uiOutput(ns("croissance_panel"))),
     bslib::card(shiny::uiOutput(ns("production_panel"))),
     bslib::card(shiny::uiOutput(ns("risque_panel"))),
     bslib::card(
@@ -842,6 +843,19 @@ mod_valeur_risque_server <- function(id, app_state) {
         htmltools::tags$span(class = "text-muted small ms-2", i18n()$t("vr_ri_ifn_aide")),
         .vr_ifn_etat_ui(projet_courant(), ifn_version(), i18n()),
         .vr_ri_ui(risque(), resultat(), i18n()))
+    })
+
+    # Mission 333 : comparaison de chaque UGF a la croissance libre.
+    croissance <- shiny::reactive(
+      service_croissance_libre(app_state$current_project, resultat()))
+    output$croissance_panel <- shiny::renderUI({
+      if (is.null(app_state$current_project)) return(NULL)
+      x <- croissance()
+      deux <- if (is.null(x)) {
+        inv <- tryCatch(inventaire(), error = function(e) NULL)
+        !is.null(inv$t0) && !is.null(inv$t1)
+      } else TRUE
+      .vr_ecl_ui(x, deux, i18n())
     })
 
     output$production_panel <- shiny::renderUI({
