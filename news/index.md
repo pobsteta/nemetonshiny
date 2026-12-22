@@ -2,6 +2,18 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Valeur & risque : encart « Votre parcelle et la croissance libre »**
+  (mission 333). Pour chaque UGF inventoriée deux fois : variation du
+  volume, croissance libre de la région forestière
+  ([`nemeton::ecart_croissance_libre()`](https://pobsteta.github.io/nemeton/reference/ecart_croissance_libre.html)),
+  écart, intervalle, niveau de la référence (SER, GRECO, France),
+  campagnes et statut ; la référence est brute (borne haute) et c’est
+  une comparaison, pas une preuve. Les prélèvements du sommier ne sont
+  attribués à l’UGF que si le projet n’en a qu’une (ventes sur pied non
+  exploitées retirées) ; sinon ils sont inconnus, jamais 0. « Effet de
+  la gestion » renvoie à l’encart quand il y a trop peu d’unités. Exige
+  `nemeton >= 2026.12.26`.
+
 - **Valeur & risque, Scénarios : choisir « aléas enchaînés » à l’écran**
   (mission 329, suite de la 325). À côté du bouton de simulation : «
   Indépendants (défaut) / Aléas enchaînés » et, avec le scénario, un
