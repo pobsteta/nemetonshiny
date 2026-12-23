@@ -279,7 +279,7 @@ test_that("le plancher nemeton est lu dans DESCRIPTION, pas recopie", {
 
 test_that("le contrat est sans doublon", {
   expect_false(anyDuplicated(.contrat_noms()) > 0L)
-  expect_length(EXPORTS, 182L)
+  expect_length(EXPORTS, 183L)
   expect_length(INTERNES, 18L)
 })
 

@@ -800,6 +800,8 @@ test_that("la borne E-OBS ne s'applique qu'a la source eobs (SAFRAN et CHELSA ga
   testthat::local_mocked_bindings(
     eobs_last_complete_year = function(...) 2030L, .package = "nemeton")
   expect_identical(nemetonshiny:::.regen_climat_fin_periode("eobs", 2026L, 2027L), 2026L)
+})
+
 # ---- Mosaique des dalles MNT (mission 083) ----
 
 .proj_l93_083 <- paste(
