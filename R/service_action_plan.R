@@ -691,6 +691,8 @@ actions_to_dataframe <- function(plan) {
     nb_tiges_biodiversite = integer(),
     volume_martele_m3 = numeric(),
     nb_tiges_non_cubees = integer(),
+    nb_tiges_volume = integer(),
+    version_nemeton = character(),
     rdi = numeric(),
     cout_eur = numeric(),
     revenu_eur = numeric(),
@@ -737,6 +739,9 @@ actions_to_dataframe <- function(plan) {
         a$quantite$volume_martele_m3 %||% NA_real_)),
       nb_tiges_non_cubees = suppressWarnings(as.integer(
         a$quantite$nb_tiges_non_cubees %||% NA_integer_)),
+      nb_tiges_volume = suppressWarnings(as.integer(
+        a$quantite$nb_tiges_volume %||% NA_integer_)),
+      version_nemeton = as.character(a$quantite$version_nemeton %||% NA_character_),
       rdi          = suppressWarnings(as.numeric(a$quantite$rdi        %||% NA_real_)),
       cout_eur     = cout,
       revenu_eur   = revenu,

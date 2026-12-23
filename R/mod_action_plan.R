@@ -2404,6 +2404,12 @@ mod_action_plan_server <- function(id, app_state) {
       }
       plan_rv(res$plan)
       marculus_tiges_rv(marculus_charger_tiges(project$id))
+      if (length(res$cubages_inconnus %||% character())) {
+        shiny::showNotification(
+          sprintf(i18n$t("marculus_import_tarif_inconnu_fmt"),
+                  paste(res$cubages_inconnus, collapse = ", ")),
+          type = "warning", duration = 10)
+      }
       bilan <- sprintf(i18n$t("marculus_import_ok_fmt"), res$n_actions,
                        res$n_tiges_nouvelles, res$n_tiges)
       if (res$n_actions == 0L && res$n_tiges_nouvelles == 0L &&
@@ -2455,12 +2461,24 @@ mod_action_plan_server <- function(id, app_state) {
         nc <- if (nrow(a)) a$nb_tiges_non_cubees[1] else NA_integer_
         vol <- if ("volume_m3" %in% names(sub) && any(!is.na(sub$volume_m3)))
           sum(sub$volume_m3, na.rm = TRUE) else NA_real_
+        tig <- marculus_tiges_rv()
+        tig <- tig[tig$contexteId == cid, , drop = FALSE]
+        nemeton <- any(tig$cubage %in% "NEMETON")
+        n_vol <- sum(sub$tiges_cubees, na.rm = TRUE)
+        prov <- .marculus_mention_provisoire(tig$versionNemeton, i18n)
         htmltools::tagList(
           htmltools::tags$h6(class = "mt-3", titre, " ",
             htmltools::tags$span(class = "badge bg-secondary",
               sprintf(i18n$t("marculus_synthese_total_fmt"), sum(sub$tiges))),
             if (!is.na(vol)) htmltools::tags$span(class = "badge bg-success ms-1",
-              .format_m3(vol, i18n))),
+              .format_m3(vol, i18n)),
+            if ((!is.na(vol) || nemeton) && n_vol < sum(sub$tiges))
+              htmltools::tags$span(class = "small text-muted ms-1",
+                sprintf(i18n$t("marculus_sur_n_fmt"), n_vol, sum(sub$tiges)))),
+          if (nemeton) htmltools::p(class = "small text-muted mb-1",
+                                    i18n$t("marculus_tarif_nemeton")),
+          if (!is.null(prov))
+            htmltools::p(class = "small text-warning-emphasis mb-1", prov),
           .marculus_synthese_table(sub, i18n),
           .marculus_lots_bloc(marculus_tiges_rv(),
                               plan$actions[[match(cid, ids)]], i18n),
@@ -2468,7 +2486,8 @@ mod_action_plan_server <- function(id, app_state) {
             plan$actions[[match(cid, ids)]]$reglages_terrain, emis, i18n),
           if (isTRUE(nc > 0L))
             htmltools::p(class = "small text-warning-emphasis mb-1",
-                         sprintf(i18n$t("marculus_non_cubees_fmt"), nc)))
+                         sprintf(i18n$t(if (nemeton) "marculus_non_cubees_nemeton_fmt"
+                                        else "marculus_non_cubees_fmt"), nc)))
       })
       # Defilement DANS la fenetre (`modal-dialog-scrollable`) : titre et
       # " Fermer " restent visibles quel que soit le nombre d'actions.
@@ -2499,7 +2518,8 @@ mod_action_plan_server <- function(id, app_state) {
       vol_txt <- ifelse(is.na(pts$volumeTigeM3), "",
         paste0("<br>", i18n$t("marculus_col_volume"), " : ",
                vapply(pts$volumeTigeM3, function(v) .format_m3(v, i18n), ""),
-               ifelse(is.na(pts$cubage), "", paste0(" (", htmltools::htmlEscape(pts$cubage), ")"))))
+               ifelse(is.na(pts$cubage), "", paste0(" (", htmltools::htmlEscape(
+                 .marculus_cubage_libelle(pts$cubage, i18n)), ")"))))
       popup <- sprintf(
         "<b>%s</b> \u2014 %s %s<br>%s : %s<br>%s : %s<br>%s%s",
         htmltools::htmlEscape(pts$essence), i18n$t("marculus_col_classe"),
@@ -3796,6 +3816,7 @@ coerce_table_value <- function(field, raw) {
                     decimal.mark = if (identical(i18n$language, "fr")) "," else "."), "")),
           collapse = ", ")
   }
+  n_lots <- sum(lots$tiges); n_lots_vol <- sum(lots$tiges_cubees)
   htmltools::tagList(
     htmltools::p(class = "small fw-semibold mt-2 mb-1",
                  sprintf(i18n$t("marculus_lots_titre_fmt"), .format_m3(vmax, i18n))),
@@ -3805,6 +3826,9 @@ coerce_table_value <- function(field, raw) {
     if (!is.null(parts_txt))
       htmltools::p(class = "small text-muted mb-1",
                    sprintf(i18n$t("marculus_part_houppier_fmt"), parts_txt)),
+    if (n_lots_vol < n_lots)
+      htmltools::p(class = "small text-warning-emphasis mb-1",
+                   sprintf(i18n$t("marculus_lots_sur_n_fmt"), n_lots_vol, n_lots)),
     htmltools::div(class = "table-responsive", htmltools::tags$table(
       class = "table table-sm table-bordered mb-1",
       htmltools::tags$thead(htmltools::tags$tr(
@@ -3844,7 +3868,9 @@ coerce_table_value <- function(field, raw) {
   }
   # Colonne Volume (m3 bois fort tige, net) quand le telephone l'a exporte.
   a_vol <- "volume_m3" %in% names(sub) && any(!is.na(sub$volume_m3))
-  vol_ess <- function(e) sum(sub$volume_m3[sub$essence == e], na.rm = TRUE)
+  # Aucune tige cubee : cellule vide, jamais " 0,00 ".
+  somme_vol <- function(v) if (all(is.na(v))) NA_real_ else sum(v, na.rm = TRUE)
+  vol_ess <- function(e) somme_vol(sub$volume_m3[sub$essence == e])
   cell_vol <- function(v) htmltools::tags$td(class = "text-end text-success-emphasis",
                                              .format_m3(v, i18n, unite = FALSE))
   lignes <- lapply(essences, function(e) {
@@ -3869,7 +3895,7 @@ coerce_table_value <- function(field, raw) {
         htmltools::tags$th(i18n$t("marculus_col_total")),
         lapply(tot_col, num, gras = TRUE),
         num(sum(tot_col), gras = TRUE),
-        if (a_vol) cell_vol(sum(sub$volume_m3, na.rm = TRUE))))))
+        if (a_vol) cell_vol(somme_vol(sub$volume_m3))))))
 }
 
 #' Format a volume in cubic metres for the UI (decimal comma in French)
@@ -3917,10 +3943,16 @@ coerce_table_value <- function(field, raw) {
       morceaux <- c(morceaux, sprintf(i18n$t("marculus_fiche_biodiv_fmt"), bio))
     }
     if (length(vol) == 1L && !is.na(vol)) {
-      morceaux <- c(morceaux, sprintf(i18n$t("marculus_fiche_volume_fmt"),
-                                      .format_m3(vol, i18n)))
+      txt <- sprintf(i18n$t("marculus_fiche_volume_fmt"), .format_m3(vol, i18n))
+      nv <- suppressWarnings(as.integer(row$nb_tiges_volume %||% NA_integer_))
+      if (length(nv) == 1L && !is.na(nv)) {
+        txt <- paste(txt, sprintf(i18n$t("marculus_sur_n_fmt"), nv, n))
+      }
+      morceaux <- c(morceaux, txt)
     }
   }
+  morceaux <- c(morceaux, .marculus_mention_provisoire(
+    row$version_nemeton %||% NA_character_, i18n))
   htmltools::div(
     class = "small mt-1 kanban-card-martelage",
     style = "white-space: normal;",
@@ -4064,11 +4096,21 @@ MARCULUS_COULEURS_CATEGORIES <- c(PB = "#0072B2", BM = "#009E73",
     parcelle = ifelse(is.na(tiges$parcelle), "", tiges$parcelle),
     fix = ifelse(is.na(tiges$qualiteFix), "", tiges$qualiteFix),
     stringsAsFactors = FALSE)
-  names(tab) <- c(i18n$t("marculus_col_date"), i18n$t("marculus_col_essence"),
+  entetes <- c(i18n$t("marculus_col_date"), i18n$t("marculus_col_essence"),
                   i18n$t("marculus_col_classe"), i18n$t("marculus_col_categorie"),
                   i18n$t("marculus_col_tiges"), i18n$t("marculus_col_hauteur"),
                   i18n$t("marculus_col_qualite"), i18n$t("marculus_col_volume"),
                   i18n$t("marculus_col_parcelle"), i18n$t("marculus_col_fix"))
+  names(tab) <- entetes
+  # Refus et alertes du tarif NEMETON : colonnes montrees seulement s'il y en a.
+  if (any(!is.na(tiges$motif))) {
+    tab[[i18n$t("marculus_col_motif")]] <- ifelse(is.na(tiges$motif), "", tiges$motif)
+  }
+  if (any(!is.na(tiges$alerteNemeton))) {
+    tab[[i18n$t("marculus_col_alerte")]] <-
+      ifelse(is.na(tiges$alerteNemeton), "", tiges$alerteNemeton)
+  }
+  prov <- .marculus_mention_provisoire(tiges$versionNemeton, i18n)
   table <- DT::datatable(tab, rownames = FALSE, class = "compact stripe",
     options = list(pageLength = 15, lengthChange = FALSE, scrollX = TRUE,
                    dom = "tip",
@@ -4087,6 +4129,10 @@ MARCULUS_COULEURS_CATEGORIES <- c(PB = "#0072B2", BM = "#009E73",
                        htmltools::tags$span(class = "badge bg-secondary",
                          sprintf(i18n$t("marculus_synthese_total_fmt"), n_tot))),
     htmltools::p(class = "small text-muted mb-2", i18n$t("marculus_seuils_note")),
+    if (any(tiges$cubage %in% "NEMETON"))
+      htmltools::p(class = "small text-muted mb-1", i18n$t("marculus_tarif_nemeton")),
+    if (!is.null(prov))
+      htmltools::p(class = "small text-warning-emphasis mb-2", prov),
     bslib::layout_columns(
       col_widths = c(6, 6),
       htmltools::div(htmltools::tags$h6(i18n$t("marculus_plan_situation")), carte),

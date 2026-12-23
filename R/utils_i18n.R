@@ -1345,6 +1345,42 @@ TRANSLATIONS <- list(
     fr = "%d tige(s) non cub\u00e9e(s) (EMERGE sans hauteur saisie) : volume sous-estim\u00e9.",
     en = "%d stem(s) not measured for volume (EMERGE with no height entered): volume underestimated."
   ),
+  marculus_tarif_nemeton = list(
+    fr = "Tarif : NEMETON",
+    en = "Tariff: NEMETON"
+  ),
+  marculus_tarif_inconnu_fmt = list(
+    fr = "%s (tarif inconnu)",
+    en = "%s (unknown tariff)"
+  ),
+  marculus_import_tarif_inconnu_fmt = list(
+    fr = "Tarif inconnu de cette version : %s. Les valeurs du fichier sont gard\u00e9es telles quelles.",
+    en = "Tariff unknown to this version: %s. The file's values are kept as they are."
+  ),
+  marculus_provisoire_fmt = list(
+    fr = "Valeurs provisoires (NEMETON %s).",
+    en = "Provisional values (NEMETON %s)."
+  ),
+  marculus_sur_n_fmt = list(
+    fr = "(sur %d tiges sur %d)",
+    en = "(on %d of %d stems)"
+  ),
+  marculus_lots_sur_n_fmt = list(
+    fr = "Volume des lots sur %d tiges sur %d.",
+    en = "Lot volume on %d of %d stems."
+  ),
+  marculus_non_cubees_nemeton_fmt = list(
+    fr = "%d tige(s) non cub\u00e9e(s) : volume absent du total.",
+    en = "%d stem(s) without volume: left out of the total."
+  ),
+  marculus_col_motif = list(
+    fr = "Motif du refus",
+    en = "Refusal reason"
+  ),
+  marculus_col_alerte = list(
+    fr = "Alerte",
+    en = "Warning"
+  ),
   marculus_fiche_biodiv_fmt = list(
     fr = "dont %d Biodiversit\u00e9",
     en = "incl. %d Biodiversity"
