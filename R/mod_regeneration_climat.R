@@ -279,9 +279,11 @@
   }
   source_nuages <- function() input$climat_nuages_source %||% "chelsa"
   mode_nuages <- function() input$climat_nuages_mode %||% "anomalie"
+  # Periode de la source : la fin est bornee sur la donnee pour E-OBS seulement.
+  periode_src <- function(s) .regen_climat_periode_source(periode(), s)
   demande_carte <- function(s) {
-    list(type = "carte", source = s, choix = periode(),
-         cle = paste(projet(), s, rayon(), .regen_climat_periode(periode())$tag), etat = s)
+    list(type = "carte", source = s, choix = periode_src(s),
+         cle = paste(projet(), s, rayon(), .regen_climat_periode(periode_src(s))$tag), etat = s)
   }
   # Ce que le sous-onglet courant demande : type, source, choix, cle d'etat.
   demande <- function() {
@@ -394,10 +396,10 @@
       # (`climat_tendance_bivariee(cache_path=)` ecrit, ne relit pas) et
       # l'ancienne reste en place si le recalcul echoue.
       pp <- projet()
-      cache_ok <- regeneration_climat_cached(pp, s, rayon(), periode())
+      cache_ok <- regeneration_climat_cached(pp, s, rayon(), periode_src(s))
       date_ok <- .etape_a_jour(
         .regen_etape_cache_dir(pp), .etape_regen_climat_nom(s),
-        .cle_etape_regen_climat(units_sf(), pp, s, rayon(), periode()),
+        .cle_etape_regen_climat(units_sf(), pp, s, rayon(), periode_src(s)),
         resultat_present = !is.null(cache_ok), forcer = p$req$forcer)
       if (!is.null(date_ok)) {
         p$bilan[[s]] <- list(statut = "cache", date = date_ok); next
