@@ -6,6 +6,7 @@
 [![pkgdown](https://github.com/pobsteta/nemetonshiny/actions/workflows/pkgdown.yaml/badge.svg)](https://pobsteta.github.io/nemetonshiny/)
 [![codecov](https://codecov.io/gh/pobsteta/nemetonshiny/graph/badge.svg)](https://codecov.io/gh/pobsteta/nemetonshiny)
 [![License: GPL v3+](https://img.shields.io/badge/License-GPL%20v3%2B-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+![Méthode](https://img.shields.io/badge/m%C3%A9thode-Imp%C3%A9ratrice-8d6e63)
 <!-- badges: end -->
 
 Application Shiny/golem de la plateforme d'analyse systémique forestière **Nemeton**.
