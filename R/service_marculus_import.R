@@ -80,6 +80,12 @@ MARCULUS_STATUTS_RETOUR <- stats::setNames(names(MARCULUS_STATUTS),
              # Journal d'origine : "NET" pour un CSV d'etat de comptage, qui ne
              # doit jamais remplacer une tige lue dans un journal complet.
              journal = character(0),
+             # Tarif NEMETON (format 10) : version du paquet, essence reellement
+             # utilisee, niveau de repli, motif du refus et alerte. NA = vide
+             # (hors NEMETON, fichier plus ancien, cle absente).
+             versionNemeton = character(0), essenceNemeton = character(0),
+             niveauRepliNemeton = character(0), motif = character(0),
+             alerteNemeton = character(0),
              stringsAsFactors = FALSE)
 }
 
@@ -570,6 +576,12 @@ MARCULUS_QUALITE_FIX <- c(
           affouageLotM3 = num(jr$AffouageLotM3 %||% NA),
           formatCsv = fmt,
           journal = journal,
+          # Format 10 : colonnes ajoutees en fin de ligne, lues par leur nom.
+          versionNemeton = jr[["VersionNemeton"]] %||% NA_character_,
+          essenceNemeton = jr[["EssenceNemeton"]] %||% NA_character_,
+          niveauRepliNemeton = jr[["NiveauRepliNemeton"]] %||% NA_character_,
+          motif = jr[["Motif"]] %||% NA_character_,
+          alerteNemeton = jr[["AlerteNemeton"]] %||% NA_character_,
           stringsAsFactors = FALSE))
         tiges <- tiges[!is.na(tiges$uuid) & nzchar(tiges$uuid), , drop = FALSE]
       }
@@ -650,7 +662,7 @@ marculus_totaux <- function(tiges) {
   tiges <- .marculus_tiges_normaliser(tiges)
   vide <- data.frame(contexteId = character(0), essence = character(0),
                      classe = integer(0), tiges = integer(0),
-                     volume_m3 = numeric(0))
+                     volume_m3 = numeric(0), tiges_cubees = integer(0))
   if (nrow(tiges) == 0L) return(vide)
   delta <- ifelse(toupper(tiges$action) == "ANNULATION", -1L, 1L) *
     as.integer(tiges$quantite)
@@ -689,11 +701,14 @@ marculus_totaux <- function(tiges) {
 #'
 #' @param tiges A stems data.frame carrying unit volumes.
 #' @return A data.frame `contexteId, essence, classe, volume_m3` (bois fort
-#'   tige, net), `NA` when no stem of the case carries a volume.
+#'   tige, net), `NA` when no counted stem of the case carries a volume (an
+#'   empty value is never a zero), and `tiges_cubees`, the net number of
+#'   stems that do.
 #' @noRd
 .marculus_volumes_nets <- function(tiges) {
   vide <- data.frame(contexteId = character(0), essence = character(0),
-                     classe = integer(0), volume_m3 = numeric(0))
+                     classe = integer(0), volume_m3 = numeric(0),
+                    tiges_cubees = integer(0))
   if (nrow(tiges) == 0L) return(vide)
   tiges <- tiges[order(tiges$contexteId, tiges$essence, tiges$classe,
                        tiges$horodatage, tiges$uuid), , drop = FALSE]
@@ -714,9 +729,10 @@ marculus_totaux <- function(tiges) {
         pile_v <- c(pile_v, t$volumeTigeM3[k]); pile_n <- c(pile_n, n)
       }
     }
-    v <- if (all(is.na(t$volumeTigeM3))) NA_real_ else sum(pile_v * pile_n, na.rm = TRUE)
+    v <- if (all(is.na(pile_v))) NA_real_ else sum(pile_v * pile_n, na.rm = TRUE)
     data.frame(contexteId = t$contexteId[1], essence = t$essence[1],
-               classe = t$classe[1], volume_m3 = v)
+               classe = t$classe[1], volume_m3 = v,
+               tiges_cubees = sum(pile_n[!is.na(pile_v)]))
   })
   do.call(rbind, res)
 }
@@ -822,16 +838,51 @@ marculus_appliquer_retour <- function(plan, contextes, tiges, user = NULL,
         q_vol$volume_lots_affouage_m3 <- round(vl, 4)
       }
     }
-    if (cid %in% names(n_par_ctx) || !is.null(q_vol)) {
+    # Tarif NEMETON : le telephone ecrit un total de 0 quand AUCUNE tige n'a
+    # de volume (refus, hauteur a saisir). Ce 0 est un vide : il n'est pas
+    # repris, et un ancien volume de martelage est retire.
+    d <- marculus_tiges_designees(tiges, cid)
+    nemeton <- any(d$cubage %in% "NEMETON")
+    cles_vides <- character()
+    if (nemeton) {
+      vide <- function(col) all(is.na(d[[col]]))
+      if (vide("volumeTigeM3")) {
+        cles_vides <- c("volume_martele_m3", "volume_total_m3")
+        q0 <- action$quantite
+        if (!is.null(q0$volume_martele_m3) &&
+            isTRUE(all.equal(q0$volume_m3, q0$volume_martele_m3))) {
+          cles_vides <- c(cles_vides, "volume_m3")
+        }
+        q_vol$volume_m3 <- q_vol$volume_martele_m3 <- NULL
+      }
+      if (vide("volumeBoisFortTotalM3")) cles_vides <- c(cles_vides, "volume_total_m3")
+      if (vide("volumeHouppierM3")) cles_vides <- c(cles_vides, "volume_houppier_m3")
+      if (vide("volumeAerienTotalM3")) {
+        cles_vides <- c(cles_vides, "volume_aerien_total_m3", "nb_tiges_volume_aerien")
+      }
+      if (vide("affouageLotM3")) cles_vides <- c(cles_vides, "volume_lots_affouage_m3")
+      for (k in cles_vides) q_vol[[k]] <- NULL
+    }
+    # " Sur N tiges sur M " : garde seulement quand des tiges manquent au total.
+    m <- sum(d$quantite)
+    n_vol <- sum(d$quantite[!is.na(d$volumeTigeM3)])
+    nb_tiges_volume <- if (n_vol < m && (nemeton || n_vol > 0L)) as.integer(n_vol)
+    versions <- unique(d$versionNemeton[!is.na(d$versionNemeton)])
+    version_nemeton <- if (length(versions)) paste(versions, collapse = "|")
+    maj_q <- cid %in% names(n_par_ctx) || !is.null(q_vol)
+    if (maj_q) {
       q <- action$quantite %||% list()
+      for (k in cles_vides) q[[k]] <- NULL
       for (k in names(q_vol)) q[[k]] <- q_vol[[k]]
+      q$nb_tiges_volume <- nb_tiges_volume
+      q$version_nemeton <- version_nemeton
     }
     if (cid %in% names(n_par_ctx)) {
       q$nb_tiges <- as.integer(n_par_ctx[[cid]])
       q$nb_tiges_biodiversite <- as.integer(n_biodiv[cid] %||% 0L)
       if (is.na(q$nb_tiges_biodiversite)) q$nb_tiges_biodiversite <- 0L
     }
-    if (cid %in% names(n_par_ctx) || !is.null(q_vol)) upd$quantite <- q
+    if (maj_q) upd$quantite <- q
 
     # Reglages de terrain, gardes pour l'affichage (brief Marculus 2026-10-07,
     # 5 bis). Ils ne sont PAS reemis vers le telephone : une cle absente du
@@ -917,6 +968,8 @@ marculus_importer <- function(project_id, chemins, user = NULL) {
   list(plan = res$plan, n_actions = res$n_actions,
        n_orphelins = res$n_orphelins, n_tiges_nouvelles = n_nouvelles,
        n_tiges = nrow(tiges), illisibles = lu$illisibles,
+       cubages_inconnus = marculus_cubages_inconnus(c(
+         lu$tiges$cubage, lu$contextes$tarif)),
        csv_anciens = lu$csv_anciens, vides = lu$vides,
        bilans_lots = lu$bilans_lots, nets = lu$nets, ids = res$ids)
 }
@@ -980,17 +1033,24 @@ marculus_tiges_designees <- function(tiges, contexte_id) {
 #'
 #' @return A data.frame `lot` (integer, `NA` = stems without a lot), `tiges`,
 #'   `volume_m3` (volume counted in the lot), `volume_tige_m3`,
-#'   `volume_houppier_m3`, `etat` (`"complet"` when the volume reaches the
+#'   `volume_houppier_m3`, `tiges_cubees` (stems with a lot volume), `etat`
+#'   (`"complet"` when the volume reaches the
 #'   maximum, `"incomplet"` otherwise, `"sans_lot"` for the `NA` row), ordered
 #'   by lot.
 #' @noRd
 marculus_bilan_lots <- function(tiges, contexte_id, volume_max = NA_real_) {
   vide <- data.frame(lot = integer(0), tiges = integer(0),
                      volume_m3 = numeric(0), volume_tige_m3 = numeric(0),
-                     volume_houppier_m3 = numeric(0), etat = character(0))
+                     volume_houppier_m3 = numeric(0),
+                     tiges_cubees = integer(0), etat = character(0))
   d <- marculus_tiges_designees(tiges, contexte_id)
+  # Refus NEMETON : ni volume ni decompte du lot (regle du telephone, format 10).
+  d <- d[is.na(d$motif), , drop = FALSE]
   if (nrow(d) == 0L) return(vide)
-  v_lot <- ifelse(is.na(d$affouageLotM3), d$volumeTigeM3, d$affouageLotM3)
+  # Sans `affouageLotM3` (format <= 4) la tige compte son volume tige ; jamais
+  # pour NEMETON, ou une cellule vide veut dire " pas de volume au lot ".
+  v_lot <- ifelse(is.na(d$affouageLotM3) & !d$cubage %in% "NEMETON",
+                  d$volumeTigeM3, d$affouageLotM3)
   cle <- ifelse(is.na(d$lot), -1L, d$lot)
   somme <- function(x) {
     as.numeric(tapply(x * d$quantite, cle, function(y)
@@ -1001,7 +1061,9 @@ marculus_bilan_lots <- function(tiges, contexte_id, volume_max = NA_real_) {
   out <- data.frame(lot = ifelse(lot < 0L, NA_integer_, lot),
                     tiges = as.integer(n), volume_m3 = somme(v_lot),
                     volume_tige_m3 = somme(d$volumeTigeM3),
-                    volume_houppier_m3 = somme(d$volumeHouppierM3))
+                    volume_houppier_m3 = somme(d$volumeHouppierM3),
+                    tiges_cubees = as.integer(tapply(
+                      d$quantite * !is.na(v_lot), cle, sum)))
   # Egalite = lot clos (regle du telephone).
   out$etat <- ifelse(is.na(out$lot), "sans_lot",
                      ifelse(!is.na(out$volume_m3) & is.finite(volume_max) &
@@ -1028,4 +1090,46 @@ marculus_categorie <- function(classe, mode = "DIAMETRE") {
   d <- ifelse(mode == "CIRCONFERENCE", classe / pi, classe)
   as.character(cut(d, c(-Inf, 27.5, 47.5, 67.5, Inf),
                    labels = c("PB", "BM", "GB", "TGB"), right = FALSE))
+}
+
+# ---- Tarif NEMETON ------------------------------------------------------
+
+# Methodes de la colonne `Cubage` (`VolumesMartelage.Methode`) et tarifs de
+# `tarifsEssence` : seuls les prefixes comptent (`SCHAEFFER_RAPIDE:9`).
+MARCULUS_CUBAGES_CONNUS <- c("AUCUN", "EMERGE", "NON_CUBABLE", "NEMETON", "FORME",
+                             "SCHAEFFER_RAPIDE", "SCHAEFFER_INTERMEDIAIRE",
+                             "SCHAEFFER_LENT", "SCHAEFFER_TRES_LENT")
+
+#' Cubing methods or tariffs this version does not know
+#' @param x Character, `cubage` or tariff names.
+#' @return The unknown values, raw and unique.
+#' @noRd
+marculus_cubages_inconnus <- function(x) {
+  x <- unique(x[!is.na(x) & nzchar(x)])
+  x[!sub(":.*$", "", x) %in% MARCULUS_CUBAGES_CONNUS]
+}
+
+#' Label of a cubing method: NEMETON is translated, an unknown value is kept raw
+#' and flagged, the others stay as before
+#' @noRd
+.marculus_cubage_libelle <- function(x, i18n) {
+  vapply(x, function(v) {
+    if (is.na(v)) return(NA_character_)
+    if (identical(v, "NEMETON")) return(i18n$t("marculus_tarif_nemeton"))
+    if (length(marculus_cubages_inconnus(v))) {
+      return(sprintf(i18n$t("marculus_tarif_inconnu_fmt"), v))
+    }
+    v
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' " Provisional values " sentence while a NEMETON version says so
+#' @param versions Character, package versions (`|`-separated allowed).
+#' @return A character, or `NULL`.
+#' @noRd
+.marculus_mention_provisoire <- function(versions, i18n) {
+  v <- unlist(strsplit(as.character(versions[!is.na(versions)]), "|", fixed = TRUE))
+  v <- unique(v[grepl("provisoire", v, ignore.case = TRUE)])
+  if (!length(v)) return(NULL)
+  sprintf(i18n$t("marculus_provisoire_fmt"), paste(v, collapse = ", "))
 }

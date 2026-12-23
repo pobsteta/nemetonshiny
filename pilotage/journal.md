@@ -650,3 +650,12 @@ Choix pris par délégation (les plus prudents et réversibles) :
 - l'encart suit le bilan calculé (bouton « Calculer ») ; avant calcul, une phrase ;
 - « Effet de la gestion » renvoie à l'encart dès qu'une ligne est en `trop_peu_unites`.
 - CI `coverage` déjà en échec sur `main` (test de la mission 326 lisant des sources `R/` absentes sous `covr`) : le test est désormais sauté quand aucune source `.R` n'est présente.
+
+## 2026-12-23 — mission 336 : import Marculus format 10 et tarif NEMETON
+
+Choix tranchés sous la délégation de Pascal du 2026-11-18 (tous réversibles) :
+- quand aucune tige NEMETON d'une action n'a de volume, le total « 0 » du téléphone n'est pas repris ; le volume d'un martelage antérieur est retiré, une estimation antérieure reste ;
+- « sur N tiges sur M » n'est enregistré que s'il manque des tiges au total (`quantite$nb_tiges_volume`) ;
+- la tige refusée (`motif`) sort du décompte de son lot ; la tige sans hauteur y reste comptée, sans volume (règle du téléphone) ;
+- seul `NEMETON` est traduit dans la colonne `Cubage` ; les méthodes connues restent brutes, comme avant ;
+- les colonnes du format 11 (menu bois, biomasse, carbone), hors brief, sont ignorées sans décalage.
