@@ -2,6 +2,23 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Retour de martelage Marculus au format 10 et tarif NEMETON**
+  (mission 336, brief marculus du 2026-12-19). (1) Le CSV `FormatCsv;10`
+  et le `.marsync` sont lus avec `VersionNemeton`, `EssenceNemeton`,
+  `NiveauRepliNemeton`, `Motif` et `AlerteNemeton` (par leur nom),
+  gardés dans `data/marculus_tiges.json`. (2) **Vide ≠ 0** : une tige
+  sans volume sort des totaux ; la synthèse, le Kanban et les lots
+  disent « sur N tiges sur M » ; une tige refusée ne compte ni dans le
+  volume ni dans les tiges de son lot ; un `AffouageLotM3` vide n’est
+  jamais remplacé par le volume tige en NEMETON ; quand aucune tige n’a
+  de volume, le total « 0 » écrit par le téléphone n’est pas repris (un
+  ancien volume de martelage est retiré). (3) Tarif `NEMETON` libellé
+  FR/EN ; un tarif inconnu est affiché brut, avec un avertissement à
+  l’import. (4) Mention « valeurs provisoires » tant que la version
+  contient `provisoire`. Formats 2 à 9 inchangés, sauf : une case sans
+  aucun volume reste vide (plus de « 0,00 »), et « sur N tiges sur M »
+  s’affiche aussi pour des tiges EMERGE sans hauteur.
+
 - **reGénération : la fenêtre d’années E-OBS suit la donnée.** Elle se
   terminait à l’année courante moins un ; elle se termine désormais à
   `min(année courante - 1, nemeton::eobs_last_complete_year(version, mois))`,
