@@ -472,6 +472,17 @@ mod_action_plan_ui <- function(id) {
       ),
 
       bslib::nav_panel(
+        title = i18n$t("itin_titre"),
+        value = "itineraires",
+        icon = bsicons::bs_icon("signpost-split"),
+        bslib::card(
+          full_screen = TRUE,
+          bslib::card_header(i18n$t("itin_titre")),
+          bslib::card_body(mod_itineraires_ui(ns("itineraires")))
+        )
+      ),
+
+      bslib::nav_panel(
         title = i18n$t("action_plan_view_kanban"),
         value = "kanban",
         icon = bsicons::bs_icon("kanban"),
@@ -551,6 +562,9 @@ mod_action_plan_ui <- function(id) {
 mod_action_plan_server <- function(id, app_state) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    # Onglet Itineraires (mission 066) : presentation des verdicts du coeur.
+    mod_itineraires_server("itineraires", app_state)
 
     # ============================================================
     # REACTIVES: plan, UGs, geometry
@@ -2075,11 +2089,100 @@ mod_action_plan_server <- function(id, app_state) {
                                 list(id = session$ns("download_marculus")))
     }
 
+    # Actions cochees dans la fenetre d'export. VIDE par defaut : un
+    # telechargement sans fenetre validee n'exporte rien (jamais "tout").
+    marculus_ids_rv <- shiny::reactiveVal(character(0))
+    shiny::observeEvent(app_state$current_project, {
+      marculus_ids_rv(character(0))
+    }, ignoreInit = TRUE)
+
     shiny::observeEvent(input$prepare_marculus, {
       i18n <- get_i18n(app_state$language)
       if (identical(marculus_ortho_task$status(), "running")) return()
       project <- app_state$current_project
-      actions <- marculus_eligible_actions(plan_rv() %||% list())
+      plan <- plan_rv() %||% list()
+      actions <- marculus_eligible_actions(plan)
+      if (is.null(project) || length(actions) == 0L) {
+        shiny::showNotification(i18n$t("marculus_export_empty"),
+                                type = "warning", duration = 10)
+        return()
+      }
+      lignes <- marculus_choix_lignes(plan, project)
+      defaut <- marculus_selection_defaut(plan)
+      ns <- session$ns
+      choix_noms <- lapply(seq_len(nrow(lignes)), function(i) {
+        st <- lignes$statut[i]
+        st_txt <- if (st %in% ACTION_PLAN_STATUTS)
+          i18n$t(paste0("action_plan_status_", st)) else st
+        htmltools::span(
+          class = "d-inline-flex gap-3",
+          htmltools::span(lignes$ug[i]),
+          htmltools::span(lignes$type[i]),
+          htmltools::span(if (is.na(lignes$annee[i])) "?" else lignes$annee[i]),
+          htmltools::span(class = "text-muted", st_txt))
+      })
+      shiny::showModal(shiny::modalDialog(
+        title = i18n$t("marculus_choix_title"), size = "l", easyClose = TRUE,
+        shiny::p(class = "text-muted", i18n$t("marculus_choix_help")),
+        htmltools::div(
+          class = "mb-2",
+          shiny::actionButton(ns("marculus_choix_tout"),
+                              i18n$t("marculus_choix_tout"),
+                              class = "btn-sm btn-outline-secondary"),
+          shiny::actionButton(ns("marculus_choix_aucun"),
+                              i18n$t("marculus_choix_aucun"),
+                              class = "btn-sm btn-outline-secondary")),
+        htmltools::div(
+          class = "fw-bold d-inline-flex gap-3 mb-1",
+          htmltools::span(i18n$t("action_plan_col_ug_label")),
+          htmltools::span(i18n$t("action_plan_col_type")),
+          htmltools::span(i18n$t("action_plan_col_annee")),
+          htmltools::span(i18n$t("action_plan_col_statut"))),
+        shiny::checkboxGroupInput(
+          ns("marculus_choix"), label = NULL,
+          choiceNames = choix_noms, choiceValues = as.list(lignes$id),
+          selected = defaut, width = "100%"),
+        footer = htmltools::tagList(
+          # modalButton() rend btn-default : l'annulation est explicitement
+          # secondaire (brun), comme le veut la hierarchie des boutons.
+          htmltools::tags$button(
+            type = "button", class = "btn btn-secondary",
+            `data-dismiss` = "modal", `data-bs-dismiss` = "modal",
+            i18n$t("cancel")),
+          shiny::uiOutput(ns("marculus_choix_export_ui"), inline = TRUE))
+      ))
+    })
+
+    # "Exporter" reste inactif tant que rien n'est coche.
+    output$marculus_choix_export_ui <- shiny::renderUI({
+      i18n <- get_i18n(app_state$language)
+      vide <- length(input$marculus_choix) == 0L
+      btn <- shiny::actionButton(
+        session$ns("marculus_choix_go"), i18n$t("marculus_choix_export"),
+        icon = shiny::icon("mobile-screen"), class = "btn-primary")
+      if (vide) htmltools::tagAppendAttributes(btn, disabled = "disabled") else btn
+    })
+
+    shiny::observeEvent(input$marculus_choix_tout, {
+      ids <- marculus_choix_lignes(plan_rv() %||% list(),
+                                   app_state$current_project)$id
+      shiny::updateCheckboxGroupInput(session, "marculus_choix", selected = ids)
+    })
+    shiny::observeEvent(input$marculus_choix_aucun, {
+      shiny::updateCheckboxGroupInput(session, "marculus_choix",
+                                      selected = character(0))
+    })
+
+    shiny::observeEvent(input$marculus_choix_go, {
+      ids <- as.character(input$marculus_choix %||% character(0))
+      if (length(ids) == 0L) return()
+      if (identical(marculus_ortho_task$status(), "running")) return()
+      shiny::removeModal()
+      marculus_ids_rv(ids)
+      i18n <- get_i18n(app_state$language)
+      project <- app_state$current_project
+      actions <- marculus_filtrer_actions(
+        marculus_eligible_actions(plan_rv() %||% list()), ids)
       if (is.null(project) || length(actions) == 0L) {
         shiny::showNotification(i18n$t("marculus_export_empty"),
                                 type = "warning", duration = 10)
@@ -2427,7 +2530,18 @@ mod_action_plan_server <- function(id, app_state) {
           writeLines("No project", file)
           return()
         }
-        res <- tryCatch(marculus_export_bundle(pid, file),
+        ids <- shiny::isolate(marculus_ids_rv())
+        # La selection ne sert qu'une fois : remise a vide apres le
+        # telechargement, pour qu'un clic ulterieur ne reparte pas dessus.
+        on.exit(marculus_ids_rv(character(0)), add = TRUE)
+        if (length(ids) == 0L) {
+          shiny::showNotification(i18n$t("marculus_choix_rien"),
+                                  type = "warning", duration = 10)
+          writeLines("", file)
+          return()
+        }
+        res <- tryCatch(
+          marculus_export_bundle_choix(pid, file, ids_actions = ids),
                         error = function(e) {
                           cli::cli_warn("Export Marculus : {conditionMessage(e)}")
                           structure(list(erreur = conditionMessage(e)),
@@ -2859,7 +2973,8 @@ mod_action_plan_server <- function(id, app_state) {
     # `input$gen_overwrite`, reste coche d'une ouverture precedente de la
     # modale, et effacait alors toutes les actions - manuelles et revenues du
     # terrain comprises.
-    .generer_plan_actions <- function(scope = NULL, overwrite = FALSE) {
+    .generer_plan_actions <- function(scope = NULL, overwrite = FALSE,
+                                      pipeline_req = NULL) {
       if (deny_if_readonly()) return()
       i18n <- get_i18n(app_state$language)
       project <- app_state$current_project
@@ -2915,7 +3030,29 @@ mod_action_plan_server <- function(id, app_state) {
 
       # Appel LLM en worker (audit 1.0) : la reponse est traitee par
       # l'observateur de `plan_ia_task` (analyse, insertion, sauvegarde).
-      plan_ia$ctx <- list(notif = notif, pid = shiny::isolate(app_state$project_id),
+      # Mission 165 : cle = empreinte des invites envoyees (commentaires, UG,
+      # horizon, perimetre), fournisseur, modele. Lancement enchaine : memes
+      # invites que le dernier plan applique sans reserve = a jour ; ecrasement
+      # explicite ou bouton : on regenere. Jamais de cle d'API.
+      pp_ia <- project$path
+      cle_ia <- NULL
+      if (!is.null(pp_ia)) {
+        llm <- .etape_llm_identite()
+        cle_ia <- list(pp = pp_ia, cle = .cle_etape_ia(
+          "ia_plan", system_prompt, prompt, llm$provider, llm$modele))
+        date_ok <- if (!is.null(pipeline_req)) {
+          .etape_a_jour(.etape_cache_dir(pp_ia), "ia_plan", cle_ia$cle,
+                        resultat_present = length(plan_rv()$actions) > 0L,
+                        forcer = pipeline_req$forcer)
+        }
+        if (!is.null(date_ok)) {
+          shiny::removeNotification(notif)
+          return(paste0("a_jour|", date_ok))
+        }
+        .etape_effacer_cle(.etape_cache_dir(pp_ia), "ia_plan")
+      }
+      plan_ia$ctx <- list(cle = cle_ia,
+                          notif = notif, pid = shiny::isolate(app_state$project_id),
                           project_id = project$id, target_ugs = target_ugs,
                           horizon = ctx$horizon, ug_ids = ctx$ug_ids,
                           overwrite = overwrite)
@@ -2968,6 +3105,8 @@ mod_action_plan_server <- function(id, app_state) {
       if (is.null(new_plan)) return()
 
       if (!.sauver_plan(ctxp$project_id, new_plan)) return()
+      # Mission 165 : une reponse partiellement lue n'est pas " a jour ".
+      plan_ia$degrade <- length(parsed$errors) > 0L
 
       shiny::showNotification(
         sprintf(i18n$t("action_plan_generate_ok_fmt"),
@@ -3000,8 +3139,14 @@ mod_action_plan_server <- function(id, app_state) {
         repondre("error", msg)
         return()
       }
+      plan_ia$degrade <- TRUE
       res <- tryCatch(.appliquer_plan_genere(plan_ia_task$result(), ctxp),
                       error = function(e) conditionMessage(e))
+      # Mission 165 : cle ecrite seulement apres un plan applique SANS reponse
+      # partiellement illisible.
+      if (isTRUE(res) && !isTRUE(plan_ia$degrade) && !is.null(ctxp$cle)) {
+        .etape_ecrire_cle(.etape_cache_dir(ctxp$cle$pp), "ia_plan", ctxp$cle$cle)
+      }
       repondre(if (isTRUE(res)) "ok" else if (is.character(res)) "error" else "skipped",
                if (isTRUE(res)) NULL else if (is.character(res)) res
                else i18n$t("pipeline_skip_not_started"))
@@ -3030,13 +3175,22 @@ mod_action_plan_server <- function(id, app_state) {
       }
       ok <- tryCatch({
         # Jamais d'ecrasement depuis la chaine : elle ajoute ou met a jour.
-        res <- .generer_plan_actions(scope = "all", overwrite = FALSE)
-        if (identical(res, "en_cours")) "en_cours" else isTRUE(res)
+        res <- .generer_plan_actions(scope = "all", overwrite = FALSE,
+                                     pipeline_req = req)
+        if (identical(res, "en_cours")) "en_cours"
+        else if (is.character(res) && startsWith(res, "a_jour|")) res
+        else isTRUE(res)
       }, error = function(e) {
         cli::cli_warn("pipeline ia_plan: {conditionMessage(e)}")
         conditionMessage(e)
       })
       # Generation lancee en worker : l'etape repond a son arrivee.
+      if (is.character(ok) && startsWith(ok, "a_jour|")) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"),
+                                sub("^a_jour\\|", "", ok)))
+        return()
+      }
       if (identical(ok, "en_cours")) {
         plan_ia$pipeline_req <- req
         return()

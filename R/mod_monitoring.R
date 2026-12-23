@@ -59,6 +59,14 @@ mod_monitoring_ui <- function(id) {
       value = "reconfort",
       icon  = .icone_feuillu()
     ),
+    # Indicateur composite de decoloration (ICD), apres RECONFORT. Meme logique
+    # que les trois autres : un mode, ses controles dans la sidebar, sa carte.
+    bslib::nav_panel(
+      title = htmltools::tags$span(title = i18n$t("icd_onglet_info"),
+                                   i18n$t("icd_onglet")),
+      value = "icd",
+      icon  = bsicons::bs_icon("graph-down-arrow")
+    ),
     header = .monitoring_contenu_ui(ns, i18n, lang)
   )
 }
@@ -112,10 +120,37 @@ mod_monitoring_ui <- function(id) {
             shiny::uiOutput(ns("mode_help")),
 
             # --- Common: zone + date range --------------------------
-            shiny::selectInput(
-              ns("zone_id"), i18n$t("monitoring_zone_label"),
-              choices = character(0),
-              selected = NULL
+            # Mission 147 - UNE liste de zones par onglet (plus de liste
+            # commune `zone_id`) : chacune n'est visible que dans son onglet
+            # et ne propose que les zones utiles a l'outil. Remplie par
+            # l'observer `zones()` du serveur.
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'quick'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_fast"), i18n$t("zone_liste_fast"),
+                choices = character(0), selected = NULL
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'health'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_fordead"), i18n$t("zone_liste_fordead"),
+                choices = character(0), selected = NULL
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'reconfort'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_reconfort"), i18n$t("zone_liste_reconfort"),
+                choices = character(0), selected = NULL
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'icd'", ns("mode")),
+              shiny::selectInput(
+                ns("zone_icd"), i18n$t("zone_liste_icd"),
+                choices = character(0), selected = NULL
+              )
             ),
 
             # Bridge between the loaded project (Home tab) and the
@@ -274,10 +309,10 @@ mod_monitoring_ui <- function(id) {
             ),
             # ----- RECONFORT params (spec 021, L6) ---------------------
             # Mode "reconfort" : deperissement feuillus. Le run lourd
-            # (conda IOTA2/GEODES) est opt-in ; sur un deploiement sans
-            # ce bundle, le bouton signale l'indisponibilite (la carte +
-            # le diagnostic pixel restent utilisables sur les runs deja
-            # produits - cf. Limite #1 spec 021).
+            # utilise par defaut le moteur NATIF R du coeur (nemeton >=
+            # 2026.12.4, aucun Python requis) ; la voie IOTA2/GEODES (conda)
+            # reste une option du coeur. La carte + le diagnostic pixel
+            # restent utilisables sur les runs deja produits.
             shiny::conditionalPanel(
               condition = sprintf("input['%s'] == 'reconfort'", ns("mode")),
               # Bornes du selecteur d'annee Sentinel-2 deleguees au coeur
@@ -309,33 +344,50 @@ mod_monitoring_ui <- function(id) {
               # meme ou il a clique. Le toast reste (il porte l'etape en cours).
               shiny::uiOutput(ns("run_reconfort_status")),
               shiny::uiOutput(ns("run_reconfort_cancel_panel"))
+            ),
+            # ----- ICD (spec 071) --------------------------------------
+            # Indicateur composite de decoloration : calcul sur la zone `_tot`
+            # (UGF du projet), annees de 2017 a l'annee en cours. Les poids se
+            # reglent dans " Sources & parametres ".
+            shiny::conditionalPanel(
+              condition = sprintf("input['%s'] == 'icd'", ns("mode")),
+              shiny::uiOutput(ns("icd_params_recap")),
+              bslib::input_task_button(
+                ns("run_icd"), i18n$t("icd_lancer_btn"),
+                icon  = bsicons::bs_icon("activity"),
+                label_busy = i18n$t("icd_en_cours"),
+                class = "btn-primary w-100"
+              ),
+              shiny::uiOutput(ns("run_icd_status")),
+              shiny::uiOutput(ns("run_icd_cancel_panel"))
             )
           )
         )
+      ),
+
+      # Mission 146 - Les bandeaux (migration source S2, validite FORDEAD,
+      # domaine de calibration RECONFORT, surfaces FAST) vivent SOUS le
+      # contenu de la barre laterale ; seul `db_status` reste au-dessus des
+      # sous-onglets. Memes outputs, memes conditions d'affichage.
+      htmltools::tags$div(
+        class = "monitoring-bandeaux-sidebar",
+        shiny::uiOutput(ns("db_status")),
+        shiny::uiOutput(ns("fast_banner")),
+        shiny::uiOutput(ns("icd_bandeau")),
+        shiny::uiOutput(ns("source_s2_migration_banner")),
+        shiny::uiOutput(ns("validity_banners")),
+        shiny::uiOutput(ns("reconfort_validity_banner")),
+        shiny::uiOutput(ns("fast_zone_surfaces"))
       )
     ),
 
-    # Main area: DB status + G3 banners + 3 sub-tabs (Alerts / Per-plot
+    # Main area: DB status + 3 sub-tabs (Alerts / Per-plot
     # time series / Pixel map). v0.28.0 wraps the previously single-
     # column layout into a navset_card_tab so the new spec-010 "Carte
     # pixel" view fits naturally without burying the existing alerts
     # map deep below.
     htmltools::tags$div(
       class = "p-2",
-      shiny::uiOutput(ns("db_status")),
-      shiny::uiOutput(ns("validity_banners")),
-      # v0.94.x - Bandeau RECONFORT " hors domaine de calibration " remonte
-      # ici (mode reconfort), juste sous " Base de suivi connectee " et
-      # au-dessus des sous-onglets : meme emplacement et meme style que les
-      # bandeaux de validite FORDEAD (`validity_banners`). Rendu a partir du
-      # `validity` expose par mod_monitoring_reconfort_map.
-      shiny::uiOutput(ns("reconfort_validity_banner")),
-      # v0.77.0 - Bandeau " Surfaces des zones de suivi " : en mode FAST
-      # (quick), rappelle la surface (ha) + la part (%) des 4 strates
-      # projet `_tot/_feu/_res/_mix` au-dessus des sous-onglets. Symetrie
-      # visuelle avec les bandeaux de validite FORDEAD. Masque en mode
-      # health (FORDEAD) et quand aucune zone n'est encore generee.
-      shiny::uiOutput(ns("fast_zone_surfaces")),
       bslib::navset_card_tab(
         id = ns("subtab"),
         # ---------- FAST mode sub-tabs (visible en mode quick) -------
@@ -463,6 +515,24 @@ mod_monitoring_ui <- function(id) {
           icon  = .icone_feuillu(),
           mod_monitoring_reconfort_map_ui(ns("reconfort_map"))
         ),
+        # ----- Sub-tab - Carte ICD (spec 071) -------------------------
+        # Niveau de l'annee choisie ; le clic ouvre les graphiques des cinq
+        # indices et de l'ICD. Masque hors mode "icd".
+        bslib::nav_panel(
+          title = i18n$t("icd_subtab_carte"),
+          value = "pixel_map_icd",
+          icon  = bsicons::bs_icon("graph-down-arrow"),
+          mod_monitoring_icd_ui(ns("icd_map"))
+        ),
+        # Mission 116 - Plan de validation ICD (couche `niveau`).
+        # Masque hors mode "icd" par l'observer de visibilite.
+        bslib::nav_panel(
+          title = i18n$t("validation_sampling_title_icd"),
+          value = "validation_sampling_icd",
+          icon  = bsicons::bs_icon("compass"),
+          mod_validation_sampling_ui(ns("validation_sampling_icd"),
+                                     source = "ICD")
+        ),
         # ----- Sub-tabs - Plan de validation (spec 014, v0.43.0) -----
         # v0.43.3 - passe de 1 onglet single avec radio a 2 sous-onglets
         # mode-driven, symetriques avec les couples Alertes/Carte :
@@ -517,12 +587,84 @@ mod_monitoring_server <- function(id, app_state) {
       get_i18n(app_state$language %||% "fr")
     })
 
+    # Mission 109 : la migration des dossiers vers la disposition par source n'a
+    # pas abouti -> les lancements (FAST, FORDEAD, RECONFORT, ICD, reprise)
+    # sont refuses : jamais d'ecriture dans l'ancienne disposition. Le bandeau
+    # ci-dessous reste affiche tant que le projet n'est pas rouvert avec succes.
+    .lancement_bloque_migration <- function() {
+      if (!.source_s2_lancement_bloque(shiny::isolate(app_state$source_s2_migration))) {
+        return(FALSE)
+      }
+      ro <- identical(shiny::isolate(app_state$source_s2_migration)$etat, "lecture_seule")
+      shiny::showNotification(
+        i18n_r()$t(if (ro) "s2_mig_lancements_ro" else "s2_mig_lancements_bloques"),
+        type = "warning", duration = 8)
+      TRUE
+    }
+    output$source_s2_migration_banner <- shiny::renderUI({
+      w <- .source_s2_migration_avertissement(app_state$source_s2_migration,
+                                              i18n_r())
+      if (is.null(w)) return(NULL)
+      htmltools::div(class = "alert alert-warning py-2 px-2 mt-2 small mb-0",
+                     role = "alert", w)
+    })
+
     # Requetes du lancement enchaine en cours, une par moteur sante. Trois
     # memoires distinctes : les trois moteurs peuvent etre demandes dans la
     # meme chaine, et chacun repond quand SA tache est tranchee.
     sante_fast_pipeline_req      <- shiny::reactiveVal(NULL)
     sante_fordead_pipeline_req   <- shiny::reactiveVal(NULL)
+    # Mission 073 : VRAI quand la chaine a lance FORDEAD hors de la zone de
+    # calibration ONF/DSF (classes extrapolees) ; la reponse de l'etape porte
+    # alors un avertissement, comme R5 (`eligible_fordead_out_of_calibration`).
+    sante_fordead_hors_calib     <- shiny::reactiveVal(FALSE)
     sante_reconfort_pipeline_req <- shiny::reactiveVal(NULL)
+    sante_icd_pipeline_req       <- shiny::reactiveVal(NULL)
+
+    # Mission 165 : cles d'etape des lancements ENCHAINES en cours
+    # (etape -> list(cle, pp)), calculees AVANT le lancement et ecrites au succes
+    # seulement (cf. utils_etape_a_jour_sante_ia.R). Les clics bouton n'y posent
+    # rien : le lancement efface la cle (`.sante_cle_effacer`).
+    cles_sante_run <- new.env(parent = emptyenv())
+    .sante_cle_effacer <- function(etape) {
+      pp <- app_state$current_project$path
+      if (!is.null(pp)) .etape_effacer_cle(.etape_cache_dir(pp), etape)
+      invisible(NULL)
+    }
+    # Etape a jour ? Rend la date du dernier calcul, ou NULL ; garde la cle
+    # courante pour l'ecriture au succes. `cle` NULL = non calculable : recalcul.
+    .sante_a_jour <- function(req, etape, cle, resultat_present) {
+      pp <- app_state$current_project$path
+      cles_sante_run[[etape]] <- if (!is.null(cle) && !is.null(pp)) list(cle = cle, pp = pp)
+      if (is.null(pp)) return(NULL)
+      .etape_a_jour(.etape_cache_dir(pp), etape, cle,
+                    resultat_present = resultat_present, forcer = req$forcer)
+    }
+    # Repond " sautee, a jour " et rend TRUE si l'etape est a jour.
+    .sante_sauter <- function(req, etape, cle, resultat_present) {
+      date_ok <- .sante_a_jour(req, etape, cle, isTRUE(resultat_present))
+      if (is.null(date_ok)) return(FALSE)
+      cles_sante_run[[etape]] <- NULL
+      pipeline_answer(app_state, req, "skipped",
+                      sprintf(i18n_r()$t("pipeline_skip_etape_a_jour"), date_ok))
+      TRUE
+    }
+    # Fenetre de suivi effective + derniere scene S2 de l'emprise (une requete STAC).
+    # Catalogue de la source du projet (comme les appels des moteurs). Si la fin
+    # choisie est ANTERIEURE a la derniere scene, celle-ci n'entre pas dans la
+    # cle (une scene plus recente n'est pas une entree de cette periode).
+    .sante_fenetre <- function(debut, fin, methode = "fast") {
+      aoi <- app_state$current_project$parcels
+      derniere <- .etape_derniere_scene(
+        aoi, fin = Sys.Date(),
+        source_s2 = project_source_s2(app_state$current_project$metadata),
+        methode = methode)
+      periode <- .etape_periode_effective(debut, fin, derniere)
+      passee <- !is.null(periode) &&
+        as.Date(fin) < as.Date(derniere)
+      list(aoi = aoi, derniere = if (passee) NULL else derniere,
+           periode = periode)
+    }
 
     # Repond au lancement enchaine des qu'un moteur sante est tranche.
     # `shiny::observe()` sur les trois statuts : ils sont reactifs, donc cet
@@ -533,9 +675,14 @@ mod_monitoring_server <- function(id, app_state) {
     shiny::observe({
       i18n <- i18n_r()
       for (item in list(
-        list(rv = sante_fast_pipeline_req,      st = fast_task$status(),      tk = fast_task),
-        list(rv = sante_fordead_pipeline_req,   st = fordead_task$status(),   tk = fordead_task),
-        list(rv = sante_reconfort_pipeline_req, st = reconfort_task$status(), tk = reconfort_task)
+        list(rv = sante_fast_pipeline_req,      st = fast_task$status(),      tk = fast_task,
+             etape = "sante_fast"),
+        list(rv = sante_fordead_pipeline_req,   st = fordead_task$status(),   tk = fordead_task,
+             avert = sante_fordead_hors_calib, etape = "sante_fordead"),
+        list(rv = sante_reconfort_pipeline_req, st = reconfort_task$status(), tk = reconfort_task,
+             etape = "sante_reconfort"),
+        list(rv = sante_icd_pipeline_req,       st = icd_task$status(),       tk = icd_task,
+             etape = "sante_icd")
       )) {
         req <- shiny::isolate(item$rv())
         if (is.null(req)) next
@@ -563,10 +710,32 @@ mod_monitoring_server <- function(id, app_state) {
           "cancelled")
 
         statut <- .sante_pipeline_statut(item$st, annule)
+        # Avertissement " hors calibration " : seulement si l'etape a abouti.
+        avert <- !is.null(item$avert) && isTRUE(shiny::isolate(item$avert()))
+        # Mission 165 : cle ecrite SEULEMENT apres un succes sans degradation
+        # (ni annulation, ni erreur, ni avertissement " hors calibration ").
+        run_cle <- cles_sante_run[[item$etape]]
+        cles_sante_run[[item$etape]] <- NULL
+        # Run degrade (repli Sen2Cor, causes de repli, avertissements, aucune
+        # scene) : pas de cle, l'etape recalcule au prochain passage.
+        degrade <- identical(statut, "ok") && !is.null(run_cle) &&
+          .sante_resultat_degrade(
+            item$etape,
+            tryCatch(item$tk$result(), error = function(e) {
+              if (inherits(e, "shiny.silent.error")) stop(e)
+              NULL
+            }))
+        if (identical(statut, "ok") && !avert && !degrade && !is.null(run_cle)) {
+          .etape_ecrire_cle(.etape_cache_dir(run_cle$pp), item$etape, run_cle$cle)
+        }
         pipeline_answer(
           app_state, req, statut,
           if (identical(statut, "error"))
-            pipeline_task_error(item$tk, i18n$t("error")) else NULL)
+            pipeline_task_error(item$tk, i18n$t("error"))
+          else if (identical(statut, "ok") && avert)
+            i18n$t("pipeline_warn_hors_calib")
+          else NULL)
+        if (!is.null(item$avert)) item$avert(FALSE)
         item$rv(NULL)
       }
     })
@@ -705,10 +874,11 @@ mod_monitoring_server <- function(id, app_state) {
       fordead_tabs  <- c("pixel_map_fordead",
                          "validation_sampling_fordead")
       reconfort_tabs <- c("pixel_map_reconfort", "validation_sampling_reconfort")
+      icd_tabs       <- c("pixel_map_icd", "validation_sampling_icd")
 
       if (identical(mode, "quick")) {
         .show(fast_tabs)
-        .hide(c(fordead_tabs, reconfort_tabs))
+        .hide(c(fordead_tabs, reconfort_tabs, icd_tabs))
         # v0.37.1 - re-anchor the active tab onto a visible one.
         # Without this, when the user toggles mode the navset keeps
         # its previously-active pane - which may now be hidden -
@@ -716,14 +886,19 @@ mod_monitoring_server <- function(id, app_state) {
         bslib::nav_select("subtab", selected = "alerts_fast",
                           session = session)
       } else if (identical(mode, "health")) {
-        .hide(c(fast_tabs, reconfort_tabs))
+        .hide(c(fast_tabs, reconfort_tabs, icd_tabs))
         .show(fordead_tabs)
         bslib::nav_select("subtab", selected = "pixel_map_fordead",
                           session = session)
       } else if (identical(mode, "reconfort")) {
-        .hide(c(fast_tabs, fordead_tabs))
+        .hide(c(fast_tabs, fordead_tabs, icd_tabs))
         .show(reconfort_tabs)
         bslib::nav_select("subtab", selected = "pixel_map_reconfort",
+                          session = session)
+      } else if (identical(mode, "icd")) {
+        .hide(c(fast_tabs, fordead_tabs, reconfort_tabs))
+        .show(icd_tabs)
+        bslib::nav_select("subtab", selected = "pixel_map_icd",
                           session = session)
       }
     })
@@ -920,6 +1095,7 @@ mod_monitoring_server <- function(id, app_state) {
       key <- switch(input$mode %||% "quick",
                     health    = "monitoring_mode_health_help",
                     reconfort = "monitoring_mode_reconfort_help",
+                    icd       = "icd_mode_help",
                     "monitoring_mode_quick_help")
       htmltools::tags$p(class = "text-muted small fst-italic", i18n$t(key))
     })
@@ -955,7 +1131,7 @@ mod_monitoring_server <- function(id, app_state) {
     }
     validity <- shiny::reactive({
       if (!identical(input$mode, "health")) return(NULL)
-      zone <- input$zone_id
+      zone <- input$zone_fordead
       if (!isTRUE(nzchar(zone))) return(NULL)
       .validity_compute(app_state$current_project, zone)
     })
@@ -1104,7 +1280,23 @@ mod_monitoring_server <- function(id, app_state) {
     # (nzchar(NA) vaut TRUE) et le coeur s'arreterait sur un NA.
     fast_run_zone_id <- shiny::reactive({
       id <- fordead_zone_id()
-      if (is.na(id)) input$zone_id else as.character(id)
+      if (is.na(id)) input$zone_fast else as.character(id)
+    })
+
+    # Mission 147 - zone de l'ICD : celle de SA liste (`_tot`), repli sur la
+    # zone `_tot` resolue en base. Calcul et cartes ICD pointent la meme zone.
+    # Mission 186 : le calcul reste TOUJOURS sur `_tot` ; la strate de la liste
+    # (`icd_strate_id`) ne decoupe que l'affichage, comme FAST. Repli sur la
+    # liste quand le projet n'a pas de `_tot`.
+    icd_zone_id <- shiny::reactive({
+      id <- fordead_zone_id()
+      if (!is.na(id)) return(id)
+      sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
+      if (length(sel) == 1L && !is.na(sel)) sel else NA_integer_
+    })
+    icd_strate_id <- shiny::reactive({
+      sel <- suppressWarnings(as.integer(input$zone_icd %||% NA))
+      if (length(sel) == 1L && !is.na(sel)) sel else icd_zone_id()
     })
 
     # Push zones into the selectInput. Empty list -> empty choices, the
@@ -1121,8 +1313,9 @@ mod_monitoring_server <- function(id, app_state) {
     # data thinking they were for the new project. An empty selection
     # propagates correctly through downstream reactives (`alerts`,
     # `validity`, `obs_pixel_data`, FAST/FORDEAD modules) which all
-    # bail on `!nzchar(input$zone_id)`. The user registers a zone via
+    # bail on `!nzchar(les listes de zones)`. The user registers a zone via
     # the dedicated button to bind it to this project.
+    zone_listes_ids <- shiny::reactiveVal(NULL)
     shiny::observe({
       z <- zones()
       choices <- if (nrow(z)) stats::setNames(as.character(z$id), z$name)
@@ -1158,9 +1351,33 @@ mod_monitoring_server <- function(id, app_state) {
       # " ne pas changer " par certaines combos Shiny).
       selected <- if (length(preferred)) preferred else ""
 
-      shiny::updateSelectInput(session, "zone_id",
-                               choices  = choices,
-                               selected = selected)
+      # Mission 147 - quatre listes, une par onglet. FAST / FORDEAD /
+      # RECONFORT proposent toutes les strates du projet (la strate decoupe
+      # l'affichage et borne le plan de validation ; le calcul reste sur
+      # `_tot`). L'ICD n'a de sens que sur `_tot`.
+      # Mission 186 - quatre surfaces seulement (total, mixte, feuillus,
+      # resineux), libellees ; les valeurs (id) restent celles des zones.
+      i18n_z <- i18n_r()
+      choices <- .zone_choices_strates(z, i18n_z)
+      choices_tot <- .zone_choices_strates(z, i18n_z, strates = "tot")
+      selected_tot <- if (length(choices_tot)) unname(choices_tot[1]) else ""
+      if (!(selected %in% choices)) selected <- ""
+      # Mission 190 : un simple changement de langue ne change que les
+      # libelles (memes ids) : on garde alors la surface choisie dans chaque
+      # liste au lieu de la remettre sur `_tot`.
+      memes_ids <- identical(shiny::isolate(zone_listes_ids()), unname(choices))
+      zone_listes_ids(unname(choices))
+      for (id in c("zone_fast", "zone_fordead", "zone_reconfort")) {
+        shiny::updateSelectInput(
+          session, id, choices = choices,
+          selected = .selection_conservee(
+            memes_ids, shiny::isolate(input[[id]]), choices, selected))
+      }
+      # Mission 186 : l'ICD propose les quatre surfaces (calcul sur `_tot`).
+      shiny::updateSelectInput(
+        session, "zone_icd", choices = choices,
+        selected = .selection_conservee(
+          memes_ids, shiny::isolate(input$zone_icd), choices, selected_tot))
     })
 
     # v0.87.2 - Re-aligne `metadata$monitoring_zone_id` du projet courant
@@ -1193,7 +1410,7 @@ mod_monitoring_server <- function(id, app_state) {
 
     # ----- FAST zone surfaces banner (v0.77.0) -----------------------
     # Surface (ha) + part (%) des 4 strates projet `_tot/_feu/_res/_mix`,
-    # affichee au-dessus des sous-onglets FAST. Depend de `zones()` (les
+    # affichee dans la barre laterale (bandeaux). Depend de `zones()` (les
     # zones du projet courant) ; calcule l'aire de chaque polygone via
     # `get_monitoring_zone_aoi()` (EPSG:2154) + `sf::st_area`. NULL hors
     # mode quick ou quand aucune zone n'existe -> le bandeau disparait.
@@ -1364,7 +1581,8 @@ mod_monitoring_server <- function(id, app_state) {
         !is.null(t) && identical(tryCatch(shiny::isolate(t$status()),
                                           error = function(e) NA), "running")
       }
-      any(vapply(c("fast_task", "fordead_task", "reconfort_task"), en_cours, logical(1)))
+      any(vapply(c("fast_task", "fordead_task", "reconfort_task",
+                 "icd_task"), en_cours, logical(1)))
     }
 
     .enregistrer_zones_suivi <- function() {
@@ -2337,18 +2555,14 @@ mod_monitoring_server <- function(id, app_state) {
                  error = function(e) NULL)
       }
       # Force-unlock the button immediately so the user can relaunch.
+      actif <- !is.null(shiny::isolate(fast_run_start()))
       force_unlock_quick(TRUE)
       # Wipe every in-flight ingestion toast so the screen stops being
       # polluted by the old worker's stream of 403/404 warnings.
       # `fast_prewarm_progress` est du lot : elle n'etait retiree que par
       # l'event `fast_prewarm:complete`, donc un arret pendant le
       # prechauffage la laissait elle aussi a l'ecran.
-      for (nid in c("ingest_progress", "ingest_band_failed",
-                    "ingest_pc_token", "ingest_error",
-                    "ingest_warns", "ingest_zero", "ingest_success",
-                    "ingest_cache_lookup", "fast_prewarm_progress")) {
-        shiny::removeNotification(session$ns(nid))
-      }
+      .retirer_toasts_progression(session, "fast")
       # Cleanup local progress + log files so the next run starts on a
       # blank slate (poll observers will treat NULL as "no run").
       fast_run_start(NULL); fast_run_msg(NULL)   # stoppe le chrono
@@ -2357,7 +2571,7 @@ mod_monitoring_server <- function(id, app_state) {
       .cleanup_progress_file(ingest_log_path())
       ingest_log_path(NULL)
       ingest_log_offset(0L)
-      invisible(TRUE)
+      invisible(actif)
     }
 
     shiny::observeEvent(input$run_cancel, {
@@ -2388,9 +2602,17 @@ mod_monitoring_server <- function(id, app_state) {
     # Les helpers ne reposent JAMAIS `cancel_computation` - seuls les
     # boutons le font. Sans cette regle, ce simple observer bouclerait.
     shiny::observeEvent(app_state$cancel_computation, {
-      .reset_fast_run()
-      .reset_fordead_run()
-      .reset_reconfort_run()
+      actifs <- c(.reset_fast_run(), .reset_fordead_run(),
+                  .reset_reconfort_run(), .reset_icd_run())
+      # Un run etait vivant : l'ecran le dit, au lieu de se contenter de faire
+      # disparaitre ses toasts. Meme id que le toast de mod_home, pour qu'un
+      # arret de " Tout calculer " n'en affiche qu'un. Les boutons d'arret ont
+      # deja remis leur run a zero : pas de doublon.
+      if (any(actifs)) {
+        shiny::showNotification(
+          i18n_r()$t("computation_cancelled"),
+          id = "calcul_arrete", type = "warning", duration = 6)
+      }
     }, ignoreInit = TRUE)
 
     # v0.85.2.9000 - Sequence d'invocation FAST factorisee : toast
@@ -2410,6 +2632,7 @@ mod_monitoring_server <- function(id, app_state) {
         duration    = NULL,
         closeButton = FALSE
       )
+      .sante_cle_effacer("sante_fast")   # mission 165 : effacee a chaque lancement
       # Amorce le chrono unifie (bas-droite) - le tick 1 s prend le relais.
       fast_run_start(Sys.time())
       fast_run_msg(i18n$t("monitoring_ingest_starting"))
@@ -2420,7 +2643,9 @@ mod_monitoring_server <- function(id, app_state) {
       }
       ingest_progress_path(ppath)
 
-      cache_dir <- .resolve_s2_cache_dir(app_state$current_project)
+      # Mission 109 : cache de la source de FAST (cree : c'est un lancement).
+      cache_dir <- .resolve_s2_cache_dir(app_state$current_project, "fast",
+                                         creer = TRUE)
 
       lpath <- .resolve_progress_path(app_state$current_project,
                                       "ingest_console.log")
@@ -2433,6 +2658,13 @@ mod_monitoring_server <- function(id, app_state) {
 
       .fast_cancel_flag <- .resolve_progress_path(
         app_state$current_project, "fast_cancel.flag")
+
+      # Mission 099 : le temoin de source du run precedent ne doit pas decrire
+      # celui-ci s'il echoue ou s'il est annule.
+      for (.src in SOURCE_S2_VALEURS) {
+        .source_s2_invalider_temoin_fast(
+          .source_s2_dossier_de(app_state$current_project$path, "fast", .src))
+      }
 
       fast_task$invoke(
         zone_id       = zone_id_int,
@@ -2457,20 +2689,26 @@ mod_monitoring_server <- function(id, app_state) {
                         app_state$current_project$name,
         prewarm_alerts         = TRUE,
         prewarm_mask_cache_dir = .fast_alert_cache_dir(
-          app_state$current_project$path
-        )
+          app_state$current_project$path,
+          .source_s2_declaree(
+            "fast", project_source_s2(app_state$current_project$metadata))
+        ),
+        # Mission 109 : la source est toujours passee au coeur (choix du projet,
+        # sinon defaut de FAST).
+        source_s2 = project_source_s2(app_state$current_project$metadata)
       )
     }
 
     # Click handler: validate state, build window dates, fire the task.
     # ORCHESTRATION - corps extrait : bouton de l'onglet ET lancement
     # enchaine (`mod_pipeline`) empruntent le meme chemin, gardes comprises.
-    # `zone_id` : le lancement enchaine l'impose. `input$zone_id` est alimente
+    # `zone_id` : le lancement enchaine l'impose. `la liste de l onglet` est alimente
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
     .lancer_fast <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return()
       # New manual launch: discard any prior force-unlock so the
       # button correctly greys out for the new worker.
       force_unlock_quick(FALSE)
@@ -2503,7 +2741,7 @@ mod_monitoring_server <- function(id, app_state) {
         tryCatch(unlink(.fast_cancel_flag, force = TRUE),
                  error = function(e) NULL)
       }
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_fast))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return()
@@ -2567,7 +2805,7 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
         return()
       }
-      # `fordead_zone_id()` (zones lues EN BASE) et non `input$zone_id` : ce
+      # `fordead_zone_id()` (zones lues EN BASE) et non `la liste de zones` : ce
       # selectInput est alimente par `updateSelectInput()`, qui ne remonte au
       # serveur qu'apres un aller-retour CLIENT. Juste apres l'etape de
       # creation des zones, il est encore vide - les trois moteurs se sautaient
@@ -2583,9 +2821,25 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Mission 165 : etape a jour si memes zone, fenetre effective (fin bornee
+      # par la derniere scene S2), source et calibrages que le dernier succes.
+      dr_cle <- input$date_range
+      if (length(dr_cle) == 2L) {
+        fen <- .sante_fenetre(dr_cle[1], dr_cle[2])
+        proj_cle <- app_state$current_project
+        if (.sante_sauter(
+          req, "sante_fast",
+          .cle_etape_sante_fast(fen$aoi, zid_pipeline, fen$periode, fen$derniere,
+                                project_source_s2(proj_cle$metadata),
+                                fast_params_r()),
+          isTRUE(file.exists(.resolve_progress_path(proj_cle, "ingest_run.json"))))) {
+          return()
+        }
+      }
       sante_fast_pipeline_req(req)
       if (!isTRUE(.lancer_fast(zone_id = zid_pipeline))) {
         sante_fast_pipeline_req(NULL)
+        cles_sante_run[["sante_fast"]] <- NULL
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
     })
@@ -2596,6 +2850,7 @@ mod_monitoring_server <- function(id, app_state) {
     # cote coeur saute les tuiles deja telechargees -> reprise effective.
     shiny::observeEvent(input$ingest_resume, {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return()
       if (identical(fast_task$status(), "running")) return()
       sp <- .resolve_progress_path(app_state$current_project,
                                    "ingest_run.json")
@@ -2719,7 +2974,7 @@ mod_monitoring_server <- function(id, app_state) {
           ingest_log_offset(0L)
           shiny::showNotification(
             sprintf("%s : %s", i18n$t("monitoring_ingest_error"),
-                    e$message),
+                    .source_s2_message_erreur(e, i18n) %||% e$message),
             id       = session$ns("ingest_error"),
             type     = "error", duration = 8
           )
@@ -2752,6 +3007,18 @@ mod_monitoring_server <- function(id, app_state) {
                                   type = "warning", duration = 8)
           return()
         }
+        # Mission 099 : source effective du run (temoin pour la carte) et
+        # notifications lisibles du repli / du resultat indicatif.
+        # Mission 109 : le temoin va dans le dossier de la source EFFECTIVE du run
+        # (apres un repli, celle que le coeur dit), pas forcement la declaree.
+        .fast_proj <- shiny::isolate(app_state$current_project)
+        .fast_src <- .source_s2_normaliser(result$summary$source_s2) %||%
+          .source_s2_declaree("fast", project_source_s2(.fast_proj$metadata))
+        .source_s2_ecrire_temoin_fast(
+          .source_s2_dossier_de(.fast_proj$path, "fast", .fast_src),
+          result$summary, project_source_s2(.fast_proj$metadata))
+        .source_s2_notifier_projet("fast", shiny::isolate(app_state$current_project),
+                                   NULL, i18n)
         n_scenes <- as.integer(result$summary$n_scenes %||% 0L)
         # v0.53.1 - `n_obs_inserted` toujours 0 depuis nemeton@v0.58.0
         # (drop obs_pixel insertion). Plus consomme dans le toast.
@@ -2936,6 +3203,45 @@ mod_monitoring_server <- function(id, app_state) {
       )
     })
 
+    # --- Moteurs plafonnes : arret dur et verrou (mission 075) -----------------
+    # Tue les moteurs `moteurs` encore vivants du projet courant (marqueur de run
+    # du coeur) ; rend ceux qui ont ete arretes. N'ecrit pas le drapeau
+    # cooperatif : c'est le role de chaque `.reset_*_run()`.
+    .arreter_moteur_dur <- function(moteurs) {
+      tryCatch(
+        .moteurs_sante_arreter(app_state$current_project$path, moteurs),
+        error = function(e) character(0))
+    }
+
+    # Un moteur du meme type vit encore sur le projet : pas de second lancement.
+    # Message clair, avec l'option de l'arreter (lien -> observer plus bas).
+    .moteur_deja_vivant <- function(moteur) {
+      if (is.null(.moteur_sante_vivant(app_state$current_project$path, moteur)))
+        return(FALSE)
+      i18n <- i18n_r()
+      shiny::showNotification(
+        shiny::tagList(
+          i18n$t(paste0("monitoring_", moteur, "_verrou")),
+          shiny::tags$br(),
+          shiny::actionLink(session$ns(paste0("arreter_moteur_", moteur)),
+                            i18n$t("monitoring_moteur_arreter"))),
+        id = session$ns(paste0("moteur_vivant_", moteur)),
+        type = "warning", duration = 15)
+      TRUE
+    }
+
+    lapply(.moteurs_sante_plafonnes, function(moteur) {
+      shiny::observeEvent(input[[paste0("arreter_moteur_", moteur)]], {
+        if (length(.arreter_moteur_dur(moteur))) {
+          shiny::removeNotification(session$ns(paste0("moteur_vivant_", moteur)))
+          shiny::showNotification(
+            i18n_r()$t("monitoring_moteur_arrete"),
+            id = session$ns(paste0("moteur_arrete_", moteur)),
+            type = "default", duration = 6)
+        }
+      }, ignoreInit = TRUE)
+    })
+
     # Arret d'un run FORDEAD. Extrait en helper : appele par le bouton
     # de l'onglet ET par le signal d'arret partage (cf. plus bas).
     .reset_fordead_run <- function() {
@@ -2950,15 +3256,15 @@ mod_monitoring_server <- function(id, app_state) {
         tryCatch(file.create(cancel_path),
                  error = function(e) NULL)
       }
+      # Arret DUR (mission 075), comme RECONFORT : tuer l'enfant plafonne.
+      if (length(.arreter_moteur_dur("fordead"))) fordead_result_consumed(TRUE)
+      actif <- !is.null(shiny::isolate(fordead_run_start()))
       force_unlock_health(TRUE)
-      for (nid in c("fordead_progress", "fordead_error",
-                    "fordead_success", "fordead_warns")) {
-        shiny::removeNotification(session$ns(nid))
-      }
+      .retirer_toasts_progression(session, "fordead")
       fordead_run_start(NULL); fordead_run_msg(NULL)   # stoppe le chrono
       .cleanup_progress_file(fordead_progress_path())
       fordead_progress_path(NULL)
-      invisible(TRUE)
+      invisible(actif)
     }
 
     shiny::observeEvent(input$run_health_cancel, {
@@ -2991,6 +3297,7 @@ mod_monitoring_server <- function(id, app_state) {
     # bloque plus.
     .invoke_fordead <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return(invisible(FALSE))
       # Meme garde que RECONFORT : la confirmation G3 appelle cette fonction
       # directement, sans passer par le controle de `.lancer_fordead()`.
       if (identical(fordead_task$status(), "running")) {
@@ -2998,7 +3305,10 @@ mod_monitoring_server <- function(id, app_state) {
                                 type = "warning", duration = 8)
         return(invisible(FALSE))
       }
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      # Un enfant plafonne du meme type vit encore (marqueur de run du coeur) :
+      # le relancer ferait deux moteurs sur le meme dossier de travail.
+      if (.moteur_deja_vivant("fordead")) return(invisible(FALSE))
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_fordead))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return(invisible(FALSE))
@@ -3039,6 +3349,7 @@ mod_monitoring_server <- function(id, app_state) {
                  error = function(e) NULL)
       }
 
+      .sante_cle_effacer("sante_fordead")   # mission 165 : effacee a chaque lancement
       fordead_task$invoke(
         dates_training    = as.character(input$dates_training),
         dates_monitoring  = as.character(input$dates_observation),
@@ -3048,7 +3359,8 @@ mod_monitoring_server <- function(id, app_state) {
         vegetation_index  = "CRSWIR",
         # Phase A (D2) - zone `_tot`, pas la strate selectionnee.
         zone_id           = id_tot,
-        cache_dir         = .resolve_s2_cache_dir(app_state$current_project),
+        cache_dir         = .resolve_s2_cache_dir(app_state$current_project,
+                                                  "fordead", creer = TRUE),
         db_url            = .resolve_monitoring_db_url(app_state$current_project),
         progress_path     = ppath,
         # v0.71.1 - Force l'output FORDEAD dans le cache projet
@@ -3067,7 +3379,15 @@ mod_monitoring_server <- function(id, app_state) {
                             app_state$current_project$name,
         # v0.52.0 - cancel cooperatif (polled entre phases reticulate
         # par nemeton@v0.53.0+).
-        cancel_path       = .fordead_cancel_flag
+        cancel_path       = .fordead_cancel_flag,
+        # Arret dur de l'enfant plafonne (mission 075).
+        marker_path       = .moteur_sante_marker_path(
+                              app_state$current_project$path, "fordead",
+                              .source_s2_declaree(
+                                "fordead",
+                                project_source_s2(app_state$current_project$metadata)),
+                              creer = TRUE),
+        source_s2         = project_source_s2(app_state$current_project$metadata)
       )
       .persist_monitoring_metadata()
       invisible(TRUE)
@@ -3101,15 +3421,17 @@ mod_monitoring_server <- function(id, app_state) {
     # invoking. The user can still proceed but knows the calibration
     # warranty doesn't apply.
     # ORCHESTRATION - corps extrait (meme motif que FAST).
-    # `zone_id` : le lancement enchaine l'impose. `input$zone_id` est alimente
+    # `zone_id` : le lancement enchaine l'impose. `la liste de l onglet` est alimente
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
     .lancer_fordead <- function(zone_id = NULL) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return()
       # New manual launch: discard any prior force-unlock so the
       # button correctly greys out for the new worker.
       force_unlock_health(FALSE)
+      sante_fordead_hors_calib(FALSE)
       # v0.71.1 - Reset le flag idempotence (parite FAST v0.70.4).
       # Le prochain `fordead_task$result()` doit etre traite (toast
       # success / error emis).
@@ -3128,7 +3450,7 @@ mod_monitoring_server <- function(id, app_state) {
                                 type = "message", duration = 4)
         return()
       }
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_fordead))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return()
@@ -3146,11 +3468,16 @@ mod_monitoring_server <- function(id, app_state) {
         return()
       }
 
-      v <- .validity_for(zone_id %||% input$zone_id)
-      if (!is.null(v) && isFALSE(v$overall_valid)) {
+      v <- .validity_for(zone_id %||% input$zone_fordead)
+      if (!is.null(zone_id) && !is.null(v)) {
         # Chaine (zone imposee) : pas de modale a valider en l'absence de
-        # l'utilisateur ; l'etape se saute avec son motif (garde-fou G3).
-        if (!is.null(zone_id)) return("hors_domaine")
+        # l'utilisateur. Meme regle que R5 : seule une part de resineux
+        # insuffisante saute l'etape ; hors zone de calibration, FORDEAD
+        # tourne et le rapport l'avertit (classes extrapolees).
+        if (isFALSE(v$species_valid)) return("resineux_insuffisants")
+        # Geographie fausse OU indeterminable (NA) : prudence, on avertit.
+        if (!isTRUE(v$geo_valid)) sante_fordead_hors_calib(TRUE)
+      } else if (!is.null(v) && isFALSE(v$overall_valid)) {
         shiny::showModal(shiny::modalDialog(
           title = i18n$t("monitoring_confirm_invalid_title"),
           i18n$t("monitoring_confirm_invalid_body"),
@@ -3179,7 +3506,7 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
         return()
       }
-      # `fordead_zone_id()` (zones lues EN BASE) et non `input$zone_id` : ce
+      # `fordead_zone_id()` (zones lues EN BASE) et non `la liste de zones` : ce
       # selectInput est alimente par `updateSelectInput()`, qui ne remonte au
       # serveur qu'apres un aller-retour CLIENT. Juste apres l'etape de
       # creation des zones, il est encore vide - les trois moteurs se sautaient
@@ -3195,13 +3522,30 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Mission 165 : memes zone, periodes (suivi borne par la derniere scene
+      # S2), seuil et source que le dernier succes.
+      dobs_cle <- input$dates_observation
+      if (length(dobs_cle) == 2L) {
+        fen <- .sante_fenetre(dobs_cle[1], dobs_cle[2], "fordead")
+        proj_cle <- app_state$current_project
+        if (.sante_sauter(
+          req, "sante_fordead",
+          .cle_etape_sante_fordead(
+            fen$aoi, zid_pipeline, input$dates_training, fen$periode, fen$derniere,
+            as.numeric(fordead_params_r()$threshold_anomaly),
+            project_source_s2(proj_cle$metadata)),
+          .etape_dossier_non_vide(.resolve_fordead_output_dir(proj_cle, zid_pipeline)))) {
+          return()
+        }
+      }
       sante_fordead_pipeline_req(req)
       res_lancement <- .lancer_fordead(zone_id = zid_pipeline)
       if (!isTRUE(res_lancement)) {
         sante_fordead_pipeline_req(NULL)
+        cles_sante_run[["sante_fordead"]] <- NULL
         pipeline_answer(app_state, req, "skipped",
-                        if (identical(res_lancement, "hors_domaine"))
-                          i18n$t("pipeline_skip_hors_domaine")
+                        if (identical(res_lancement, "resineux_insuffisants"))
+                          i18n$t("pipeline_skip_resineux")
                         else i18n$t("pipeline_skip_not_started"))
       }
     })
@@ -3310,6 +3654,8 @@ mod_monitoring_server <- function(id, app_state) {
             type     = "message", duration = 8
           )
           alerts_refresh(alerts_refresh() + 1L)
+          .source_s2_notifier_projet("fordead", shiny::isolate(app_state$current_project),
+                                     result$zone_id, i18n)
         }
         # Belt-and-suspenders : re-enable explicite du bouton apres
         # toute resolution (success ou error) en plus du status-based
@@ -3353,7 +3699,7 @@ mod_monitoring_server <- function(id, app_state) {
     # the card's meta line (`monitoring_fordead_no_alerts_meta_date`).
     shiny::observe({
       proj <- app_state$current_project
-      zone <- input$zone_id
+      zone <- input$zone_fordead
       if (!identical(input$mode, "health")) return()
       if (!isTRUE(nzchar(zone))) return()
       if (identical(fordead_task$status(), "running")) return()
@@ -3405,7 +3751,7 @@ mod_monitoring_server <- function(id, app_state) {
     fast_alerts_ret <- mod_monitoring_fast_alerts_server(
       "fast_alerts",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_fast),
       date_range_r = shiny::reactive(input$date_range),
       # v0.52.14 - fast_alerts a son propre `input$index` (radio dans
       # son sidebar droit) ; le `thresholds_r` parent ne porte plus
@@ -3415,6 +3761,18 @@ mod_monitoring_server <- function(id, app_state) {
       # Calcul et cache sur `_tot` ; la strate du menu decoupe l'affichage.
       run_zone_id_r = fast_run_zone_id
     )
+
+    # Mission 190 : bandeaux propres a une vue (FAST, ICD), exposes par leur
+    # module et rendus ici dans la barre laterale, uniquement quand la vue est
+    # active (le module ne les rend plus au-dessus de sa carte).
+    output$fast_banner <- shiny::renderUI({
+      if (!identical(input$subtab, "alerts_fast")) return(NULL)
+      fast_alerts_ret$banner()
+    })
+    output$icd_bandeau <- shiny::renderUI({
+      if (!identical(input$subtab, "pixel_map_icd")) return(NULL)
+      icd_map_ret$bandeau()
+    })
 
     # v0.91.x - indicateur UNIQUE " calcul en cours " a l'arrivee sur
     # l'onglet Suivi sanitaire. Les DEUX calculs lourds du Suivi sont
@@ -3454,7 +3812,7 @@ mod_monitoring_server <- function(id, app_state) {
     fordead_map_ret <- mod_monitoring_fordead_map_server(
       "fordead_map",
       app_state = app_state,
-      zone_id_r = shiny::reactive(input$zone_id),
+      zone_id_r = shiny::reactive(input$zone_fordead),
       refresh_r = shiny::reactive(alerts_refresh()),
       # v0.90.x - opacite du raster pilotee par le slider de la sidebar
       # droite de l'onglet Carte FORDEAD (parite FAST).
@@ -3505,6 +3863,11 @@ mod_monitoring_server <- function(id, app_state) {
     # NULL until a run completes (the sub-module then falls back to the
     # DB-only alerts view).
     reconfort_result <- shiny::reactiveVal(NULL)
+    # Run RECONFORT que l'utilisateur a demande d'afficher (fenetre " un
+    # resultat existe ") : NULL = le plus recent du cache.
+    reconfort_run_id_affiche <- shiny::reactiveVal(NULL)
+    # Contexte de la fenetre ouverte (zone, annee, source, resultats trouves).
+    reconfort_en_attente <- shiny::reactiveVal(NULL)
 
     # Drop the in-memory result when the PROJECT changes (not the zone) :
     # the rasters belong to the previous project's run. Across strates of
@@ -3514,21 +3877,24 @@ mod_monitoring_server <- function(id, app_state) {
     # updates that keep the same id do not clear the result.
     shiny::observeEvent(app_state$current_project$id, {
       reconfort_result(NULL)
+      reconfort_run_id_affiche(NULL)
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
     reconfort_map_ret <- mod_monitoring_reconfort_map_server(
       "reconfort_map",
       app_state = app_state,
-      zone_id_r = shiny::reactive(input$zone_id),
+      zone_id_r = shiny::reactive(input$zone_reconfort),
       refresh_r = shiny::reactive(reconfort_refresh()),
       result_r  = shiny::reactive(reconfort_result()),
       # Run et cache sur la zone `_tot` (parite FORDEAD) ; la strate du menu
       # ne sert qu'a decouper l'affichage.
-      run_zone_id_r = shiny::reactive(as.character(fordead_zone_id()))
+      run_zone_id_r = shiny::reactive(as.character(fordead_zone_id())),
+      # Mission 109 : run choisi dans la fenetre " un resultat existe ".
+      run_id_r = shiny::reactive(reconfort_run_id_affiche())
     )
 
     # Bandeaux RECONFORT rendus au niveau parent (UI :
-    # output$reconfort_validity_banner, juste sous " Base de suivi connectee "),
+    # output$reconfort_validity_banner, dans la barre laterale, `monitoring-bandeaux-sidebar`),
     # meme emplacement/style que les bandeaux FORDEAD. Visibles uniquement en
     # mode reconfort. `validity` provient du sous-module carte, qui appelle
     # `nemeton::check_reconfort_validity()` - advisory, jamais bloquant.
@@ -3574,9 +3940,10 @@ mod_monitoring_server <- function(id, app_state) {
     #
     # Miroir de la machinerie FORDEAD (task + reactivePoll progress +
     # dispatcher + result observer + force-unlock). Le run coeur
-    # `nemeton::run_reconfort_dieback()` est LOURD/opt-in (conda IOTA2 +
-    # GEODES + OTB/Shark) : sur un deploiement sans ce bundle, le worker
-    # echoue et l'erreur est surfacee via le toast d'erreur - la carte et
+    # `nemeton::run_reconfort_dieback()` tourne par defaut sur le moteur
+    # NATIF R (nemeton >= 2026.12.4 ; `moteur = "iota2"` = voie conda
+    # IOTA2 + GEODES + OTB/Shark, optionnelle, non exposee ici) : si le
+    # moteur echoue, le worker echoue et l'erreur est surfacee via le toast d'erreur - la carte et
     # le diagnostic restent fonctionnels sur les runs deja produits
     # (Limite #1 spec 021). Pas de cancel cooperatif cote coeur (pas de
     # `cancel_path`) : seul le force-unlock rearme le bouton.
@@ -3606,9 +3973,10 @@ mod_monitoring_server <- function(id, app_state) {
     shiny::observe({
       ev <- reconfort_progress()
       if (is.null(ev)) return()
-      .reconfort_handle_progress_event(ev, session, i18n_r(),
-                                       start = reconfort_run_start(),
-                                       on_msg = reconfort_run_msg)
+      .reconfort_handle_progress_event(
+        ev, session, i18n_r(),
+        start = reconfort_run_start(), on_msg = reconfort_run_msg,
+        est_actif = function() !is.null(shiny::isolate(reconfort_run_start())))
     })
 
     # Chrono qui defile (RECONFORT) : cf. les observe FAST/FORDEAD.
@@ -3663,14 +4031,12 @@ mod_monitoring_server <- function(id, app_state) {
       shiny::outputOptions(output, .o, suspendWhenHidden = FALSE)
     }
 
-    # Resolve / create the RECONFORT cache dir for the active project.
+    # Mission 109 : racine RECONFORT donnee au coeur (sans suffixe, il en tire
+    # `reconfort_<source>`). Rien n'est cree ici : le coeur et le dossier de
+    # sortie (suffixe, cree au lancement) le font.
     .reconfort_cache_dir <- function(proj) {
       if (is.null(proj) || is.null(proj$path)) return(NULL)
-      cd <- file.path(proj$path, "cache", "layers", "reconfort")
-      if (!dir.exists(cd))
-        tryCatch(dir.create(cd, recursive = TRUE, showWarnings = FALSE),
-                 error = function(e) NULL)
-      cd
+      .reconfort_cache_dir_coeur(proj$path)
     }
 
     # Button state : grey out while a RECONFORT run is in flight (and no
@@ -3712,21 +4078,30 @@ mod_monitoring_server <- function(id, app_state) {
     .reset_reconfort_run <- function() {
       # Vrai cancel cooperatif, symetrique a FAST et FORDEAD depuis
       # nemeton 0.196.0 : on ecrit le flag AVANT le force-unlock. Le worker
-      # le scrute aux FRONTIERES DE PHASE (IOTA2 decoupe cote Python, il n'y
-      # a pas de point d'arret plus fin), termine l'etape en cours, puis sort
+      # le scrute aux FRONTIERES DE PHASE (moteur natif : entre deux blocs de
+      # la carte ; IOTA2 : pas de point d'arret plus fin que la phase), termine l'etape en cours, puis sort
       # avec `status = "cancelled"` en conservant son workdir.
       cancel_path <- .resolve_progress_path(
         app_state$current_project, "reconfort_cancel.flag")
       if (!is.null(cancel_path)) {
         tryCatch(file.create(cancel_path), error = function(e) NULL)
       }
+      # Arret DUR (mission 075) : le flag n'est lu qu'aux frontieres de phase,
+      # alors que l'enfant plafonne continue de telecharger et tient son verrou.
+      # On le tue par son marqueur de run. Son erreur de sortie (" killed ")
+      # n'est pas une panne : le gestionnaire de resultat l'ignore.
+      if (length(.arreter_moteur_dur("reconfort"))) reconfort_result_consumed(TRUE)
+      actif <- !is.null(shiny::isolate(reconfort_run_start()))
       force_unlock_reconfort(TRUE)
-      for (nid in c("reconfort_progress", "reconfort_error",
-                    "reconfort_complete", "reconfort_cancelled")) {
-        shiny::removeNotification(session$ns(nid))
-      }
+      .retirer_toasts_progression(session, "reconfort")
       reconfort_run_start(NULL); reconfort_run_msg(NULL)   # stoppe le chrono
-      invisible(TRUE)
+      # Comme FAST et FORDEAD : on lache le fichier de progression. Le worker
+      # (ingestion de plusieurs centaines de scenes) peut ecrire encore apres
+      # l'arret ; sans cela le poll relisait ces evenements tardifs et reposait
+      # le toast, chrono vivant, pour un calcul arrete (mission 072).
+      .cleanup_progress_file(reconfort_progress_path())
+      reconfort_progress_path(NULL)
+      invisible(actif)
     }
 
     shiny::observeEvent(input$run_reconfort_cancel, {
@@ -3745,12 +4120,17 @@ mod_monitoring_server <- function(id, app_state) {
       app_state$cancel_computation <- Sys.time()
     })
 
-    # `zone_id` : le lancement enchaine l'impose. `input$zone_id` est alimente
+    # `zone_id` : le lancement enchaine l'impose. `la liste de l onglet` est alimente
     # par `updateSelectInput()`, qui ne remonte au serveur qu'apres un
     # aller-retour CLIENT - il est encore vide juste apres l'etape de creation
     # des zones. NULL = on lit le menu, comportement inchange pour le bouton.
-    .invoke_reconfort <- function(zone_id = NULL) {
+    # `demander` : mission 109, un resultat existe deja pour cette zone, cette
+    # annee et cette source -> fenetre (Annuler / Afficher l'existant / Relancer)
+    # au lieu de relancer. Le lancement enchaine (Tout calculer) ne demande pas :
+    # il relance, comme avant.
+    .invoke_reconfort <- function(zone_id = NULL, demander = TRUE) {
       i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return(invisible(FALSE))
       # Le run precedent tourne encore (annule mais pas encore sorti, ou
       # simplement en cours) : NE PAS purger son drapeau d'annulation ni
       # mettre un second run en file - l'annulation etait revoquee et le
@@ -3760,7 +4140,10 @@ mod_monitoring_server <- function(id, app_state) {
                                 type = "warning", duration = 8)
         return(invisible(FALSE))
       }
-      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_id))) {
+      # Un enfant plafonne RECONFORT vit encore (marqueur de run du coeur) :
+      # il tient le verrou du dossier de travail.
+      if (.moteur_deja_vivant("reconfort")) return(invisible(FALSE))
+      if (is.null(zone_id) && !isTRUE(nzchar(input$zone_reconfort))) {
         shiny::showNotification(i18n$t("monitoring_validate_zone"),
                                 type = "warning", duration = 4)
         return(invisible(FALSE))
@@ -3784,6 +4167,36 @@ mod_monitoring_server <- function(id, app_state) {
           type = "warning", duration = 6)
         return(invisible(FALSE))
       }
+      # Zone `_tot` (union des UGF), comme FORDEAD et comme la chaine : le run
+      # manuel ciblait la strate du menu, la chaine `_tot`, et le cache comme
+      # le clic lisaient la strate - trois zones pour un meme resultat.
+      zid <- as.integer(zone_id %||% fordead_zone_id())
+      if (is.na(zid)) {
+        shiny::showNotification(i18n$t("monitoring_validate_zone"),
+                                type = "warning", duration = 4)
+        return(invisible(FALSE))
+      }
+      src <- .source_s2_declaree("reconfort", project_source_s2(proj$metadata))
+      if (isTRUE(demander)) {
+        ex <- .reconfort_existant(proj$path, zid, s2_year, src)
+        if (!is.null(ex$meme) || !is.null(ex$autre)) {
+          reconfort_en_attente(list(zid = zid, s2_year = s2_year, source = src,
+                                    existant = ex))
+          shiny::showModal(.reconfort_modale_existant(
+            ex, s2_year, src, i18n, session$ns))
+          return(invisible(FALSE))
+        }
+      }
+      .demarrer_reconfort(zid, s2_year, src, skip_ingest = FALSE)
+    }
+
+    # `skip_ingest` : refaire la classification seule, scenes du dossier de
+    # travail gardees (decision du coeur, cf. le bouton Relancer).
+    .demarrer_reconfort <- function(zid, s2_year, src, skip_ingest = FALSE) {
+      i18n <- i18n_r()
+      proj <- app_state$current_project
+      cd <- .reconfort_cache_dir(proj)
+      reconfort_run_id_affiche(NULL)
       reconfort_result_consumed(FALSE)
       reconfort_result(NULL)   # clear the previous run's layered display
       force_unlock_reconfort(FALSE)
@@ -3802,19 +4215,11 @@ mod_monitoring_server <- function(id, app_state) {
         tryCatch(unlink(ppath), error = function(e) NULL)
       }
       reconfort_progress_path(ppath)
-
-      # Zone `_tot` (union des UGF), comme FORDEAD et comme la chaine : le run
-      # manuel ciblait la strate du menu, la chaine `_tot`, et le cache comme
-      # le clic lisaient la strate - trois zones pour un meme resultat.
-      zid <- as.integer(zone_id %||% fordead_zone_id())
-      if (is.na(zid)) {
-        shiny::showNotification(i18n$t("monitoring_validate_zone"),
-                                type = "warning", duration = 4)
-        reconfort_run_start(NULL); reconfort_run_msg(NULL)
-        shiny::removeNotification(session$ns("reconfort_progress"))
-        return(invisible(FALSE))
-      }
-      out <- if (!is.null(cd)) file.path(cd, paste0("output_zone_", zid)) else NULL
+      # Dossier de travail dans le dossier de la source : cree ici (un lancement).
+      out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", src),
+                       paste0("output_zone_", zid))
+      tryCatch(dir.create(out, recursive = TRUE, showWarnings = FALSE),
+               error = function(e) NULL)
 
       # Purge d'un flag residuel d'un run precedent. SANS CECI, le garde-fou
       # anti-" phantom cancel " du coeur (.make_cancel_checker) verrait le
@@ -3830,6 +4235,7 @@ mod_monitoring_server <- function(id, app_state) {
                  error = function(e) NULL)
       }
 
+      .sante_cle_effacer("sante_reconfort")   # mission 165 : effacee a chaque lancement
       reconfort_task$invoke(
         zone_id       = zid,
         cache_dir     = cd,
@@ -3839,11 +4245,68 @@ mod_monitoring_server <- function(id, app_state) {
         lang          = app_state$language %||% "fr",
         output_dir    = out,
         cancel_path   = .reconfort_cancel_flag,
+        # Arret dur de l'enfant plafonne (mission 075).
+        marker_path   = .moteur_sante_marker_path(proj$path, "reconfort", src,
+                                                  creer = TRUE),
         # Nom de projet (a jour) pour l'en-tete ntfy - cf. FAST.
-        project_name  = proj$metadata$name %||% proj$name
+        project_name  = proj$metadata$name %||% proj$name,
+        source_s2     = project_source_s2(proj$metadata),
+        skip_ingest   = isTRUE(skip_ingest)
       )
       invisible(TRUE)
     }
+
+    # --- Fenetre " un resultat existe deja " (mission 109) -------------------
+    shiny::observeEvent(input$reconfort_modal_afficher, {
+      p <- reconfort_en_attente()
+      shiny::removeModal()
+      reconfort_en_attente(NULL)
+      if (is.null(p) || is.null(p$existant$meme)) return()
+      # Charge ce run sans calcul : la carte relit le cache sur ce run.
+      reconfort_result(NULL)
+      reconfort_run_id_affiche(p$existant$meme$run_id)
+      reconfort_refresh(reconfort_refresh() + 1L)
+      shiny::showNotification(i18n_r()$t("reconfort_existant_affiche"),
+                              type = "message", duration = 6)
+    })
+    # Garde commune de " Relancer " et " Lancer en <source> " : le clic peut venir
+    # longtemps apres l'ouverture de la fenetre ; on reverifie ce qu'un lancement
+    # normal verifie (tache en cours, moteur vivant, migration).
+    .peut_lancer_reconfort <- function() {
+      if (.lancement_bloque_migration()) return(FALSE)
+      if (identical(reconfort_task$status(), "running")) {
+        shiny::showNotification(i18n_r()$t("monitoring_run_precedent_actif"),
+                                type = "warning", duration = 8)
+        return(FALSE)
+      }
+      !.moteur_deja_vivant("reconfort")
+    }
+    # Annuler : la fenetre se ferme (bouton Bootstrap) ; le contexte en attente
+    # est vide.
+    shiny::observeEvent(input$reconfort_modal_annuler, {
+      reconfort_en_attente(NULL)
+    })
+    shiny::observeEvent(input$reconfort_modal_relancer, {
+      p <- reconfort_en_attente()
+      shiny::removeModal()
+      reconfort_en_attente(NULL)
+      if (is.null(p) || !.peut_lancer_reconfort()) return()
+      proj <- app_state$current_project
+      out <- file.path(.source_s2_dossier_de(proj$path, "reconfort", p$source),
+                       paste0("output_zone_", p$zid))
+      # Le coeur decide de la reprise (via le service) ; l'app ne lit pas son
+      # dossier de travail.
+      reprise <- .reconfort_reprise_possible(out, p$s2_year, p$source)
+      .demarrer_reconfort(p$zid, p$s2_year, p$source,
+                          skip_ingest = reprise)
+    })
+    shiny::observeEvent(input$reconfort_modal_lancer_autre, {
+      p <- reconfort_en_attente()
+      shiny::removeModal()
+      reconfort_en_attente(NULL)
+      if (is.null(p) || !.peut_lancer_reconfort()) return()
+      .demarrer_reconfort(p$zid, p$s2_year, p$source, skip_ingest = FALSE)
+    })
 
     shiny::observeEvent(input$run_reconfort, {
       .invoke_reconfort()
@@ -3858,7 +4321,7 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
         return()
       }
-      # `fordead_zone_id()` (zones lues EN BASE) et non `input$zone_id` : ce
+      # `fordead_zone_id()` (zones lues EN BASE) et non `la liste de zones` : ce
       # selectInput est alimente par `updateSelectInput()`, qui ne remonte au
       # serveur qu'apres un aller-retour CLIENT. Juste apres l'etape de
       # creation des zones, il est encore vide - les trois moteurs se sautaient
@@ -3874,9 +4337,23 @@ mod_monitoring_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Mission 165 : memes zone, annee S2 (saison close) et source.
+      proj_cle <- app_state$current_project
+      src_cle <- project_source_s2(proj_cle$metadata)
+      if (.sante_sauter(
+        req, "sante_reconfort",
+        .cle_etape_sante_reconfort(proj_cle$parcels, zid_pipeline,
+                                   input$reconfort_s2_year, src_cle),
+        .etape_dossier_non_vide(file.path(
+          .source_s2_dossier_de(proj_cle$path, "reconfort",
+                                .source_s2_declaree("reconfort", src_cle)),
+          paste0("output_zone_", zid_pipeline))))) {
+        return()
+      }
       sante_reconfort_pipeline_req(req)
-      if (!isTRUE(.invoke_reconfort(zone_id = zid_pipeline))) {
+      if (!isTRUE(.invoke_reconfort(zone_id = zid_pipeline, demander = FALSE))) {
         sante_reconfort_pipeline_req(NULL)
+        cles_sante_run[["sante_reconfort"]] <- NULL
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
       }
     })
@@ -3941,6 +4418,8 @@ mod_monitoring_server <- function(id, app_state) {
                                  result$duration_sec %||% 0)),
           id = session$ns("reconfort_success"), type = "message", duration = 8
         )
+        .source_s2_notifier_projet("reconfort", shiny::isolate(app_state$current_project),
+                                   result$zone_id %||% suppressWarnings(shiny::isolate(fordead_zone_id())), i18n)
         reconfort_refresh(reconfort_refresh() + 1L)
         # Hand the fresh result (with `$rasters`) to the map sub-module so
         # the layered display (score / classes / proba + opacity) lights up.
@@ -3948,6 +4427,304 @@ mod_monitoring_server <- function(id, app_state) {
         shiny::updateActionButton(session, "run_reconfort", disabled = FALSE)
         force_unlock_reconfort(FALSE)
       }
+    })
+
+    # ===== ICD : indicateur composite de decoloration (spec 071) =========
+    # Meme machinerie que RECONFORT (tache asynchrone, fichier de progression
+    # relu par un poll, chrono, arret), sans calcul dans l'app : le coeur fait
+    # tout (`nemeton::run_icd_decoloration()`, via `R/service_icd.R`).
+    icd_refresh <- shiny::reactiveVal(0L)
+    icd_task <- run_icd_async()
+    # Le bouton suit l'etat de la tache (occupe pendant le calcul). Gardee : les
+    # tests injectent une fausse tache qui n'est pas une `ExtendedTask`.
+    if (inherits(icd_task, "ExtendedTask")) bslib::bind_task_button(icd_task, "run_icd")
+    icd_progress_path <- shiny::reactiveVal(NULL)
+    icd_run_start <- shiny::reactiveVal(NULL)
+    icd_run_msg   <- shiny::reactiveVal(NULL)
+    icd_result_consumed <- shiny::reactiveVal(FALSE)
+    force_unlock_icd <- shiny::reactiveVal(FALSE)
+
+    # Les calculs se font sur la zone `_tot`, comme RECONFORT : la strate du menu
+    # ne sert qu'a l'affichage.
+    icd_map_ret <- mod_monitoring_icd_server(
+      "icd_map", app_state = app_state,
+      zone_id_r = shiny::reactive(icd_zone_id()),
+      strate_id_r = shiny::reactive(icd_strate_id()),
+      refresh_r = shiny::reactive(icd_refresh()))
+
+    # Rappel des poids en vigueur et du chemin pour les changer.
+    output$icd_params_recap <- shiny::renderUI({
+      i18n <- i18n_r()
+      htmltools::div(
+        class = "small text-muted border rounded p-2 mb-3",
+        htmltools::div(
+          class = "fw-semibold mb-1",
+          bsicons::bs_icon("sliders", class = "me-1"),
+          i18n$t("icd_poids_section")),
+        htmltools::tags$div(class = "fst-italic", i18n$t("icd_poids_ou")))
+    })
+
+    icd_progress <- shiny::reactivePoll(
+      intervalMillis = 500L, session,
+      checkFunc = function() {
+        p <- icd_progress_path()
+        if (is.null(p) || !file.exists(p)) return("0")
+        as.character(file.info(p)$mtime)
+      },
+      valueFunc = function() {
+        p <- icd_progress_path()
+        if (is.null(p) || !file.exists(p)) return(NULL)
+        tryCatch(jsonlite::read_json(p, simplifyVector = TRUE),
+                 error = function(e) NULL)
+      }
+    )
+
+    shiny::observe({
+      ev <- icd_progress()
+      if (is.null(ev)) return()
+      .icd_handle_progress_event(
+        ev, session, i18n_r(),
+        start = icd_run_start(), on_msg = icd_run_msg,
+        est_actif = function() !is.null(shiny::isolate(icd_run_start())))
+    })
+
+    # Chrono qui defile, tant que le calcul est actif.
+    shiny::observe({
+      st  <- icd_run_start()
+      msg <- icd_run_msg()
+      if (is.null(st) || is.null(msg)) return()
+      shiny::invalidateLater(1000)
+      shiny::showNotification(
+        .monitoring_spinning_msg(msg, st),
+        id = session$ns("icd_progress"), type = "message",
+        duration = NULL, closeButton = FALSE)
+    })
+
+    output$run_icd_status <- .run_status_output(
+      icd_run_start, icd_run_msg, "icd_starting")
+    shiny::outputOptions(output, "run_icd_status", suspendWhenHidden = FALSE)
+
+    output$run_icd_cancel_panel <- shiny::renderUI({
+      i18n <- i18n_r()
+      if (!identical(icd_task$status(), "running")) return(NULL)
+      if (isTRUE(force_unlock_icd())) return(NULL)
+      shiny::actionButton(
+        session$ns("run_icd_cancel"), i18n$t("monitoring_run_cancel_btn"),
+        icon = bsicons::bs_icon("x-circle"),
+        class = "btn-outline-secondary btn-sm w-100 mt-1")
+    })
+
+    # Arret : drapeau cooperatif (lu par le coeur avant chaque scene et chaque
+    # mois), puis liberation de l'interface, toast et chrono retires, fichier de
+    # progression lache (meme regle que les trois autres moteurs, mission 072).
+    # Renvoie TRUE si un calcul etait actif.
+    .reset_icd_run <- function() {
+      actif <- !is.null(shiny::isolate(icd_run_start()))
+      # Le drapeau n'est pose que si un calcul ICD tourne : sans calcul, il
+      # resterait en place et serait lu comme un arret par le suivant.
+      if (actif) {
+        cancel_path <- .resolve_progress_path(app_state$current_project,
+                                              "icd_cancel.flag")
+        if (!is.null(cancel_path)) {
+          tryCatch(file.create(cancel_path), error = function(e) NULL)
+        }
+      }
+      # Arret DUR : l'enfant plafonne continue sinon de telecharger. Son erreur
+      # de sortie (" killed ") n'est pas une panne : le gestionnaire l'ignore.
+      if (length(.arreter_moteur_dur("icd"))) icd_result_consumed(TRUE)
+      force_unlock_icd(TRUE)
+      .retirer_toasts_progression(session, "icd")
+      icd_run_start(NULL); icd_run_msg(NULL)
+      .cleanup_progress_file(icd_progress_path())
+      icd_progress_path(NULL)
+      invisible(actif)
+    }
+
+    shiny::observeEvent(input$run_icd_cancel, {
+      .reset_icd_run()
+      shiny::showNotification(
+        i18n_r()$t("icd_arret_demande"), id = session$ns("icd_cancelled"),
+        type = "warning", duration = 10)
+      app_state$cancel_computation <- Sys.time()
+    })
+
+    # `zone_id` : le lancement enchaine l'impose (cf. `.invoke_reconfort`).
+    .invoke_icd <- function(zone_id = NULL) {
+      i18n <- i18n_r()
+      if (.lancement_bloque_migration()) return(invisible(FALSE))
+      if (identical(icd_task$status(), "running")) {
+        shiny::showNotification(i18n$t("monitoring_run_precedent_actif"),
+                                type = "warning", duration = 8)
+        return(invisible(FALSE))
+      }
+      if (.moteur_sante_en_cours()) {
+        shiny::showNotification(i18n$t("pipeline_skip_busy"),
+                                type = "warning", duration = 8)
+        return(invisible(FALSE))
+      }
+      # Un enfant plafonne ICD vit encore (marqueur de run du coeur).
+      if (.moteur_deja_vivant("icd")) return(invisible(FALSE))
+      proj <- app_state$current_project
+      zid <- suppressWarnings(as.integer(zone_id %||% icd_zone_id()))
+      if (is.null(proj) || is.null(proj$path) || length(zid) != 1L || is.na(zid)) {
+        shiny::showNotification(i18n$t("monitoring_validate_zone"),
+                                type = "warning", duration = 4)
+        return(invisible(FALSE))
+      }
+      bd <- .icd_bdforet_path(proj$path)
+      if (is.null(bd)) {
+        shiny::showNotification(i18n$t("icd_bdforet_absente"),
+                                type = "warning", duration = 10)
+        return(invisible(FALSE))
+      }
+      poids <- project_icd_poids(proj$metadata)
+      resume <- icd_poids_resume(poids)
+      if (is.null(resume$valide)) {
+        shiny::showNotification(
+          paste(i18n$t("icd_poids_refuses"), resume$erreur),
+          type = "error", duration = 10)
+        return(invisible(FALSE))
+      }
+      cd <- .resolve_s2_cache_dir(proj, "icd", creer = TRUE)
+      rd <- .icd_result_dir(proj$path, .source_s2_declaree(
+        "icd", project_source_s2(proj$metadata)), creer = TRUE)
+
+      icd_result_consumed(FALSE)
+      force_unlock_icd(FALSE)
+      shiny::showNotification(
+        i18n$t("icd_starting"), id = session$ns("icd_progress"),
+        type = "message", duration = NULL, closeButton = FALSE)
+      icd_run_start(Sys.time())
+      icd_run_msg(i18n$t("icd_starting"))
+      ppath <- .resolve_progress_path(proj, "icd_progress.json")
+      if (!is.null(ppath) && file.exists(ppath)) {
+        tryCatch(unlink(ppath), error = function(e) NULL)
+      }
+      icd_progress_path(ppath)
+      # Purge d'un drapeau residuel : le coeur le lirait comme un arret.
+      flag <- .resolve_progress_path(proj, "icd_cancel.flag")
+      if (!is.null(flag) && file.exists(flag)) {
+        tryCatch(unlink(flag, force = TRUE), error = function(e) NULL)
+      }
+      .sante_cle_effacer("sante_icd")   # mission 165 : effacee a chaque lancement
+      icd_task$invoke(
+        zone_id = zid, cache_dir = cd, result_dir = rd, poids = poids,
+        bdforet_path = bd,
+        # Coupes rases : couple SUFOSAT deja en cache du projet, sinon rien (le
+        # coeur et l'ecran disent alors que les coupes ne sont pas retirees).
+        sufosat = .icd_sufosat_chemins(proj$path, proj$metadata),
+        db_url = .resolve_monitoring_db_url(proj),
+        progress_path = ppath, cancel_path = flag,
+        marker_path = .moteur_sante_marker_path(
+          proj$path, "icd",
+          .source_s2_declaree("icd", project_source_s2(proj$metadata)),
+          creer = TRUE),
+        source_s2 = project_source_s2(proj$metadata))
+      invisible(TRUE)
+    }
+
+    shiny::observeEvent(input$run_icd, {
+      if (deny_if_readonly(app_state)) return()
+      .invoke_icd()
+    })
+
+    # --- Lancement enchaine : etape " sante_icd " ---
+    shiny::observeEvent(app_state$pipeline_request, {
+      req <- app_state$pipeline_request
+      if (!pipeline_targets(req, "sante_icd")) return()
+      i18n <- i18n_r()
+      if (is.null(app_state$current_project)) {
+        pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_no_project"))
+        return()
+      }
+      zid_pipeline <- suppressWarnings(as.integer(fordead_zone_id()))
+      if (is.na(zid_pipeline)) {
+        pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_no_zone"))
+        return()
+      }
+      if (identical(icd_task$status(), "running")) {
+        pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
+        return()
+      }
+      if (is.null(.icd_bdforet_path(app_state$current_project$path))) {
+        pipeline_answer(app_state, req, "skipped", i18n$t("icd_bdforet_absente"))
+        return()
+      }
+      # Mission 165 : memes zone, poids, BD Foret, SUFOSAT, source et derniere
+      # scene S2 ; chaine sur le calcul de FAST dont l'ICD lit le cache S2.
+      proj_cle <- app_state$current_project
+      src_cle <- project_source_s2(proj_cle$metadata)
+      if (.sante_sauter(
+        req, "sante_icd",
+        .cle_etape_sante_icd(
+          .etape_cache_dir(proj_cle$path), proj_cle$parcels, zid_pipeline,
+          project_icd_poids(proj_cle$metadata),
+          .icd_bdforet_path(proj_cle$path),
+          .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
+          .etape_derniere_scene(proj_cle$parcels, source_s2 = src_cle,
+                                methode = "icd"), src_cle),
+        .etape_dossier_non_vide(.icd_result_dir(
+          proj_cle$path, .source_s2_declaree("icd", src_cle))))) {
+        return()
+      }
+      sante_icd_pipeline_req(req)
+      if (!isTRUE(.invoke_icd(zone_id = zid_pipeline))) {
+        sante_icd_pipeline_req(NULL)
+        cles_sante_run[["sante_icd"]] <- NULL
+        pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
+      }
+    })
+
+    # Fin du calcul : succes, annulation ou erreur. Dans tous les cas le toast
+    # a chrono est retire et le chrono arrete.
+    shiny::observe({
+      i18n <- i18n_r()
+      .fin <- function() {
+        shiny::removeNotification(session$ns("icd_progress"))
+        duree <- if (!is.null(shiny::isolate(icd_run_start()))) {
+          as.numeric(difftime(Sys.time(), shiny::isolate(icd_run_start()),
+                              units = "secs"))
+        } else 0
+        icd_run_start(NULL); icd_run_msg(NULL)
+        duree
+      }
+      result <- tryCatch(
+        icd_task$result(),
+        error = function(e) {
+          if (inherits(e, "shiny.silent.error")) stop(e)
+          if (isTRUE(shiny::isolate(icd_result_consumed()))) return(NULL)
+          icd_result_consumed(TRUE)
+          .fin()
+          .cleanup_progress_file(icd_progress_path(), archive = TRUE)
+          icd_progress_path(NULL)
+          shiny::showNotification(
+            .monitoring_run_error_msg(conditionMessage(e), i18n, "icd_error"),
+            id = session$ns("icd_error"), type = "error", duration = 10)
+          force_unlock_icd(FALSE)
+          NULL
+        }
+      )
+      if (is.null(result)) return()
+      if (isTRUE(shiny::isolate(icd_result_consumed()))) return()
+      icd_result_consumed(TRUE)
+      duree <- .fin()
+      .cleanup_progress_file(icd_progress_path())
+      icd_progress_path(NULL)
+      force_unlock_icd(FALSE)
+      if (identical(result$status, "cancelled")) {
+        shiny::showNotification(
+          i18n$t("icd_cancelled"), id = session$ns("icd_cancelled"),
+          type = "warning", duration = 8)
+        return()
+      }
+      shiny::showNotification(
+        sprintf(i18n$t("icd_complete"),
+                as.integer(result$n_pixels_icd %||% 0L), format_elapsed(duree)),
+        id = session$ns("icd_complete"), type = "message", duration = 8)
+      .source_s2_notifier_projet("icd", shiny::isolate(app_state$current_project),
+                                 result$zone_id %||% suppressWarnings(shiny::isolate(fordead_zone_id())),
+                                 i18n)
+      icd_refresh(icd_refresh() + 1L)
     })
 
     # v0.43.3 - Plan de validation : 2 instances mode-driven (FAST +
@@ -3960,7 +4737,7 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_fast_ret <- mod_validation_sampling_server(
       "validation_sampling_fast",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_fast),
       # Zone du calcul FAST (`_tot`) ; `zone_id_r` reste la strate qui borne le tirage.
       run_zone_id_r = fast_run_zone_id,
       mode_r       = shiny::reactive(input$mode),
@@ -3982,7 +4759,7 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_fordead_ret <- mod_validation_sampling_server(
       "validation_sampling_fordead",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_fordead),
       mode_r       = shiny::reactive(input$mode),
       # v0.52.14 - FORDEAD validation_sampling n'utilise pas
       # `read_fast_alert_raster` (sa source de mask est FORDEAD sur
@@ -4001,7 +4778,7 @@ mod_monitoring_server <- function(id, app_state) {
     validation_sampling_reconfort_ret <- mod_validation_sampling_server(
       "validation_sampling_reconfort",
       app_state    = app_state,
-      zone_id_r    = shiny::reactive(input$zone_id),
+      zone_id_r    = shiny::reactive(input$zone_reconfort),
       mode_r       = shiny::reactive(input$mode),
       thresholds_r = shiny::reactive(list(index = "NDVI")),
       # La periode d'observation RECONFORT est l'annee S2 (`reconfort_s2_year`,
@@ -4016,6 +4793,21 @@ mod_monitoring_server <- function(id, app_state) {
       source_fixed = "RECONFORT"
     )
 
+    # Mission 116 - Plan de validation ICD : niveau de l'ICD de l'annee choisie
+    # dans l'onglet ICD, lu sur la zone `_tot` (celle du calcul), comme la carte.
+    validation_sampling_icd_ret <- mod_validation_sampling_server(
+      "validation_sampling_icd",
+      app_state    = app_state,
+      zone_id_r    = shiny::reactive(input$zone_icd),
+      run_zone_id_r = shiny::reactive(icd_zone_id()),
+      mode_r       = shiny::reactive(input$mode),
+      thresholds_r = shiny::reactive(list(index = "NDVI")),
+      date_range_r = shiny::reactive(NULL),
+      source_fixed = "ICD",
+      icd_annee_r      = icd_map_ret$annee,
+      icd_result_dir_r = icd_map_ret$result_dir
+    )
+
     list(
       zones                       = zones,
       fast_task                   = fast_task,
@@ -4026,7 +4818,8 @@ mod_monitoring_server <- function(id, app_state) {
       fordead_map                 = fordead_map_ret,
       validation_sampling_fast    = validation_sampling_fast_ret,
       validation_sampling_fordead = validation_sampling_fordead_ret,
-      validation_sampling_reconfort = validation_sampling_reconfort_ret
+      validation_sampling_reconfort = validation_sampling_reconfort_ret,
+      validation_sampling_icd     = validation_sampling_icd_ret
     )
   })
 }
@@ -4112,9 +4905,11 @@ mod_monitoring_server <- function(id, app_state) {
 # (3) `mod_validation_sampling.R` pour la previsualisation
 # Il est CRITIQUE que les 3 utilisent le meme chemin, sinon le hash D6
 # est calcule/lu a des endroits differents et le cache rate.
-.fast_alert_cache_dir <- function(project_path) {
-  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
-  file.path(project_path, "cache", "layers", "fast_alert")
+# Mission 109 : le dossier est celui de la source (`fast_alert_<source>`), jamais
+# l'ancien `fast_alert`. `source_s2` : source de FAST pour ce projet
+# (`.source_s2_declaree("fast", choix)`). Ne cree rien.
+.fast_alert_cache_dir <- function(project_path, source_s2) {
+  .source_s2_dossier_de(project_path, "fast_alert", source_s2)
 }
 
 # v0.57.0 - Helper parallele pour le cache des MASKS d'alerte
@@ -4124,9 +4919,9 @@ mod_monitoring_server <- function(id, app_state) {
 # continu (`.fast_alert_cache_dir()`) car ce sont 2 produits differents :
 #   * continu = score d'intensite du deficit NDVI/NBR (read_fast_alert_raster)
 #   * mask    = classe de severite quartilee 0-4 (compute_fast_alert_mask)
-.fast_alert_mask_cache_dir <- function(project_path) {
-  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
-  file.path(project_path, "cache", "layers", "fast_alert_mask")
+# Mission 109 : `fast_alert_mask_<source>`, le dossier que migre le coeur.
+.fast_alert_mask_cache_dir <- function(project_path, source_s2) {
+  .source_s2_dossier_de(project_path, "fast_alert_mask", source_s2)
 }
 
 # Best-effort acquisition date (Date) parsed from a Sentinel-2 scene id
@@ -4145,20 +4940,27 @@ mod_monitoring_server <- function(id, app_state) {
 # falls back to its in-memory legacy path).
 #
 # Layout (NMT cache convention, aligned with lidar_mnh / lidar_mnt /
-# opencanopy/ already used by mod_sampling):
+# opencanopy/ already used by mod_sampling), one folder per source since
+# mission 108/109 :
 #
-#   <project>/cache/layers/sentinel2/
+#   <project>/cache/layers/sentinel2_sen2cor/   (ou sentinel2_theia)
 #     S2A_MSIL2A_20240515.../
 #       B04.tif
 #       B08.tif
 #       B12.tif
 #
-# Worker also re-creates the directory if missing, but we do it here
-# too so the path lookup is consistent on subsequent calls.
-.resolve_s2_cache_dir <- function(project) {
+# `methode` : la methode dont on veut le cache ("fast", "fordead", "icd") ; la
+# source est le choix du projet, sinon le defaut de la methode. Le dossier n'est
+# cree que par un LANCEMENT (`creer = TRUE`) : lire (affichage, indice) ne
+# fabrique jamais un dossier de source, un dossier vide fausserait la lecture.
+.resolve_s2_cache_dir <- function(project, methode = "fast", creer = FALSE) {
   if (is.null(project) || is.null(project$path)) return(NULL)
-  cache_dir <- file.path(project$path, "cache", "layers", "sentinel2")
-  if (!dir.exists(cache_dir)) {
+  # Les bandes sont un seul cache (`sentinel2_<source>`) ; `methode` decide de la
+  # source (defaut de FAST, FORDEAD ou ICD : Sen2Cor).
+  cache_dir <- .source_s2_dossier_de(
+    project$path, "fast",
+    .source_s2_declaree(methode, project_source_s2(project$metadata)))
+  if (isTRUE(creer) && !dir.exists(cache_dir)) {
     tryCatch(
       dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE),
       error = function(e) NULL
@@ -4172,17 +4974,20 @@ mod_monitoring_server <- function(id, app_state) {
 # defaut `tempfile(\"fordead_\")` -> outputs intermediaires (training,
 # masks bruts, calibration) ecrits dans /tmp puis supprimes a la
 # fin (`keep_output = FALSE`). Desormais, on force l'output sous
-# `<projet>/cache/layers/fordead/output_zone_<id>` :
+# `<projet>/cache/layers/fordead_<source>/output_zone_<id>` (mission 109) :
 #   - Plus de pollution /tmp.
 #   - Outputs preserves (`keep_output = TRUE`) -> inspection possible.
 #   - **Per-zone**, ecrase a chaque relance -> taille bornee
 #     (50-200 Mo par zone, pas multiplie par run).
+# Appele au lancement : le dossier est cree.
 .resolve_fordead_output_dir <- function(project, zone_id) {
   if (is.null(project) || is.null(project$path)) return(NULL)
   zid <- suppressWarnings(as.integer(zone_id))
   if (length(zid) != 1L || is.na(zid)) return(NULL)
-  out_dir <- file.path(project$path, "cache", "layers", "fordead",
-                       sprintf("output_zone_%d", zid))
+  out_dir <- file.path(
+    .source_s2_dossier_methode("fordead", project$path,
+                               project_source_s2(project$metadata)),
+    sprintf("output_zone_%d", zid))
   if (!dir.exists(out_dir)) {
     tryCatch(
       dir.create(out_dir, recursive = TRUE, showWarnings = FALSE),
@@ -4239,6 +5044,42 @@ mod_monitoring_server <- function(id, app_state) {
 #
 # Sur SUCCES et sur ANNULATION on efface comme avant : il n'y a rien a
 # comprendre, et l'annulation est un geste delibere de l'utilisateur.
+# Toasts PERSISTANTS de progression (`duration = NULL`, sans bouton de
+# fermeture) des chaines sante, par mode. Source unique de la liste : l'arret,
+# l'annulation, l'erreur et la fin d'un run passent tous par
+# `.retirer_toasts_progression()`, au lieu de repeter chacun sa boucle
+# `removeNotification()` (mission 072 : `reconfort_progress` restait a l'ecran,
+# chrono vivant, apres l'arret de " Tout calculer ").
+.TOASTS_PROGRESSION <- list(
+  fast      = c("ingest_progress", "ingest_band_failed", "ingest_pc_token",
+                "ingest_error", "ingest_warns", "ingest_zero",
+                "ingest_success", "ingest_cache_lookup",
+                "fast_prewarm_progress"),
+  fordead   = c("fordead_progress", "fordead_error", "fordead_success",
+                "fordead_warns"),
+  reconfort = c("reconfort_progress", "reconfort_error",
+                "reconfort_complete", "reconfort_cancelled"),
+  icd       = c("icd_progress", "icd_error", "icd_complete", "icd_cancelled")
+)
+
+# Retire les toasts de progression d'un mode (`fast`, `fordead`, `reconfort`)
+# ou de tous (`mode = NULL`). `session` porte `ns()`. Effet de bord seul.
+.retirer_toasts_progression <- function(session, mode = NULL) {
+  ids <- if (is.null(mode)) unlist(.TOASTS_PROGRESSION, use.names = FALSE)
+         else .TOASTS_PROGRESSION[[mode]]
+  for (nid in ids) shiny::removeNotification(session$ns(nid))
+  invisible(ids)
+}
+
+# Un evenement de progression PERSISTANT (celui qui pose ou rafraichit le toast
+# a chrono) est-il a ignorer ? Oui quand l'appelant fournit `est_actif` et que
+# le run n'est plus actif : le processus asynchrone peut emettre encore apres
+# l'arret, et un toast ne doit pas reapparaitre pour un calcul arrete. Les
+# evenements terminaux (complete, cancelled, error) passent toujours.
+.evenement_tardif <- function(est_actif, current, persistants) {
+  is.function(est_actif) && !isTRUE(est_actif()) && current %in% persistants
+}
+
 .cleanup_progress_file <- function(path, archive = FALSE) {
   if (is.null(path)) return(invisible(NULL))
   ndjson <- if (grepl("\\.json$", path)) {
@@ -4572,8 +5413,16 @@ mod_monitoring_server <- function(id, app_state) {
 # directly with a fake session + i18n. Side effects only. `start` / `on_msg`
 # alimentent le chrono unifie (cf. .fordead_handle_progress_event).
 .reconfort_handle_progress_event <- function(ev, session, i18n,
-                                              start = NULL, on_msg = NULL) {
+                                              start = NULL, on_msg = NULL,
+                                              est_actif = NULL) {
   current <- as.character(ev$current %||% "")
+
+  # Evenement tardif d'un run arrete : ni toast, ni chrono (mission 072).
+  if (.evenement_tardif(est_actif, current,
+                        c("reconfort:phase", "reconfort:ingest_listed",
+                          "reconfort:ingest_item"))) {
+    return(invisible(NULL))
+  }
 
   if (identical(current, "reconfort:start")) {
     return(invisible(NULL))  # silent - disabled button is enough
@@ -4681,7 +5530,7 @@ mod_monitoring_server <- function(id, app_state) {
     if (is.function(on_msg)) on_msg(NULL)   # stoppe le ticker chrono
     shiny::removeNotification(session$ns("reconfort_progress"))
     shiny::showNotification(
-      sprintf("%s : %s", i18n$t("monitoring_reconfort_error"), err_msg),
+      .monitoring_run_error_msg(err_msg, i18n, "monitoring_reconfort_error"),
       id          = session$ns("reconfort_error"),
       type        = "error",
       duration    = NULL,
@@ -4730,13 +5579,40 @@ mod_monitoring_server <- function(id, app_state) {
   grepl("exit 137|\\bkilled\\b", msg, ignore.case = TRUE)
 }
 
+# Le dossier de travail RECONFORT est tenu par un processus VIVANT (verrou
+# `<workdir>/.lock` du coeur, `.reconfort_lock_workdir()`) : un run precedent
+# tourne encore. Le coeur l'enrobe dans " failed in its capped child process "
+# suivi de la fin du journal de l'enfant ; brut, c'est une pile d'appels.
+.monitoring_is_verrou_reconfort <- function(msg) {
+  # `cli::cli_abort()` replie le message a 80 colonnes : " in use by\nanother
+  # process " des qu'un chemin depasse ~24 caracteres. On normalise d'abord.
+  msg <- gsub("[[:space:]]+", " ", paste(as.character(msg %||% ""), collapse = " "))
+  if (!nzchar(msg)) return(FALSE)
+  grepl("working directory", msg, fixed = TRUE) &&
+    grepl("in use by another process", msg, fixed = TRUE)
+}
+
 .monitoring_run_error_msg <- function(msg, i18n, title_key) {
   msg <- as.character(msg %||% "")
-  if (.monitoring_is_oom(msg)) {
+  # Le message COMPLET reste en console ; la notification recoit la version
+  # lisible (sans codes de terminal ni pile d'appels, avec la cause racine).
+  if (nzchar(paste(msg, collapse = ""))) {
+    try(cli::cli_verbatim(cli::ansi_strip(paste(msg, collapse = "\n"))), silent = TRUE)
+  }
+  if (!is.null(m_s2 <- .source_s2_message_erreur(msg, i18n))) {
+    # Cles THEIA refusees ou absentes : renvoi vers Sources & parametres.
+    htmltools::htmlEscape(m_s2)
+  } else if (.monitoring_is_verrou_reconfort(msg)) {
+    i18n$t("monitoring_reconfort_verrou")
+  } else if (.monitoring_is_oom(msg)) {
     sprintf("%s : %s", i18n$t("monitoring_error_oom_short"),
             i18n$t("monitoring_error_oom"))
   } else {
-    sprintf("%s : %s", i18n$t(title_key), msg)
+    # showNotification() rend une chaine en HTML : tout morceau est echappe,
+    # les sauts de ligne deviennent des <br> construits ici.
+    lis <- strsplit(.message_erreur_lisible(msg, i18n), "\r?\n")[[1]]
+    sprintf("%s : %s", htmltools::htmlEscape(i18n$t(title_key)),
+            paste(htmltools::htmlEscape(lis), collapse = "<br>"))
   }
 }
 
@@ -4869,11 +5745,13 @@ mod_monitoring_server <- function(id, app_state) {
 #' @noRd
 .prune_zone_caches <- function(con, project) {
   tryCatch(
-    nemeton::prune_orphan_zone_caches(
+    # Mission 109 : option du coeur allumee, pour qu'il nettoie aussi les dossiers
+    # `<dossier>_sen2cor` / `<dossier>_theia` (ses sous-dossiers par defaut).
+    .s2_avec_dossiers(nemeton::prune_orphan_zone_caches(
       con,
       cache_root = file.path(project$path, "cache", "layers"),
       project_uuid = project$id
-    ),
+    )),
     error = function(e) {
       cli::cli_alert_warning("prune_orphan_zone_caches failed: {e$message}")
       NULL
@@ -4904,4 +5782,83 @@ mod_monitoring_server <- function(id, app_state) {
     '<path d="M8 8.5 V15 M8 11.5 L9.8 9.8 M6 15 H10"/>',
     '</svg>'
   ))
+}
+
+# Fenetre " un resultat RECONFORT existe deja " (mission 109). Trois boutons,
+# couleurs de la regle du depot et decision de Pascal du 2026-12-01 : Annuler
+# (brun, `btn-secondary`), Afficher l'existant (blanc a bordure verte,
+# `btn-outline-primary`), Relancer (jaune, `btn-warning`).
+# Quand seule l'AUTRE source a un resultat, la fenetre le dit, sans proposer de
+# l'afficher : un seul bouton " Lancer en <source> ".
+# `ex` : `.reconfort_existant()` ; `ns` : `session$ns`.
+.reconfort_modale_existant <- function(ex, s2_year, source, i18n, ns) {
+  annuler <- htmltools::tags$button(
+    id = ns("reconfort_modal_annuler"), type = "button",
+    class = "btn btn-secondary action-button",
+    `data-dismiss` = "modal", `data-bs-dismiss` = "modal",
+    i18n$t("cancel"))
+  if (!is.null(ex$meme)) {
+    texte <- sprintf(i18n$t("reconfort_existant_texte"), as.integer(s2_year),
+                     .source_s2_nom(source, i18n),
+                     .date_paris_lisible(ex$meme$date, i18n))
+    boutons <- list(
+      annuler,
+      shiny::actionButton(ns("reconfort_modal_afficher"),
+                          i18n$t("reconfort_btn_afficher"),
+                          class = "btn-outline-primary"),
+      shiny::actionButton(ns("reconfort_modal_relancer"),
+                          i18n$t("reconfort_btn_relancer"),
+                          class = "btn-warning"))
+  } else {
+    texte <- sprintf(i18n$t("reconfort_existant_autre"),
+                     .source_s2_nom(source, i18n),
+                     .source_s2_nom(ex$autre$source, i18n))
+    boutons <- list(
+      annuler,
+      shiny::actionButton(
+        ns("reconfort_modal_lancer_autre"),
+        sprintf(i18n$t("reconfort_btn_lancer_en"), .source_s2_nom(source, i18n)),
+        class = "btn-primary"))
+  }
+  shiny::modalDialog(
+    title = i18n$t("reconfort_existant_titre"),
+    htmltools::p(texte),
+    footer = htmltools::tagList(boutons),
+    easyClose = FALSE)
+}
+
+#' Choices of the monitoring zone lists (mission 186)
+#'
+#' Keeps only the project zones whose name ends in `_tot`, `_mix`, `_feu`
+#' or `_res` (spec 020 convention), labelled "Surface totale / mixte /
+#' feuillus / resineux", in that order. Values are the zone ids.
+#'
+#' @param z data.frame with `id` and `name`.
+#' @param i18n i18n object.
+#' @param strates Suffixes to keep (default the four).
+#' @return Named character vector (labels -> ids), empty if none.
+#' @noRd
+.zone_choices_strates <- function(z, i18n,
+                                  strates = c("tot", "mix", "feu", "res")) {
+  if (is.null(z) || !nrow(z)) return(character(0))
+  noms <- as.character(z$name)
+  ids <- as.character(z$id)
+  out <- character(0)
+  for (s in strates) {
+    idx <- grep(paste0("_", s, "$"), noms)
+    if (length(idx)) {
+      out[i18n$t(paste0("zone_liste_surf_", s))] <- ids[idx[1]]
+    }
+  }
+  out
+}
+
+# Mission 190 - selection a garder quand seule la langue change : si les ids
+# proposes sont inchanges et que la valeur courante en fait partie, on la garde.
+.selection_conservee <- function(memes_ids, courante, choices, defaut) {
+  if (isTRUE(memes_ids) && length(courante) == 1L && !is.na(courante) &&
+      courante %in% choices) {
+    return(courante)
+  }
+  defaut
 }

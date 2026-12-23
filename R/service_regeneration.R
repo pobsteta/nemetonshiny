@@ -656,6 +656,77 @@ resolve_regen_lidar_grid <- function(project_path) {
   NULL
 }
 
+#' Normalised spelling of a CRS (PROJ string without an all-zero `+towgs84`)
+#'
+#' Internal copy of the core's helper (not exported there).
+#' @noRd
+.srs_normalise <- function(crs_wkt) {
+  if (is.na(crs_wkt) || !nzchar(crs_wkt)) return(NA_character_)
+  p <- terra::crs(crs_wkt, proj = TRUE)
+  if (!nzchar(p)) return(NA_character_)
+  p <- gsub("\\+towgs84=0(,0){6}\\s*", "", p)
+  trimws(gsub("\\s+", " ", p))
+}
+
+#' Do two CRS (WKT) have the same meaning, whatever their spelling?
+#' @noRd
+.srs_deux_equivalents <- function(a, b) {
+  a_vide <- is.na(a) || !nzchar(a)
+  b_vide <- is.na(b) || !nzchar(b)
+  if (a_vide || b_vide) return(a_vide && b_vide)
+  if (isTRUE(terra::same.crs(a, b))) return(TRUE)
+  na <- .srs_normalise(a)
+  nb <- .srs_normalise(b)
+  !is.na(na) && !is.na(nb) && identical(na, nb)
+}
+
+#' Number of distinct source files kept by a VRT
+#' @noRd
+.vrt_sources_utilisees <- function(vrt_path) {
+  x <- readLines(vrt_path, warn = FALSE)
+  m <- regmatches(x, regexpr("(?<=<SourceFilename)[^>]*>[^<]+", x, perl = TRUE))
+  length(unique(sub("^[^>]*>", "", m)))
+}
+
+#' Mosaic of DTM tiles that keeps every tile of one coordinate system
+#'
+#' `terra::vrt()` silently drops the tiles whose CRS spelling differs from the
+#' first one (e.g. Lambert-93 as a PROJ string with a null `+towgs84`), and
+#' terra 1.7.x does not pass `-allow_projection_difference`. The VRT is built
+#' with `sf::gdal_utils("buildvrt")`. A tile in a really different CRS is an
+#' error naming it (class `nemetonshiny_mosaique_srs`); a mosaic that does not
+#' use every file is an error (class `nemetonshiny_mosaique_sources`).
+#'
+#' @param fich Character vector of raster file paths.
+#' @return A `SpatRaster` (VRT).
+#' @noRd
+.regen_vrt_dalles <- function(fich) {
+  fich <- as.character(fich)
+  if (!length(fich)) {
+    cli::cli_abort("No DTM tile to mosaic.")
+  }
+  if (length(fich) == 1L) return(terra::rast(fich))
+  srs <- vapply(fich, function(f) terra::crs(terra::rast(f)), character(1))
+  ok <- vapply(srs, .srs_deux_equivalents, logical(1), b = srs[[1L]])
+  if (!all(ok)) {
+    autres <- fich[!ok]
+    cli::cli_abort(c(
+      "DTM tiles do not share one coordinate system: {length(autres)} of {length(fich)} differ from {.file {basename(fich[[1L]])}}.",
+      x = "Different CRS: {.file {basename(autres)}}."),
+      class = "nemetonshiny_mosaique_srs")
+  }
+  sortie <- tempfile("mosaique_mnt_", fileext = ".vrt")
+  sf::gdal_utils("buildvrt", source = normalizePath(fich, winslash = "/"),
+                 destination = sortie,
+                 options = c("-allow_projection_difference"), quiet = TRUE)
+  n <- .vrt_sources_utilisees(sortie)
+  if (n != length(unique(fich))) {
+    cli::cli_abort("The DTM mosaic uses {n} of {length(unique(fich))} tiles.",
+                   class = "nemetonshiny_mosaique_sources")
+  }
+  terra::rast(sortie)
+}
+
 #' Target grid of the PAI when microclimf does not run (brief lai-lidar)
 #'
 #' `nemeton::pai_depuis_nuage()` needs a target grid. It is built here exactly as
@@ -675,7 +746,7 @@ resolve_regen_lidar_grid <- function(project_path) {
   emprise <- terra::ext(terra::buffer(parc, tampon))
   fich <- list.files(grid$mnt_dir, pattern = "\\.tif$", full.names = TRUE,
                      ignore.case = TRUE)
-  dtm <- terra::crop(terra::vrt(fich), emprise)
+  dtm <- terra::crop(.regen_vrt_dalles(fich), emprise)
   f <- max(1, round(res / terra::res(dtm)[1]))
   if (f > 1) dtm <- terra::aggregate(dtm, f, fun = "mean", na.rm = TRUE)
   names(dtm) <- "dtm"
@@ -878,11 +949,11 @@ run_regeneration_engine <- function(units, project_path, cfg = list()) {
       "regen_expo:era5" =
         .regen_write_phase(out_dir, paste0("microclimf_", p$category %||% "moyenne"),
                            list(year = p$year, i = p$i, n = p$n)),
-      # Un evenement par MOIS TERMINE du lot ERA5 (coeur >= 2026.10.6) : les
-      # requetes de toutes les annees partent ensemble, `mois_n` est la taille du
-      # lot (12 x annees manquantes) et category/year sont ceux du dernier mois
-      # termine - ils changent en cours de route. On n'affiche donc que le
-      # compteur global, dans une phase propre au lot.
+      # Un evenement par requete terminee du lot ERA5 : `mois_i`/`mois_n` sont des
+      # mois (coeur >= 2026.10.6, chemin classique) ou, sur le jeu `timeseries`
+      # (coeur >= 2026.11.42), des mailles-annees (4 par point et par annee).
+      # category/year sont ceux de la derniere terminee - ils changent en route.
+      # On n'affiche donc que le compteur global, dans une phase propre au lot.
       "regen_expo:era5_mois" =
         .regen_write_phase(out_dir, "era5_lot",
                            list(mois_i = p$mois_i, mois_n = p$mois_n)),
@@ -993,9 +1064,16 @@ run_regeneration_engine <- function(units, project_path, cfg = list()) {
           progress_callback = on_prog), pai_arg, veg_args)),
         error = function(e) {
           msg <- conditionMessage(e)
-          # Throttle/coupure CDS pendant l'acquisition ERA5 (~12 req/an) : la
-          # structure est OK, c'est reseau -> warning " relancez pour reprendre ".
-          if (grepl("era5|mcera5|curl|rate.?limit|throttl|timeout|too many|429",
+          # Echec du jeu `timeseries` (coeur >= 2026.11.42) : le message du coeur
+          # dit la cause et comment passer au chemin classique
+          # (`options(nemeton.era5_source = "classique")`). Remonte tel quel ;
+          # l'app ne bascule jamais d'elle-meme.
+          if (inherits(e, "rsen_era5ts_echec")) {
+            warnings <<- c(warnings, .strip_ansi(msg))
+            .regen_log(out_dir, "error", "microclimf", msg)
+          # Throttle/coupure CDS pendant l'acquisition ERA5 : la structure est
+          # OK, c'est reseau -> warning " relancez pour reprendre ".
+          } else if (grepl("era5|mcera5|curl|rate.?limit|throttl|timeout|too many|429",
                     msg, ignore.case = TRUE)) {
             warnings <<- c(warnings, i18n$t("regen_engine_era5_interrupted"))
             .regen_log(out_dir, "warning", "microclimf", i18n$t("regen_engine_era5_interrupted"))

@@ -77,16 +77,178 @@
   "log_path" %in% names(formals(nemeton::run_memory_capped))
 }
 
-# Appelle `run_memory_capped()` en laissant tomber `log_path` sur un coeur qui
-# ne le connait pas. Sans ce filtre, passer l'argument a un coeur < 0.195.0
-# leverait " unused argument " et casserait un chemin qui marchait.
+# Le coeur installe accepte-t-il `marker_path` (coeur >= 2026.11.38) ? Meme
+# motif de garde que `log_path` : un coeur plus ancien perd seulement l'arret dur.
+.capped_accepts_marker_path <- function() {
+  if (!requireNamespace("nemeton", quietly = TRUE)) return(FALSE)
+  "marker_path" %in% names(formals(nemeton::run_memory_capped))
+}
+
+# Appelle `run_memory_capped()` en laissant tomber `log_path` et `marker_path`
+# sur un coeur qui ne les connait pas. Sans ce filtre, passer l'argument a un
+# coeur trop ancien leverait " unused argument " et casserait un chemin qui
+# marchait.
 .run_capped <- function(...) {
   a <- list(...)
   if (!.capped_accepts_log_path()) a$log_path <- NULL
+  if (!.capped_accepts_marker_path()) a$marker_path <- NULL
+  # Mission 109 : l'enfant ne partage pas les options du parent. Le coeur y lit
+  # et y ecrit par source : l'option lui est transmise a chaque lancement.
+  a$options <- utils::modifyList(.s2_options_coeur(), as.list(a$options))
   do.call(nemeton::run_memory_capped, a)
 }
 
+# --- Arret reel des moteurs plafonnes (mission 075) --------------------------
+# RECONFORT et FORDEAD tournent dans un enfant lance par `run_memory_capped()`.
+# Le drapeau `cancel_path` n'est lu qu'aux frontieres de phase : pour qu'un
+# calcul arrete cesse vraiment (telechargements, verrou), l'app tue l'enfant par
+# son marqueur de run (`stop_memory_capped()`), comme pour reGeneration. Helpers
+# communs aux trois moteurs ; tous mockables, aucun ne leve.
 
+# Resout une fonction exportee du coeur si elle existe, sinon NULL.
+.capped_core_fn <- function(nom) {
+  if (!requireNamespace("nemeton", quietly = TRUE)) return(NULL)
+  ns <- asNamespace("nemeton")
+  if (!exists(nom, envir = ns, inherits = FALSE)) return(NULL)
+  get(nom, envir = ns, inherits = FALSE)
+}
+
+# Le moteur du marqueur vit-il ? Liste du marqueur, ou NULL (absent, perime, ou
+# coeur sans la fonction).
+.capped_marker_alive <- function(marker, core_fn = .capped_core_fn) {
+  f <- core_fn("capped_run_alive")
+  if (is.null(f) || is.null(marker) || !nzchar(marker)) return(NULL)
+  tryCatch(f(marker), error = function(e) NULL)
+}
+
+# Arrete le moteur du marqueur. TRUE si quelque chose a ete arrete. `timeout`
+# (secondes d'attente avant SIGKILL) n'est transmis que si le coeur l'accepte
+# (garde `formals()`) ; NULL = defaut du coeur.
+.capped_marker_stop <- function(marker, core_fn = .capped_core_fn,
+                                timeout = NULL) {
+  f <- core_fn("stop_memory_capped")
+  if (is.null(f) || is.null(marker) || !nzchar(marker)) return(FALSE)
+  args <- list(marker)
+  if (!is.null(timeout) && "timeout" %in% names(formals(f))) args$timeout <- timeout
+  isTRUE(tryCatch(do.call(f, args), error = function(e) FALSE))
+}
+
+# Arret des moteurs Sante : attente courte (3 s) avant SIGKILL, car l'appel
+# bloque la session Shiny. reGeneration garde le defaut du coeur.
+.sante_marker_stop <- function(marker) .capped_marker_stop(marker, timeout = 3)
+
+# Moteurs Sante plafonnes dont l'app tient un marqueur de run.
+.moteurs_sante_plafonnes <- c("reconfort", "fordead", "icd")
+
+# Marqueur de run d'un moteur Sante : `<projet>/cache/layers/<moteur>_<source>/
+# engine_run.json`, dans le dossier de la source du lancement (jamais dans
+# l'ancienne disposition). NULL sans projet. `creer` : cree le dossier (le coeur
+# ecrit le marqueur sans le creer) ; c'est un lancement, jamais une lecture.
+.moteur_sante_marker_path <- function(project_path, moteur, source_s2,
+                                      creer = FALSE) {
+  moteur <- match.arg(moteur, .moteurs_sante_plafonnes)
+  d <- .source_s2_dossier_de(project_path, moteur, source_s2)
+  if (is.null(d)) return(NULL)
+  mp <- file.path(d, "engine_run.json")
+  if (isTRUE(creer)) {
+    tryCatch(dir.create(dirname(mp), recursive = TRUE, showWarnings = FALSE),
+             error = function(e) NULL)
+  }
+  mp
+}
+
+# Les marqueurs possibles d'un moteur : un par source (le choix du projet peut
+# changer pendant qu'un run tourne).
+.moteur_sante_marker_paths <- function(project_path, moteur) {
+  out <- lapply(SOURCE_S2_VALEURS, function(s)
+    .moteur_sante_marker_path(project_path, moteur, s))
+  unlist(out)
+}
+
+# Un moteur du meme type vit-il encore sur ce projet ? Marqueur (liste) ou NULL.
+.moteur_sante_vivant <- function(project_path, moteur,
+                                 alive = .capped_marker_alive) {
+  for (mp in .moteur_sante_marker_paths(project_path, moteur)) {
+    m <- alive(mp)
+    if (!is.null(m)) return(m)
+  }
+  NULL
+}
+
+# Moteurs plafonnes qui vivent encore sur le projet (noms).
+.source_s2_moteurs_vivants <- function(project_path,
+                                       alive = .capped_marker_alive) {
+  Filter(function(m) !is.null(.moteur_sante_vivant(project_path, m, alive)),
+         .moteurs_sante_plafonnes)
+}
+
+# Arret dur : tue les moteurs Sante vivants du projet. Renvoie les moteurs
+# effectivement arretes (character(0) si rien ne vivait : `arreter` n'est alors
+# jamais appele). Le drapeau cooperatif reste pose par l'appelant.
+.moteurs_sante_arreter <- function(project_path,
+                                   moteurs = .moteurs_sante_plafonnes,
+                                   alive = .capped_marker_alive,
+                                   arreter = .sante_marker_stop) {
+  arretes <- character(0)
+  for (m in moteurs) {
+    for (mp in .moteur_sante_marker_paths(project_path, m)) {
+      if (is.null(mp) || is.null(alive(mp))) next
+      if (isTRUE(arreter(mp))) {
+        arretes <- c(arretes, m)
+        break
+      }
+    }
+  }
+  arretes
+}
+
+
+
+# --- Arguments des appels du coeur (mission 099) ------------------------------
+# Isoles pour etre testes sans lancer de tache : sans choix de source, la liste
+# est exactement celle d'avant ; avec un choix, `source_s2` est ajoute.
+
+# Ingestion Sentinel-2 de FAST (appel direct dans le worker). Le worker n'herite
+# pas de l'option du processus principal : elle est allumee ici, autour de
+# l'appel. `source_s2` est TOUJOURS passe (choix du projet, sinon defaut FAST) ;
+# `cache_dir` et `prewarm_mask_cache_dir` sont deja ceux de cette source.
+.fast_ingest_coeur <- function(con, zone_id, start, end, bands, max_cloud,
+                               skip_cached, cache_dir, progress_callback,
+                               cancel_path, prewarm_alerts,
+                               prewarm_mask_cache_dir, source_s2 = NULL) {
+  .s2_avec_dossiers(do.call(nemeton::ingest_sentinel2_timeseries, c(list(
+    con = con, zone_id = zone_id, start = start, end = end, bands = bands,
+    max_cloud = max_cloud, skip_cached = skip_cached, cache_dir = cache_dir,
+    progress_callback = progress_callback, cancel_path = cancel_path,
+    prewarm_alerts = prewarm_alerts,
+    prewarm_mask_cache_dir = prewarm_mask_cache_dir),
+    .source_s2_args(source_s2, "fast"))))
+}
+
+# Arguments de `nemeton::run_fordead_dieback()` (enfant plafonne : l'option du
+# coeur lui est transmise par `.run_capped()`).
+.fordead_args_coeur <- function(zone_id, cache_dir, dates_training,
+                                dates_monitoring, threshold_anomaly,
+                                vegetation_index, output_dir, keep_output,
+                                cancel_path, source_s2 = NULL) {
+  c(list(zone_id = zone_id, cache_dir = cache_dir,
+         dates_training = dates_training, dates_monitoring = dates_monitoring,
+         threshold_anomaly = threshold_anomaly,
+         vegetation_index = vegetation_index, output_dir = output_dir,
+         keep_output = keep_output, cancel_path = cancel_path),
+    .source_s2_args(source_s2, "fordead"))
+}
+
+# Arguments de `nemeton::run_reconfort_dieback()` (enfant plafonne). `skip_ingest`
+# n'est ajoute que s'il est vrai : sans lui, l'appel est celui d'avant.
+.reconfort_args_coeur <- function(zone_id, cache_dir, s2_year, output_dir,
+                                  cancel_path, source_s2 = NULL,
+                                  skip_ingest = FALSE) {
+  c(list(zone_id = zone_id, cache_dir = cache_dir, s2_year = s2_year,
+         output_dir = output_dir, cancel_path = cancel_path),
+    .source_s2_args(source_s2, "reconfort"),
+    if (isTRUE(skip_ingest)) list(skip_ingest = TRUE))
+}
 
 run_ingestion_async <- function() {
   # Capture the package source path (when running via devtools::load_all)
@@ -138,6 +300,10 @@ run_ingestion_async <- function() {
                                    # ici car redondant avec spec 018.
                                    prewarm_alerts = TRUE,
                                    prewarm_mask_cache_dir = NULL,
+                                   # Missions 099 et 109 : source Sentinel-2 du projet.
+                                   # NULL = defaut de la methode ; la source est
+                                   # TOUJOURS passee au coeur.
+                                   source_s2 = NULL,
                                    # Nom d'affichage (projet) resolu cote
                                    # parent depuis app_state - toujours a jour,
                                    # contrairement au nom de zone en DB qui peut
@@ -315,34 +481,16 @@ run_ingestion_async <- function() {
       warns <- character()
       summary <- tryCatch(
         withCallingHandlers(
-          nemeton::ingest_sentinel2_timeseries(
-            con               = con,
-            zone_id           = zone_id,
-            start             = start,
-            end               = end,
-            bands             = bands,
-            max_cloud         = max_cloud,
-            skip_cached       = skip_cached,
-            cache_dir         = cache_dir,
-            progress_callback = progress_cb,
-            # v0.52.0 - cancel cooperatif (nemeton@v0.53.0). Le worker
-            # polled `file.exists(cancel_path)` entre chaque tuile ; si
-            # present -> sortie propre avec commit partiel + resume
-            # `status = "cancelled"`. Le caller (mod_monitoring) ecrit
-            # le fichier sur clic " Annuler le diagnostic ", et le
-            # supprime avant chaque lancement pour eviter un cancel
-            # fantome persistant.
-            cancel_path       = cancel_path,
-            # v0.55.0 - pre-calcul natif des 4 cartes FAST (spec 018
-            # nemeton@v0.61.0). Quand `prewarm_alerts = TRUE`, le coeur
-            # enchaine 4 `read_fast_alert_raster()` (NDVI/NBR x count/
-            # rolling) en fin d'ingestion reussie + remplit le cache
-            # D6 sous `<prewarm_mask_cache_dir>/zone_<id>/`. Le
-            # `progress_callback` emet les events `fast_prewarm:*`
-            # consommes par l'observer parent.
-            prewarm_alerts         = prewarm_alerts,
-            prewarm_mask_cache_dir = prewarm_mask_cache_dir
-          ),
+          # Appel du coeur isole dans `.fast_ingest_coeur()` : cancel
+          # cooperatif (nemeton@v0.53.0), pre-calcul natif des cartes FAST
+          # (spec 018) et `source_s2` (mission 099, rien sans choix).
+          .fast_ingest_coeur(
+            con = con, zone_id = zone_id, start = start, end = end,
+            bands = bands, max_cloud = max_cloud, skip_cached = skip_cached,
+            cache_dir = cache_dir, progress_callback = progress_cb,
+            cancel_path = cancel_path, prewarm_alerts = prewarm_alerts,
+            prewarm_mask_cache_dir = prewarm_mask_cache_dir,
+            source_s2 = source_s2),
           # Catch every `message()` signaled by nemeton - including
           # `.s2_cache_log()` traces (gated on NEMETON_S2_CACHE_DEBUG)
           # AND cli's `cli_alert_*` / `cli_inform` calls (cli inherits
@@ -628,9 +776,16 @@ run_fordead_async <- function() {
                                    output_dir = NULL,
                                    keep_output = TRUE,
                                    cancel_path = NULL,
+                                   # Marqueur de run de l'enfant plafonne (mission
+                                   # 075) : permet de le tuer pour de vrai.
+                                   marker_path = NULL,
                                    # Nom d'affichage (projet) resolu cote parent
                                    # - cf. run_ingestion_async. NULL -> repli DB.
-                                   project_name = NULL) {
+                                   project_name = NULL,
+                                   # Missions 099 et 109 : source Sentinel-2 du projet
+                                   # (NULL = defaut de la methode) ; elle est
+                                   # TOUJOURS passee au coeur.
+                                   source_s2 = NULL) {
     if (requireNamespace("future", quietly = TRUE)) {
       plan_classes <- class(future::plan())
       is_parallel <- any(c("multisession", "multicore", "cluster") %in% plan_classes)
@@ -746,29 +901,16 @@ run_fordead_async <- function() {
         .run_capped(
           fun = "run_fordead_dieback",
           log_path = child_log,
-          args = list(
-            zone_id           = zone_id,
-            cache_dir         = cache_dir,
-            dates_training    = dates_training,
-            dates_monitoring  = dates_monitoring,
+          marker_path = marker_path,
+          # Arguments construits par `.fordead_args_coeur()` (missions 099 et 109 :
+          # `source_s2` est toujours passe).
+          args = .fordead_args_coeur(
+            zone_id = zone_id, cache_dir = cache_dir,
+            dates_training = dates_training, dates_monitoring = dates_monitoring,
             threshold_anomaly = threshold_anomaly,
-            vegetation_index  = vegetation_index,
-            # v0.71.1 - Forward output_dir + keep_output au coeur
-            # (`nemeton::run_fordead_dieback`). Par defaut le coeur
-            # utilisait `tempfile("fordead_")` -> /tmp. Desormais les
-            # outputs intermediaires (training, masks bruts) vivent
-            # sous `<projet>/cache/layers/fordead/output_zone_<id>` et
-            # sont preserves (`keep_output = TRUE`) - inspectables.
-            # NULL = retombe sur le defaut coeur (back-compat).
-            output_dir        = output_dir,
-            keep_output       = keep_output,
-            # v0.52.0 - cancel cooperatif (nemeton@v0.53.0). L'enfant
-            # polle `file.exists(cancel_path)` entre phases reticulate
-            # (training -> monitoring -> ecriture alertes). Granularite
-            # plus grossiere que FAST mais coherente - l'utilisateur
-            # sait qu'il abandonne au prochain checkpoint.
-            cancel_path       = cancel_path
-          ),
+            vegetation_index = vegetation_index, output_dir = output_dir,
+            keep_output = keep_output, cancel_path = cancel_path,
+            source_s2 = source_s2),
           db_url            = child_db_url,
           progress_path     = progress_path,
           progress_callback = ntfy_cb
@@ -814,7 +956,8 @@ run_fordead_async <- function() {
 #'
 #' Wraps `nemeton::run_reconfort_dieback()` in a `shiny::ExtendedTask`,
 #' mirroring [run_fordead_async()] with the RECONFORT parameter set.
-#' The run is heavy / opt-in (conda IOTA2 + GEODES + OTB/Shark) and
+#' The run uses the core's native R engine by default (nemeton >= 2026.12.4,
+#' no Python); the IOTA2 conda route stays an optional core engine. It
 #' takes minutes to hours, so it runs in a `future` worker that re-loads
 #' `nemetonshiny` and opens a fresh DB connection.
 #'
@@ -830,9 +973,9 @@ run_fordead_async <- function() {
 #'                     default tempfile)
 #'
 #' * `cancel_path`   - cooperative cancel flag, polled by the core AT PHASE
-#'                     BOUNDARIES (nemeton >= 0.196.0). IOTA2 chunks on the
-#'                     Python side, so there is no finer checkpoint: the
-#'                     current phase always runs to completion, then the run
+#'                     BOUNDARIES (nemeton >= 0.196.0). Native engine: between
+#'                     map blocks; IOTA2 has no finer checkpoint than the
+#'                     phase. The current step always runs to completion, then the run
 #'                     exits with `status = "cancelled"`, workdir kept.
 #'
 #' On success, `$result()` returns the list produced by the core (carrying
@@ -854,9 +997,19 @@ run_reconfort_async <- function() {
                                    progress_path = NULL, lang = "fr",
                                    output_dir = NULL,
                                    cancel_path = NULL,
+                                   # Marqueur de run de l'enfant plafonne (mission
+                                   # 075) : permet de le tuer pour de vrai.
+                                   marker_path = NULL,
                                    # Nom d'affichage (projet) resolu cote parent
                                    # - cf. run_ingestion_async. NULL -> repli DB.
-                                   project_name = NULL) {
+                                   project_name = NULL,
+                                   # Missions 099 et 109 : source Sentinel-2 du projet
+                                   # (NULL = defaut de la methode) ; elle est
+                                   # TOUJOURS passee au coeur.
+                                   source_s2 = NULL,
+                                   # Mission 109 : refaire la classification
+                                   # seule, scenes du dossier de travail gardees.
+                                   skip_ingest = FALSE) {
     if (requireNamespace("future", quietly = TRUE)) {
       plan_classes <- class(future::plan())
       is_parallel <- any(c("multisession", "multicore", "cluster") %in% plan_classes)
@@ -957,13 +1110,11 @@ run_reconfort_async <- function() {
         .run_capped(
           fun = "run_reconfort_dieback",
           log_path = child_log,
-          args = list(
-            zone_id     = zone_id,
-            cache_dir   = cache_dir,
-            s2_year     = s2_year,
-            output_dir  = output_dir,
-            cancel_path = cancel_path
-          ),
+          marker_path = marker_path,
+          args = .reconfort_args_coeur(
+            zone_id = zone_id, cache_dir = cache_dir, s2_year = s2_year,
+            output_dir = output_dir, cancel_path = cancel_path,
+            source_s2 = source_s2, skip_ingest = skip_ingest),
           db_url            = child_db_url,
           progress_path     = progress_path,
           progress_callback = ntfy_cb
@@ -1348,11 +1499,19 @@ run_reconfort_async <- function() {
   if (is.null(project) || is.null(project$path)) return(NULL)
   zone_id <- suppressWarnings(as.integer(zone_id)[1])
   if (length(zone_id) != 1L || is.na(zone_id)) return(NULL)
-  zdir <- file.path(project$path, "cache", "layers", "fordead",
-                    paste0("zone_", zone_id))
-  if (!dir.exists(zdir)) return(NULL)
-  masks <- list.files(zdir, pattern = "^dieback_mask_.*\\.tif$",
-                      full.names = TRUE)
+  # Mission 109 : le dernier run FORDEAD est dans le dossier de la source
+  # declaree, ou, a defaut, dans celui de l'autre source (meme ordre que les
+  # lecteurs du coeur). Lecture seule : aucun dossier n'est cree.
+  declaree <- .source_s2_declaree("fordead", project_source_s2(project$metadata))
+  masks <- character(0)
+  for (src in c(declaree, .source_s2_autre(declaree))) {
+    zdir <- file.path(.source_s2_dossier_de(project$path, "fordead", src),
+                      paste0("zone_", zone_id))
+    if (!dir.exists(zdir)) next
+    masks <- list.files(zdir, pattern = "^dieback_mask_.*\\.tif$",
+                        full.names = TRUE)
+    if (length(masks)) break
+  }
   if (!length(masks)) return(NULL)
   mtimes <- file.info(masks)$mtime
   latest <- masks[which.max(mtimes)]

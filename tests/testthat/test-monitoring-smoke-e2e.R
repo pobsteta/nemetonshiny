@@ -31,7 +31,7 @@ test_that("monitoring tab boots and the two modes are reachable", {
   # Navigate to the Monitoring tab. Uses the navbar's id (`main_nav`)
   # and the nav_panel value ("monitoring") declared in app_ui.R.
   app$set_inputs(main_nav = "monitoring")
-  Sys.sleep(0.5)
+  app$wait_for_value(input = "main_nav")
 
   vals <- app$get_values()$input
   expect_true(!is.null(vals[["main_nav"]]),

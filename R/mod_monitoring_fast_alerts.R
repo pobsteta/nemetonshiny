@@ -81,8 +81,11 @@
 #' @noRd
 .compute_fast_mask <- function(con, zone, index, threshold, dr, mode,
                                window_days, months, min_years, alpha,
-                               cache_dir, mask_cache, result_cache) {
-  nemeton::compute_fast_alert_mask(
+                               cache_dir, mask_cache, result_cache,
+                               source_s2) {
+  # Mission 109 : source TOUJOURS passee ; les trois dossiers sont ceux de cette
+  # source. L'option du coeur est allumee le temps de l'appel.
+  .s2_avec_dossiers(nemeton::compute_fast_alert_mask(
     con              = con,
     zone_id          = as.integer(zone),
     index            = index,
@@ -98,8 +101,9 @@
     mask_cache_dir   = mask_cache,
     cache_result     = TRUE,
     result_cache_dir = result_cache,
-    parallel         = TRUE
-  )
+    parallel         = TRUE,
+    source_s2        = source_s2
+  ))
 }
 
 #' Clip a `_tot` FAST mask to the stratum picked in the zone menu
@@ -261,9 +265,17 @@ mod_monitoring_fast_alerts_ui <- function(id) {
       # resolution Sentinel-2 (10 m) et decrit ce qui est peint selon le
       # mode (frequence / intensite) et l'indice. Output SEPARE du
       # leafletOutput (comme `banner`) -> re-render sans detruire la map.
-      shiny::uiOutput(ns("resolution_badge")),
-      shiny::uiOutput(ns("banner")),
-      leaflet::leafletOutput(ns("map"), height = "55vh")
+      # Mission 113 : le bandeau bleu et la ligne Source passent SOUS la
+      # carte (ordre : carte, bandeau bleu, Source) ; `banner` (erreur,
+      # avertissement, zone saine) reste au-dessus.
+      # Mission 190 : `banner` n'est plus un output du module ; il est expose
+      # (`banner` dans le retour) et rendu par le parent dans la barre laterale.
+      leaflet::leafletOutput(ns("map"), height = "55vh"),
+      htmltools::div(
+        class = "mt-2",
+        shiny::uiOutput(ns("resolution_badge")),
+        shiny::uiOutput(ns("source_s2"))
+      )
     )
   )
 }
@@ -298,6 +310,18 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
 
     i18n_r <- shiny::reactive({
       get_i18n(app_state$language %||% "fr")
+    })
+
+    # Missions 099 et 109 : source Sentinel-2 de FAST. `lecture_fast` : ce que le
+    # coeur dit du masque affiche (tag du fichier contre source declaree).
+    lecture_fast <- shiny::reactiveVal(NULL)
+    output$source_s2 <- shiny::renderUI({
+      refresh_r()
+      proj <- app_state$current_project
+      if (is.null(proj) || is.null(proj$path)) return(NULL)
+      .source_s2_ligne_ui(
+        .source_s2_info_projet("fast", proj, lecture = lecture_fast()),
+        i18n_r())
     })
 
     # v0.53.0 - capture la derniere cause d'echec du raster (NULL =
@@ -398,16 +422,17 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
     # `refresh_r()` is taken as an explicit dep so the reactive
     # re-evaluates after an ingestion that may have just created the
     # cache directory - symmetric with mod_monitoring_pixel_map.
-    cache_dir_r <- shiny::reactive({
+    # Mission 109 : cache de bandes de la source declaree s'il porte des scenes,
+    # sinon celui de l'autre source (run replie). NULL sans bandes.
+    bandes_r <- shiny::reactive({
       refresh_r()
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
       ppath <- proj$path %||% proj$project_path
       if (is.null(ppath) || !nzchar(ppath)) return(NULL)
-      cd <- file.path(ppath, "cache", "layers", "sentinel2")
-      if (!dir.exists(cd)) return(NULL)
-      cd
+      .source_s2_fast_bandes(ppath, project_source_s2(proj$metadata))
     })
+    cache_dir_r <- shiny::reactive(bandes_r()$dossier)
 
     # Inventaire disque des scenes S2 cachees (scene_id + obs_date), requis
     # par `nemeton::extract_pixel_trend()` au clic. Meme logique que la Carte
@@ -494,11 +519,13 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       # continu intermediaire calcule par `read_fast_alert_raster()`
       # a l'interieur de `compute_fast_alert_mask()`. Le mask 0-4
       # final est persiste sous son propre cache (`mask_cache_dir`).
+      # Mission 109 : dossiers de la source dont on lit les bandes.
+      src_bandes <- bandes_r()$source
       result_cache <- .fast_alert_cache_dir(
-        app_state$current_project$path
+        app_state$current_project$path, src_bandes
       )
       mask_cache <- .fast_alert_mask_cache_dir(
-        app_state$current_project$path
+        app_state$current_project$path, src_bandes
       )
       # v0.60.0 - `parallel = TRUE` en dur (retrait du checkbox UI
       # introduit en v0.58.0). Le coeur fait un fallback sequentiel
@@ -510,7 +537,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
         # count/rolling cote coeur.
         .compute_fast_mask(con, zone, idx, thr, dr, mode,
                            th$window_days, months_v, min_years_v, alpha_v,
-                           cd, mask_cache, result_cache),
+                           cd, mask_cache, result_cache, src_bandes),
         error = function(e) {
           cli::cli_alert_warning(
             "compute_fast_alert_mask failed (index={idx}): {e$message}"
@@ -539,6 +566,21 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
         }
         return(NULL)
       }
+      # Mission 109 : ce que le coeur dit du masque produit (tag du fichier
+      # contre source declaree), pour la ligne " Source ".
+      # Mission 187 : le masque a ete calcule (et range) dans le dossier de la
+      # source des BANDES lues (`src_bandes`) ; c'est donc cette source qu'on lit
+      # et qu'on affiche, et un calcul fait sur l'autre source que la declaree
+      # reste signale en repli. Le graphique par pixel lit ces memes bandes.
+      lec <- .source_s2_lecture_masque_fast(
+        app_state$current_project$path, zone, mask_path, src_bandes)
+      if (is.null(lec)) lec <- .source_s2_lecture_bandes(bandes_r())
+      if (!is.null(lec) && !identical(
+          .source_s2_declaree("fast", project_source_s2(
+            app_state$current_project$metadata)), src_bandes)) {
+        lec$repli <- TRUE
+      }
+      lecture_fast(lec)
       out <- tryCatch(
         terra::rast(mask_path),
         error = function(e) {
@@ -690,8 +732,9 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       alpha_v      <- as.numeric(input$trend_alpha %||% 0.05)
       thr          <- th$ndmi %||% th$ndvi          # ignore en trend (Theil-Sen)
       window_v     <- th$window_days %||% 30L
-      result_cache <- .fast_alert_cache_dir(proj$path)
-      mask_cache   <- .fast_alert_mask_cache_dir(proj$path)
+      src_bandes   <- bandes_r()$source
+      result_cache <- .fast_alert_cache_dir(proj$path, src_bandes)
+      mask_cache   <- .fast_alert_mask_cache_dir(proj$path, src_bandes)
 
       # Differe : laisse `raster_r` afficher l'indice selectionne d'abord,
       # puis rechauffe le cache des deux indices hors du cycle de rendu.
@@ -702,7 +745,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
           tryCatch(
             .compute_fast_mask(con, zone, idx, thr, dr, "trend",
                                window_v, months_v, min_years_v, alpha_v,
-                               cd, mask_cache, result_cache),
+                               cd, mask_cache, result_cache, src_bandes),
             error = function(e)
               cli::cli_alert_warning(
                 "trend pre-warm failed (index={idx}): {conditionMessage(e)}"
@@ -848,8 +891,15 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
         htmltools::div(
           class = "fast-trend-wrap", style = "height: 55vh;",
           plotly::plotlyOutput(session$ns("pixel_trend_plot"), height = "100%")
-        )
+        ),
+        # Mission 187 : meme ligne "Source" que sous la carte.
+        shiny::uiOutput(session$ns("pixel_trend_source"))
       ))
+      output$pixel_trend_source <- shiny::renderUI(
+        .source_s2_ligne_ui(
+          .source_s2_info_projet("fast", app_state$current_project,
+                                 lecture = lecture_fast()),
+          i18n_r()))
       output$pixel_trend_plot <- plotly::renderPlotly(p)
       invisible(NULL)
     }
@@ -932,7 +982,7 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
       )
     })
 
-    output$banner <- shiny::renderUI({
+    banner_r <- shiny::reactive({
       i18n <- i18n_r()
       # Tant que le raster se calcule, on NE rend RIEN ici (au lieu du vert
       # " zone saine " qui serait incoherent : le raster pas encore pret
@@ -1152,7 +1202,6 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
     # uiOutput to evaluate unconditionally so empty-state / leaflet
     # wrapper render the moment the user opens the sub-tab.
     # v0.53.0 - `panel` renomme en `banner` + leafletOutput direct.
-    shiny::outputOptions(output, "banner", suspendWhenHidden = FALSE)
     shiny::outputOptions(output, "map",    suspendWhenHidden = FALSE)
 
     # v0.52.14 - `index_r` exporte pour que le module
@@ -1161,6 +1210,9 @@ mod_monitoring_fast_alerts_server <- function(id, app_state, zone_id_r,
     # NDVI ou NBR en dur.
     invisible(list(
       raster  = raster_r,
+      # Mission 190 : bandeau (erreur, avertissement, zone saine) rendu par le
+      # parent dans `monitoring-bandeaux-sidebar`.
+      banner  = banner_r,
       # v0.91.x - etat " calcul du raster d'alerte en cours " expose pour
       # l'indicateur agrege centralise dans `mod_monitoring`.
       computing = shiny::reactive(isTRUE(computing_rv())),

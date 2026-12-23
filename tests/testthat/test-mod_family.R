@@ -771,3 +771,13 @@ test_that("indicator_na_banner names a T2 without FORMS-T series", {
   expect_null(nemetonshiny:::indicator_na_banner(
     d, "indicateur_t2_changement", i18n))
 })
+
+test_that("bandeau famille P : l'erreur precise de P4 est dite, les prix manquants sinon (mission 296)", {
+  f <- nemetonshiny:::.p4_cle_non_calcule
+  expect_identical(f(NULL), "p4_non_calcule_vocation")
+  expect_identical(f(list(erreur = "p4_err_sans_source")), "p4_non_calcule_prix")
+  expect_identical(f(list(erreur = NULL)), "p4_non_calcule_prix")   # vocation declaree, prix absents
+  expect_identical(f(list(erreur = "p4_err_generique")), "p4_err_generique")
+  expect_false(identical(f(list(erreur = "p4_err_generique")), f(list(erreur = "p4_err_sans_source"))))
+  expect_identical(f(list(erreur = "cle_inconnue")), "p4_non_calcule_prix")
+})

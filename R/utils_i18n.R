@@ -44,6 +44,57 @@ TRANSLATIONS <- list(
   # ============================================================
   tab_terrain_desserte = list(fr = "Desserte", en = "Road network"),
   tab_terrain_video = list(fr = "Inventaire vid\u00e9o", en = "Video inventory"),
+  tab_terrain_3d = list(fr = "Placette en 3D", en = "Plot in 3D"),
+  p3d_intro = list(
+    fr = "Montre en 3D une placette de l'inventaire vid\u00e9o (nuage LiDAR HD, relief, arbres, houppiers, MNH). La vue montre ; elle ne valide pas l'inventaire.",
+    en = "Shows a video-inventory plot in 3D (LiDAR HD cloud, terrain, trees, crowns, CHM). The view shows; it does not validate the inventory."),
+  p3d_gpkg = list(fr = "GeoPackage de l'inventaire vid\u00e9o", en = "Video inventory GeoPackage"),
+  p3d_placette = list(fr = "Placette", en = "Plot"),
+  p3d_preparer = list(fr = "Pr\u00e9parer la vue 3D", en = "Prepare the 3D view"),
+  p3d_en_cours = list(fr = "Pr\u00e9paration de la vue 3D\u2026", en = "Preparing the 3D view\u2026"),
+  p3d_pret = list(fr = "Vue 3D pr\u00eate.", en = "3D view ready."),
+  p3d_erreur = list(fr = "Vue 3D impossible : %s", en = "3D view failed: %s"),
+  p3d_sans_projet = list(fr = "Ouvrez un projet pour y chercher le nuage LiDAR.", en = "Open a project to look up its LiDAR cloud."),
+  p3d_sans_nuage = list(fr = "Aucun nuage LiDAR HD dans le projet (cache/layers/lidar_nuage).", en = "No LiDAR HD cloud in the project (cache/layers/lidar_nuage)."),
+  p3d_sans_raster = list(fr = "MNT ou MNH de la placette introuvable (dossier rasters/ \u00e0 c\u00f4t\u00e9 du GeoPackage).", en = "Plot DTM or CHM not found (rasters/ folder next to the GeoPackage)."),
+  p3d_bandeau_position = list(
+    fr = "Position de %s impr\u00e9cise : centre relev\u00e9 au t\u00e9l\u00e9phone (\u00b1 %s m)%s.",
+    en = "Position of %s is imprecise: centre taken with the phone (\u00b1 %s m)%s."),
+  p3d_bandeau_derive = list(
+    fr = ", d\u00e9rive de %s m relev\u00e9e par le serveur Groma",
+    en = ", drift of %s m reported by the Groma server"),
+  p3d_bandeau_derive_nm = list(fr = ", d\u00e9rive non mesur\u00e9e", en = ", drift not measured"),
+  p3d_rapport = list(fr = "Rapport du serveur (facultatif)", en = "Server report (optional)"),
+  p3d_bandeau_hauteur = list(
+    fr = "La hauteur des arbres \u00ab mnh \u00bb vient du m\u00eame nuage LiDAR que celui affich\u00e9.",
+    en = "The height of \u201cmnh\u201d trees comes from the same LiDAR cloud as the one displayed."),
+  p3d_ui_titre_page = list(fr = "Placette en 3D", en = "Plot in 3D"),
+  p3d_ui_couleur = list(fr = "Couleur", en = "Colour"),
+  p3d_ui_mode_hauteur = list(fr = "hauteur", en = "height"),
+  p3d_ui_mode_classe = list(fr = "classe", en = "class"),
+  p3d_ui_houppiers = list(fr = "Houppiers", en = "Crowns"),
+  p3d_ui_mnh = list(fr = "MNH", en = "CHM"),
+  p3d_ui_mesurer = list(fr = "Mesurer une hauteur", en = "Measure a height"),
+  p3d_ui_etat_chargement = list(fr = "chargement\u2026", en = "loading\u2026"),
+  p3d_ui_etat_pret = list(fr = "pr\u00eat", en = "ready"),
+  p3d_ui_etat_erreur = list(fr = "erreur", en = "error"),
+  p3d_ui_mesure_clic = list(fr = "Cliquez deux points\u2026", en = "Click two points\u2026"),
+  p3d_ui_mesure_resultat = list(fr = "Hauteur : %s m \u2014 horizontale : %s m \u2014 oblique : %s m", en = "Height: %s m \u2014 horizontal: %s m \u2014 slope: %s m"),
+  p3d_ui_titre_vue = list(fr = "%s \u2014 %s points, %s arbres", en = "%s \u2014 %s points, %s trees"),
+  p3d_ui_sources = list(fr = "Nuage : %s (vol : %s), %s. %s, altitudes %s.", en = "Cloud: %s (flight: %s), %s. %s, elevations %s."),
+  p3d_ui_date_inconnue = list(fr = "date non renseign\u00e9e", en = "date not provided"),
+  p3d_ui_fiche_arbre = list(fr = "Arbre", en = "Tree"),
+  p3d_ui_fiche_diametre = list(fr = "Diam\u00e8tre (cm)", en = "Diameter (cm)"),
+  p3d_ui_fiche_hauteur = list(fr = "Hauteur (m)", en = "Height (m)"),
+  p3d_ui_fiche_hauteur_inconnue = list(fr = "inconnue", en = "unknown"),
+  p3d_ui_fiche_origine = list(fr = "Origine hauteur", en = "Height source"),
+  p3d_ui_fiche_espece = list(fr = "Esp\u00e8ce", en = "Species"),
+  p3d_ui_fiche_azimut = list(fr = "Azimut (\u00b0)", en = "Azimuth (\u00b0)"),
+  p3d_ui_fiche_distance = list(fr = "Distance au centre (m)", en = "Distance to centre (m)"),
+  p3d_ph_gpkg = list(fr = "/chemin/vers/inventaire_video.gpkg", en = "/path/to/inventaire_video.gpkg"),
+  p3d_ph_rapport = list(fr = "P067_rapport.json", en = "P067_rapport.json"),
+  p3d_rapport_introuvable = list(fr = "Rapport du serveur introuvable : %s. La d\u00e9rive est cherch\u00e9e dans le projet, sinon elle reste non mesur\u00e9e.", en = "Server report not found: %s. The drift is looked up in the project, otherwise it stays not measured."),
+  p3d_bandeau_role = list(fr = "La vue montre ; elle ne valide pas l'inventaire.", en = "The view shows; it does not validate the inventory."),
 
   # Infobulle d'une route creee (couche vectorielle " Lignes creees ").
   dess_ligne_label_fmt = list(
@@ -374,13 +425,13 @@ TRANSLATIONS <- list(
   dess_typage_taux = list(fr = "Taux de pr\u00e9l\u00e8vement (par an)", en = "Removal rate (per year)"),
   dess_typage_voie = list(fr = "Taux de pr\u00e9l\u00e8vement", en = "Removal rate"),
   dess_typage_voie_saisi = list(fr = "Saisi", en = "Typed in"),
-  dess_typage_voie_ifn = list(fr = "R\u00e9f\u00e9rentiel IFN (par essence)", en = "IFN reference (per species)"),
+  dess_typage_voie_ifn = list(fr = "R\u00e9f\u00e9rentiel IFN (pr\u00e9l\u00e8vement du domaine)", en = "IFN reference (stand-level harvest)"),
   dess_typage_taux_regional = list(fr = "Taux IFN r\u00e9gional (SER %s)", en = "Regional IFN rate (SER %s)"),
   dess_typage_taux_mixte = list(fr = "Taux IFN r\u00e9gional pour %d parcelles sur %d", en = "Regional IFN rate for %d parcels out of %d"),
+  dess_typage_taux_domaine = list(fr = "Le taux est le pr\u00e9l\u00e8vement moyen du domaine, toutes essences (pas celui de l'essence de la parcelle).", en = "The rate is the mean removal of the domain, all species (not that of the parcel's species)."),
   dess_typage_taux_national = list(fr = "Taux IFN national (pas de r\u00e9f\u00e9rence r\u00e9gionale)", en = "National IFN rate (no regional reference)"),
   dess_typage_volume_ifn = list(fr = "Volume sur pied : r\u00e9f\u00e9rence IFN r\u00e9gionale pour %d parcelles sur %d (pas de mesure).", en = "Standing volume: IFN regional reference for %d parcels out of %d (no measurement)."),
   dess_typage_essences_nr = list(fr = "%d parcelles portent une essence non reconnue par l'IFN : leur volume mobilis\u00e9 reste vide.", en = "%d parcels carry a species the IFN does not recognise: their mobilised volume stays empty."),
-  desserte_typage_no_species = list(fr = "Le r\u00e9f\u00e9rentiel IFN demande l'essence des parcelles : aucune n'a pu \u00eatre lue dans la BD For\u00eat du projet. Saisissez un taux.", en = "The IFN reference needs the parcels' species: none could be read from the project's BD For\u00eat. Type in a rate."),
   dess_typage_horizon = list(fr = "Horizon (ann\u00e9es)", en = "Horizon (years)"),
   dess_typage_run = list(fr = "Typer le r\u00e9seau", en = "Type the network"),
   dess_typage_running = list(fr = "Typage du r\u00e9seau (flux mobilis\u00e9) en cours\u2026", en = "Typing the network (mobilised flux)\u2026"),
@@ -678,6 +729,10 @@ TRANSLATIONS <- list(
     fr = "aucun mod\u00e8le de hauteur exploitable",
     en = "no usable canopy height model"
   ),
+  houppier_erreur_chm = list(
+    fr = "la recherche du mod\u00e8le de hauteur a \u00e9chou\u00e9 au dernier calcul",
+    en = "the canopy height model lookup failed at the last computation"
+  ),
   houppier_vide = list(
     fr = "la segmentation n'a trouv\u00e9 aucun houppier",
     en = "the segmentation found no crown"
@@ -766,8 +821,8 @@ TRANSLATIONS <- list(
     en = "Import Marculus marking"
   ),
   marculus_import_help = list(
-    fr = "Fichiers .marsync partag\u00e9s depuis le t\u00e9l\u00e9phone, sauvegarde compl\u00e8te (JSON) ou CSV de contexte au format 2 ou sup\u00e9rieur (FormatCsv;2 \u00e0 8). Plusieurs fichiers possibles ; un nouvel import n'ajoute que les tiges nouvelles. Le terrain fait foi : statut et date de martelage remplacent ceux du plan.",
-    en = ".marsync files shared from the phone, a full backup (JSON) or context CSV files in format 2 or later (FormatCsv;2 to 8). Several files allowed; a new import only adds new stems. The field wins: status and marking date replace those of the plan."
+    fr = "Fichiers .marsync partag\u00e9s depuis le t\u00e9l\u00e9phone, sauvegarde compl\u00e8te (JSON) ou CSV de contexte au format 2 ou sup\u00e9rieur (FormatCsv;2 \u00e0 9). Plusieurs fichiers possibles ; un nouvel import n'ajoute que les tiges nouvelles. Le terrain fait foi : statut et date de martelage remplacent ceux du plan.",
+    en = ".marsync files shared from the phone, a full backup (JSON) or context CSV files in format 2 or later (FormatCsv;2 to 9). Several files allowed; a new import only adds new stems. The field wins: status and marking date replace those of the plan."
   ),
   marculus_import_fichiers = list(fr = "Fichiers Marculus", en = "Marculus files"),
   marculus_import_run = list(fr = "Importer", en = "Import"),
@@ -870,6 +925,82 @@ TRANSLATIONS <- list(
     fr = "Facultatif. Laisser vide : Groma la calcule \u00e0 chaque placette avec le mod\u00e8le WMM2025. Une valeur saisie reste prioritaire.",
     en = "Optional. Leave empty: Groma computes it at each plot with the WMM2025 model. A value typed in takes precedence."
   ),
+  video_carte_titre = list(fr = "Carte des placettes", en = "Plot map"),
+  video_carte_aide = list(
+    fr = "Point vert plein : placette s\u00e9lectionn\u00e9e. Point gris creux : d\u00e9s\u00e9lectionn\u00e9e. Un clic sur un point bascule sa s\u00e9lection.",
+    en = "Solid green dot: selected plot. Hollow grey dot: deselected plot. Click a dot to toggle its selection."
+  ),
+  video_params_section = list(
+    fr = "Inventaire vid\u00e9o : param\u00e8tres de g\u00e9n\u00e9ration",
+    en = "Video inventory: generation settings"
+  ),
+  video_params_hint = list(
+    fr = "R\u00e9gl\u00e9s une fois par massif ; la vue Inventaire vid\u00e9o les rappelle.",
+    en = "Set once per massif; the Video inventory view shows them as a reminder."
+  ),
+  video_params_remplaces = list(
+    fr = "Valeur hors bornes remplac\u00e9e par le d\u00e9faut : %s.",
+    en = "Out-of-range value replaced by the default: %s."
+  ),
+  video_params_save = list(fr = "Enregistrer", en = "Save"),
+  video_params_saved = list(
+    fr = "Param\u00e8tres de l'inventaire vid\u00e9o enregistr\u00e9s.",
+    en = "Video inventory settings saved."
+  ),
+  video_params_rappel = list(
+    fr = "Rayon %s m, diam\u00e8tre minimal %s cm, azimuts en %s, d\u00e9clinaison : %s.",
+    en = "Radius %s m, minimum diameter %s cm, azimuths in %s, declination: %s."
+  ),
+  video_decl_auto = list(fr = "WMM2025 par placette", en = "WMM2025 per plot"),
+  video_params_modifier = list(
+    fr = "\u00c0 modifier dans Param\u00e8tres \u203a Sources & param\u00e8tres.",
+    en = "Change them in Settings \u203a Sources & parameters."
+  ),
+  video_cvat_joint = list(
+    fr = "Relief CVAT : joint au projet",
+    en = "CVAT relief: included in the project"
+  ),
+  video_cvat_encours = list(
+    fr = "Relief CVAT : calcul en cours \u2014 un projet g\u00e9n\u00e9r\u00e9 maintenant part sans relief.",
+    en = "CVAT relief: computing \u2014 a project generated now goes without relief."
+  ),
+  video_cvat_absent = list(
+    fr = "Relief CVAT : absent \u2014 %s",
+    en = "CVAT relief: missing \u2014 %s"
+  ),
+  video_cvat_attente = list(
+    fr = "le calcul part \u00e0 l'ouverture de cette vue, ou se lance dans Accessibilit\u00e9.",
+    en = "the computation starts when this view opens, or can be run in Accessibility."
+  ),
+  video_cvat_sans_mnt = list(
+    fr = "pas de MNT dans le projet ; le calculer dans Accessibilit\u00e9 apr\u00e8s avoir acquis le LiDAR.",
+    en = "no DTM in the project; compute it in Accessibility once the LiDAR is acquired."
+  ),
+  video_cvat_mnt_wms = list(
+    fr = "le MNT du projet vient du WMS, pas du LiDAR HD (le relief y serait faussement ray\u00e9).",
+    en = "the project DTM comes from the WMS, not from LiDAR HD (the relief would show false stripes)."
+  ),
+  video_cvat_sans_outil = list(
+    fr = "le moteur de relief (vat_combined) manque dans le paquet foretaccess install\u00e9.",
+    en = "the relief engine (vat_combined) is missing from the installed foretaccess package."
+  ),
+  video_cvat_echec = list(
+    fr = "le dernier calcul a \u00e9chou\u00e9 ; le relancer dans Accessibilit\u00e9.",
+    en = "the last computation failed; run it again in Accessibility."
+  ),
+  video_cvat_codage = list(
+    fr = "codage du fichier non reconnu",
+    en = "file encoding not recognised"
+  ),
+  video_cvat_codage_avert = list(
+    fr = "Le relief CVAT du projet n'a pas un codage reconnu : le projet QField est g\u00e9n\u00e9r\u00e9 sans relief.",
+    en = "The project's CVAT relief has an unrecognised encoding: the QField project was generated without relief."
+  ),
+  video_cvat_toast = list(
+    fr = "Relief CVAT : calcul en cours (quelques minutes).",
+    en = "CVAT relief: computing (a few minutes)."
+  ),
+  video_cvat_pret = list(fr = "Relief CVAT pr\u00eat.", en = "CVAT relief ready."),
   video_infos_validation = list(fr = "Informations", en = "Information"),
   # Envoi du projet au telephone via le serveur Groma (brief 2026-10-17).
   video_envoyer_telephone = list(fr = "Envoyer au t\u00e9l\u00e9phone", en = "Send to phone"),
@@ -917,6 +1048,42 @@ TRANSLATIONS <- list(
   video_en_cours = list(
     fr = "G\u00e9n\u00e9ration du projet QField de l'inventaire vid\u00e9o\u2026",
     en = "Building the video inventory QField project\u2026"
+  ),
+  video_pg_ligne = list(
+    fr = "%s \u2014 %s \u00e9coul\u00e9es",
+    en = "%s \u2014 %s elapsed"
+  ),
+  video_pg_attente = list(
+    fr = "En attente d'un processus libre",
+    en = "Waiting for a free process"
+  ),
+  video_pg_sources = list(
+    fr = "Lecture des sources du projet",
+    en = "Reading the project sources"
+  ),
+  video_pg_placettes = list(
+    fr = "Rasters et topographie des placettes",
+    en = "Plot rasters and topography"
+  ),
+  video_pg_dalles_mnt = list(
+    fr = "Dalles du MNT",
+    en = "DTM tiles"
+  ),
+  video_pg_houppiers = list(
+    fr = "Segmentation des houppiers",
+    en = "Crown segmentation"
+  ),
+  video_pg_cvat = list(
+    fr = "Relief CVAT",
+    en = "CVAT relief"
+  ),
+  video_pg_geopackage = list(
+    fr = "\u00c9criture du GeoPackage",
+    en = "Writing the GeoPackage"
+  ),
+  video_pg_qgz = list(
+    fr = "Assemblage du projet QField",
+    en = "Assembling the QField project"
   ),
   video_telecharger = list(
     fr = "T\u00e9l\u00e9charger le projet QField (.qgz + plugin Groma, zip)",
@@ -989,6 +1156,78 @@ TRANSLATIONS <- list(
   video_motif_centre_tel = list(
     fr = "Centre mesur\u00e9 au GNSS du t\u00e9l\u00e9phone : la placette peut \u00eatre d\u00e9cal\u00e9e de quelques m\u00e8tres",
     en = "Centre measured with the phone GNSS: the plot may be shifted by a few metres"
+  ),
+  video_motif_cal_non_close = list(
+    fr = "Placette de calibration non cl\u00f4tur\u00e9e dans Groma : exclue de la calibration",
+    en = "Calibration plot not closed in Groma: excluded from the calibration"
+  ),
+  video_motif_cal_coupe_rec = list(
+    fr = "Placette de calibration avec coupe r\u00e9cente : exclue de la calibration",
+    en = "Calibration plot with a recent cut: excluded from the calibration"
+  ),
+  video_cal_case = list(
+    fr = "Campagne de calibration du LiDAR",
+    en = "LiDAR calibration campaign"
+  ),
+  video_cal_type = list(
+    fr = "Types de peuplement (GeoTIFF)",
+    en = "Stand types (GeoTIFF)"
+  ),
+  video_cal_hauteur = list(
+    fr = "Hauteur, en m (GeoTIFF)",
+    en = "Height, in m (GeoTIFF)"
+  ),
+  video_cal_hauteur_projet = list(
+    fr = "Sans fichier, le mod\u00e8le de hauteur du projet est utilis\u00e9.",
+    en = "Without a file, the project's height model is used."
+  ),
+  video_cal_h_pot = list(
+    fr = "Hauteur potentielle, en m (GeoTIFF, facultatif)",
+    en = "Potential height, in m (GeoTIFF, optional)"
+  ),
+  video_cal_n_strate = list(
+    fr = "Placettes par strate",
+    en = "Plots per stratum"
+  ),
+  video_cal_bornes = list(
+    fr = "Bornes des classes de hauteur, en m (a;b;c)",
+    en = "Height class bounds, in m (a;b;c)"
+  ),
+  video_cal_provisoire = list(
+    fr = "Valeurs provisoires : \u00e0 r\u00e9gler selon votre campagne.",
+    en = "Provisional values: adjust them to your campaign."
+  ),
+  video_cal_generer = list(
+    fr = "Tirer le plan de calibration et cr\u00e9er le projet QField",
+    en = "Draw the calibration plan and build the QField project"
+  ),
+  video_cal_en_cours = list(
+    fr = "Tirage du plan de calibration en cours\u2026",
+    en = "Drawing the calibration plan\u2026"
+  ),
+  video_cal_defauts_rappel = list(
+    fr = "R\u00e9glages provisoires utilis\u00e9s : %s. \u00c0 confirmer.",
+    en = "Provisional settings used: %s. To be confirmed."
+  ),
+  video_cal_coeur_absent = list(
+    fr = "La version install\u00e9e de nemeton ne fournit pas encore le plan de calibration du LiDAR.",
+    en = "The installed nemeton version does not provide the LiDAR calibration plan yet."
+  ),
+  video_cal_sans_zone = list(
+    fr = "Le projet n'a pas de parcelles : la zone d'\u00e9tude est inconnue.",
+    en = "The project has no parcels: the study area is unknown."
+  ),
+  video_cal_sans_raster = list(
+    fr = "Il manque le raster des types de peuplement ou celui de la hauteur.",
+    en = "The stand type raster or the height raster is missing."
+  ),
+  video_cal_bornes_inv = list(
+    fr = "Bornes de hauteur illisibles : des nombres croissants s\u00e9par\u00e9s par des points-virgules (ex. 15;25).",
+    en = "Unreadable height bounds: increasing numbers separated by semicolons (e.g. 15;25)."
+  ),
+  video_cal_n_inv = list(
+    fr = "Le nombre de placettes par strate doit \u00eatre un entier positif.",
+    en = "The number of plots per stratum must be a positive integer."
   ),
   video_recuperer_resultats = list(
     fr = "R\u00e9cup\u00e9rer les r\u00e9sultats d\u00e9finitifs",
@@ -1143,6 +1382,21 @@ TRANSLATIONS <- list(
     fr = "Aucune action ne d\u00e9signe de tiges (\u00e9claircie, coupe rase, d\u00e9pressage, observation) : rien \u00e0 envoyer.",
     en = "No action designates stems (thinning, clear-cut, respacing, observation): nothing to send."
   ),
+  marculus_choix_title = list(
+    fr = "Actions \u00e0 envoyer vers Marculus",
+    en = "Actions to send to Marculus"
+  ),
+  marculus_choix_help = list(
+    fr = "Cochez les actions que le marteleur emporte sur le terrain. Par d\u00e9faut : celles de l'ann\u00e9e en cours et des suivantes qui ne sont pas termin\u00e9es.",
+    en = "Tick the actions the marker takes into the field. By default: those of the current year and later that are not finished."
+  ),
+  marculus_choix_rien = list(
+    fr = "Aucune action choisie : cliquez sur \u00ab T\u00e9l\u00e9charger vers Marculus \u00bb et cochez les actions \u00e0 envoyer.",
+    en = "No action chosen: click \"Download to Marculus\" and tick the actions to send."
+  ),
+  marculus_choix_tout = list(fr = "Tout cocher", en = "Tick all"),
+  marculus_choix_aucun = list(fr = "Tout d\u00e9cocher", en = "Untick all"),
+  marculus_choix_export = list(fr = "Exporter", en = "Export"),
   action_plan_sheets_download = list(
     fr = "Fiches PDF par UGF",
     en = "PDF sheets per UGF"
@@ -1318,6 +1572,107 @@ TRANSLATIONS <- list(
   ug_map_card_title = list(fr = "Carte des unit\u00e9s de gestion foresti\u00e8re", en = "Forest Management Units Map"),
   ug_map_summary_count = list(fr = "%d t\u00e8nement(s)", en = "%d tenement(s)"),
   ug_map_summary_surface = list(fr = "Surface cadastrale : %s ha | Surface SIG : %s ha", en = "Cadastral area: %s ha | SIG area: %s ha"),
+
+  # ============================================================
+  # Station (import d'un livrable GeoTIFF, mission 313)
+  # ============================================================
+  station_titre = list(fr = "Carte de station (livrable import\u00e9)", en = "Site map (imported deliverable)"),
+  station_aide = list(fr = "S\u00e9lectionnez le contrat station-gradients.json et son GeoTIFF (gradients.tif ; incertitude.tif et types.tif facultatifs). Le livrable est copi\u00e9 et d\u00e9coup\u00e9 dans le projet ; il n'est pas utilis\u00e9 comme covariable.", en = "Select the station-gradients.json contract and its GeoTIFF (gradients.tif; incertitude.tif and types.tif optional). The deliverable is copied and clipped into the project; it is not used as a covariate."),
+  station_fichiers = list(fr = "Fichiers du livrable", en = "Deliverable files"),
+  station_importer = list(fr = "Importer le livrable", en = "Import deliverable"),
+  station_import_ok = list(fr = "Livrable de station import\u00e9.", en = "Site deliverable imported."),
+  station_import_ancien = list(fr = "L'ancien livrable a \u00e9t\u00e9 gard\u00e9 dans un sous-dossier dat\u00e9.", en = "The previous deliverable was kept in a dated subfolder."),
+  station_pas_de_contrat = list(fr = "Aucun fichier station-gradients.json s\u00e9lectionn\u00e9.", en = "No station-gradients.json file selected."),
+  station_pas_d_ugf = list(fr = "Le projet n'a pas encore d'UGF : cr\u00e9ez-les avant d'importer un livrable.", en = "The project has no management units yet: create them before importing a deliverable."),
+  station_producteur = list(fr = "Producteur : %s (version %s)", en = "Producer: %s (version %s)"),
+  station_ser = list(fr = "Sylvo\u00e9cor\u00e9gion (SER) : %s", en = "Sylvo-ecoregion (SER): %s"),
+  station_date_calcul = list(fr = "Calcul\u00e9 le %s (heure de Paris)", en = "Computed on %s (Paris time)"),
+  station_aff_pas_livrable = list(fr = "Aucun livrable de station import\u00e9 : couche non propos\u00e9e.", en = "No station deliverable imported: layer not offered."),
+  station_aff_pas_types = list(fr = "Le livrable ne contient pas de types.tif : couche non propos\u00e9e.", en = "The deliverable has no types.tif: layer not offered."),
+  station_aff_illisible = list(fr = "Couche illisible : non propos\u00e9e.", en = "Unreadable layer: not offered."),
+  station_aff_carhab_pas_cache = list(fr = "CarHab n'est pas encore charg\u00e9 pour ce projet.", en = "CarHab is not loaded for this project yet."),
+  station_aff_carhab_hors_ligne = list(fr = "CarHab indisponible (hors ligne ou service en panne) : r\u00e9essayez plus tard.", en = "CarHab unavailable (offline or service down): try again later."),
+  station_aff_carhab_trop_grande = list(fr = "Emprise trop grande pour l'affichage CarHab.", en = "Extent too large for the CarHab display."),
+  station_aff_pas_ugf = list(fr = "Le projet n'a pas d'UGF : l'emprise CarHab est inconnue.", en = "The project has no UGF: the CarHab extent is unknown."),
+  station_aff_carhab_legende = list(fr = "CarHab : grande physionomie", en = "CarHab: main physiognomy"),
+  station_aff_types_titre = list(fr = "Types de station", en = "Station types"),
+  station_aff_types_codes = list(fr = "L\u00e9gende des types : libell\u00e9s absents du livrable (legende_types.csv), la l\u00e9gende donne les codes.", en = "Type legend: labels missing from the deliverable (legende_types.csv), the legend shows codes."),
+  station_aff_pas_covariable = list(fr = "Affichage seulement : jamais utilis\u00e9 dans un calcul.", en = "Display only: never used in a computation."),
+  station_aff_carhab_titre = list(fr = "Habitat CarHab", en = "CarHab habitat"),
+  station_aff_carhab_mention = list(fr = "CarHab \u2014 source : %s ; licence : %s ; mill\u00e9sime : fiche de m\u00e9tadonn\u00e9es du %s (livrables d\u00e9partementaux de juin 2024, \u00e9tude 309), t\u00e9l\u00e9charg\u00e9 le %s (heure de Paris). Affichage seulement, jamais utilis\u00e9 dans un calcul.", en = "CarHab \u2014 source: %s; licence: %s; vintage: metadata record of %s (departmental deliveries of June 2024, study 309), downloaded on %s (Paris time). Display only, never used in a computation."),
+  station_aff_charger_carhab = list(fr = "Charger CarHab", en = "Load CarHab"),
+  station_aff_carhab_charge = list(fr = "CarHab charg\u00e9 et mis en cache dans le projet.", en = "CarHab loaded and cached in the project."),
+  station_carte_non_validee = list(fr = "Carte non valid\u00e9e", en = "Unvalidated map"),
+  station_accord_cle = list(fr = "Accord de cl\u00e9 : %s (crit\u00e8re : %s)", en = "Key agreement: %s (criterion: %s)"),
+  station_part_extrapolee = list(fr = "Part extrapol\u00e9e : %s %%", en = "Extrapolated share: %s %%"),
+  station_ugf_exclues = list(fr = "UGF exclues (couverture < 50 %%) : %d", en = "Excluded units (coverage < 50 %%): %d"),
+  station_ugf_exclues_liste = list(fr = "UGF exclues : %s", en = "Excluded units: %s"),
+  station_err_synth = list(fr = "Les fichiers de synth\u00e8se (synth_) ne sont pas des livrables de station : import refus\u00e9.", en = "Synthetic files (synth_) are not site deliverables: import refused."),
+  station_err_ugf = list(fr = "Import impossible : UGF absentes, sans identifiant ou sans syst\u00e8me de coordonn\u00e9es.", en = "Import impossible: management units missing, without identifier or without coordinate system."),
+  station_err_hors_emprise = list(fr = "Aucune UGF du projet ne se trouve dans l'emprise du livrable (tampon de 300 m compris) : import refus\u00e9.", en = "No management unit of the project lies within the deliverable extent (300 m buffer included): import refused."),
+  station_err_introuvable = list(fr = "Contrat introuvable.", en = "Contract not found."),
+  station_err_json = list(fr = "Contrat illisible (JSON invalide).", en = "Unreadable contract (invalid JSON)."),
+  station_err_version = list(fr = "Version de contrat inconnue : mettez nemeton \u00e0 jour ou demandez au producteur un contrat compatible.", en = "Unknown contract version: update nemeton or ask the producer for a compatible contract."),
+  station_err_champ = list(fr = "Contrat invalide : champ obligatoire manquant.", en = "Invalid contract: required field missing."),
+  station_err_invalide = list(fr = "Contrat invalide : il ne respecte pas le sch\u00e9ma station-gradients.", en = "Invalid contract: it does not follow the station-gradients schema."),
+  station_err_tif = list(fr = "GeoTIFF introuvable ou illisible \u00e0 c\u00f4t\u00e9 du contrat.", en = "GeoTIFF missing or unreadable next to the contract."),
+  station_err_grille = list(fr = "La grille du contrat ne concorde pas avec le GeoTIFF.", en = "The contract grid does not match the GeoTIFF."),
+  station_err_bande = list(fr = "Une bande d\u00e9clar\u00e9e dans le contrat est absente du GeoTIFF.", en = "A band declared in the contract is missing from the GeoTIFF."),
+  station_err_generique = list(fr = "Livrable de station refus\u00e9.", en = "Site deliverable refused."),
+  station_trophic_pas_covariable = list(fr = "La bande trophic n'est pas une covariable : elle est affich\u00e9e, jamais utilis\u00e9e comme covariable.", en = "The trophic band is not a covariate: it is displayed, never used as a covariate."),
+  station_per_titre = list(fr = "Livrable de station p\u00e9rim\u00e9 :", en = "Outdated site deliverable:"),
+  station_per_geometrie = list(fr = "G\u00e9om\u00e9trie modifi\u00e9e depuis l'import : %d UGF.", en = "Geometry changed since the import: %d units."),
+  station_per_ajoutee = list(fr = "UGF ajout\u00e9e depuis l'import : %d UGF.", en = "Units added since the import: %d units."),
+  station_per_ajoutee_un = list(fr = "UGF ajout\u00e9e depuis l'import : %d UGF.", en = "Unit added since the import: %d unit."),
+  station_per_geometrie_un = list(fr = "G\u00e9om\u00e9trie modifi\u00e9e depuis l'import : %d UGF.", en = "Geometry changed since the import: %d unit."),
+  station_per_emprise = list(fr = "Hors de l'emprise de d\u00e9coupage du livrable : %d UGF.", en = "Outside the deliverable's clipping extent: %d units."),
+  station_per_emprise_un = list(fr = "Hors de l'emprise de d\u00e9coupage du livrable : %d UGF.", en = "Outside the deliverable's clipping extent: %d unit."),
+  station_per_couverture = list(fr = "Couverture pass\u00e9e sous 50 %% apr\u00e8s l'import : %d UGF.", en = "Coverage dropped below 50 %% since the import: %d units."),
+  station_per_couverture_un = list(fr = "Couverture pass\u00e9e sous 50 %% apr\u00e8s l'import : %d UGF.", en = "Coverage dropped below 50 %% since the import: %d unit."),
+  station_per_commit = list(fr = "Un livrable plus r\u00e9cent existe (version du producteur %s ; celui import\u00e9 : %s).", en = "A more recent deliverable exists (producer commit %s; the imported one: %s)."),
+  station_per_utilisable = list(fr = "La comparaison utilise un livrable p\u00e9rim\u00e9 : les r\u00e9sultats restent utilisables, mais ils ne refl\u00e8tent peut-\u00eatre plus les UGF actuelles.", en = "The comparison uses an outdated deliverable: the results remain usable, but may no longer reflect the current management units."),
+  station_per_commit_inconnu = list(fr = "La version la plus r\u00e9cente du producteur ne peut pas \u00eatre connue sans lancer le producteur : seules les UGF et la couverture sont compar\u00e9es.", en = "The producer's latest version cannot be known without running the producer: only the units and the coverage are compared."),
+  station_per_aide = list(fr = "Pour mettre \u00e0 jour : bouton \u00ab Recalculer la station \u00bb (Informations du projet). Rien n'est recalcul\u00e9 automatiquement.", en = "To update: use the \u00ab Recompute the site map \u00bb button (Project information). Nothing is recomputed automatically."),
+  station_recalculer = list(fr = "Recalculer la station", en = "Recompute the site map"),
+  station_rel_titre = list(fr = "Recalculer la station ?", en = "Recompute the site map?"),
+  station_rel_confirm = list(fr = "Le calcul de sylvostation est long (Marsannay : 61 dalles \u00e0 traiter) et la machine sera occup\u00e9e pendant ce temps. Il tourne en priorit\u00e9 basse, dans un processus s\u00e9par\u00e9 ; vous pouvez l'annuler. Le livrable actuel n'est remplac\u00e9 qu'\u00e0 la fin, s'il est valide ; l'ancien est gard\u00e9 pour la comparaison.", en = "The sylvostation computation is long (Marsannay: 61 tiles to process) and the machine will be busy meanwhile. It runs at low priority in a separate process; you can cancel it. The current deliverable is replaced only at the end, if valid; the old one is kept for comparison."),
+  station_rel_lancer = list(fr = "Lancer le calcul", en = "Start the computation"),
+  station_rel_lance = list(fr = "Calcul de la station lanc\u00e9.", en = "Site map computation started."),
+  station_rel_progres = list(fr = "Calcul de la station : %d cibles termin\u00e9es sur %d.", en = "Site map computation: %d of %d targets done."),
+  station_rel_arreter = list(fr = "Annuler le calcul", en = "Cancel the computation"),
+  station_rel_annule = list(fr = "Calcul de la station annul\u00e9. Le livrable actif n'a pas \u00e9t\u00e9 modifi\u00e9.", en = "Site map computation cancelled. The active deliverable was not changed."),
+  station_rel_fini = list(fr = "Calcul termin\u00e9 : livrable import\u00e9.", en = "Computation finished: deliverable imported."),
+  station_rel_echec = list(fr = "Le calcul de la station a \u00e9chou\u00e9 : %s Le livrable actif n'a pas \u00e9t\u00e9 modifi\u00e9.", en = "The site map computation failed: %s The active deliverable was not changed."),
+  station_rel_perdu = list(fr = "Le processus de calcul n'est plus suivi (application red\u00e9marr\u00e9e).", en = "The computation process is no longer tracked (application restarted)."),
+  station_rel_sans_contrat = list(fr = "Le calcul n'a pas produit de contrat de livrable.", en = "The computation produced no deliverable contract."),
+  station_rel_journal = list(fr = "Journal du calcul", en = "Computation log"),
+  station_rel_pre_occupe = list(fr = "Un calcul est d\u00e9j\u00e0 en cours pour ce projet.", en = "A computation is already running for this project."),
+  station_rel_pre_paquet = list(fr = "Le paquet sylvostation n'est pas install\u00e9 : le recalcul est indisponible (l'import d'un livrable existant fonctionne).", en = "The sylvostation package is not installed: recomputation is unavailable (importing an existing deliverable still works)."),
+  station_rel_pre_depot_inconnu = list(fr = "Le dossier du d\u00e9p\u00f4t sylvostation est inconnu : r\u00e9glez l'option nemetonshiny.sylvostation_depot ou la variable SYLVOSTATION_DEPOT.", en = "The sylvostation repository folder is unknown: set the option nemetonshiny.sylvostation_depot or the SYLVOSTATION_DEPOT variable."),
+  station_rel_pre_depot = list(fr = "D\u00e9p\u00f4t sylvostation introuvable. %s", en = "sylvostation repository not found. %s"),
+  station_rel_pre_script = list(fr = "Le d\u00e9p\u00f4t sylvostation n'a pas son script de pipeline. %s", en = "The sylvostation repository has no pipeline script. %s"),
+  station_rel_pre_config = list(fr = "Configuration de sylvostation introuvable ou illisible. %s", en = "sylvostation configuration missing or unreadable. %s"),
+  station_rel_pre_sylvigenese = list(fr = "La variable SYLVIGENESE_DIR manque ou ne d\u00e9signe pas un dossier. %s", en = "The SYLVIGENESE_DIR variable is missing or is not a folder. %s"),
+  station_rel_pre_targets = list(fr = "Le paquet targets n'est pas install\u00e9. %s", en = "The targets package is not installed. %s"),
+  station_rel_pre_autre = list(fr = "Pr\u00e9requis non satisfait : %s", en = "Unmet prerequisite: %s"),
+  station_rel_config = list(fr = "Configuration de sylvostation", en = "sylvostation configuration"),
+  station_rel_l_depot = list(fr = "D\u00e9p\u00f4t : %s", en = "Repository: %s"),
+  station_rel_l_config = list(fr = "Configuration : %s", en = "Configuration: %s"),
+  station_rel_l_ser = list(fr = "SER calcul\u00e9e : %s", en = "SER computed: %s"),
+  station_rel_l_store = list(fr = "Magasin des \u00e9tapes : %s", en = "Step store: %s"),
+  station_rel_fermer = list(fr = "Fermer l'application arr\u00eate le calcul ; les \u00e9tapes d\u00e9j\u00e0 faites sont gard\u00e9es et une relance reprend l\u00e0 o\u00f9 il s'est arr\u00eat\u00e9.", en = "Closing the application stops the computation; steps already done are kept and a new run resumes where it stopped."),
+  station_rel_pre_os = list(fr = "Le recalcul n'est disponible que sous Linux et macOS (priorit\u00e9 basse par nice).", en = "Recomputation is only available on Linux and macOS (low priority through nice)."),
+  station_rel_pre_ser = list(fr = "La configuration %s calcule la SER %s, le livrable du projet est en %s.", en = "Configuration %s computes SER %s, the project deliverable is in %s."),
+  station_commit_non_verifiable = list(fr = "La version la plus r\u00e9cente du producteur ne peut pas \u00eatre connue sans le lancer : seules les UGF et la couverture sont v\u00e9rifi\u00e9es.", en = "The producer's latest version cannot be known without running it: only the units and the coverage are checked."),
+  station_per_empreinte_absente = list(fr = "Empreinte des UGF absente (import ant\u00e9rieur) : r\u00e9importer le livrable pour v\u00e9rifier la g\u00e9om\u00e9trie.", en = "UGF fingerprint missing (earlier import): re-import the deliverable to check the geometry."),
+  station_comparaison_titre = list(fr = "Comparaison avec l'ancien livrable (%s)", en = "Comparison with the previous deliverable (%s)"),
+  station_col_ugf = list(fr = "UGF", en = "Unit"),
+  station_col_bande = list(fr = "Bande", en = "Band"),
+  station_col_actif = list(fr = "Moyenne actif", en = "Active mean"),
+  station_col_ancien = list(fr = "Moyenne ancien", en = "Previous mean"),
+  station_col_ecart = list(fr = "\u00c9cart", en = "Difference"),
+  station_col_couv = list(fr = "Couverture actif / ancien", en = "Coverage active / previous"),
+  station_pas_de_projet = list(fr = "Chargez ou cr\u00e9ez un projet pour importer un livrable de station.", en = "Load or create a project to import a site deliverable."),
 
   # ============================================================
   # Search & Selection
@@ -1576,9 +1931,13 @@ TRANSLATIONS <- list(
     fr = "Un diagnostic sanitaire tourne : les zones ne peuvent pas \u00eatre recr\u00e9\u00e9es avant sa fin.",
     en = "A health diagnosis is running: zones cannot be recreated until it ends."
   ),
-  pipeline_skip_hors_domaine = list(
-    fr = "Zone hors du domaine de validit\u00e9 de FORDEAD (garde-fou G3) : lancer depuis l'onglet Suivi pour confirmer.",
-    en = "Zone outside FORDEAD's validity domain (safeguard G3): run it from the Monitoring tab to confirm."
+  pipeline_skip_resineux = list(
+    fr = "Part de r\u00e9sineux insuffisante pour FORDEAD (garde-fou G3) : lancer depuis l'onglet Suivi pour confirmer.",
+    en = "Conifer share too low for FORDEAD (safeguard G3): run it from the Monitoring tab to confirm."
+  ),
+  pipeline_warn_hors_calib = list(
+    fr = "Hors zone de calibration ONF/DSF : classes extrapol\u00e9es.",
+    en = "Outside the ONF/DSF calibration zone: classes are extrapolated."
   ),
   monitoring_run_precedent_actif = list(
     fr = "Le run pr\u00e9c\u00e9dent n'est pas encore termin\u00e9 (il finit son \u00e9tape apr\u00e8s une annulation) : relancer une fois qu'il s'est arr\u00eat\u00e9.",
@@ -1799,6 +2158,363 @@ TRANSLATIONS <- list(
     fr = "R\u00e9f\u00e9rence construite en Bourgogne-Franche-Comt\u00e9, climat 2019-2023.",
     en = "Reference built in Bourgogne-Franche-Comt\u00e9, 2019-2023 climate."
   ),
+  # Itineraires sylvicoles du plan d'actions (mission 066, specs 065 du coeur) :
+  # raisons d'exclusion `itin_r_<code>` (codes fermes du coeur), mentions
+  # « poids provisoires » et « catalogue en cours de sourcage ».
+  itin_titre = list(
+    fr = "Itin\u00e9raires",
+    en = "Itineraries"
+  ),
+  itin_profil_label = list(
+    fr = "Profil d'acteur :",
+    en = "Actor profile:"
+  ),
+  itin_poids_provisoires = list(
+    fr = "Poids provisoires : les poids des familles de chaque profil sont un point de d\u00e9part (familles prioritaires = 3, les autres = 1), pas une calibration. Le classement est un rang d'effets qualitatifs sourc\u00e9s, pas une mesure.",
+    en = "Provisional weights: each profile's family weights are a starting point (priority families = 3, others = 1), not a calibration. The ranking is an order of sourced qualitative effects, not a measurement."
+  ),
+  itin_catalogue_sourcage = list(
+    fr = "Catalogue en cours de sour\u00e7age : %d itin\u00e9raire(s) sur %d n'ont pas encore leurs sources et restent exclus.",
+    en = "Catalogue being sourced: %d of %d itineraries do not have their sources yet and stay excluded."
+  ),
+  itin_don_titre = list(
+    fr = "Donn\u00e9es de terrain fournies aux itin\u00e9raires",
+    en = "Field data supplied to the itineraries"
+  ),
+  itin_don_pente = list(
+    fr = "Pente moyenne de l'UGF",
+    en = "Mean slope of the UGF"
+  ),
+  itin_don_desserte = list(
+    fr = "Distance de desserte",
+    en = "Skidding distance"
+  ),
+  itin_don_protection = list(
+    fr = "Aires prot\u00e9g\u00e9es",
+    en = "Protected areas"
+  ),
+  itin_don_fournie = list(
+    fr = "fournie",
+    en = "supplied"
+  ),
+  itin_don_manque = list(
+    fr = "manquante (les itin\u00e9raires qui l'exigent restent en \u00ab donn\u00e9e manquante \u00bb)",
+    en = "missing (itineraries that require it stay as missing data)"
+  ),
+  itin_don_how_pente = list(
+    fr = "lancez le calcul des indicateurs du projet pour t\u00e9l\u00e9charger le MNT",
+    en = "run the project's indicator computation to download the DEM"
+  ),
+  itin_don_how_desserte = list(
+    fr = "lancez le calcul de la vue Desserte (r\u00e9seau existant)",
+    en = "run the Road network view (existing network)"
+  ),
+  itin_don_how_protect = list(
+    fr = "lancez le calcul des indicateurs du projet (zonages de B1)",
+    en = "run the project's indicator computation (B1 zonings)"
+  ),
+  itin_aucun_projet = list(
+    fr = "Ouvrez un projet pour voir les itin\u00e9raires sylvicoles de ses UGF.",
+    en = "Open a project to see the silvicultural itineraries of its UGFs."
+  ),
+  itin_aucune_ugf = list(
+    fr = "Ce projet n'a pas encore d'UGF calcul\u00e9e : calculez les indicateurs pour voir les itin\u00e9raires.",
+    en = "This project has no computed UGF yet: compute the indicators to see the itineraries."
+  ),
+  itin_noyau_absent = list(
+    fr = "Le c\u0153ur nemeton install\u00e9 ne propose pas encore les itin\u00e9raires sylvicoles : mettez-le \u00e0 jour.",
+    en = "The installed nemeton core does not provide silvicultural itineraries yet: please update it."
+  ),
+  itin_erreur = list(
+    fr = "Les itin\u00e9raires n'ont pas pu \u00eatre calcul\u00e9s pour ce projet.",
+    en = "The itineraries could not be computed for this project."
+  ),
+  itin_aucun_comparable = list(
+    fr = "Aucun itin\u00e9raire admissible \u00e0 comparer.",
+    en = "No admissible itinerary to compare."
+  ),
+  itin_h_classement = list(
+    fr = "Classement sous le profil choisi",
+    en = "Ranking under the chosen profile"
+  ),
+  itin_h_admissibles = list(
+    fr = "Itin\u00e9raires admissibles et exclus, par UGF",
+    en = "Admissible and excluded itineraries, per UGF"
+  ),
+  itin_rang_note = list(
+    fr = "Le rang ordonne les itin\u00e9raires d'une UGF (1 = le mieux plac\u00e9). Ce n'est pas une note.",
+    en = "The rank orders the itineraries of a UGF (1 = best placed). It is not a score."
+  ),
+  itin_col_ugf = list(
+    fr = "UGF",
+    en = "UGF"
+  ),
+  itin_col_itineraire = list(
+    fr = "Itin\u00e9raire",
+    en = "Itinerary"
+  ),
+  itin_col_etat = list(
+    fr = "\u00c9tat",
+    en = "Status"
+  ),
+  itin_col_raison = list(
+    fr = "Raison",
+    en = "Reason"
+  ),
+  itin_col_rang = list(
+    fr = "Rang",
+    en = "Rank"
+  ),
+  itin_col_evaluees = list(
+    fr = "Familles \u00e9valu\u00e9es",
+    en = "Families assessed"
+  ),
+  itin_col_gagnantes = list(
+    fr = "Familles gagnantes",
+    en = "Winning families"
+  ),
+  itin_col_perdantes = list(
+    fr = "Familles perdantes",
+    en = "Losing families"
+  ),
+  itin_col_pareto = list(
+    fr = "Front de Pareto",
+    en = "Pareto front"
+  ),
+  itin_etat_adm = list(
+    fr = "Admissible",
+    en = "Admissible"
+  ),
+  itin_etat_exclu = list(
+    fr = "Exclu",
+    en = "Excluded"
+  ),
+  itin_etat_manque = list(
+    fr = "Donn\u00e9e manquante",
+    en = "Missing data"
+  ),
+  itin_oui = list(
+    fr = "Oui",
+    en = "Yes"
+  ),
+  itin_non = list(
+    fr = "Non",
+    en = "No"
+  ),
+  itin_r_station_insuffisante = list(
+    fr = "Station insuffisante pour cet itin\u00e9raire",
+    en = "Site quality too low for this itinerary"
+  ),
+  itin_r_hors_ser = list(
+    fr = "Hors des sylvo\u00e9cor\u00e9gions de cet itin\u00e9raire",
+    en = "Outside the sylvoecoregions of this itinerary"
+  ),
+  itin_r_essence_absente = list(
+    fr = "Essence de l'UGF absente des essences de l'itin\u00e9raire",
+    en = "UGF species not among the itinerary's species"
+  ),
+  itin_r_pente = list(
+    fr = "Pente trop forte pour cet itin\u00e9raire",
+    en = "Slope too steep for this itinerary"
+  ),
+  itin_r_desserte = list(
+    fr = "Desserte trop \u00e9loign\u00e9e ou absente",
+    en = "Skidding distance too long or no road access"
+  ),
+  itin_r_statut_protection = list(
+    fr = "Statut de protection incompatible",
+    en = "Incompatible protection status"
+  ),
+  itin_r_source_manquante = list(
+    fr = "Itin\u00e9raire sans source publi\u00e9e dans le catalogue",
+    en = "Itinerary without a published source in the catalogue"
+  ),
+  itin_r_donnee_manquante = list(
+    fr = "Donn\u00e9e manquante pour trancher",
+    en = "Data missing to decide"
+  ),
+  # Noms complets des 15 profils du selecteur des itineraires (mission 068).
+  itin_prof_proprietaire_prive = list(
+    fr = "Propri\u00e9taire priv\u00e9",
+    en = "Private owner"
+  ),
+  itin_prof_proprietaire_public = list(
+    fr = "Propri\u00e9taire public",
+    en = "Public owner"
+  ),
+  itin_prof_gestionnaire_onf = list(
+    fr = "Gestionnaire ONF",
+    en = "ONF manager"
+  ),
+  itin_prof_gestionnaire_coop = list(
+    fr = "Gestionnaire coop\u00e9rative",
+    en = "Cooperative manager"
+  ),
+  itin_prof_gestionnaire_expert = list(
+    fr = "Gestionnaire expert",
+    en = "Expert manager"
+  ),
+  itin_prof_technicien = list(
+    fr = "Technicien terrain",
+    en = "Field technician"
+  ),
+  itin_prof_naturaliste = list(
+    fr = "Naturaliste",
+    en = "Naturalist"
+  ),
+  itin_prof_elu_local = list(
+    fr = "\u00c9lu local",
+    en = "Local elected official"
+  ),
+  itin_prof_elu_regional = list(
+    fr = "\u00c9lu r\u00e9gional",
+    en = "Regional elected official"
+  ),
+  itin_prof_chasseur = list(
+    fr = "Chasseur",
+    en = "Hunter"
+  ),
+  itin_prof_industrie_bois = list(
+    fr = "Industrie bois",
+    en = "Timber industry"
+  ),
+  itin_prof_bucheron = list(
+    fr = "B\u00fbcheron / ETF",
+    en = "Logger / forest contractor"
+  ),
+  itin_prof_chercheur = list(
+    fr = "Chercheur",
+    en = "Researcher"
+  ),
+  itin_prof_citoyen = list(
+    fr = "Citoyen",
+    en = "Citizen"
+  ),
+  itin_prof_investisseur = list(
+    fr = "Investisseur",
+    en = "Investor"
+  ),
+  # Detail des exclusions, traduit (mission 068) : valeur observee contre seuil.
+  itin_d_p2_min = list(
+    fr = "P2 observ\u00e9 : %s, inf\u00e9rieur au seuil minimal de %s.",
+    en = "Observed P2: %s, below the minimum threshold of %s."
+  ),
+  itin_d_p2_max = list(
+    fr = "P2 observ\u00e9 : %s, sup\u00e9rieur au seuil maximal de %s.",
+    en = "Observed P2: %s, above the maximum threshold of %s."
+  ),
+  itin_d_ser = list(
+    fr = "Sylvo\u00e9cor\u00e9gion de l'UGF : %s ; sylvo\u00e9cor\u00e9gions de l'itin\u00e9raire : %s.",
+    en = "UGF sylvoecoregion: %s; itinerary sylvoecoregions: %s."
+  ),
+  itin_d_essence = list(
+    fr = "Essence de l'UGF : %s ; essences de l'itin\u00e9raire : %s.",
+    en = "UGF species: %s; itinerary species: %s."
+  ),
+  itin_d_essence_mot = list(
+    fr = "essence",
+    en = "species"
+  ),
+  itin_d_pente = list(
+    fr = "Pente observ\u00e9e : %s %%, sup\u00e9rieure au maximum de %s %%.",
+    en = "Observed slope: %s %%, above the maximum of %s %%."
+  ),
+  itin_d_desserte = list(
+    fr = "Distance de d\u00e9bardage observ\u00e9e : %s m, sup\u00e9rieure au maximum de %s m.",
+    en = "Observed skidding distance: %s m, above the maximum of %s m."
+  ),
+  itin_d_protection = list(
+    fr = "Statuts de protection qui excluent l'itin\u00e9raire : %s.",
+    en = "Protection statuses that exclude the itinerary: %s."
+  ),
+  itin_d_source = list(
+    fr = "Itin\u00e9raire encore \u00e0 sourcer dans le catalogue.",
+    en = "Itinerary still to be sourced in the catalogue."
+  ),
+  itin_d_manque = list(
+    fr = "Donn\u00e9e manquante : %s.",
+    en = "Missing data: %s."
+  ),
+  itin_q_P2 = list(
+    fr = "l'indicateur P2 (station)",
+    en = "the P2 indicator (site)"
+  ),
+  itin_q_ser = list(
+    fr = "la sylvo\u00e9cor\u00e9gion",
+    en = "the sylvoecoregion"
+  ),
+  itin_q_essence = list(
+    fr = "l'essence",
+    en = "the species"
+  ),
+  itin_q_pente = list(
+    fr = "la pente",
+    en = "the slope"
+  ),
+  itin_q_desserte = list(
+    fr = "la distance de desserte",
+    en = "the skidding distance"
+  ),
+  itin_q_protected_areas = list(
+    fr = "les aires prot\u00e9g\u00e9es",
+    en = "the protected areas"
+  ),
+  itin_prot_rnn = list(
+    fr = "R\u00e9serve naturelle nationale",
+    en = "National nature reserve"
+  ),
+  itin_prot_rnr = list(
+    fr = "R\u00e9serve naturelle r\u00e9gionale",
+    en = "Regional nature reserve"
+  ),
+  itin_prot_apb = list(
+    fr = "Arr\u00eat\u00e9 de protection de biotope",
+    en = "Biotope protection order"
+  ),
+  itin_prot_rb = list(
+    fr = "R\u00e9serve biologique",
+    en = "Biological reserve"
+  ),
+  itin_prot_coeur = list(
+    fr = "C\u0153ur de parc national",
+    en = "National park core zone"
+  ),
+  itin_prot_natura = list(
+    fr = "Natura 2000",
+    en = "Natura 2000"
+  ),
+  itin_r_inconnue = list(
+    fr = "Raison d'exclusion non reconnue",
+    en = "Unrecognised exclusion reason"
+  ),
+  # B5 stratification verticale (spec 067, nemeton >= 2026.11.5) : un statut
+  # par cause de NA (`b5_skipped_*`), `b5_statut_calculated` pour le cas nominal
+  # (legende de l'histogramme : pas de cle `b5_calculated`, qui ferait afficher
+  # le bandeau d'un indicateur pourtant calcule).
+  b5_skipped_no_lidar = list(
+    fr = "B5 non calcul\u00e9 : aucun nuage de points LiDAR n'est disponible pour ce projet.",
+    en = "B5 not computed: no LiDAR point cloud is available for this project."
+  ),
+  b5_skipped_no_coverage = list(
+    fr = "B5 non calcul\u00e9 : le nuage de points ne couvre pas cette unit\u00e9.",
+    en = "B5 not computed: the point cloud does not cover this unit."
+  ),
+  b5_skipped_low_density = list(
+    fr = "B5 non calcul\u00e9 : trop peu de points LiDAR dans cette unit\u00e9.",
+    en = "B5 not computed: too few LiDAR points in this unit."
+  ),
+  b5_statut_calculated = list(
+    fr = "Profil vertical : part des retours LiDAR par strate de hauteur",
+    en = "Vertical profile: share of LiDAR returns by height stratum"
+  ),
+  b5_densite_fmt = list(
+    fr = "Densit\u00e9 : %s retours/m\u00b2",
+    en = "Density: %s returns/m\u00b2"
+  ),
+  b5_densite_faible = list(
+    fr = "Sous ~10 retours/m\u00b2, les sous-\u00e9tages des peuplements ferm\u00e9s sont sous-estim\u00e9s.",
+    en = "Below ~10 returns/m\u00b2, the understorey of closed stands is underestimated."
+  ),
   b4_skipped_no_spectral = list(fr = "B4 non calcul\u00e9 : pas de donn\u00e9es spectrales pour la diversit\u00e9 (Sentinel-2).",
                                 en = "B4 not computed: no spectral data for diversity (Sentinel-2)."),
   l3_skipped_no_spectral = list(fr = "L3 non calcul\u00e9 : pas de donn\u00e9es spectrales pour la diversit\u00e9 (Sentinel-2).",
@@ -1930,6 +2646,74 @@ TRANSLATIONS <- list(
     fr = "L'applicabilit\u00e9 de A5 n'a pas pu \u00eatre \u00e9valu\u00e9e.",
     en = "A5 applicability could not be assessed."
   ),
+  # N5, distance a la reference (spec 064) : causes nommees d'un N5 vide
+  # (`n5_status`), meme mecanique que `r5_skipped_*` (cle `<code>_<statut>`).
+  n5_skipped_no_embedding = list(
+    fr = "Aucun embedding de mod\u00e8le de fondation fourni : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "No foundation-model embedding supplied: N5 could not be computed."
+  ),
+  n5_skipped_no_reference = list(
+    fr = "Aucune r\u00e9f\u00e9rence peu perturb\u00e9e disponible sur cette emprise : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "No low-disturbance reference available over this area: N5 could not be computed."
+  ),
+  # Le 15 est celui de `min_reference` du coeur (defaut) ; la cle n est pas
+  # formatee par l appelant (`<code>_<statut>`), il est donc ecrit en dur ici.
+  n5_skipped_reference_too_small = list(
+    fr = "Moins de 15 UGF couvertes par l'embedding : la r\u00e9f\u00e9rence est trop petite et N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "Fewer than 15 units covered by the embedding: the reference is too small and N5 could not be computed."
+  ),
+  # N5 : reference relative (mission 299b), `%d` = min_reference lu du coeur.
+  n5_reference_foret_ancienne = list(
+    fr = "R\u00e9f\u00e9rence relative au massif : les %d UGF au plus fort N1 en for\u00eat ancienne.",
+    en = "Reference relative to the massif: the %d units with the highest N1 in ancient forest."
+  ),
+  n5_reference_massif = list(
+    fr = "R\u00e9f\u00e9rence relative au massif : les %d UGF au plus fort N1 du projet.",
+    en = "Reference relative to the massif: the %d units with the highest N1 in the project."
+  ),
+  n5_reference_non_comparable = list(
+    fr = "Note non comparable d'un projet \u00e0 l'autre.",
+    en = "Score not comparable from one project to another."
+  ),
+  n5_skipped_no_coverage = list(
+    fr = "L'embedding ne couvre pas ces unit\u00e9s : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "The embedding does not cover these units: N5 could not be computed."
+  ),
+  n5_skipped_reference_unusable = list(
+    fr = "La couche \u00ab for\u00eat ancienne \u00bb est inutilisable sur cette emprise (g\u00e9om\u00e9trie invalide) : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "The \"ancient forest\" layer is unusable over this area (invalid geometry): N5 could not be computed."
+  ),
+  # N5 calcule : la famille N compte un indicateur de plus que sans embedding.
+  n5_calculated = list(
+    fr = "N5 est calcul\u00e9 \u00e0 partir d'un embedding : la famille N compte un indicateur de plus, son score peut donc diff\u00e9rer d'un calcul fait sans embedding.",
+    en = "N5 is computed from an embedding: the N family counts one more indicator, so its score may differ from a run made without an embedding."
+  ),
+  # B4 / L3 : methode de calcul, affichee a cote de la valeur (spec 064).
+  methode_calcul_fmt = list(
+    fr = "M\u00e9thode : %s",
+    en = "Method: %s"
+  ),
+  methode_biodivmapr = list(
+    fr = "biodivMapR (Sentinel-2)",
+    en = "biodivMapR (Sentinel-2)"
+  ),
+  methode_embedding = list(
+    fr = "AlphaEarth (mod\u00e8le de fondation)",
+    en = "AlphaEarth (foundation model)"
+  ),
+  methode_non_comparable = list(
+    fr = "Les valeurs issues de m\u00e9thodes diff\u00e9rentes ne se comparent pas entre elles.",
+    en = "Values from different methods are not comparable with each other."
+  ),
+  # Badge NDP augmente : embedding de modele de fondation (`embedding_ml`).
+  augmented_embedding_ml_badge = list(
+    fr = "Embedding ML",
+    en = "ML embedding"
+  ),
+  augmented_embedding_ml_tooltip = list(
+    fr = "ML = Machine Learning. Un embedding de mod\u00e8le de fondation (AlphaEarth, MAESTRO ou ForPT) a \u00e9t\u00e9 fourni : B4, L3 et N5 peuvent \u00eatre calcul\u00e9s \u00e0 partir de lui. NDP augment\u00e9 par rapport aux donn\u00e9es publiques de base.",
+    en = "ML = Machine Learning. A foundation-model embedding (AlphaEarth, MAESTRO or ForPT) was supplied: B4, L3 and N5 can be computed from it. Augmented NDP compared to baseline public data."
+  ),
   # Causes nommees d'un R5 vide (`r5_status`, spec 008). Meme mecanique que
   # `a5_skipped_no_lst` : la cle est `<code>_<status>`.
   r5_skipped_no_fordead = list(
@@ -2017,7 +2801,6 @@ TRANSLATIONS <- list(
   # ============================================================
   # Computation
   # ============================================================
-  compute_button = list(fr = "Lancer les calculs", en = "Start Calculations"),
   augmented_height_lidar_badge = list(
     fr = "Hauteur LiDAR HD",
     en = "LiDAR HD height"
@@ -2042,19 +2825,6 @@ TRANSLATIONS <- list(
     fr = "ML = Machine Learning (apprentissage automatique). Les indicateurs d'inventaire dendrom\u00e9trique (P1 volume, P3 qualit\u00e9, E1 bois-\u00e9nergie) ont \u00e9t\u00e9 calcul\u00e9s \u00e0 partir d'un diam\u00e8tre moyen (D_g) et d'une densit\u00e9 (tiges/ha) estim\u00e9s depuis le CHM par self-thinning de Charru 2012 (NDP 1 synth\u00e9tique). Moins fiable qu'un inventaire terrain (\u00b120-25 %) ; \u00e0 valider sur placette pour un usage d\u00e9cisionnel.",
     en = "ML = Machine Learning. Dendrometric inventory indicators (P1 volume, P3 quality, E1 fuelwood) were estimated from a quadratic mean diameter (D_g) and stand density (stems/ha) derived from the CHM via the Charru 2012 self-thinning law (synthetic NDP 1). Less reliable than a terrain inventory (\u00b120-25 %); validate on plots before operational use."
   ),
-  confirm_computation_title = list(
-    fr = "Confirmer le lancement des calculs",
-    en = "Confirm Calculation Start"
-  ),
-  confirm_computation_message = list(
-    fr = "Vous \u00eates sur le point de lancer le calcul des indicateurs pour ce projet :",
-    en = "You are about to start indicator calculations for this project:"
-  ),
-  confirm_computation_warning = list(
-    fr = "Une fois les calculs lanc\u00e9s, vous ne pourrez plus modifier la s\u00e9lection des parcelles.",
-    en = "Once calculations start, you will not be able to modify the parcel selection."
-  ),
-  start_computation = list(fr = "D\u00e9marrer les calculs", en = "Start Calculations"),
   parcels_count = list(fr = "Nombre de parcelles", en = "Number of parcels"),
   computing = list(fr = "Calcul en cours...", en = "Computing..."),
   computing_indicator = list(
@@ -2133,16 +2903,11 @@ TRANSLATIONS <- list(
   ),
   unknown_error = list(fr = "Erreur inconnue", en = "Unknown error"),
   and_n_more_errors = list(fr = "Et %d autre(s) erreur(s)...", en = "And %d more error(s)..."),
-  retry = list(fr = "R\u00e9essayer", en = "Retry"),
-  retry_toast = list(
-    fr = "Projet r\u00e9initialis\u00e9 \u2014 pr\u00eat \u00e0 relancer le calcul.",
-    en = "Project reset \u2014 ready to recompute."
-  ),
-  retry_in_progress = list(
-    fr = "R\u00e9initialisation des calculs en cours\u2026",
-    en = "Resetting computation\u2026"
-  ),
   view_results = list(fr = "Voir les r\u00e9sultats", en = "View results"),
+  computation_error_relancer = list(
+    fr = "Pour reprendre, relancez \u00ab %s \u00bb : les \u00e9tapes d\u00e9j\u00e0 faites et \u00e0 jour ne sont pas refaites.",
+    en = "To resume, run \u00ab %s \u00bb again: steps already done and up to date are not redone."
+  ),
   resuming_computation = list(
     fr = "Reprise du calcul - %d indicateur(s) d\u00e9j\u00e0 calcul\u00e9(s)",
     en = "Resuming computation - %d indicator(s) already computed"
@@ -2160,6 +2925,7 @@ TRANSLATIONS <- list(
   # Synthesis
   # ============================================================
   synthesis_title = list(fr = "Synth\u00e8se du projet", en = "Project Synthesis"),
+  synthese_sous_projet = list(fr = "Synth\u00e8se du projet", en = "Project summary"),
   radar_title = list(fr = "Radar des 12 familles", en = "12 Families Radar"),
   radar_tip_title = list(
     fr = "LIRE LE RADAR N\u00c9M\u00c9TON",
@@ -2722,6 +3488,12 @@ TRANSLATIONS <- list(
     fr = "Connexion au serveur impossible",
     en = "Unable to connect to server"
   ),
+  p4_non_calcule_vocation = list(
+    fr = "P4 non calcul\u00e9 : aucune vocation d\u00e9clar\u00e9e sur les UGF.",
+    en = "P4 not computed: no vocation declared on the UGF."),
+  p4_non_calcule_prix = list(
+    fr = "P4 non calcul\u00e9 : prix non saisis ou essences inconnues.",
+    en = "P4 not computed: prices not entered or species unknown."),
   missing_data = list(fr = "Donn\u00e9es source manquantes", en = "Source data missing"),
 
   # ============================================================
@@ -2729,6 +3501,8 @@ TRANSLATIONS <- list(
   # ============================================================
   help = list(fr = "Aide", en = "Help"),
   help_title = list(fr = "Guide d'utilisation", en = "User Guide"),
+  help_versions = list(fr = "Versions : nemetonshiny %s \u00b7 nemeton %s", en = "Versions: nemetonshiny %s \u00b7 nemeton %s"),
+  version_unknown = list(fr = "inconnue", en = "unknown"),
   help_intro = list(
     fr = "N\u00e9m\u00e9ton vous permet d'analyser des parcelles foresti\u00e8res selon 12 familles d'indicateurs.",
     en = "N\u00e9m\u00e9ton allows you to analyze forest parcels across 12 indicator families."
@@ -3035,6 +3809,206 @@ TRANSLATIONS <- list(
     fr = "Enregistrer les seuils",
     en = "Save thresholds"
   ),
+  s2_source_titre = list(
+    fr = "Source Sentinel-2 du suivi sanitaire",
+    en = "Sentinel-2 source for health monitoring"
+  ),
+  s2_source_aide = list(
+    fr = "RECONFORT est cal\u00e9 sur THEIA (MAJA) ; FAST, FORDEAD et l'ICD sont cal\u00e9s sur Sen2Cor. Un r\u00e9sultat obtenu hors de la source de calage est indicatif. Si THEIA est en panne, la s\u00e9rie enti\u00e8re est refaite sur Sen2Cor.",
+    en = "RECONFORT is calibrated on THEIA (MAJA); FAST, FORDEAD and the ICD on Sen2Cor. A result obtained off its calibration source is indicative. If THEIA is down, the whole series is redone on Sen2Cor."
+  ),
+  s2_choix_methode = list(
+    fr = "Par m\u00e9thode (recommand\u00e9)",
+    en = "Per method (recommended)"
+  ),
+  s2_choix_theia = list(
+    fr = "THEIA (MAJA)",
+    en = "THEIA (MAJA)"
+  ),
+  s2_choix_sen2cor = list(
+    fr = "Sen2Cor (Planetary Computer)",
+    en = "Sen2Cor (Planetary Computer)"
+  ),
+  s2_source_save = list(
+    fr = "Enregistrer la source",
+    en = "Save source"
+  ),
+  s2_source_saved = list(
+    fr = "Source Sentinel-2 enregistr\u00e9e",
+    en = "Sentinel-2 source saved"
+  ),
+  s2_src_theia = list(
+    fr = "THEIA (MAJA)",
+    en = "THEIA (MAJA)"
+  ),
+  s2_src_sen2cor = list(
+    fr = "Sen2Cor",
+    en = "Sen2Cor"
+  ),
+  s2_source_ligne = list(
+    fr = "Source : %s",
+    en = "Source: %s"
+  ),
+  s2_indicatif = list(
+    fr = "indicatif",
+    en = "indicative"
+  ),
+  s2_indicatif_aide = list(
+    fr = "M\u00e9thode lanc\u00e9e hors de sa source de calage : seuils \u00e0 revoir.",
+    en = "Method run off its calibration source: thresholds to be revisited."
+  ),
+  s2_repli_ligne = list(
+    fr = "repli : %s",
+    en = "fallback: %s"
+  ),
+  s2_repli_sans_cause = list(
+    fr = "repli sur Sen2Cor (cause non enregistr\u00e9e)",
+    en = "fallback to Sen2Cor (cause not recorded)"
+  ),
+  s2_pas_de_serie = list(
+    fr = "Pas de s\u00e9rie pour la source %s : le graphique suit la source de la carte et ne bascule pas sur l'autre.",
+    en = "No series for source %s: the chart follows the map source and does not switch to the other one."
+  ),
+  s2_notif_repli = list(
+    fr = "THEIA indisponible : la s\u00e9rie enti\u00e8re a \u00e9t\u00e9 refaite sur Sen2Cor (%s).",
+    en = "THEIA unavailable: the whole series was redone on Sen2Cor (%s)."
+  ),
+  s2_notif_repli_voie = list(
+    fr = "RECONFORT : changement de voie d'acquisition (%s).",
+    en = "RECONFORT: acquisition route changed (%s)."
+  ),
+  s2_notif_hors_calage = list(
+    fr = "%s est cal\u00e9 sur %s mais a tourn\u00e9 sur %s : r\u00e9sultat indicatif.",
+    en = "%s is calibrated on %s but ran on %s: indicative result."
+  ),
+  s2_err_cles_theia = list(
+    fr = "THEIA a refus\u00e9 la requ\u00eate : v\u00e9rifier les cl\u00e9s THEIA (TLD_ACCESS_KEY et TLD_SECRET_KEY) dans Sources & param\u00e8tres.",
+    en = "THEIA refused the request: check the THEIA keys (TLD_ACCESS_KEY and TLD_SECRET_KEY) in Sources & settings."
+  ),
+  mois_01 = list(
+    fr = "janvier",
+    en = "January"
+  ),
+  mois_02 = list(
+    fr = "f\u00e9vrier",
+    en = "February"
+  ),
+  mois_03 = list(
+    fr = "mars",
+    en = "March"
+  ),
+  mois_04 = list(
+    fr = "avril",
+    en = "April"
+  ),
+  mois_05 = list(
+    fr = "mai",
+    en = "May"
+  ),
+  mois_06 = list(
+    fr = "juin",
+    en = "June"
+  ),
+  mois_07 = list(
+    fr = "juillet",
+    en = "July"
+  ),
+  mois_08 = list(
+    fr = "ao\u00fbt",
+    en = "August"
+  ),
+  mois_09 = list(
+    fr = "septembre",
+    en = "September"
+  ),
+  mois_10 = list(
+    fr = "octobre",
+    en = "October"
+  ),
+  mois_11 = list(
+    fr = "novembre",
+    en = "November"
+  ),
+  mois_12 = list(
+    fr = "d\u00e9cembre",
+    en = "December"
+  ),
+  date_paris_fmt = list(
+    fr = "%s %s %d \u00e0 %s, heure de Paris",
+    en = "%s %s %d at %s, Paris time"
+  ),
+  s2_lue_repli = list(
+    fr = "%s \u2014 repli : %s indisponible",
+    en = "%s \u2014 fallback: %s unavailable"
+  ),
+  s2_lue_declaree = list(
+    fr = "%s \u2014 source d\u00e9clar\u00e9e : %s",
+    en = "%s \u2014 declared source: %s"
+  ),
+  s2_mig_resume = list(
+    fr = "Dossiers du suivi sanitaire rang\u00e9s par source : %d renomm\u00e9(s), %d fusionn\u00e9(s).",
+    en = "Health-monitoring folders arranged by source: %d renamed, %d merged."
+  ),
+  s2_mig_occupe = list(
+    fr = "Une m\u00e9thode du suivi sanitaire tourne encore sur ce projet : la migration des dossiers par source sera relanc\u00e9e d\u00e8s qu'elle se termine. Les lancements sont d\u00e9sactiv\u00e9s jusque-l\u00e0.",
+    en = "A health-monitoring method is still running on this project: the per-source folder migration will be retried as soon as it ends. Launches are disabled until then."
+  ),
+  s2_mig_erreur = list(
+    fr = "La migration des dossiers par source n'a pas pu s'ex\u00e9cuter (%s). Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rouvrir le projet pour r\u00e9essayer.",
+    en = "The per-source folder migration could not run (%s). Health-monitoring launches are disabled; reopen the project to retry."
+  ),
+  s2_mig_lecture_seule = list(
+    fr = "Projet en lecture seule : migration des dossiers par m\u00e9thode report\u00e9e. Les r\u00e9sultats sont lus \u00e0 l'ancien emplacement ; les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s.",
+    en = "Read-only project: per-method folder migration postponed. Results are read from the old location; health-monitoring launches are disabled."
+  ),
+  s2_mig_conflit_reste = list(
+    fr = "L'ancien contenu reste sur le disque, sans \u00eatre affich\u00e9 : %s.",
+    en = "The old content stays on disk, not displayed: %s."
+  ),
+  s2_mig_sans_journal = list(
+    fr = "(journal non \u00e9crit)",
+    en = "(journal not written)"
+  ),
+  s2_mig_incomplete = list(
+    fr = "Migration des dossiers par source incompl\u00e8te : %d conflit(s), %d dossier(s) occup\u00e9(s), %d lien(s), %d \u00e9chec(s). Journal : %s. Les lancements du suivi sanitaire sont d\u00e9sactiv\u00e9s ; rien n'a \u00e9t\u00e9 supprim\u00e9, rouvrir le projet apr\u00e8s correction.",
+    en = "Per-source folder migration incomplete: %d conflict(s), %d busy folder(s), %d link(s), %d failure(s). Journal: %s. Health-monitoring launches are disabled; nothing was deleted, reopen the project after fixing."
+  ),
+  s2_mig_restes = list(
+    fr = "%d dossier(s) laiss\u00e9(s) en place (source illisible ou copie identique d\u00e9j\u00e0 rang\u00e9e), rien n'a \u00e9t\u00e9 supprim\u00e9. Journal : %s.",
+    en = "%d folder(s) left in place (unreadable source or identical copy already arranged); nothing was deleted. Journal: %s."
+  ),
+  s2_mig_lancements_bloques = list(
+    fr = "Lancement refus\u00e9 : la migration des dossiers par source n'a pas abouti (voir l'avertissement du suivi sanitaire).",
+    en = "Launch refused: the per-source folder migration did not complete (see the health-monitoring warning)."
+  ),
+  reconfort_existant_titre = list(
+    fr = "Un r\u00e9sultat RECONFORT existe d\u00e9j\u00e0",
+    en = "A RECONFORT result already exists"
+  ),
+  reconfort_existant_texte = list(
+    fr = "Un r\u00e9sultat existe pour cette zone, l'ann\u00e9e %d et la source %s, calcul\u00e9 le %s.",
+    en = "A result exists for this zone, year %d and source %s, computed on %s."
+  ),
+  reconfort_existant_autre = list(
+    fr = "Aucun r\u00e9sultat %s pour cette zone et cette ann\u00e9e ; un r\u00e9sultat %s existe.",
+    en = "No %s result for this zone and year; a %s result exists."
+  ),
+  reconfort_btn_afficher = list(
+    fr = "Afficher l'existant",
+    en = "Show the existing result"
+  ),
+  reconfort_btn_relancer = list(
+    fr = "Relancer",
+    en = "Run again"
+  ),
+  reconfort_btn_lancer_en = list(
+    fr = "Lancer en %s",
+    en = "Run with %s"
+  ),
+  reconfort_existant_affiche = list(
+    fr = "R\u00e9sultat existant affich\u00e9.",
+    en = "Existing result shown."
+  ),
   fast_params_saved = list(
     fr = "Suivi sanitaire : seuils enregistr\u00e9s",
     en = "Health monitoring: thresholds saved"
@@ -3121,6 +4095,59 @@ TRANSLATIONS <- list(
   task_forms_t = list(
     fr = "T2 : chargement de la s\u00e9rie FORMS-T des hauteurs de canop\u00e9e...",
     en = "T2: loading the FORMS-T canopy-height series..."
+  ),
+  task_aef_embedding = list(
+    fr = "AlphaEarth : r\u00e9cup\u00e9ration de l'embedding annuel (N5, B4, L3)...",
+    en = "AlphaEarth: fetching the annual embedding (N5, B4, L3)..."
+  ),
+  aef_section = list(
+    fr = "Embedding AlphaEarth (N5, B4, L3)",
+    en = "AlphaEarth embedding (N5, B4, L3)"
+  ),
+  aef_enable = list(
+    fr = "R\u00e9cup\u00e9rer l'embedding AlphaEarth au calcul",
+    en = "Fetch the AlphaEarth embedding at computation"
+  ),
+  aef_hint = list(
+    fr = "Mod\u00e8le de fondation (Google DeepMind, 64 dimensions, 10 m), ann\u00e9e la plus r\u00e9cente disponible sur l'emprise. Active N5 (distance \u00e0 la r\u00e9f\u00e9rence) et le mode embedding de B4 et L3 (si Sentinel-2 / biodivMapR n'est pas disponible). T\u00e9l\u00e9chargement d'environ 1 Mo par km\u00b2 (mesur\u00e9 : 15 Mo et 20 s pour 18 km\u00b2), gard\u00e9 dans le projet.",
+    en = "Foundation model (Google DeepMind, 64 dimensions, 10 m), latest year available over the extent. Enables N5 (distance to reference) and the embedding mode of B4 and L3 (when Sentinel-2 / biodivMapR is unavailable). Download of about 1 MB per km\u00b2 (measured: 15 MB and 20 s for 18 km\u00b2), kept in the project."
+  ),
+  aef_save = list(fr = "Enregistrer", en = "Save"),
+  aef_saved = list(
+    fr = "AlphaEarth : pr\u00e9f\u00e9rence enregistr\u00e9e, relancez le calcul",
+    en = "AlphaEarth: preference saved, rerun the computation"
+  ),
+  aef_need_pkg = list(
+    fr = "N5 demande AlphaEarth : installez le paquet alphaearthnemeton (pobsteta/alphaearthnemeton) pour activer cette source.",
+    en = "N5 needs AlphaEarth: install the alphaearthnemeton package (pobsteta/alphaearthnemeton) to enable this source."
+  ),
+  aef_active = list(
+    fr = "Activ\u00e9 \u2014 N5 calcul\u00e9, B4 et L3 en mode embedding si Sentinel-2 est absent",
+    en = "Enabled \u2014 N5 computed, B4 and L3 in embedding mode if Sentinel-2 is absent"
+  ),
+  aef_none = list(
+    fr = "Non activ\u00e9 \u2014 N5 absent, B4 et L3 inchang\u00e9s",
+    en = "Not enabled \u2014 N5 absent, B4 and L3 unchanged"
+  ),
+  aef_taille_avertissement = list(
+    fr = "AlphaEarth : l'emprise des UGF couvre %s km\u00b2 (au-del\u00e0 de %s km\u00b2). Le t\u00e9l\u00e9chargement est estim\u00e9 \u00e0 environ %s Mo et peut \u00eatre long.",
+    en = "AlphaEarth: the extent of the units covers %s km\u00b2 (above %s km\u00b2). The download is estimated at about %s MB and may take a while."
+  ),
+  aef_annee_utilisee = list(
+    fr = "Ann\u00e9e AlphaEarth utilis\u00e9e : %s",
+    en = "AlphaEarth year used: %s"
+  ),
+  aef_annee_n5 = list(
+    fr = "N5 : embedding AlphaEarth de l'ann\u00e9e %s.",
+    en = "N5: AlphaEarth embedding of year %s."
+  ),
+  aef_annee_etiq = list(
+    fr = "AlphaEarth %s",
+    en = "AlphaEarth %s"
+  ),
+  aef_fetch_echec = list(
+    fr = "Embedding AlphaEarth non disponible, N5 non calcul\u00e9 : %s",
+    en = "AlphaEarth embedding unavailable, N5 not computed: %s"
   ),
   task_production_ifn = list(
     fr = "Production IFN : localisation des sylvo\u00e9cor\u00e9gions et production du massif...",
@@ -3278,6 +4305,32 @@ TRANSLATIONS <- list(
   dess_buffer_short = list(fr = "Tampon", en = "Buffer"),
   dess_skidding_short = list(fr = "D\u00e9bardage", en = "Skidding"),
   dess_pente_max_short = list(fr = "Pente max", en = "Max slope"),
+  dess_part_primaire_short = list(fr = "Part primaire", en = "Primary share"),
+  dess_part_secondaire_short = list(fr = "Part secondaire", en = "Secondary share"),
+  dess_part_primaire = list(fr = "Part primaire (% de la longueur)", en = "Primary share (% of length)"),
+  dess_part_secondaire = list(fr = "Part secondaire (% de la longueur)", en = "Secondary share (% of length)"),
+  dess_part_primaire_help = list(
+    fr = "Le flux d\u2019un tron\u00e7on est le volume total mobilisable cumul\u00e9 de l\u2019amont jusqu\u2019\u00e0 la sortie du massif, sur l\u2019horizon du typage. Les tron\u00e7ons au flux le plus fort, qui cumulent cette part de la longueur du r\u00e9seau, deviennent primaires. Le classement est relatif au r\u00e9seau du projet : il ne d\u00e9pend ni du taux de pr\u00e9l\u00e8vement ni de l\u2019horizon. La valeur par d\u00e9faut (10 %) est un exemple provisoire, sans source publi\u00e9e.",
+    en = "A segment\u2019s flux is the total mobilisable volume accumulated from upstream down to the massif outlet, over the typing horizon. The segments with the highest flux, together making up this share of the network length, become primary. The ranking is relative to the project\u2019s network: it does not depend on the harvest rate or the horizon. The default (10 %) is a provisional example with no published source."),
+  dess_part_secondaire_help = list(
+    fr = "Part de la longueur du r\u00e9seau qui devient secondaire : les tron\u00e7ons au flux le plus fort juste apr\u00e8s les primaires (le reste est tertiaire). Primaire + secondaire ne doivent pas d\u00e9passer 100 %. Le classement est relatif au r\u00e9seau du projet, ind\u00e9pendant du taux et de l\u2019horizon. La valeur par d\u00e9faut (30 %) est un exemple provisoire, sans source publi\u00e9e. Des flux \u00e9gaux re\u00e7oivent la m\u00eame classe : les parts obtenues, affich\u00e9es apr\u00e8s le typage, peuvent donc s\u2019\u00e9carter des parts demand\u00e9es.",
+    en = "Share of the network length that becomes secondary: the segments with the highest flux just after the primary ones (the rest is tertiary). Primary + secondary must not exceed 100 %. The ranking is relative to the project\u2019s network, independent of the rate and the horizon. The default (30 %) is a provisional example with no published source. Equal fluxes get the same class: the obtained shares, shown after typing, can therefore differ from the requested ones."),
+  dess_typage_aucun_flux = list(
+    fr = "Aucun tron\u00e7on ne porte de flux de bois : tout le r\u00e9seau reste tertiaire.",
+    en = "No segment carries any wood flux: the whole network stays tertiary."),
+  dess_typage_col_part = list(fr = "Part", en = "Share"),
+  dess_typage_seuils_deduits = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuils de flux d\u00e9duits : secondaire \u2265 %s m\u00b3, primaire \u2265 %s m\u00b3.",
+    en = "Requested shares: primary %s %%, secondary %s %%. Derived flux thresholds: secondary \u2265 %s m\u00b3, primary \u2265 %s m\u00b3."),
+  dess_typage_parts_nulles = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %% : aucun tron\u00e7on primaire ni secondaire, tout le r\u00e9seau reste tertiaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%: no primary or secondary segment, the whole network stays tertiary."),
+  dess_typage_seuils_sans_primaire = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuil de flux d\u00e9duit : secondaire \u2265 %s m\u00b3 ; aucun tron\u00e7on primaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%. Derived flux threshold: secondary \u2265 %s m\u00b3; no primary segment."),
+  dess_typage_seuils_sans_secondaire = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuil de flux d\u00e9duit : primaire \u2265 %s m\u00b3 ; aucun tron\u00e7on secondaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%. Derived flux threshold: primary \u2265 %s m\u00b3; no secondary segment."),
   # Calibrages de la reGeneration, deplaces du sidebar de l'onglet.
   regen_params_section = list(
     fr = "reG\u00e9n\u00e9ration \u2014 ph\u00e9nologie et for\u00e7age",
@@ -3536,8 +4589,8 @@ TRANSLATIONS <- list(
     en = "Measures input data quality, not analysis completeness"
   ),
   ndp_tip_intro = list(
-    fr = "Le NDP \u00e9value la fiabilit\u00e9 des donn\u00e9es utilis\u00e9es pour calculer les 31 indicateurs. Les 12 familles sont <strong>toujours</strong> calcul\u00e9es, mais avec une pr\u00e9cision croissante selon les sources disponibles.",
-    en = "The NDP evaluates the reliability of data used to compute the 31 indicators. All 12 families are <strong>always</strong> calculated, but with increasing precision as better data sources become available."
+    fr = "Le NDP \u00e9value la fiabilit\u00e9 des donn\u00e9es utilis\u00e9es pour calculer les indicateurs. Toutes les familles sont <strong>toujours</strong> calcul\u00e9es, mais avec une pr\u00e9cision croissante selon les sources disponibles.",
+    en = "The NDP evaluates the reliability of data used to compute the indicators. All families are <strong>always</strong> calculated, but with increasing precision as better data sources become available."
   ),
   ndp_tip_levels_title = list(fr = "Les 5 niveaux", en = "The 5 levels"),
   ndp_tip_levels = list(
@@ -3578,6 +4631,660 @@ TRANSLATIONS <- list(
   ug_rename = list(fr = "Renommer", en = "Rename"),
   ug_group = list(fr = "Groupe d'am\u00e9nagement", en = "Management group"),
   ug_apply_group = list(fr = "Appliquer le groupe", en = "Apply group"),
+  # --- Type de gestion declare par UGF + effet de la gestion (mission 067) ---
+  ug_gestion = list(fr = "Type de gestion", en = "Management type"),
+  ug_gestion_apply = list(fr = "Appliquer le type de gestion", en = "Apply management type"),
+  ug_gestion_maj_fmt = list(fr = "Type de gestion mis \u00e0 jour pour %d UG",
+                            en = "Management type updated for %d management units"),
+  ug_gestion_refuse = list(fr = "Type de gestion inconnu : il doit venir de la liste.",
+                           en = "Unknown management type: it must come from the list."),
+  ug_gestion_reguliere = list(fr = "R\u00e9guli\u00e8re", en = "Even-aged (regular)"),
+  ug_gestion_irreguliere = list(fr = "Irr\u00e9guli\u00e8re (futaie jardin\u00e9e / continue)",
+                                en = "Uneven-aged (selection / continuous cover)"),
+  ug_gestion_taillis = list(fr = "Taillis", en = "Coppice"),
+  ug_gestion_taillis_sous_futaie = list(fr = "Taillis sous futaie", en = "Coppice with standards"),
+  ug_gestion_libre_evolution = list(fr = "Libre \u00e9volution", en = "Free evolution (no management)"),
+  ug_gestion_non_renseigne = list(fr = "Non renseign\u00e9", en = "Not stated"),
+  ug_vocation = list(fr = "Vocation (P4)",
+    en = "Vocation (P4)"),
+  ug_vocation_aucune = list(fr = "Non renseign\u00e9e",
+    en = "Not stated"),
+  ug_vocation_apply = list(fr = "Appliquer vocation et perte saisie",
+    en = "Apply vocation and entered loss"),
+  ug_vocation_maj_fmt = list(fr = "Vocation mise \u00e0 jour pour %d UG",
+    en = "Vocation updated for %d UG"),
+  ug_vocation_refuse = list(fr = "Vocation inconnue : elle doit venir de la liste.",
+    en = "Unknown vocation: it must come from the list."),
+  ug_perte_saisie = list(fr = "Perte saisie (% par an, facultatif)",
+    en = "Entered loss (% per year, optional)"),
+  ug_perte_saisie_refuse = list(fr = "Perte saisie invalide : elle doit \u00eatre comprise entre 0 et 100 % par an.",
+    en = "Invalid entered loss: it must be between 0 and 100 % per year."),
+  p4_prix_ouvrir = list(fr = "Prix du bois sur pied (P4)",
+    en = "Standing timber prices (P4)"),
+  p4_prix_titre = list(fr = "Prix du bois sur pied (P4)",
+    en = "Standing timber prices (P4)"),
+  p4_prix_provisoire = list(fr = "Prix provisoires, en \u20ac/m\u00b3 : ils servent \u00e0 calculer P4 et ne sont jamais appliqu\u00e9s d'office. Une essence sans prix de r\u00e9f\u00e9rence reste \u00e0 saisir.",
+    en = "Provisional prices, in EUR/m\u00b3: they feed P4 and are never applied by default. A species with no reference price stays to be entered."),
+  p4_prix_aucune_essence = list(fr = "Aucune essence enregistr\u00e9e avec ce projet. Lancez %s : c'est un recalcul complet de tous les indicateurs, qui enregistre l'essence de la BD For\u00eat.",
+    en = "No species saved with this project. Run %s: this is a full recomputation of all indicators, which saves the BD For\u00eat species."),
+  p4_prix_prerempli_depuis = list(fr = "Pr\u00e9-remplir depuis",
+    en = "Pre-fill from"),
+  p4_prix_foret_privee = list(fr = "For\u00eat priv\u00e9e",
+    en = "Private forest"),
+  p4_prix_foret_publique = list(fr = "For\u00eat publique (ONF)",
+    en = "Public forest (ONF)"),
+  p4_prix_categorie_onf = list(fr = "Cat\u00e9gorie (ONF)",
+    en = "Category (ONF)"),
+  p4_prix_gen_feuillus = list(fr = "Feuillus (sans essence dominante)",
+    en = "Broadleaves (no dominant species)"),
+  p4_prix_gen_coniferes = list(fr = "Conif\u00e8res (sans essence dominante)",
+    en = "Conifers (no dominant species)"),
+  p4_prix_gen_aide = list(fr = "Formation BD For\u00eat sans essence dominante : prix \u00e0 saisir.",
+    en = "BD For\u00eat formation with no dominant species: price to be entered."),
+  p4_prix_prerempli = list(fr = "Pr\u00e9-remplir",
+    en = "Pre-fill"),
+  p4_prix_prerempli_fmt = list(fr = "Pr\u00e9-remplissage fait : %d prix ajout\u00e9s, %d remplac\u00e9s (venus d'une r\u00e9f\u00e9rence), %d gard\u00e9s (saisis par vous, non modifi\u00e9s).",
+    en = "Pre-fill done: %d prices added, %d replaced (they came from a reference), %d kept (typed by you, not changed)."),
+  p4_prix_cat_diametre_ugf = list(fr = "selon le diam\u00e8tre de l'UGF",
+    en = "by UGF diameter"),
+  p4_prix_regle_onf = list(
+    fr = "For\u00eat publique : le prix ONF de chaque UGF est celui de la classe de diam\u00e8tre de l'UGF (diam\u00e8tre moyen quadratique des tiges de l'inventaire). Sans diam\u00e8tre mesur\u00e9, le prix toutes grosseurs s'applique. For\u00eat priv\u00e9e : une seule cat\u00e9gorie est publi\u00e9e (moyenne), rien ne change. Un prix saisi \u00e0 la main l'emporte toujours et vaut pour toutes les UGF.",
+    en = "Public forest: the ONF price of each UGF is that of the UGF's diameter class (quadratic mean diameter of the inventoried stems). Without a measured diameter the all-sizes price applies. Private forest: a single category is published (average), nothing changes. A price typed by hand always wins and holds for every UGF."),
+  p4_prix_sans_diametre_fmt = list(
+    fr = "Prix toutes grosseurs : pas de diam\u00e8tre mesur\u00e9 pour %d UGF.",
+    en = "All-sizes price: no measured diameter for %d UGF."),
+  p4_prix_ugf_titre = list(fr = "Diam\u00e8tre et cat\u00e9gorie de prix par UGF (essence qui fixe le prix)",
+    en = "Diameter and price category per UGF (species that sets the price)"),
+  p4_prix_ugf_col_ugf = list(fr = "UGF", en = "UGF"),
+  p4_prix_ugf_fixe = list(fr = "%d UGF garde son prix enregistr\u00e9, ind\u00e9pendant du diam\u00e8tre.",
+    en = "%d UGF keeps its recorded price, independent of diameter."),
+  p4_prix_ugf_fixes = list(fr = "%d UGF gardent leur prix enregistr\u00e9, ind\u00e9pendant du diam\u00e8tre.",
+    en = "%d UGF keep their recorded price, independent of diameter."),
+  p4_prix_ugf_col_diametre = list(fr = "Diam\u00e8tre (cm)", en = "Diameter (cm)"),
+  p4_prix_ugf_col_source = list(fr = "Source du diam\u00e8tre", en = "Diameter source"),
+  p4_prix_ugf_src_dg = list(fr = "inventaire, Dg \u00e0 l'hectare de %d tiges",
+    en = "inventory, per-hectare Dg of %d stems"),
+  p4_prix_ugf_src_dg_par_tige = list(fr = "inventaire en plein, Dg par tige de %d tiges",
+    en = "full inventory, per-stem Dg of %d stems"),
+  p4_prix_ugf_src_par_essence = list(fr = "Dg de l'essence \u00e0 l'hectare, %d tiges",
+    en = "species per-hectare Dg, %d stems"),
+  p4_prix_ugf_src_par_tige = list(fr = "Dg de l'essence par tige, inventaire en plein, %d tiges",
+    en = "species per-stem Dg, full inventory, %d stems"),
+  p4_prix_ugf_src_dg_ugf = list(fr = "trop peu de tiges de l'essence (%d) : Dg de toute l'UGF",
+    en = "too few stems of the species (%d): Dg of the whole UGF"),
+  p4_prix_ugf_src_dg_ugf_defaut = list(fr = "essence absente de l'inventaire (%d tiges dans l'UGF) : Dg de l'UGF",
+    en = "species not in the inventory (%d stems in the UGF): UGF Dg"),
+  p4_prix_ugf_src_moyenne = list(fr = "inventaire, moyenne de %d tiges",
+    en = "inventory, mean of %d stems"),
+  p4_prix_ugf_src_aucune = list(fr = "aucun diam\u00e8tre mesur\u00e9",
+    en = "no measured diameter"),
+  p4_prix_ugf_col_classe = list(fr = "Classe de prix", en = "Price class"),
+  p4_prix_ugf_classe_fmt = list(fr = "classe %d cm", en = "%d cm class"),
+  p4_prix_ugf_vide = list(fr = "Aucun inventaire dans ce projet : toutes les UGF prennent le prix toutes grosseurs.",
+    en = "No inventory in this project: every UGF takes the all-sizes price."),
+  p4_prix_col_essence = list(fr = "Essence",
+    en = "Species"),
+  p4_prix_col_code = list(fr = "Code",
+    en = "Code"),
+  p4_prix_col_prix = list(fr = "Prix (\u20ac/m\u00b3)",
+    en = "Price (EUR/m\u00b3)"),
+  p4_prix_col_categorie = list(fr = "Cat\u00e9gorie",
+    en = "Category"),
+  p4_prix_col_source = list(fr = "Source",
+    en = "Source"),
+  p4_prix_col_annee = list(fr = "Ann\u00e9e",
+    en = "Year"),
+  p4_prix_col_licence = list(fr = "Licence",
+    en = "Licence"),
+  p4_prix_a_saisir = list(fr = "\u00e0 saisir",
+    en = "to enter"),
+  p4_prix_src_saisi = list(fr = "saisi",
+    en = "entered"),
+  p4_prix_src_privee_fmt = list(fr = "France Bois For\u00eat %s",
+    en = "France Bois For\u00eat %s"),
+  p4_prix_src_onf_fmt = list(fr = "ONF automne %s",
+    en = "ONF autumn %s"),
+  p4_prix_approchee = list(fr = "correspondance approch\u00e9e",
+    en = "approximate match"),
+  p4_prix_lic_autorisee = list(fr = "r\u00e9utilisation autoris\u00e9e",
+    en = "reuse authorised"),
+  p4_prix_pages_fmt = list(fr = "p. %s",
+    en = "p. %s"),
+  p4_prix_cat_moyenne = list(fr = "moyenne",
+    en = "average"),
+  p4_prix_cat_total = list(fr = "total",
+    en = "total"),
+  p4_prix_cat_50_et_plus = list(fr = "50 cm et plus",
+    en = "50 cm and over"),
+  p4_prix_cat_40_et_plus = list(fr = "40 cm et plus",
+    en = "40 cm and over"),
+  p4_prix_cat_30_45 = list(fr = "30 \u00e0 45 cm",
+    en = "30 to 45 cm"),
+  p4_prix_cat_30_35 = list(fr = "30 \u00e0 35 cm",
+    en = "30 to 35 cm"),
+  p4_prix_cat_25_et_plus = list(fr = "25 cm et plus",
+    en = "25 cm and over"),
+  p4_prix_cat_25_et_moins = list(fr = "25 cm et moins",
+    en = "25 cm and under"),
+  p4_prix_cat_20_et_moins = list(fr = "20 cm et moins",
+    en = "20 cm and under"),
+  p4_prix_err_nombre = list(fr = "un prix doit \u00eatre un nombre.",
+    en = "a price must be a number."),
+  p4_prix_err_fini = list(fr = "un prix doit \u00eatre un nombre fini.",
+    en = "a price must be a finite number."),
+  p4_prix_err_negatif = list(fr = "un prix ne peut pas \u00eatre n\u00e9gatif.",
+    en = "a price cannot be negative."),
+  p4_prix_err_generique = list(fr = "valeurs refus\u00e9es par le calcul de P4, v\u00e9rifiez les prix saisis.",
+    en = "values refused by the P4 computation, check the entered prices."),
+  p4_prix_sources_titre = list(fr = "Sources et licences :",
+    en = "Sources and licences:"),
+  p4_prix_enregistrer = list(fr = "Enregistrer",
+    en = "Save"),
+  p4_prix_annuler = list(fr = "Annuler",
+    en = "Cancel"),
+  p4_prix_enregistrement = list(fr = "Enregistrement des prix, P4 se recalcule...",
+    en = "Saving prices, P4 is being recomputed..."),
+  p4_prix_enregistre = list(fr = "Prix enregistr\u00e9s : P4 est recalcul\u00e9.",
+    en = "Prices saved: P4 recomputed."),
+  p4_prix_echec_fmt = list(fr = "Prix non enregistr\u00e9s : %s",
+    en = "Prices not saved: %s"),
+  p4_titre = list(fr = "Rendement net du risque (P4)",
+    en = "Net yield after hazards (P4)"),
+  p4_explication = list(fr = "Rendement brut = rendement net + pertes attendues. Valeurs provisoires du c\u0153ur (spec 072).",
+    en = "Gross yield = net yield + expected losses. Provisional core values (spec 072)."),
+  p4_vocation_production = list(fr = "Production",
+    en = "Production"),
+  p4_vocation_mixte = list(fr = "Mixte",
+    en = "Mixed"),
+  p4_vocation_protection = list(fr = "Protection",
+    en = "Protection"),
+  p4_vocation_accueil = list(fr = "Accueil du public",
+    en = "Public access"),
+  p4_vocation_naturalite = list(fr = "Naturalit\u00e9",
+    en = "Naturalness"),
+  p4_decision_capitaliser = list(fr = "Capitaliser",
+    en = "Build up capital"),
+  p4_decision_equilibre = list(fr = "\u00c9quilibre",
+    en = "Balance"),
+  p4_decision_recolter = list(fr = "R\u00e9colter",
+    en = "Harvest"),
+  p4_decision_surveiller = list(fr = "Surveiller",
+    en = "Monitor"),
+  p4_alea_incendie = list(fr = "Incendie",
+    en = "Fire"),
+  p4_alea_tempete = list(fr = "Temp\u00eate",
+    en = "Storm"),
+  p4_alea_secheresse_sanitaire = list(fr = "S\u00e9cheresse et sanitaire",
+    en = "Drought and health"),
+  p4_alea_abroutissement = list(fr = "Abroutissement",
+    en = "Browsing"),
+  p4_col_ugf = list(fr = "UGF",
+    en = "UGF"),
+  p4_col_vocation = list(fr = "Vocation",
+    en = "Vocation"),
+  p4_col_alea = list(fr = "Al\u00e9a",
+    en = "Hazard"),
+  p4_brut = list(fr = "Rendement brut",
+    en = "Gross yield"),
+  p4_pertes = list(fr = "Pertes attendues",
+    en = "Expected losses"),
+  p4_net = list(fr = "Rendement net",
+    en = "Net yield"),
+  p4_geometrique = list(fr = "Rendement g\u00e9om\u00e9trique",
+    en = "Geometric yield"),
+  p4_taux_exige = list(fr = "Taux exig\u00e9",
+    en = "Required rate"),
+  p4_decision = list(fr = "D\u00e9cision",
+    en = "Decision"),
+  p4_alea_dominant = list(fr = "Al\u00e9a dominant",
+    en = "Dominant hazard"),
+  p4_pareto = list(fr = "Pareto",
+    en = "Pareto"),
+  p4_pareto_domine = list(fr = "Domin\u00e9e",
+    en = "Dominated"),
+  p4_pareto_non_domine = list(fr = "Non domin\u00e9e",
+    en = "Not dominated"),
+  p4_signal_seulement = list(fr = "Signal seulement",
+    en = "Signal only"),
+  p4_signal_msg = list(fr = "Pr\u00e9cision insuffisante (NDP inf\u00e9rieur \u00e0 3) : P4 est un signal, pas une d\u00e9cision. Aucune d\u00e9cision de coupe n'est affich\u00e9e ; mesurer d'abord.",
+    en = "Insufficient precision (NDP below 3): P4 is a signal, not a decision. No cutting decision is shown; measure first."),
+  p4_synth_titre = list(fr = "Rendement net de la for\u00eat et risque de ruine",
+    en = "Forest net yield and ruin risk"),
+  p4_synth_net = list(fr = "Rendement net de la for\u00eat",
+    en = "Forest net yield"),
+  p4_synth_part_neg = list(fr = "Part du capital \u00e0 \u00e9cart n\u00e9gatif",
+    en = "Share of capital below required rate"),
+  p4_synth_pertes = list(fr = "Pertes attendues",
+    en = "Expected losses"),
+  p4_synth_alea = list(fr = "Al\u00e9a dominant",
+    en = "Dominant hazard"),
+  p4_ruine_titre = list(fr = "Risque de ruine, par al\u00e9a",
+    en = "Ruin risk, by hazard"),
+  p4_ruine_perte = list(fr = "Perte en cas de sinistre majeur",
+    en = "Loss in a major event"),
+  p4_ruine_part = list(fr = "Part du capital",
+    en = "Share of capital"),
+  p4_ruine_annees = list(fr = "Ann\u00e9es de gain net",
+    en = "Years of net gain"),
+  p4_ruine_proba = list(fr = "Probabilit\u00e9 sur l'horizon",
+    en = "Probability over the horizon"),
+  p4_ruine_concentrante = list(fr = "UGF concentrante",
+    en = "Concentrating UGF"),
+  p4_ruine_plafond = list(fr = "Plafond d'exposition",
+    en = "Exposure ceiling"),
+  p4_ruine_depasse = list(fr = "D\u00e9pass\u00e9",
+    en = "Exceeded"),
+  p4_ruine_ok = list(fr = "Respect\u00e9",
+    en = "Respected"),
+  p4_av_prix_absent = list(fr = "Prix du bois absents : capital et gain non calcul\u00e9s (\u00e0 renseigner dans %s \u203a %s, panneau lat\u00e9ral, bouton \u00ab %s \u00bb).",
+    en = "No timber prices: capital and gain not computed (set them in %s \u203a %s, side panel, \"%s\" button)."),
+  p4_av_prix_absent_n = list(fr = "Prix du bois absents pour %d UGF (%s) : capital et gain non calcul\u00e9s pour elles (\u00e0 renseigner dans %s \u203a %s, panneau lat\u00e9ral, bouton \u00ab %s \u00bb).",
+    en = "No timber prices for %d UGF (%s): capital and gain not computed for them (set them in %s \u203a %s, side panel, \"%s\" button)."),
+  p4_av_essences = list(fr = "essences : %s",
+    en = "species: %s"),
+  p4_av_sans_essence = list(fr = "%d sans essence",
+    en = "%d without species"),
+  p4_av_capital_invalide_n = list(fr = "Capital nul ou manquant sur %d UGF%s : P4 non calcul\u00e9 pour elles.",
+    en = "Missing or zero capital on %d UGF%s: P4 not computed for them."),
+  p4_av_ugf_liste = list(fr = "UGF : %s",
+    en = "UGF: %s"),
+  p4_av_sans_essence_ugf = list(fr = "P4 non calcul\u00e9 pour %d UGF sans essence connue%s : capital et gain non calcul\u00e9s pour elles. %s",
+    en = "P4 not computed for %d UGF with no known species%s: capital and gain not computed for them. %s"),
+  p4_av_aucune_essence = list(fr = "Aucune UGF n'a d'essence : pour enregistrer l'essence de la BD For\u00eat, lancez %s.",
+    en = "No UGF has a species: to save the BD For\u00eat species, run %s."),
+  p4_av_essence_bd_vide = list(fr = "La BD For\u00eat ne donne pas d'essence pour ces UGF : P4 ne peut pas y \u00eatre calcul\u00e9.",
+    en = "The BD For\u00eat gives no species for these UGF: P4 cannot be computed for them."),
+  p4p_err_colonnes = list(fr = "Le plan n'a pas pu \u00eatre pr\u00e9par\u00e9 : le capital et le gain de P4 manquent. Recalculez P4. Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "The plan could not be prepared: the capital and gain of P4 are missing. Recompute P4. Nothing was written."),
+  p4p_err_regles = list(fr = "Le c\u0153ur a refus\u00e9 les r\u00e8gles du projet. Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "The core rejected the project rules. Nothing was written."),
+  p4p_err_parametres = list(fr = "Le c\u0153ur a refus\u00e9 les param\u00e8tres P4 du projet. Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "The core rejected the project P4 parameters. Nothing was written."),
+  p4p_err_vocation = list(fr = "Une vocation de la gestion est inconnue du c\u0153ur. Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "A management vocation is unknown to the core. Nothing was written."),
+  p4p_err_preparation_inconnue = list(fr = "Le plan n'a pas pu \u00eatre pr\u00e9par\u00e9 (erreur inattendue, d\u00e9tail dans le journal de la session). Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "The plan could not be prepared (unexpected error, details in the session log). Nothing was written."),
+  p4_synth_net_aide = list(fr = "Rendement annuel net de la for\u00eat : gain de valeur moins pertes attendues, rapport\u00e9 au capital, pond\u00e9r\u00e9 par le capital de chaque UGF (surface x capital par hectare).",
+    en = "Net yearly yield of the forest: value gain minus expected losses, relative to capital, weighted by each UGF's capital (area x capital per hectare)."),
+  p4_synth_part_neg_aide = list(fr = "Part du capital de la for\u00eat port\u00e9e par les UGF dont le rendement net est inf\u00e9rieur au taux exig\u00e9 par leur vocation, au-del\u00e0 du seuil de d\u00e9cision.",
+    en = "Share of the forest's capital held by UGF whose net yield is below the rate required by their vocation, beyond the decision threshold."),
+  p4_synth_pertes_aide = list(fr = "Pertes annuelles attendues dues aux al\u00e9as, en euros par an, somm\u00e9es sur les UGF (taux de perte x capital).",
+    en = "Expected yearly losses due to hazards, in euros per year, summed over UGF (loss rate x capital)."),
+  p4_synth_alea_aide = list(fr = "Al\u00e9a qui pr\u00e9l\u00e8ve la plus grande part des pertes attendues de la for\u00eat.",
+    en = "Hazard taking the largest share of the forest's expected losses."),
+  p4_col_alea_aide = list(fr = "Al\u00e9a consid\u00e9r\u00e9 ; chaque ligne est un al\u00e9a, de port\u00e9e syst\u00e9mique ou localis\u00e9e.",
+    en = "Hazard considered; each row is a hazard, systemic or localised in scope."),
+  p4_ruine_perte_aide = list(fr = "Perte en euros si l'al\u00e9a frappe en grand : somme sur les UGF pour un al\u00e9a syst\u00e9mique, valeur de la plus touch\u00e9e pour un al\u00e9a localis\u00e9.",
+    en = "Loss in euros if the hazard strikes hard: sum over UGF for a systemic hazard, the most affected one for a localised hazard."),
+  p4_ruine_part_aide = list(fr = "Cette perte rapport\u00e9e au capital total de la for\u00eat.",
+    en = "This loss relative to the forest's total capital."),
+  p4_ruine_annees_aide = list(fr = "Nombre d'ann\u00e9es de gain net n\u00e9cessaires pour compenser cette perte ; vide quand le gain net est nul ou n\u00e9gatif.",
+    en = "Number of years of net gain needed to make up for this loss; empty when the net gain is zero or negative."),
+  p4_ruine_proba_aide = list(fr = "Probabilit\u00e9 que l'al\u00e9a survienne au moins une fois sur l'horizon de calcul.",
+    en = "Probability that the hazard occurs at least once over the computation horizon."),
+  p4_ruine_concentrante_aide = list(fr = "UGF qui porte la plus grande part de la perte, indiqu\u00e9e seulement quand le plafond d'exposition est d\u00e9pass\u00e9.",
+    en = "UGF carrying the largest share of the loss, shown only when the exposure ceiling is exceeded."),
+  p4_ruine_plafond_aide = list(fr = "Compare la part du capital expos\u00e9e \u00e0 la limite fix\u00e9e par les param\u00e8tres : \u00ab D\u00e9pass\u00e9 \u00bb si elle la franchit.",
+    en = "Compares the share of capital exposed with the limit set in the parameters: \u201cExceeded\u201d if it is crossed."),
+  p4_av_capital_invalide = list(fr = "Capital nul ou manquant sur certaines UGF : P4 non calcul\u00e9 pour elles.",
+    en = "Missing or zero capital on some UGF: P4 not computed for them."),
+  p4_av_score_manquant = list(fr = "Scores de risque manquants sur certaines UGF : P4 non calcul\u00e9 pour elles.",
+    en = "Missing risk scores on some UGF: P4 not computed for them."),
+  p4_av_p2_indice = list(fr = "P2 est un indice de station en m\u00e8tres, pas un accroissement : gain non calcul\u00e9.",
+    en = "P2 is a site index in metres, not an increment: gain not computed."),
+  p4_err_vocation = list(fr = "Vocation inconnue du fichier de param\u00e8tres du c\u0153ur.",
+    en = "Vocation unknown to the core parameter file."),
+  p4_err_norm = list(fr = "Scores de risque incoh\u00e9rents : ils doivent venir de la normalisation du c\u0153ur.",
+    en = "Inconsistent risk scores: they must come from the core normalisation."),
+  p4_non_declaree = list(fr = "Vocation non d\u00e9clar\u00e9e",
+    en = "Vocation not declared"),
+  p4_err_sans_source = list(fr = "P4 n'est pas calcul\u00e9 : les prix du bois ou le capital et le gain par UGF sont \u00e0 fournir.",
+    en = "P4 is not computed: timber prices, or capital and gain per UGF, must be provided."),
+  p4_export_sans = list(fr = "L'export est fait sans les colonnes P4 (P4 n'a pas pu \u00eatre calcul\u00e9).",
+    en = "The export was made without the P4 columns (P4 could not be computed)."),
+  ug_schema_futur = list(fr = "Les donn\u00e9es des UGF ont \u00e9t\u00e9 cr\u00e9\u00e9es par une version plus r\u00e9cente de l'application : mettez l'application \u00e0 jour. Le fichier est mis de c\u00f4t\u00e9, non effac\u00e9.",
+    en = "The UGF data were created by a newer version of the application: please update it. The file was set aside, not deleted."),
+  p4_err_generique = list(fr = "P4 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "P4 could not be computed."),
+  p4p_titre = list(fr = "Plan d'actions P4",
+    en = "P4 action plan"),
+  p4p_explication = list(fr = "Le c\u0153ur calcule les options et les priorit\u00e9s ; l'IA choisit une option par UGF et r\u00e9dige. Rien n'est inscrit sans votre validation. R\u00e8gles provisoires du c\u0153ur (spec 072).",
+    en = "The core computes the options and priorities; the AI picks one option per UGF and drafts. Nothing is recorded without your validation. Provisional core rules (spec 072)."),
+  p4p_profil = list(fr = "Profil d'acteur",
+    en = "Actor profile"),
+  p4p_generer = list(fr = "R\u00e9diger le plan par IA",
+    en = "Draft the plan with AI"),
+  p4p_en_cours = list(fr = "R\u00e9daction en cours\u2026",
+    en = "Drafting\u2026"),
+  p4p_lance = list(fr = "R\u00e9daction du plan d'actions P4 lanc\u00e9e\u2026",
+    en = "P4 action plan drafting started\u2026"),
+  p4p_aucun = list(fr = "Aucun plan r\u00e9dig\u00e9 pour l'instant.",
+    en = "No plan drafted yet."),
+  p4p_sans_p4 = list(fr = "Le plan n'est pas disponible : P4 n'est pas calcul\u00e9 pour ce projet.",
+    en = "The plan is unavailable: P4 is not computed for this project."),
+  p4p_origine_llm = list(fr = "R\u00e9dig\u00e9 par l'IA",
+    en = "Drafted by the AI"),
+  p4p_origine_repli = list(fr = "Plan d\u00e9grad\u00e9 du c\u0153ur (sans r\u00e9daction)",
+    en = "Degraded core plan (no drafting)"),
+  p4p_repli_api = list(fr = "L'IA n'a pas r\u00e9pondu (cl\u00e9 absente ou erreur) : plan d\u00e9grad\u00e9 du c\u0153ur, sans r\u00e9daction.",
+    en = "The AI did not answer (missing key or error): degraded core plan, no drafting."),
+  p4p_repli_rejet = list(fr = "La r\u00e9ponse de l'IA n'a pas \u00e9t\u00e9 retenue (non conforme) : plan d\u00e9grad\u00e9 du c\u0153ur, sans r\u00e9daction.",
+    en = "The AI's answer was not kept (non-conforming): degraded core plan, no drafting."),
+  p4p_motifs = list(fr = "Motifs du rejet",
+    en = "Reasons for the rejection"),
+  p4r_reponse_illisible = list(fr = "r\u00e9ponse illisible",
+    en = "unreadable answer"),
+  p4r_action_illisible = list(fr = "action illisible",
+    en = "unreadable action"),
+  p4r_champ_manquant = list(fr = "champ manquant",
+    en = "missing field"),
+  p4r_champ_en_trop = list(fr = "champ non pr\u00e9vu",
+    en = "unexpected field"),
+  p4r_ugf_inconnue = list(fr = "UGF inconnue",
+    en = "unknown UGF"),
+  p4r_ugf_doublon = list(fr = "UGF r\u00e9pondue deux fois",
+    en = "UGF answered twice"),
+  p4r_reponse_sans_action = list(fr = "l'IA a r\u00e9pondu sans aucune action : relancer la r\u00e9daction",
+    en = "the AI answered with no action at all: run the drafting again"),
+  p4r_ugf_manquante = list(fr = "UGF sans r\u00e9ponse de l'IA (r\u00e9ponse incompl\u00e8te) : relancer la r\u00e9daction",
+    en = "UGF without an answer from the AI (incomplete answer): run the drafting again"),
+  p4r_statut_invalide = list(fr = "statut diff\u00e9rent de \u00ab proposee \u00bb",
+    en = "status other than \"proposee\""),
+  p4r_option_inventee = list(fr = "option non fournie pour cette UGF",
+    en = "option not offered for this UGF"),
+  p4r_signal_hors_acquisition = list(fr = "signal seulement : seule l'acquisition est permise",
+    en = "signal only: only acquisition is allowed"),
+  p4r_tableau_invalide = list(fr = "tableau inconnu",
+    en = "unknown table"),
+  p4r_tableau_incoherent = list(fr = "tableau incoh\u00e9rent (r\u00e9colte et coupes vont ensemble)",
+    en = "incoherent table (harvest and cuts go together)"),
+  p4r_coupe_hors_vocation = list(fr = "coupe hors vocation production ou mixte",
+    en = "cut outside the production or mixed vocation"),
+  p4r_texte_invalide = list(fr = "texte vide ou trop long",
+    en = "empty or too long text"),
+  p4r_annee_invalide = list(fr = "ann\u00e9e hors de l'horizon",
+    en = "year outside the horizon"),
+  p4r_conflit_profils_invalide = list(fr = "profils en conflit inconnus",
+    en = "unknown conflicting profiles"),
+  p4_opt_conserver = list(fr = "Conserver (statu quo)",
+    en = "Keep (status quo)"),
+  p4_opt_intervenir = list(fr = "Intervenir",
+    en = "Intervene"),
+  p4_opt_convertir = list(fr = "Convertir",
+    en = "Convert"),
+  p4_opt_acquisition = list(fr = "Acqu\u00e9rir des donn\u00e9es (inventaire de terrain)",
+    en = "Acquire data (field inventory)"),
+  p4t_coupes = list(fr = "Coupes",
+    en = "Cuts"),
+  p4t_travaux = list(fr = "Travaux",
+    en = "Works"),
+  p4t_aucun = list(fr = "Aucun",
+    en = "None"),
+  p4s_proposee = list(fr = "Propos\u00e9e",
+    en = "Proposed"),
+  p4s_validee = list(fr = "Accept\u00e9e",
+    en = "Accepted"),
+  p4s_abandonnee = list(fr = "Rejet\u00e9e",
+    en = "Rejected"),
+  p4p_accepter = list(fr = "Accepter",
+    en = "Accept"),
+  p4p_modifier = list(fr = "Modifier",
+    en = "Edit"),
+  p4p_rejeter = list(fr = "Rejeter",
+    en = "Reject"),
+  p4p_enregistrer = list(fr = "Enregistrer",
+    en = "Save"),
+  p4p_annuler = list(fr = "Annuler",
+    en = "Cancel"),
+  p4p_libelle = list(fr = "Intitul\u00e9",
+    en = "Title"),
+  p4p_annee = list(fr = "Ann\u00e9e ou p\u00e9riode (AAAA ou AAAA-AAAA)",
+    en = "Year or period (YYYY or YYYY-YYYY)"),
+  p4p_modifiee = list(fr = "Modifi\u00e9e",
+    en = "Edited"),
+  p4p_err_libelle = list(fr = "Intitul\u00e9 vide ou trop long.",
+    en = "Empty or too long title."),
+  p4p_err_annee = list(fr = "Ann\u00e9e ou p\u00e9riode hors de l'horizon du plan.",
+    en = "Year or period outside the plan horizon."),
+  p4p_err_sauvegarde = list(fr = "Le plan n'a pas pu \u00eatre enregistr\u00e9.",
+    en = "The plan could not be saved."),
+  p4p_plan_illisible = list(fr = "Le plan P4 enregistr\u00e9 est illisible ou d'une version plus r\u00e9cente : il est mis de c\u00f4t\u00e9, non effac\u00e9.",
+    en = "The saved P4 plan is unreadable or from a newer version: it was set aside, not deleted."),
+  p4p_justification = list(fr = "Justification",
+    en = "Justification"),
+  p4p_arbitrage = list(fr = "Arbitrage",
+    en = "Trade-off"),
+  p4p_conflit = list(fr = "Profils qui auraient choisi autrement",
+    en = "Profiles that would have chosen otherwise"),
+  p4p_regle = list(fr = "R\u00e8gle",
+    en = "Rule"),
+  p4p_garde = list(fr = "Garde-fou appliqu\u00e9",
+    en = "Guard applied"),
+  p4p_net_apres = list(fr = "P4 net apr\u00e8s l'option",
+    en = "Net P4 after the option"),
+  p4p_rang = list(fr = "Rang",
+    en = "Rank"),
+  p4p_manque = list(fr = "Manque \u00e0 gagner",
+    en = "Shortfall"),
+  p4p_arbitrage_axe = list(fr = "Arbitrage explicite : un axe prot\u00e9g\u00e9 est d\u00e9grad\u00e9",
+    en = "Explicit trade-off: a protected axis is degraded"),
+  p4p_liste_principal = list(fr = "Classement principal (ordre du c\u0153ur : rang et manque \u00e0 gagner)",
+    en = "Main ranking (core order: rank and shortfall)"),
+  p4p_liste_concentrante = list(fr = "UGF concentrant un al\u00e9a",
+    en = "UGF concentrating a hazard"),
+  p4p_liste_acquisition = list(fr = "Acquisitions de donn\u00e9es",
+    en = "Data acquisitions"),
+  p4p_liste_autre = list(fr = "Autres UGF (hors des listes de priorit\u00e9 du c\u0153ur)",
+    en = "Other UGF (outside the core's priority lists)"),
+  p4p_liste_sans_option = list(fr = "UGF sans option : actions candidates du c\u0153ur, \u00e0 valider",
+    en = "UGF without option: the core's candidate actions, to be validated"),
+  p4p_origine_coeur = list(fr = "Action du c\u0153ur",
+    en = "Core action"),
+  p4p_sans_choix = list(fr = "Option \u00e0 choisir",
+    en = "Option to choose"),
+  p4p_choisir_msg = list(fr = "Choisissez une option parmi celles du c\u0153ur avant d'accepter ou de modifier cette action.",
+    en = "Choose one of the core's options before accepting or editing this action."),
+  p4p_choisir = list(fr = "Choisir",
+    en = "Choose"),
+  p4p_choisie = list(fr = "Option choisie",
+    en = "Chosen option"),
+  p4p_dominee = list(fr = "domin\u00e9e",
+    en = "dominated"),
+  p4p_non_dominee = list(fr = "non domin\u00e9e",
+    en = "not dominated"),
+  p4p_effets = list(fr = "effets",
+    en = "effects"),
+  p4p_gain = list(fr = "gain de P4",
+    en = "P4 gain"),
+  p4p_err_option = list(fr = "Choisissez d'abord une option pour cette action.",
+    en = "Choose an option for this action first."),
+  p4p_concentrante = list(fr = "Concentre l'al\u00e9a",
+    en = "Concentrates the hazard"),
+  p4p_provisoire = list(fr = "R\u00e8gles et param\u00e8tres provisoires du c\u0153ur, \u00e0 relire par un forestier.",
+    en = "Provisional core rules and parameters, to be reviewed by a forester."),
+  p4p_versions = list(fr = "Param\u00e8tres v%s, r\u00e8gles v%s",
+    en = "Parameters v%s, rules v%s"),
+  p4p_sans_redaction = list(fr = "Sans r\u00e9daction : le c\u0153ur n'a pas calcul\u00e9 de justification.",
+    en = "No drafting: the core computes no justification."),
+  p4r_tableau_modifie = list(fr = "tableau diff\u00e9rent de celui du c\u0153ur pour cette option",
+    en = "table different from the core's for this option"),
+  p4p_repli_erreur = list(fr = "Une erreur est survenue pendant la r\u00e9daction : plan d\u00e9grad\u00e9 du c\u0153ur, sans r\u00e9daction.",
+    en = "An error occurred while drafting: degraded core plan, without drafting."),
+  p4p_err_generation = list(fr = "Le plan n'a pas pu \u00eatre g\u00e9n\u00e9r\u00e9. Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "The plan could not be generated. Nothing was written."),
+  p4p_err_preparation = list(fr = "Le c\u0153ur n'a pas pu pr\u00e9parer le plan (r\u00e8gles ou param\u00e8tres du projet refus\u00e9s). Rien n'a \u00e9t\u00e9 \u00e9crit.",
+    en = "The core could not prepare the plan (project rules or parameters rejected). Nothing was written."),
+  p4p_remplacer_titre = list(fr = "Remplacer le plan ?",
+    en = "Replace the plan?"),
+  p4p_remplacer_texte = list(fr = "Le plan courant contient des actions valid\u00e9es ou modifi\u00e9es. Une copie en sera gard\u00e9e dans le dossier data du projet avant de le remplacer.",
+    en = "The current plan holds validated or modified actions. A copy is kept in the project's data folder before it is replaced."),
+  p4p_remplacer = list(fr = "Remplacer le plan",
+    en = "Replace the plan"),
+  p4p_champ = list(fr = "%s : %s",
+    en = "%s: %s"),
+  p4p_par_an = list(fr = "%s/an",
+    en = "%s/yr"),
+  rendement_plan_titre = list(fr = "Rendement et plan d'actions",
+    en = "Yield and action plan"),
+  eg_title = list(fr = "Ce que la gestion a produit sur ce massif",
+                  en = "What management has produced on this forest"),
+  eg_aide_titre = list(fr = "Que montre ce tableau ?", en = "What does this table show?"),
+  eg_aide = list(
+    fr = paste0(
+      "<p><b>Ce qui est compar\u00e9.</b> Pour chaque famille d'indicateurs, la moyenne des UGF d'un type de gestion d\u00e9clar\u00e9 (S\u00e9lection \u203a Tableau UGF \u203a \u00ab Type de gestion \u00bb) face \u00e0 celle du type choisi comme r\u00e9f\u00e9rence.</p>",
+      "<p><b>Comment.</b> \u00c0 station comparable quand des donn\u00e9es de station varient (production P2, altitude, pente, sylvo\u00e9cor\u00e9gion) ; sinon, comparaison non ajust\u00e9e, ce que le bandeau indique.</p>",
+      "<p><b>Comment lire.</b> L'effet est la diff\u00e9rence de score avec la r\u00e9f\u00e9rence : positive, le type de gestion a un meilleur score que la r\u00e9f\u00e9rence. L'intervalle \u00e0 90 % dit la marge d'incertitude : s'il contient 0, aucune diff\u00e9rence n'est \u00e9tablie.</p>",
+      "<p><b>Limite.</b> C'est une association observ\u00e9e sur ce massif, pas une preuve que la gestion en est la cause. Il faut au moins 10 UGF par type pour conclure.</p>"),
+    en = paste0(
+      "<p><b>What is compared.</b> For each indicator family, the mean of the units of a declared management type (Selection \u203a UGF table \u203a \"Management type\") against that of the type chosen as reference.</p>",
+      "<p><b>How.</b> On a comparable site when site data vary (production P2, elevation, slope, forest ecoregion); otherwise an unadjusted comparison, which the banner states.</p>",
+      "<p><b>How to read it.</b> The effect is the score difference from the reference: positive means the management type scores better than the reference. The 90 % interval gives the uncertainty: if it contains 0, no difference is established.</p>",
+      "<p><b>Limit.</b> This is an association observed on this forest, not proof that management is the cause. At least 10 units per type are needed to conclude.</p>")),
+  eg_intro = list(
+    fr = "Compare, famille par famille, les UGF selon le type de gestion que vous avez d\u00e9clar\u00e9 (%s \u203a %s, panneau lat\u00e9ral, \u00ab %s \u00bb), \u00e0 station comparable. Calcul \u00e0 la demande : il peut prendre quelques dizaines de secondes.",
+    en = "Compares management units family by family according to the management type you declared (%s \u203a %s, side panel, \"%s\"), on a comparable site. Computed on request: it may take a few dozen seconds."),
+  eg_run = list(fr = "Calculer l'effet de la gestion", en = "Compute the effect of management"),
+  eg_busy = list(fr = "Calcul en cours...", en = "Computing..."),
+  eg_need_types = list(
+    fr = "Renseignez le type de gestion d'au moins deux types diff\u00e9rents (%s \u203a %s, panneau lat\u00e9ral, \u00ab %s \u00bb) pour comparer. Les UGF \u00ab non renseign\u00e9 \u00bb ne comptent pas.",
+    en = "State the management type for at least two different types (%s \u203a %s, side panel, \"%s\") to compare. Units marked \"not stated\" do not count."),
+  eg_types_fmt = list(fr = "Types renseign\u00e9s : %s.", en = "Types stated: %s."),
+  eg_running = list(fr = "Calcul de l'effet de la gestion en cours...",
+                    en = "Computing the effect of management..."),
+  eg_done = list(fr = "Effet de la gestion calcul\u00e9.", en = "Effect of management computed."),
+  eg_error_fmt = list(fr = "Calcul impossible : %s", en = "Computation failed: %s"),
+  eg_no_data = list(fr = "Aucun indicateur calcul\u00e9 pour ce projet : rien \u00e0 comparer.",
+                    en = "No computed indicators for this project: nothing to compare."),
+  eg_ref_fmt = list(fr = "R\u00e9f\u00e9rence de la comparaison : %s", en = "Comparison reference: %s"),
+  eg_col_gestion = list(fr = "Type de gestion", en = "Management type"),
+  eg_col_famille = list(fr = "Famille", en = "Family"),
+  eg_col_ic = list(fr = "Intervalle \u00e0 90 %", en = "90 % interval"),
+  eg_col_effet = list(fr = "Effet moyen", en = "Mean effect"),
+  eg_col_n = list(fr = "UGF trait\u00e9es / r\u00e9f\u00e9rence", en = "Treated / reference units"),
+  eg_toutes_familles = list(fr = "Toutes les familles", en = "All families"),
+  eg_st_recouvrement = list(
+    fr = "Recouvrement insuffisant : trop peu d'UGF comparables \u00e0 station \u00e9gale, pas de conclusion.",
+    en = "Insufficient overlap: too few units comparable on site, no conclusion."),
+  eg_st_trop_peu = list(
+    fr = "Trop peu d'UGF pour ce type de gestion : pas de conclusion.",
+    en = "Too few units for this management type: no conclusion."),
+  eg_st_sans_variation = list(
+    fr = "Aucune variation dans les deux groupes : diff\u00e9rence sans incertitude mesurable.",
+    en = "No variation in either group: difference with no measurable uncertainty."),
+  eg_st_inconnu = list(fr = "Calcul refus\u00e9 par le c\u0153ur.", en = "Computation refused by the core."),
+  eg_ref_label = list(
+    fr = "R\u00e9f\u00e9rence de la comparaison :",
+    en = "Comparison reference:"
+  ),
+  eg_exclues_fmt = list(
+    fr = "%d UGF sans type d\u00e9clar\u00e9, exclues.",
+    en = "%d UGF with no declared type, excluded."
+  ),
+  eg_exclues_un = list(
+    fr = "1 UGF sans type d\u00e9clar\u00e9, exclue.",
+    en = "1 UGF with no declared type, excluded."
+  ),
+  eg_mention = list(fr = "Association ajust\u00e9e sur la station, pas une preuve causale.",
+                    en = "Association adjusted for site, not causal proof."),
+  eg_station_homogene = list(
+    fr = "Station homog\u00e8ne selon les donn\u00e9es disponibles (covariables \u00e9cart\u00e9es : %s) : le calcul n'a pas de quoi comparer.",
+    en = "Homogeneous site according to the available data (covariates dropped: %s): the computation has nothing to compare."),
+  eg_non_ajuste = list(
+    fr = "Comparaison non ajust\u00e9e : station homog\u00e8ne selon les donn\u00e9es disponibles (variables \u00e9cart\u00e9es : %s). Une diff\u00e9rence peut venir d'autre chose que la gestion.",
+    en = "Unadjusted comparison: homogeneous site according to the available data (variables dropped: %s). A difference may come from something other than management."),
+  eg_non_ajuste_sans_station = list(
+    fr = "Comparaison non ajust\u00e9e. Aucune donn\u00e9e de station (P2, altitude, pente ou SER) : la diff\u00e9rence peut venir de la station autant que de la gestion.",
+    en = "Unadjusted comparison. No site data (P2, elevation, slope or SER): the difference may come from the site as much as from management."),
+  eg_non_ajuste_plafond = list(
+    fr = "Comparaison non ajust\u00e9e sur la station : trop peu d'UGF compar\u00e9es pour ajouter les gradients de station (%d UGF, une covariable par %d UGF).",
+    en = "Comparison not adjusted for site: too few units compared to add the site gradients (%d units, one covariate per %d units)."),
+  eg_non_ajuste_exclusion = list(
+    fr = "Comparaison non ajust\u00e9e sur la station : des UGF sans valeur de station feraient tomber un groupe sous %d UGF.",
+    en = "Comparison not adjusted for site: units with no site value would bring a group below %d units."),
+  eg_col_effet_brut = list(fr = "Diff\u00e9rence de moyennes (Welch, IC 90 %)",
+                           en = "Difference in means (Welch, 90 % CI)"),
+  eg_mention_non_ajuste = list(
+    fr = "Diff\u00e9rence de moyennes brute, non ajust\u00e9e sur la station : pas une preuve causale.",
+    en = "Raw difference in means, not adjusted for site: not causal proof."),
+  eg_calcul_impossible_fmt = list(fr = "Calcul impossible (code : %s). Le d\u00e9tail est dans le journal.",
+    en = "Computation failed (code: %s). Details are in the log."),
+  eg_ecartees_fmt = list(fr = "Covariables de station \u00e9cart\u00e9es : %s.",
+    en = "Site covariates dropped: %s."),
+  eg_cov_hydric = list(fr = "hydric", en = "hydric"),
+  eg_cov_bioclim = list(fr = "bioclim", en = "bioclim"),
+  eg_ecart_au_dela_nombre_permis = list(fr = "au-del\u00e0 du nombre permis", en = "beyond the allowed number"),
+  eg_ecart_exclusion_ugf = list(fr = "l'exclusion des UGF sans valeur laisserait trop peu d'UGF dans un groupe",
+    en = "excluding units with no value would leave too few units in a group"),
+  eg_station_ajuste = list(fr = "Ajust\u00e9 sur la station : %s (%s).",
+    en = "Adjusted for site: %s (%s)."),
+  eg_station_carte = list(fr = "carte %s", en = "%s map"),
+  eg_station_ser = list(fr = "SER %s", en = "SER %s"),
+  eg_station_non_validee = list(fr = "non valid\u00e9e", en = "not validated"),
+  eg_station_extrapolee = list(fr = "part extrapol\u00e9e %s %%", en = "extrapolated share %s %%"),
+  eg_station_sans_valeur = list(fr = "%d UGF sans valeur de station : exclues de la comparaison ajust\u00e9e.",
+    en = "%d units with no site value: excluded from the adjusted comparison."),
+  eg_station_sans_valeur_un = list(fr = "1 UGF sans valeur de station : exclue de la comparaison ajust\u00e9e.",
+    en = "1 unit with no site value: excluded from the adjusted comparison."),
+  eg_cov_P2 = list(fr = "production de la station (P2)", en = "site production (P2)"),
+  eg_cov_ser = list(fr = "sylvo\u00e9cor\u00e9gion (SER)", en = "forest ecoregion (SER)"),
+  eg_cov_altitude = list(fr = "altitude", en = "elevation"),
+  eg_cov_pente = list(fr = "pente", en = "slope"),
+  eg_ecart_constante = list(fr = "identique sur toutes les UGF", en = "same on every unit"),
+  eg_ecart_peu_renseignee = list(fr = "trop peu renseign\u00e9e", en = "mostly missing"),
+  eg_ecart_redondante_ser = list(fr = "production de la sylvo\u00e9cor\u00e9gion, redondante avec la SER",
+    en = "ecoregion-level production, redundant with the SER"),
+  eg_perime = list(fr = "Les types de gestion ont chang\u00e9 depuis le calcul : relancez-le.",
+                   en = "Management types changed since the computation: run it again."),
+  sd_title = list(fr = "Ce que les mod\u00e8les voient",
+                  en = "What the models see"),
+  sd_intro = list(
+    fr = "Pour chaque indicateur d\u00e9j\u00e0 calcul\u00e9, mesure ce qu'un mod\u00e8le de fondation (AlphaEarth) en retrouve, par une r\u00e9gression de l'embedding moyen de chaque UGF vers l'indicateur, lue en validation crois\u00e9e spatiale. Calcul \u00e0 la demande, sur l'embedding d\u00e9j\u00e0 acquis au dernier calcul : rien n'est t\u00e9l\u00e9charg\u00e9.",
+    en = "For each indicator already computed, measures how much a foundation model (AlphaEarth) recovers of it, by regressing the mean embedding of each unit on the indicator, read with spatial cross-validation. Computed on request, on the embedding already acquired by the last computation: nothing is downloaded."),
+  sd_run = list(fr = "Sonder les indicateurs", en = "Probe the indicators"),
+  sd_busy = list(fr = "Calcul en cours...", en = "Computing..."),
+  sd_running = list(fr = "Sondes des indicateurs en cours...", en = "Probing the indicators..."),
+  sd_done = list(fr = "Sondes calcul\u00e9es.", en = "Probes computed."),
+  sd_error_fmt = list(fr = "Sonder les indicateurs a \u00e9chou\u00e9 : %s", en = "Probing the indicators failed: %s"),
+  sd_error_phrase_fmt = list(fr = "Sonder les indicateurs est impossible. %s", en = "Probing the indicators is not possible. %s"),
+  sd_err_blocs = list(
+    fr = "Validation crois\u00e9e spatiale impossible : les unit\u00e9s tiennent dans un seul bloc, la taille de bloc est trop grande pour cette emprise.",
+    en = "Spatial cross-validation impossible: the units fall in a single block, the block size is too large for this area."),
+  sd_err_inconnue = list(
+    fr = "cause inattendue du calcul (le d\u00e9tail est au journal de l'application).",
+    en = "unexpected cause (details are in the application log)."),
+  sd_no_data = list(fr = "Aucun indicateur calcul\u00e9 pour ce projet : rien \u00e0 sonder.",
+                    en = "No computed indicators for this project: nothing to probe."),
+  sd_no_embedding = list(
+    fr = "Aucun embedding AlphaEarth pour ce projet : activez la source dans Sources & param\u00e8tres, puis relancez le calcul des indicateurs.",
+    en = "No AlphaEarth embedding for this project: switch the source on in Sources & parameters, then run the indicator computation again."),
+  sd_source_fmt = list(fr = "Embedding utilis\u00e9 : AlphaEarth, ann\u00e9e %s.",
+                       en = "Embedding used: AlphaEarth, year %s."),
+  sd_perime = list(fr = "Les indicateurs ou l'embedding ont chang\u00e9 depuis le calcul : relancez-le.",
+                   en = "The indicators or the embedding changed since the computation: run it again."),
+  sd_col_indicateur = list(fr = "Indicateur", en = "Indicator"),
+  sd_col_famille = list(fr = "Famille", en = "Family"),
+  sd_col_n = list(fr = "UGF", en = "Units"),
+  sd_col_r2 = list(fr = "R\u00b2 (validation crois\u00e9e)", en = "R\u00b2 (cross-validated)"),
+  sd_col_rmse = list(fr = "Erreur (RMSE, points sur 0-100)", en = "Error (RMSE, points on 0-100)"),
+  sd_aef_eteint = list(fr = "Activez AlphaEarth dans Sources & param\u00e8tres pour sonder les indicateurs.", en = "Switch AlphaEarth on in Sources & parameters to probe the indicators."),
+  sd_reponse_inattendue = list(fr = "R\u00e9ponse inattendue du c\u0153ur.", en = "Unexpected answer from the core."),
+  sd_col_lecture = list(fr = "Lecture", en = "Reading"),
+  sd_col_commune = list(fr = "Source commune", en = "Shared source"),
+  sd_commune_oui = list(fr = "Oui : le R\u00b2 ne prouve rien", en = "Yes: the R\u00b2 proves nothing"),
+  sd_lect_voit = list(fr = "Le mod\u00e8le le voit", en = "The model sees it"),
+  sd_lect_partiel = list(fr = "Le mod\u00e8le le voit en partie", en = "The model sees it partly"),
+  sd_lect_angle = list(fr = "Angle mort du mod\u00e8le", en = "Blind spot of the model"),
+  sd_st_trop_peu = list(fr = "Trop peu d'UGF : pas de sonde.", en = "Too few units: no probe."),
+  sd_st_variance = list(fr = "Aucune variation dans le projet : pas de sonde.",
+                        en = "No variation in the project: no probe."),
+  sd_st_absent = list(fr = "Indicateur absent du projet.", en = "Indicator absent from the project."),
+  sd_st_inconnu = list(fr = "Sonde refus\u00e9e par le c\u0153ur.", en = "Probe refused by the core."),
+  sd_seuils = list(
+    fr = "Lecture (conventions, pas des lois) : le mod\u00e8le le voit si R\u00b2 \u2265 0,5 ; en partie de 0,2 \u00e0 0,5 ; angle mort sous 0,2. \u00ab Source commune \u00bb : l'indicateur est calcul\u00e9 \u00e0 partir de Sentinel-2, comme AlphaEarth ; un R\u00b2 \u00e9lev\u00e9 peut venir de cette entr\u00e9e commune, pas d'une compr\u00e9hension foresti\u00e8re.",
+    en = "Reading (conventions, not laws): the model sees it if R\u00b2 \u2265 0.5; partly from 0.2 to 0.5; blind spot below 0.2. \"Shared source\": the indicator is computed from Sentinel-2, as AlphaEarth is; a high R\u00b2 may come from this shared input, not from forestry understanding."),
+  sd_mention = list(
+    fr = "Mesur\u00e9 sur ce projet seulement. Une sonde est un diagnostic, pas un estimateur : un bon R\u00b2 ne permet pas de remplacer l'indicateur par sa pr\u00e9diction.",
+    en = "Measured on this project only. A probe is a diagnostic, not an estimator: a good R\u00b2 does not allow replacing the indicator by its prediction."),
   ug_surface = list(fr = "Surface", en = "Area"),
   ug_tenements = list(fr = "T\u00e8nements", en = "Tenements"),
   ug_cadastral_refs = list(fr = "R\u00e9f\u00e9rences cadastrales", en = "Cadastral references"),
@@ -3963,6 +5670,24 @@ TRANSLATIONS <- list(
     fr = "For\u00eat ONF",
     en = "ONF forest"
   ),
+  ug_col_gestion = list(fr = "Type de gestion", en = "Management type"),
+  ug_col_perte = list(fr = "Perte saisie (% par an)", en = "Entered loss (% per year)"),
+  ug_info_groupe = list(
+    fr = "Classement de l'UGF dans la liste du profil choisi (ONF, CRPF, OFB ou g\u00e9n\u00e9rique) ; le libell\u00e9 du champ suit le profil. Il colore l'UGF sur la carte et dans le tableau.",
+    en = "Class of the UGF in the list of the chosen profile (ONF, CRPF, OFB or generic); the field label follows the profile. It colours the UGF on the map and in the table."),
+  ug_info_gestion = list(
+    fr = "Mode de gestion d\u00e9clar\u00e9 pour l'UGF : r\u00e9guli\u00e8re, irr\u00e9guli\u00e8re, taillis, taillis sous futaie ou libre \u00e9volution. Il alimente le tableau du sous-onglet \u00ab Ce que la gestion a produit sur ce massif \u00bb de la Synth\u00e8se (UGF compar\u00e9es par type). \u00ab Non renseign\u00e9 \u00bb reste hors de cette comparaison.",
+    en = "Management mode declared for the UGF: even-aged, uneven-aged, coppice, coppice with standards or free evolution. It feeds the table of the Synthesis sub-tab \"What management has produced on this forest\" (UGFs compared by type). \"Not stated\" is left out of that comparison."),
+  ug_info_vocation = list(
+    fr = "Vocation d\u00e9clar\u00e9e de l'UGF : production, mixte, protection, accueil du public ou naturalit\u00e9. Chacune fixe un taux de rendement exig\u00e9 ; quand le rendement net du risque est en dessous de ce taux (au-del\u00e0 d'une marge), l'application propose de r\u00e9colter ou de surveiller. P4 (le score) n'est calcul\u00e9 que si la vocation est d\u00e9clar\u00e9e.",
+    en = "Declared vocation of the UGF: production, mixed, protection, public access or naturalness. Each sets a required rate of return; when the risk-adjusted net return is below that rate (beyond a margin), the application suggests harvesting or monitoring. P4 (the score) is only computed when the vocation is declared."),
+  ug_info_perte = list(
+    fr = "Part du capital que le gestionnaire s'attend \u00e0 perdre chaque ann\u00e9e \u00e0 cause des al\u00e9as, en % par an (1 = 1 % du capital perdu par an ; enregistr\u00e9e en proportion de 0 \u00e0 1). Facultative : quand elle est renseign\u00e9e, elle remplace les pertes calcul\u00e9es \u00e0 partir des scores de risque R1 \u00e0 R5 dans P4.",
+    en = "Share of the capital the manager expects to lose each year to hazards, in % per year (1 = 1 % of the capital lost per year; stored as a proportion from 0 to 1). Optional: when filled in, it replaces the losses computed from the R1 to R5 risk scores in P4."),
+  ug_col_vocation = list(
+    fr = "Vocation",
+    en = "Vocation"
+  ),
   ug_col_onf_parcelle = list(
     fr = "Parcelle ONF",
     en = "ONF parcel"
@@ -4271,6 +5996,42 @@ TRANSLATIONS <- list(
     fr = "Zone de suivi",
     en = "Monitoring zone"
   ),
+  icd_pixel_plein_ecran = list(
+    fr = "Plein \u00e9cran",
+    en = "Full screen"
+  ),
+  zone_liste_surf_tot = list(
+    fr = "Surface totale",
+    en = "Total area"
+  ),
+  zone_liste_surf_mix = list(
+    fr = "Surface mixte",
+    en = "Mixed area"
+  ),
+  zone_liste_surf_feu = list(
+    fr = "Surface feuillus",
+    en = "Broadleaved area"
+  ),
+  zone_liste_surf_res = list(
+    fr = "Surface r\u00e9sineux",
+    en = "Coniferous area"
+  ),
+  zone_liste_fast = list(
+    fr = "Strate (plan de validation)",
+    en = "Stratum (validation plan)"
+  ),
+  zone_liste_fordead = list(
+    fr = "Zone de suivi FORDEAD",
+    en = "FORDEAD monitoring zone"
+  ),
+  zone_liste_reconfort = list(
+    fr = "Zone de suivi RECONFORT",
+    en = "RECONFORT monitoring zone"
+  ),
+  zone_liste_icd = list(
+    fr = "Zone de suivi ICD",
+    en = "ICD monitoring zone"
+  ),
   monitoring_zone_none = list(
     fr = "Aucune zone enregistr\u00e9e dans la base de suivi.",
     en = "No monitoring zone registered yet."
@@ -4399,7 +6160,7 @@ TRANSLATIONS <- list(
   ),
   # v0.77.0 - Bandeau " Surfaces des zones de suivi " (mode FAST) :
   # rappelle la surface (ha) et la part (%) des 4 strates projet
-  # `_tot/_feu/_res/_mix` au-dessus des sous-onglets FAST.
+  # `_tot/_feu/_res/_mix` dans la barre laterale du Suivi sanitaire.
   monitoring_fast_surfaces_title = list(
     fr = "Surfaces des zones de suivi",
     en = "Monitoring zone surfaces"
@@ -5336,11 +7097,11 @@ TRANSLATIONS <- list(
   # durer des heures, voire des jours (l'emprise et le nombre de dates S2
   # gouvernent tout). Ne plus annoncer AUCUNE duree : le chrono sous le bouton
   # dit la verite pendant le run, une promesse figee dans l'aide ne peut que
-  # mentir. La dependance conda (opt-in) RESTE : sans ce bundle, le run echoue -
-  # c'est une condition d'execution, pas une estimation.
+  # mentir. Depuis nemeton 2026.12.4 le moteur NATIF R est le defaut (aucun
+  # Python) ; la voie conda IOTA2/GEODES reste une option du coeur.
   monitoring_mode_reconfort_help = list(
-    fr = "D\u00e9tection du d\u00e9p\u00e9rissement des feuillus (ch\u00eane, ch\u00e2taignier) via RECONFORT (CRSWIR + CRre). Opt-in : n\u00e9cessite le bundle conda IOTA\u00b2/GEODES.",
-    en = "Detect broadleaf dieback (oak, chestnut) using RECONFORT (CRSWIR + CRre). Opt-in: requires the conda IOTA\u00b2/GEODES bundle."
+    fr = "D\u00e9tection du d\u00e9p\u00e9rissement des feuillus (ch\u00eane, ch\u00e2taignier) via RECONFORT (CRSWIR + CRre). Moteur natif R par d\u00e9faut (aucun environnement Python requis) ; la voie IOTA\u00b2 reste disponible en option.",
+    en = "Detect broadleaf dieback (oak, chestnut) using RECONFORT (CRSWIR + CRre). Native R engine by default (no Python environment required); the IOTA\u00b2 route remains available as an option."
   ),
   # " Carte RECONFORT " : l'onglet affiche les RASTERS du run (score, classes de
   # sante, probabilite) + le clic-pixel. La couche vectorielle d'alertes a ete
@@ -5488,8 +7249,8 @@ TRANSLATIONS <- list(
     en = "Run RECONFORT diagnosis"
   ),
   monitoring_reconfort_run_unavailable = list(
-    fr = "Lancement RECONFORT indisponible : environnement conda (IOTA\u00b2/GEODES) requis. La carte et le diagnostic restent accessibles sur les runs d\u00e9j\u00e0 produits.",
-    en = "RECONFORT run unavailable: conda environment (IOTA\u00b2/GEODES) required. The map and pixel diagnosis remain available on existing runs."
+    fr = "Lancement RECONFORT indisponible. Le moteur natif n\u2019a pas besoin de Python ; seule la voie IOTA\u00b2 (option) exige l\u2019environnement conda IOTA\u00b2/GEODES. La carte et le diagnostic restent accessibles sur les runs d\u00e9j\u00e0 produits.",
+    en = "RECONFORT run unavailable. The native engine needs no Python; only the IOTA\u00b2 route (optional) requires the IOTA\u00b2/GEODES conda environment. The map and pixel diagnosis remain available on existing runs."
   ),
   monitoring_reconfort_starting = list(
     fr = "Diagnostic RECONFORT lanc\u00e9. Premier calcul \u00e0 froid : plusieurs heures ; nettement plus rapide ensuite.",
@@ -5739,6 +7500,23 @@ TRANSLATIONS <- list(
   validation_class_fordead_4 = list(
     fr = "4 \u2014 sol nu",
     en = "4 \u2014 bare soil"
+  ),
+  # ----- ICD validation (mission 116) -----
+  validation_sampling_title_icd = list(
+    fr = "Plan de validation ICD",
+    en = "ICD validation plan"
+  ),
+  validation_icd_annee_fmt = list(
+    fr = "Ann\u00e9e de l'ICD (onglet ICD) : %d",
+    en = "ICD year (ICD tab): %d"
+  ),
+  validation_no_icd_title = list(
+    fr = "Pas d'ICD pour cette zone et cette ann\u00e9e",
+    en = "No ICD for this zone and year"
+  ),
+  validation_no_icd_body = list(
+    fr = "Lancez d'abord le calcul de l'ICD (mode ICD), puis choisissez l'ann\u00e9e dans l'onglet ICD.",
+    en = "Run the ICD computation first (ICD mode), then pick the year in the ICD tab."
   ),
   # ----- RECONFORT validation (spec 021 G4) -----
   validation_sampling_title_reconfort = list(
@@ -6329,7 +8107,7 @@ TRANSLATIONS <- list(
   regen_guard_hydrique = list(fr = "Bilan hydrique non calcul\u00e9 : fournissez une sortie BILJOU via le cache du projet (precomputed), ou activez le moteur (entr\u00e9es m\u00e9t\u00e9o/sol).", en = "Water balance not computed: provide a BILJOU output via the project cache (precomputed), or enable the engine (weather/soil inputs)."),
   regen_engine_section = list(fr = "Moteur microclimf r\u00e9el", en = "Real microclimf engine"),
   regen_engine_run = list(fr = "Lancer le moteur r\u00e9el", en = "Run the real engine"),
-  regen_engine_tip = list(fr = "Lance le vrai mod\u00e8le microclimf (structure LiDAR HD + for\u00e7age ERA5) pour calculer la sensibilit\u00e9 microclimatique. Co\u00fbteux : plusieurs heures \u00e0 deux jours au premier calcul (attente dans la file du CDS, ~12 requ\u00eates par ann\u00e9e), quelques minutes ensuite (cache partag\u00e9). S'ex\u00e9cute en arri\u00e8re-plan sans bloquer l'application.", en = "Runs the real microclimf model (LiDAR HD structure + ERA5 forcing) to compute microclimatic sensitivity. Expensive: several hours to two days on the first run (waiting in the CDS queue, ~12 requests per year), a few minutes afterwards (shared cache). Runs in the background without blocking the app."),
+  regen_engine_tip = list(fr = "Lance le vrai mod\u00e8le microclimf (structure LiDAR HD + for\u00e7age ERA5) pour calculer la sensibilit\u00e9 microclimatique. Co\u00fbteux : quelques minutes par ann\u00e9e et par point au premier calcul (jusqu'\u00e0 4 requ\u00eates au CDS) ; les t\u00e9l\u00e9chargements d\u00e9j\u00e0 faits sont r\u00e9utilis\u00e9s (cache partag\u00e9), mais le calcul sur la grille est refait, sans dur\u00e9e annonc\u00e9e. S'ex\u00e9cute en arri\u00e8re-plan sans bloquer l'application.", en = "Runs the real microclimf model (LiDAR HD structure + ERA5 forcing) to compute microclimatic sensitivity. Expensive: a few minutes per year and per point on the first run (up to 4 requests to the CDS); downloads already made are reused (shared cache), but the grid computation is run again, with no announced duration. Runs in the background without blocking the app."),
   regen_engine_running = list(fr = "Moteur microclimf en cours (LiDAR HD + ERA5) \u2014 cela peut prendre plusieurs minutes\u2026", en = "microclimf engine running (LiDAR HD + ERA5) \u2014 this can take several minutes\u2026"),
   regen_moteur_precedent_arrete = list(
     fr = "Un calcul reG\u00e9n\u00e9ration pr\u00e9c\u00e9dent tournait encore sur ce projet : il a \u00e9t\u00e9 arr\u00eat\u00e9.",
@@ -6410,7 +8188,7 @@ TRANSLATIONS <- list(
   regen_cds_cours = list(fr = " \u2014 en cours au CDS", en = " \u2014 running at CDS"),
   regen_cds_duree_hm = list(fr = "%d h %02d", en = "%d h %02d min"),
   regen_cds_duree_min = list(fr = "%d min", en = "%d min"),
-  regen_phase_micro_mois = list(fr = " \u2014 mois %d/%d", en = " \u2014 month %d/%d"),
+  regen_phase_micro_requetes = list(fr = " \u2014 requ\u00eates %d/%d", en = " \u2014 requests %d/%d"),
   regen_phase_skip_reason_cds = list(fr = "cl\u00e9 CDS/ERA5 absente", en = "no CDS/ERA5 key"),
   # Distincte de `..._structure` : sans grille, microclimf ne demarre meme pas,
   # et le repli LAI Sentinel-2 - qui ne vit qu'a l'INTERIEUR du bloc grille -
@@ -6889,6 +8667,10 @@ TRANSLATIONS <- list(
     fr = "Un lancement complet peut durer plusieurs heures. Laissez l'onglet ouvert.",
     en = "A full run can take several hours. Keep the tab open."
   ),
+  pipeline_selection_warning = list(
+    fr = "Pendant \u00ab Tout calculer \u00bb, la s\u00e9lection des parcelles est bloqu\u00e9e.",
+    en = "While \"Run everything\" is running, parcel selection is blocked."
+  ),
   pipeline_scope = list(
     fr = "\u00c9tapes \u00e0 ex\u00e9cuter",
     en = "Steps to run"
@@ -6948,9 +8730,17 @@ TRANSLATIONS <- list(
     en = "Chain stopped. Running and upcoming steps are cancelled."
   ),
   pipeline_step_indicateurs = list(
-    fr = "Indicateurs (31 indicateurs, 12 familles)",
-    en = "Indicators (31 indicators, 12 families)"
+    fr = "Indicateurs",
+    en = "Indicators"
   ),
+  pipeline_b5_sans_nuage = list(
+    fr = "B5 non calculable : pas de nuage de points",
+    en = "B5 not computable: no point cloud"
+  ),
+  pipeline_ind_indicateur_un = list(fr = "%d indicateur", en = "%d indicator"),
+  pipeline_ind_indicateur_n = list(fr = "%d indicateurs", en = "%d indicators"),
+  pipeline_ind_famille_un = list(fr = "%d famille", en = "%d family"),
+  pipeline_ind_famille_n = list(fr = "%d familles", en = "%d families"),
   pipeline_step_accessibilite_correction = list(
     fr = "Terrain accessible \u2014 correction LiDAR du r\u00e9seau",
     en = "Accessible terrain \u2014 LiDAR network correction"
@@ -7012,8 +8802,28 @@ TRANSLATIONS <- list(
   # a l'arrivee de l'evenement ou du resultat. Les confondre reproduirait en
   # plus discret le bouton menteur que ce correctif supprime.
   monitoring_reconfort_run_cancel_requested = list(
-    fr = "Arr\u00eat demand\u00e9. RECONFORT termine l'\u00e9tape en cours puis s'arr\u00eate \u2014 IOTA2 d\u00e9coupe c\u00f4t\u00e9 Python, il n'y a pas de point d'arr\u00eat plus fin, et une classification peut demander plusieurs dizaines de minutes. Ce qui a d\u00e9j\u00e0 \u00e9t\u00e9 produit (sc\u00e8nes ing\u00e9r\u00e9es, sorties IOTA2) est conserv\u00e9 et relu par une relance.",
-    en = "Stop requested. RECONFORT finishes the current step then exits \u2014 IOTA2 chunks on the Python side, there is no finer checkpoint, and a classification can take tens of minutes. Whatever was already produced (ingested scenes, IOTA2 outputs) is kept and re-read on a relaunch."
+    fr = "Arr\u00eat demand\u00e9. RECONFORT termine l'\u00e9tape en cours puis s'arr\u00eate : l'arr\u00eat est pris en compte aux fronti\u00e8res d'\u00e9tape (avec le moteur natif, entre deux blocs de la carte ; avec IOTA\u00b2, apr\u00e8s la classification en cours, qui peut durer plusieurs dizaines de minutes). Ce qui a d\u00e9j\u00e0 \u00e9t\u00e9 produit (sc\u00e8nes ing\u00e9r\u00e9es, sorties) est conserv\u00e9 et relu par une relance.",
+    en = "Stop requested. RECONFORT finishes the current step then exits: the stop is honoured at step boundaries (native engine: between map blocks; IOTA\u00b2: after the running classification, which can take tens of minutes). Whatever was already produced (ingested scenes, outputs) is kept and re-read on a relaunch."
+  ),
+  erreur_journal_prefixe = list(
+    fr = "Journal\u00a0:",
+    en = "Log:"
+  ),
+  monitoring_reconfort_verrou = list(
+    fr = "Un calcul RECONFORT tourne encore sur ce projet\u00a0: attendez sa fin ou arr\u00eatez-le.",
+    en = "A RECONFORT run is still running on this project: wait for it to finish or stop it."
+  ),
+  monitoring_fordead_verrou = list(
+    fr = "Un calcul FORDEAD tourne encore sur ce projet\u00a0: attendez sa fin ou arr\u00eatez-le.",
+    en = "A FORDEAD run is still running on this project: wait for it to finish or stop it."
+  ),
+  monitoring_moteur_arreter = list(
+    fr = "Arr\u00eater ce calcul",
+    en = "Stop this run"
+  ),
+  monitoring_moteur_arrete = list(
+    fr = "Calcul arr\u00eat\u00e9 : le processus a \u00e9t\u00e9 tu\u00e9, vous pouvez relancer.",
+    en = "Run stopped: the process was killed, you can relaunch."
   ),
   monitoring_reconfort_cancelled = list(
     fr = "RECONFORT arr\u00eat\u00e9 apr\u00e8s l'\u00e9tape \u00ab {label} \u00bb. Les sorties de cette \u00e9tape et des pr\u00e9c\u00e9dentes sont conserv\u00e9es.",
@@ -7055,6 +8865,26 @@ TRANSLATIONS <- list(
     fr = "D\u00e9j\u00e0 \u00e0 jour : le r\u00e9seau n'a pas chang\u00e9 depuis le dernier contr\u00f4le.",
     en = "Already up to date: the network has not changed since the last check."
   ),
+  pipeline_skip_etape_a_jour = list(
+    fr = "D\u00e9j\u00e0 \u00e0 jour (calcul du %s) : m\u00eames entr\u00e9es, r\u00e9sultat conserv\u00e9.",
+    en = "Already up to date (computed %s): same inputs, result kept."
+  ),
+  pipeline_forcer = list(
+    fr = "Forcer le recalcul des \u00e9tapes coch\u00e9es",
+    en = "Force recomputing the ticked steps"
+  ),
+  pipeline_scope_aide = list(
+    fr = "D\u00e9cochez les \u00e9tapes \u00e0 ne pas refaire : seules les \u00e9tapes coch\u00e9es sont lanc\u00e9es, et \u00ab Forcer \u00bb ne s'applique qu'\u00e0 elles.",
+    en = "Untick the steps you do not want to redo: only the ticked steps run, and \u201cForce\u201d applies to them only."
+  ),
+  pipeline_indicateurs_seuls = list(
+    fr = "Indicateurs seulement",
+    en = "Indicators only"
+  ),
+  pipeline_chemin_recalcul = list(
+    fr = "\u00ab %s \u00bb \u203a ne cocher que \u00ab %s \u00bb \u203a \u00ab %s \u00bb (ou le raccourci \u00ab %s \u00bb)",
+    en = "\u201c%s\u201d \u203a tick only \u201c%s\u201d \u203a \u201c%s\u201d (or the \u201c%s\u201d shortcut)"
+  ),
   desserte_typage_rien_a_typer = list(
     fr = "Aucune route nouvelle \u00e0 typer : le r\u00e9seau existant dessert d\u00e9j\u00e0 toutes les parcelles.",
     en = "No new road to type: the existing network already serves every parcel."
@@ -7074,6 +8904,2745 @@ TRANSLATIONS <- list(
   pipeline_skip_desserte_ko = list(
     fr = "Desserte indisponible : l'\u00e9tape pr\u00e9c\u00e9dente a \u00e9chou\u00e9.",
     en = "Road network unavailable: the previous step failed."
+  ),
+  # --- ICD : indicateur composite de decoloration (spec 071) ---
+  icd_onglet = list(
+    fr = "ICD",
+    en = "ICD"
+  ),
+  icd_onglet_info = list(
+    fr = "Indicateur composite de d\u00e9coloration du feuillage (Sentinel-2, 5 indices)",
+    en = "Composite foliage discoloration indicator (Sentinel-2, 5 indices)"
+  ),
+  icd_subtab_carte = list(
+    fr = "Carte ICD",
+    en = "ICD map"
+  ),
+  icd_mode_help = list(
+    fr = "Suivi de la d\u00e9coloration anormale du feuillage : cinq indices spectraux combin\u00e9s en un indicateur par pixel, pour ch\u00eane, h\u00eatre, sapin/\u00e9pic\u00e9a et douglas purs. Compl\u00e8te FAST, sans le remplacer.",
+    en = "Monitoring of abnormal foliage discoloration: five spectral indices combined into one indicator per pixel, for pure oak, beech, fir/spruce and Douglas stands. Complements FAST, does not replace it."
+  ),
+  icd_lancer_btn = list(
+    fr = "Calculer l'ICD",
+    en = "Compute the ICD"
+  ),
+  icd_en_cours = list(
+    fr = "Calcul de l'ICD en cours",
+    en = "ICD computation running"
+  ),
+  icd_starting = list(
+    fr = "D\u00e9marrage du calcul de l'ICD\u2026",
+    en = "Starting the ICD computation\u2026"
+  ),
+  icd_phase_scenes = list(
+    fr = "Images Sentinel-2 {n}/{total}",
+    en = "Sentinel-2 scenes {n}/{total}"
+  ),
+  icd_phase_composites = list(
+    fr = "Composites mensuels {n}/{total}",
+    en = "Monthly composites {n}/{total}"
+  ),
+  icd_phase_anomalies = list(
+    fr = "Anomalies standardis\u00e9es et ICD",
+    en = "Standardised anomalies and ICD"
+  ),
+  icd_phase_annuel = list(
+    fr = "Classe et niveau de l'ann\u00e9e {annee}",
+    en = "Class and level of year {annee}"
+  ),
+  icd_phase_alertes = list(
+    fr = "Enregistrement des alertes",
+    en = "Writing alerts"
+  ),
+  icd_complete = list(
+    fr = "ICD calcul\u00e9 : %d pixels avec ICD, en %s.",
+    en = "ICD computed: %d pixels with ICD, in %s."
+  ),
+  icd_cancelled = list(
+    fr = "Calcul de l'ICD arr\u00eat\u00e9. Ce qui est d\u00e9j\u00e0 \u00e9crit reste valide.",
+    en = "ICD computation stopped. What is already written stays valid."
+  ),
+  icd_arret_demande = list(
+    fr = "Arr\u00eat demand\u00e9 : le calcul s'arr\u00eate avant la prochaine sc\u00e8ne ou le prochain mois.",
+    en = "Stop requested: the computation stops before the next scene or month."
+  ),
+  icd_error = list(
+    fr = "Erreur lors du calcul de l'ICD",
+    en = "Error during the ICD computation"
+  ),
+  icd_bdforet_absente = list(
+    fr = "L'ICD a besoin de la BD For\u00eat V2 du projet (les essences) : calculez d'abord les indicateurs du projet.",
+    en = "The ICD needs the project's BD For\u00eat V2 (species): compute the project indicators first."
+  ),
+  icd_poids_refuses = list(
+    fr = "Poids de l'ICD refus\u00e9s :",
+    en = "ICD weights refused:"
+  ),
+  icd_poids_ou = list(
+    fr = "Les poids de la formule se r\u00e8glent dans Param\u00e8tres, onglet Sources & param\u00e8tres.",
+    en = "The formula weights are set in Settings, Sources & parameters tab."
+  ),
+  icd_annee_lbl = list(
+    fr = "Ann\u00e9e",
+    en = "Year"
+  ),
+  icd_provisoire = list(
+    fr = "provisoire",
+    en = "provisional"
+  ),
+  icd_opacite = list(
+    fr = "Opacit\u00e9",
+    en = "Opacity"
+  ),
+  icd_carte_vide_titre = list(
+    fr = "Aucun r\u00e9sultat ICD",
+    en = "No ICD result"
+  ),
+  icd_carte_vide_corps = list(
+    fr = "Lancez \u00ab Calculer l'ICD \u00bb pour produire la carte de la zone.",
+    en = "Run \u201cCompute the ICD\u201d to produce the zone map."
+  ),
+  icd_poids_modifies = list(
+    fr = "Poids modifi\u00e9s depuis ce calcul : la carte est celle du dernier calcul, relancez le calcul de l'ICD.",
+    en = "Weights changed since this computation: the map is that of the last run, run the ICD again."
+  ),
+  icd_legende_titre = list(
+    fr = "Niveau ICD",
+    en = "ICD level"
+  ),
+  icd_niv_0 = list(
+    fr = "0 \u00b7 normal",
+    en = "0 \u00b7 normal"
+  ),
+  icd_niv_1 = list(
+    fr = "1 \u00b7 surveillance",
+    en = "1 \u00b7 watch"
+  ),
+  icd_niv_2 = list(
+    fr = "2 \u00b7 alerte",
+    en = "2 \u00b7 alert"
+  ),
+  icd_niv_3 = list(
+    fr = "3 \u00b7 alerte forte",
+    en = "3 \u00b7 strong alert"
+  ),
+  icd_niv_4 = list(
+    fr = "4 \u00b7 alerte r\u00e9p\u00e9t\u00e9e",
+    en = "4 \u00b7 repeated alert"
+  ),
+  icd_sans_icd = list(
+    fr = "%s pixels sans ICD sur %s : hors des quatre peuplements purs (ch\u00eane, h\u00eatre, sapin/\u00e9pic\u00e9a, douglas), on n'invente aucune valeur.",
+    en = "%s pixels without ICD out of %s: outside the four pure stands (oak, beech, fir/spruce, Douglas), no value is invented."
+  ),
+  icd_pixel_hors_grille = list(
+    fr = "Ce point est hors de la grille de calcul de l'ICD.",
+    en = "This point is outside the ICD computation grid."
+  ),
+  icd_modal_titre = list(
+    fr = "ICD du pixel (%s, %s)",
+    en = "Pixel ICD (%s, %s)"
+  ),
+  icd_pas_icd = list(
+    fr = "Ce pixel n'a pas d'ICD : il est hors des quatre peuplements purs (ch\u00eane, h\u00eatre, sapin/\u00e9pic\u00e9a, douglas).",
+    en = "This pixel has no ICD: it is outside the four pure stands (oak, beech, fir/spruce, Douglas)."
+  ),
+  icd_entete_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  icd_entete_poids = list(
+    fr = "Poids utilis\u00e9s",
+    en = "Weights used"
+  ),
+  icd_entete_annee = list(
+    fr = "Ann\u00e9e",
+    en = "Year"
+  ),
+  icd_entete_niveau = list(
+    fr = "niveau",
+    en = "level"
+  ),
+  icd_entete_alerte = list(
+    fr = "Date d'alerte",
+    en = "Alert date"
+  ),
+  icd_val_lbl = list(
+    fr = "Valeurs",
+    en = "Values"
+  ),
+  icd_val_z = list(
+    fr = "Anomalies z",
+    en = "z anomalies"
+  ),
+  icd_val_brut = list(
+    fr = "Valeurs brutes",
+    en = "Raw values"
+  ),
+  icd_g1_titre = list(
+    fr = "Les indices, par mois et par ann\u00e9e (mois sensibles en gris)",
+    en = "Indices by month and year (sensitive months in grey)"
+  ),
+  icd_g2_titre = list(
+    fr = "ICD mensuel et seuils",
+    en = "Monthly ICD and thresholds"
+  ),
+  icd_axe_z = list(
+    fr = "Anomalie z",
+    en = "z anomaly"
+  ),
+  icd_axe_brut = list(
+    fr = "Valeur brute",
+    en = "Raw value"
+  ),
+  icd_axe_icd = list(
+    fr = "ICD",
+    en = "ICD"
+  ),
+  icd_mois_alerte = list(
+    fr = "Mois d'alerte",
+    en = "Alert month"
+  ),
+  icd_seuil_surv = list(
+    fr = "surveillance",
+    en = "watch"
+  ),
+  icd_seuil_alerte = list(
+    fr = "alerte",
+    en = "alert"
+  ),
+  icd_seuil_forte = list(
+    fr = "alerte forte",
+    en = "strong alert"
+  ),
+  icd_cls_0 = list(
+    fr = "normal",
+    en = "normal"
+  ),
+  icd_cls_1 = list(
+    fr = "surveillance",
+    en = "watch"
+  ),
+  icd_cls_2 = list(
+    fr = "alerte",
+    en = "alert"
+  ),
+  icd_ess_chene = list(
+    fr = "Ch\u00eane",
+    en = "Oak"
+  ),
+  icd_ess_hetre = list(
+    fr = "H\u00eatre",
+    en = "Beech"
+  ),
+  icd_ess_sapin_epicea = list(
+    fr = "Sapin / \u00e9pic\u00e9a",
+    en = "Fir / spruce"
+  ),
+  icd_ess_douglas = list(
+    fr = "Douglas",
+    en = "Douglas fir"
+  ),
+  icd_cmp_btn = list(
+    fr = "Comparer avec FAST",
+    en = "Compare with FAST"
+  ),
+  icd_carte_chargement = list(
+    fr = "Chargement de la carte ICD\u2026",
+    en = "Loading the ICD map\u2026"
+  ),
+  icd_cmp_calcul = list(
+    fr = "Comparaison avec FAST en cours\u2026",
+    en = "Comparing with FAST\u2026"
+  ),
+  icd_cmp_sans_scene = list(
+    fr = "Comparaison impossible : aucune sc\u00e8ne Sentinel-2 dans la source %s, celle de la carte ICD. L'autre source n'est pas utilis\u00e9e.",
+    en = "Comparison impossible: no Sentinel-2 scene in source %s, the one of the ICD map. The other source is not used."
+  ),
+  icd_cmp_surface_totale = list(
+    fr = "Calcul\u00e9e sur la surface totale.",
+    en = "Computed on the total area."
+  ),
+  icd_strate_sans_pixel_titre = list(
+    fr = "Aucun pixel ICD sur cette surface",
+    en = "No ICD pixel on this area"
+  ),
+  icd_strate_sans_pixel_corps = list(
+    fr = "Cette surface ne contient aucun pixel d'ICD ; choisissez la surface totale pour voir la carte.",
+    en = "This area has no ICD pixel; pick the total area to see the map."
+  ),
+  icd_clic_hors_strate = list(
+    fr = "Ce point est hors de la surface affich\u00e9e.",
+    en = "This point is outside the displayed area."
+  ),
+  icd_cmp_titre = list(
+    fr = "Comparaison avec FAST",
+    en = "Comparison with FAST"
+  ),
+  icd_cmp_fast_icd = list(
+    fr = "Surfaces (ha)",
+    en = "Areas (ha)"
+  ),
+  icd_cmp_fast_absent = list(
+    fr = "FAST n'a pas tourn\u00e9 sur cette zone : aucune comparaison possible.",
+    en = "FAST has not run on this zone: no comparison possible."
+  ),
+  icd_cmp_icd_absent = list(
+    fr = "L'ICD n'est pas calcul\u00e9 pour cette ann\u00e9e.",
+    en = "The ICD is not computed for this year."
+  ),
+  icd_cmp_sans_pixel_commun = list(
+    fr = "FAST et l'ICD n'ont aucun pixel en commun sur cette zone.",
+    en = "FAST and the ICD share no pixel on this zone."
+  ),
+  icd_cmp_accord = list(
+    fr = "Accord global : %s ; kappa : %s.",
+    en = "Overall agreement: %s; kappa: %s."
+  ),
+  icd_cmp_kappa_note = list(
+    fr = "Le kappa est un indicateur, pas une validation : les deux m\u00e9thodes ont leurs erreurs.",
+    en = "Kappa is an indicator, not a validation: both methods have their own errors."
+  ),
+  icd_cmp_egale_titre = list(
+    fr = "\u00c0 surface alert\u00e9e \u00e9gale",
+    en = "At equal alerted area"
+  ),
+  icd_cmp_egale = list(
+    fr = "Part alert\u00e9e %s (ICD niveau 2 ou plus) ; accord %s ; kappa %s.",
+    en = "Alerted share %s (ICD level 2 or more); agreement %s; kappa %s."
+  ),
+  icd_cmp_egale_ha = list(
+    fr = "Alerte des deux : %s ha ; FAST seul : %s ha ; ICD seul : %s ha.",
+    en = "Alert in both: %s ha; FAST only: %s ha; ICD only: %s ha."
+  ),
+  icd_poids_section = list(
+    fr = "ICD \u2014 poids de la formule",
+    en = "ICD \u2014 formula weights"
+  ),
+  icd_poids_hint = list(
+    fr = "Seuls les poids se r\u00e8glent ; les seuils et les mois sont ceux de la note de m\u00e9thode. Une somme diff\u00e9rente de 1 est ramen\u00e9e \u00e0 1 au calcul.",
+    en = "Only the weights can be set; thresholds and months are those of the method note. A sum other than 1 is rescaled to 1 at computation."
+  ),
+  icd_poids_formule = list(
+    fr = "ICD = w1\u00b7z(GRVI) + w2\u00b7z(CIre) \u2212 w3\u00b7z(CRSWIR) \u2212 w4\u00b7z(CRre) + w5\u00b7z(NDVI). Un ICD n\u00e9gatif signale une d\u00e9coloration (CRSWIR et CRre entrent avec un signe moins). CRre ne sert qu'aux feuillus.",
+    en = "ICD = w1\u00b7z(GRVI) + w2\u00b7z(CIre) \u2212 w3\u00b7z(CRSWIR) \u2212 w4\u00b7z(CRre) + w5\u00b7z(NDVI). A negative ICD flags discoloration (CRSWIR and CRre enter with a minus sign). CRre is for broadleaves only."
+  ),
+  icd_poids_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  icd_poids_somme = list(
+    fr = "%s : somme saisie %s",
+    en = "%s: entered sum %s"
+  ),
+  icd_poids_utilises = list(
+    fr = "\u2192 poids utilis\u00e9s : %s",
+    en = "\u2192 weights used: %s"
+  ),
+  icd_poids_defaut = list(
+    fr = "Valeurs par d\u00e9faut",
+    en = "Default values"
+  ),
+  icd_poids_save = list(
+    fr = "Enregistrer",
+    en = "Save"
+  ),
+  icd_poids_saved = list(
+    fr = "Poids de l'ICD enregistr\u00e9s. Relancez le calcul pour en tenir compte.",
+    en = "ICD weights saved. Run the ICD again to apply them."
+  ),
+  icd_cls_na = list(
+    fr = "sans classe",
+    en = "no class"
+  ),
+  icd_cmp_ent_fast = list(
+    fr = "FAST %s",
+    en = "FAST %s"
+  ),
+  icd_cmp_ent_icd = list(
+    fr = "ICD %s",
+    en = "ICD %s"
+  ),
+  icd_coupes_non_retirees = list(
+    fr = "Coupes rases non retir\u00e9es : aucune couche SUFOSAT n'a servi \u00e0 ce calcul.",
+    en = "Clear-cuts not removed: no SUFOSAT layer was used for this computation."
+  ),
+  monitoring_icd_verrou = list(
+    fr = "Un calcul de l'ICD tourne d\u00e9j\u00e0 sur ce projet (processus actif).",
+    en = "An ICD computation is already running on this project (active process)."
+  ),
+  pipeline_step_sante_icd = list(
+    fr = "Sant\u00e9 \u2014 ICD",
+    en = "Health \u2014 ICD"
+  ),
+
+  # ============================================================
+  # Valeur & risque (spec 076, lot 1)
+  # ============================================================
+  tab_valeur_risque = list(fr = "Valeur & risque", en = "Value & risk"),
+  valeur_risque_calculer = list(fr = "Calculer", en = "Compute"),
+  valeur_risque_aide_prix = list(
+    fr = "Prix saisis (\u20ac/m\u00b3) \u2014 laissez vide pour utiliser la grille de r\u00e9f\u00e9rence",
+    en = "Entered prices (\u20ac/m\u00b3) \u2014 leave blank to use the reference grid"
+  ),
+  valeur_risque_taux_lib = list(
+    fr = "Taux du propri\u00e9taire (proportion par an, 0 \u00e0 0,20) \u2014 vide : taux de la vocation",
+    en = "Owner rate (proportion per year, 0 to 0.20) \u2014 blank: rate of the forest's vocation"
+  ),
+  valeur_risque_capital = list(fr = "Capital", en = "Capital"),
+  valeur_risque_cap_t0 = list(fr = "Valeur au d\u00e9but de la p\u00e9riode", en = "Value at start of period"),
+  valeur_risque_cap_t1 = list(fr = "Valeur \u00e0 la fin de la p\u00e9riode", en = "Value at end of period"),
+  valeur_risque_cap_part = list(
+    fr = "Valeur partielle (total inconnu), essences sans prix : %s",
+    en = "Partial value (total unknown), species without price: %s"
+  ),
+  valeur_risque_inconnu = list(fr = "inconnu", en = "unknown"),
+  valeur_risque_t_ugf = list(fr = "UGF", en = "UGF"),
+  valeur_risque_t_essence = list(fr = "Essence", en = "Species"),
+  valeur_risque_t_classe = list(fr = "Classe de diam\u00e8tre (cm)", en = "Diameter class (cm)"),
+  valeur_risque_t_volume = list(fr = "Volume (m\u00b3)", en = "Volume (m\u00b3)"),
+  valeur_risque_t_valeur = list(fr = "Valeur", en = "Value"),
+  valeur_risque_t_inv = list(fr = "Inventaire", en = "Inventory"),
+  valeur_risque_taux = list(fr = "Taux", en = "Rate"),
+  valeur_risque_taux_voc = list(fr = "Taux exig\u00e9 par la vocation", en = "Rate required by the vocation"),
+  valeur_risque_taux_prop = list(fr = "Taux du propri\u00e9taire", en = "Owner's rate"),
+  valeur_risque_p_prix = list(fr = "Prix (\u20ac/m\u00b3)", en = "Price (\u20ac/m\u00b3)"),
+  valeur_risque_p_source = list(fr = "Source", en = "Source"),
+  valeur_risque_p_annee = list(fr = "Ann\u00e9e du prix", en = "Price year"),
+  valeur_risque_p_estime = list(fr = "Prix r\u00e9el estim\u00e9", en = "Estimated actual price"),
+  valeur_risque_p_prov = list(fr = "Provisoire", en = "Provisional"),
+  valeur_risque_s_saisie = list(fr = "Prix saisi", en = "Entered price"),
+  valeur_risque_s_ventes = list(fr = "Ventes de la for\u00eat", en = "Forest's own sales"),
+  valeur_risque_s_ffb = list(fr = "R\u00e9f\u00e9rence FFB", en = "FFB reference"),
+  valeur_risque_s_onf = list(fr = "R\u00e9f\u00e9rence ONF", en = "ONF reference"),
+  valeur_risque_oui = list(fr = "oui", en = "yes"),
+  valeur_risque_non = list(fr = "non", en = "no"),
+  valeur_risque_bilan = list(fr = "Bilan de la p\u00e9riode", en = "Period balance"),
+  valeur_risque_indicatif = list(
+    fr = "Bilan indicatif : donn\u00e9es incompl\u00e8tes, \u00e0 lire avec prudence.",
+    en = "Indicative balance: incomplete data, read with caution."
+  ),
+  valeur_risque_sans_aide = list(fr = "Sans aide (subventions exclues)", en = "Without aid (subsidies excluded)"),
+  valeur_risque_avec_aide = list(fr = "Avec aide (subventions incluses)", en = "With aid (subsidies included)"),
+  valeur_risque_l_solde = list(fr = "Solde de gestion", en = "Management balance"),
+  valeur_risque_l_varcap = list(fr = "Variation du capital", en = "Change in capital"),
+  valeur_risque_l_total = list(fr = "R\u00e9sultat de la p\u00e9riode", en = "Result of the period"),
+  valeur_risque_l_ha_an = list(fr = "par hectare et par an", en = "per hectare per year"),
+  valeur_risque_tresorerie = list(
+    fr = "Solde de tr\u00e9sorerie depuis l'inventaire : %s (un seul inventaire, pas de variation du capital)",
+    en = "Cash balance since the inventory: %s (single inventory, no change in capital)"
+  ),
+  valeur_risque_sans_flux = list(
+    fr = "Pas de sommier li\u00e9 au projet : seule la vue Capital est disponible.",
+    en = "No ledger linked to the project: only the Capital view is available."
+  ),
+  valeur_risque_fourchette = list(
+    fr = "Fourchette \u00e0 95 % (inventaire par \u00e9chantillonnage)",
+    en = "95 % range (sample-based inventory)"
+  ),
+  valeur_risque_f_vc_t0 = list(fr = "Valeur au d\u00e9but", en = "Value at start"),
+  valeur_risque_f_vc_t1 = list(fr = "Valeur \u00e0 la fin", en = "Value at end"),
+  valeur_risque_f_var = list(fr = "Variation du capital", en = "Change in capital"),
+  valeur_risque_f_res = list(fr = "R\u00e9sultat sans aide", en = "Result without aid"),
+  valeur_risque_deflateur = list(
+    fr = "Euros constants de %s (indice base 100 en %s) \u2014 s\u00e9rie %s, source %s",
+    en = "Constant %s euros (base-100 index in %s) \u2014 series %s, source %s"
+  ),
+  valeur_risque_affouage = list(fr = "Affouage \u2014 avantage aux habitants", en = "Firewood \u2014 benefit to residents"),
+  valeur_risque_aff_texte = list(
+    fr = "Avantage aux habitants : %s (hors du r\u00e9sultat de gestion)",
+    en = "Benefit to residents: %s (outside the management result)"
+  ),
+  valeur_risque_aff_inconn = list(
+    fr = "Volume d'affouage non renseign\u00e9 : avantage inconnu.",
+    en = "Firewood volume not provided: benefit unknown."
+  ),
+  valeur_risque_invest = list(fr = "Investissements durables", en = "Durable investments"),
+  valeur_risque_inv_texte = list(
+    fr = "Investissements durables : %s (hors du r\u00e9sultat de gestion)",
+    en = "Durable investments: %s (outside the management result)"
+  ),
+  valeur_risque_qualite = list(fr = "Qualit\u00e9 des donn\u00e9es du sommier", en = "Ledger data quality"),
+  valeur_risque_q_reprise = list(
+    fr = "%d sur %d entr\u00e9es reprises (transcrites) d'un registre ant\u00e9rieur",
+    en = "%d of %d entries carried over (transcribed) from an earlier register"
+  ),
+  valeur_risque_q_ndp = list(
+    fr = "Niveau de pr\u00e9cision (NDP) des entr\u00e9es : de %s \u00e0 %s",
+    en = "Precision level (NDP) of entries: from %s to %s"
+  ),
+  valeur_risque_err_taux = list(
+    fr = "Le taux saisi est invalide : il doit \u00eatre compris entre 0 et 0,20 par an.",
+    en = "The rate entered is invalid: it must be between 0 and 0.20 per year."
+  ),
+  valeur_risque_err_periode = list(
+    fr = "La p\u00e9riode entre les deux inventaires est invalide.",
+    en = "The period between the two inventories is invalid."
+  ),
+  valeur_risque_err_defl = list(
+    fr = "Le d\u00e9flateur (euros constants) est indisponible pour cette p\u00e9riode.",
+    en = "The deflator (constant euros) is unavailable for this period."
+  ),
+  valeur_risque_err_flux = list(
+    fr = "Le paquet de flux du sommier est invalide ou illisible.",
+    en = "The ledger flow package is invalid or unreadable."
+  ),
+  valeur_risque_err_inv = list(
+    fr = "Aucun inventaire exploitable n'est rattach\u00e9 au projet.",
+    en = "No usable inventory is attached to the project."
+  ),
+  valeur_risque_vide_flux_pdt = list(
+    fr = "Aucun flux dans la p\u00e9riode : le r\u00e9sultat est calcul\u00e9 sur des flux nuls.",
+    en = "No flows in the period: the result is computed on zero flows."
+  ),
+  valeur_risque_err_coeur = list(
+    fr = "Cette fonction demande une version plus r\u00e9cente de nemeton : mettez \u00e0 jour le paquet nemeton.",
+    en = "This feature needs a more recent version of nemeton: update the nemeton package."
+  ),
+  valeur_risque_err_coeur_inv = list(
+    fr = "L'inventaire de placettes du projet n'est pas encore disponible dans cette version de nemeton : mettez \u00e0 jour nemeton ou importez un fichier CSV.",
+    en = "The project's plot inventory is not yet available in this version of nemeton: update nemeton or import a CSV file."
+  ),
+  valeur_risque_err_fichier = list(
+    fr = "Le fichier d'inventaire est invalide ou illisible.",
+    en = "The inventory file is invalid or unreadable."
+  ),
+  valeur_risque_src_t1 = list(
+    fr = "Inventaire final (t1)",
+    en = "Final inventory (t1)"
+  ),
+  valeur_risque_src_t0 = list(
+    fr = "Inventaire initial (t0)",
+    en = "Initial inventory (t0)"
+  ),
+  valeur_risque_src_plac = list(
+    fr = "Placettes du projet",
+    en = "Project plots"
+  ),
+  valeur_risque_src_fich = list(
+    fr = "Fichier import\u00e9",
+    en = "Imported file"
+  ),
+  valeur_risque_src_aucun = list(
+    fr = "Aucun",
+    en = "None"
+  ),
+  valeur_risque_import = list(
+    fr = "Importer un inventaire (CSV, spec 076 \u00a7 7)",
+    en = "Import an inventory (CSV, spec 076 \u00a7 7)"
+  ),
+  valeur_risque_imp_role = list(
+    fr = "Importer comme",
+    en = "Import as"
+  ),
+  valeur_risque_imp_btn = list(
+    fr = "Importer",
+    en = "Import"
+  ),
+  valeur_risque_imp_ok = list(
+    fr = "Inventaire import\u00e9.",
+    en = "Inventory imported."
+  ),
+  valeur_risque_sommier = list(
+    fr = "Importer le sommier (paquet .zip de sommieR)",
+    en = "Import the ledger (sommieR .zip package)"
+  ),
+  valeur_risque_sommier_aide = list(
+    fr = "Le paquet est valid\u00e9 avant de remplacer le sommier du projet ; s'il est invalide, rien n'est modifi\u00e9.",
+    en = "The package is validated before it replaces the project ledger; if invalid, nothing is changed."
+  ),
+  valeur_risque_sommier_ok = list(
+    fr = "Sommier import\u00e9.",
+    en = "Ledger imported."
+  ),
+  valeur_risque_sommier_ko = list(
+    fr = "Import refus\u00e9 : le paquet du sommier n'est pas valide. Le sommier du projet est inchang\u00e9.",
+    en = "Import refused: the ledger package is not valid. The project ledger is unchanged."
+  ),
+  valeur_risque_sommier_ecr = list(
+    fr = "Import impossible : \u00e9criture dans le dossier du projet refus\u00e9e. Le sommier du projet est inchang\u00e9.",
+    en = "Import impossible: writing to the project folder failed. The project ledger is unchanged."
+  ),
+  valeur_risque_sommier_ro = list(
+    fr = "Projet en lecture seule : l'import du sommier est d\u00e9sactiv\u00e9.",
+    en = "Read-only project: ledger import is disabled."
+  ),
+  valeur_risque_sommier_gros = list(
+    fr = "Import refus\u00e9 : le paquet d\u00e9compress\u00e9 d\u00e9passe %s Mo. Le sommier du projet est inchang\u00e9.",
+    en = "Import refused: the decompressed package exceeds %s MB. The project ledger is unchanged."
+  ),
+  valeur_risque_sommier_avert = list(
+    fr = "Sommier import\u00e9, avec des avertissements du c\u0153ur :",
+    en = "Ledger imported, with warnings from the core:"
+  ),
+  valeur_risque_imp_ko = list(
+    fr = "Import refus\u00e9 : le fichier n'est pas valide.",
+    en = "Import refused: the file is not valid."
+  ),
+  valeur_risque_err_vide = list(
+    fr = "L'inventaire du projet est vide : aucune placette exploitable.",
+    en = "The project inventory is empty: no usable plot."
+  ),
+  valeur_risque_err_ambigu = list(
+    fr = "Les dates ne permettent pas de s\u00e9parer deux campagnes d'inventaire : renseignez la date de visite des arbres.",
+    en = "Dates cannot separate two inventory campaigns: provide the visit date of the trees."
+  ),
+  valeur_risque_err_surface = list(
+    fr = "La surface d'une UGF est manquante : renseignez-la avant de calculer.",
+    en = "A management unit has no surface: provide it before computing."
+  ),
+  valeur_risque_err_tarif = list(
+    fr = "Aucun tarif de cubage n'est disponible pour ces essences.",
+    en = "No volume tariff is available for these species."
+  ),
+  valeur_risque_tarif = list(
+    fr = "Tarif utilis\u00e9 : %s",
+    en = "Tariff used: %s"
+  ),
+  valeur_risque_averifier = list(
+    fr = "Arbres \u00e0 v\u00e9rifier : %d (%s du volume)",
+    en = "Trees to check: %d (%s of the volume)"
+  ),
+  valeur_risque_ecartes = list(
+    fr = "\u00c9l\u00e9ments \u00e9cart\u00e9s : %d",
+    en = "Items set aside: %d"
+  ),
+  valeur_risque_niv_ser = list(
+    fr = "SER %s",
+    en = "SER %s"
+  ),
+  valeur_risque_niv_casc = list(
+    fr = "niveau France (SER inconnue)",
+    en = "France level (SER unknown)"
+  ),
+  valeur_risque_st_complet = list(
+    fr = "Statut : complet.",
+    en = "Status: complete."
+  ),
+  valeur_risque_st_indic = list(
+    fr = "Statut : indicatif \u2014",
+    en = "Status: indicative \u2014"
+  ),
+  valeur_risque_st_nuls = list(
+    fr = "Statut : aucun flux dans la p\u00e9riode.",
+    en = "Status: no flows in the period."
+  ),
+  valeur_risque_st_autre = list(
+    fr = "Statut : \u00e0 interpr\u00e9ter avec prudence.",
+    en = "Status: read with caution."
+  ),
+  valeur_risque_rais_idplac = list(
+    fr = "identifiant de placette absent",
+    en = "plot identifier missing"
+  ),
+  valeur_risque_rais_surfpl = list(
+    fr = "surface de placette absente",
+    en = "plot surface missing"
+  ),
+  valeur_risque_rais_poids = list(
+    fr = "poids de placette absent",
+    en = "plot weight missing"
+  ),
+  valeur_risque_rais_deuxpl = list(
+    fr = "moins de deux placettes",
+    en = "fewer than two plots"
+  ),
+  valeur_risque_rais_fourch = list(
+    fr = "fourchette non calculable",
+    en = "range cannot be computed"
+  ),
+  valeur_risque_rais_ventes = list(
+    fr = "vente sur pied r\u00e9cente sans lot",
+    en = "recent standing-timber sale without lot"
+  ),
+  valeur_risque_rais_nocalc = list(
+    fr = "r\u00e9sultat non calculable",
+    en = "result cannot be computed"
+  ),
+  s2_mig_lancements_ro = list(
+    fr = "Projet en lecture seule : migration report\u00e9e, lancements d\u00e9sactiv\u00e9s.",
+    en = "Project is read-only: migration postponed, launches disabled."
+  ),
+  valeur_risque_camp_t0 = list(
+    fr = "Campagne t0",
+    en = "Campaign t0"
+  ),
+  valeur_risque_camp_t1 = list(
+    fr = "Campagne t1",
+    en = "Campaign t1"
+  ),
+  valeur_risque_camp_liste = list(
+    fr = "Campagnes disponibles (%d) : %s",
+    en = "Available campaigns (%d): %s"
+  ),
+  valeur_risque_err_campagne = list(
+    fr = "Campagne inconnue, ou t0 pas ant\u00e9rieure \u00e0 t1 : choisissez deux campagnes de la liste, t0 avant t1.",
+    en = "Unknown campaign, or t0 not earlier than t1: pick two campaigns from the list, t0 before t1."
+  ),
+  valeur_risque_cause = list(
+    fr = "Cause :",
+    en = "Cause:"
+  ),
+  valeur_risque_avert_titre = list(
+    fr = "Avertissements du c\u0153ur :",
+    en = "Warnings from the core:"
+  ),
+  valeur_risque_av_flux = list(
+    fr = "Des flux du sommier n'ont pas pu \u00eatre r\u00e9partis entre les unit\u00e9s de gestion.",
+    en = "Some ledger flows could not be allocated among the management units."
+  ),
+  valeur_risque_av_repli = list(
+    fr = "Des flux du sommier n'ont pas de poste d\u00e9di\u00e9 : ils ont \u00e9t\u00e9 rabattus sur un poste existant.",
+    en = "Some ledger flows have no dedicated item: they were mapped onto an existing item."
+  ),
+  valeur_risque_av_arbres = list(
+    fr = "Des arbres ont \u00e9t\u00e9 \u00e9cart\u00e9s de l'inventaire.",
+    en = "Some trees were set aside from the inventory."
+  ),
+  valeur_risque_av_plan = list(
+    fr = "Le plan de gestion du sommier est inconnu.",
+    en = "The management plan in the ledger is unknown."
+  ),
+  valeur_risque_av_sans_ugf = list(
+    fr = "Des placettes sans unit\u00e9 de gestion connue ont \u00e9t\u00e9 \u00e9cart\u00e9es.",
+    en = "Plots without a known management unit were set aside."
+  ),
+  valeur_risque_av_sans_surf = list(
+    fr = "Des placettes sans surface ont \u00e9t\u00e9 \u00e9cart\u00e9es.",
+    en = "Plots without a surface were set aside."
+  ),
+  valeur_risque_av_tva = list(
+    fr = "Le r\u00e9gime de TVA de certains flux est inconnu.",
+    en = "The VAT regime of some flows is unknown."
+  ),
+  valeur_risque_av_vide = list(
+    fr = "L'inventaire du projet est vide.",
+    en = "The project inventory is empty."
+  ),
+  valeur_risque_av_ugf_flux = list(
+    fr = "Des flux du sommier portent une unit\u00e9 de gestion inconnue de l'inventaire ; ils sont compt\u00e9s parmi les flux non r\u00e9partis.",
+    en = "Some ledger flows carry a management unit unknown to the inventory; they are counted as unallocated flows."
+  ),
+  valeur_risque_av_hors_partiel = list(
+    fr = "Une partie des flux du sommier tombe hors de la p\u00e9riode du bilan et n'est pas compt\u00e9e.",
+    en = "Some ledger flows fall outside the balance period and are not counted."
+  ),
+  valeur_risque_av_ugf_unique = list(
+    fr = "Des placettes sans unit\u00e9 de gestion ont \u00e9t\u00e9 rattach\u00e9es \u00e0 l'unit\u00e9 de gestion unique du projet.",
+    en = "Plots without a management unit were attached to the project's only management unit."
+  ),
+  valeur_risque_av_deplacee = list(
+    fr = "Une placette commune aux deux campagnes s'est d\u00e9plac\u00e9e : la fourchette est calcul\u00e9e sur deux \u00e9chantillons ind\u00e9pendants.",
+    en = "A plot common to both campaigns has moved: the range is computed on two independent samples."
+  ),
+  valeur_risque_av_defl_ann = list(
+    fr = "Des ann\u00e9es absentes de l'indice des prix ont \u00e9t\u00e9 ramen\u00e9es \u00e0 la derni\u00e8re ann\u00e9e publi\u00e9e.",
+    en = "Years missing from the price index were brought back to the last published year."
+  ),
+  valeur_risque_av_sans_lien = list(
+    fr = "Le sommier contient des unit\u00e9s non reli\u00e9es au projet.",
+    en = "The ledger contains units not linked to the project."
+  ),
+  valeur_risque_rais_defl = list(
+    fr = "des ann\u00e9es ont \u00e9t\u00e9 ramen\u00e9es \u00e0 la derni\u00e8re ann\u00e9e publi\u00e9e de l'indice des prix.",
+    en = "some years were brought back to the last published year of the price index."
+  ),
+  valeur_risque_mot_hors_ugf = list(
+    fr = "hors des unit\u00e9s de gestion",
+    en = "outside the management units"
+  ),
+  valeur_risque_mot_ugf_inconnue = list(
+    fr = "unit\u00e9 de gestion inconnue de l'inventaire",
+    en = "management unit unknown to the inventory"
+  ),
+  valeur_risque_det_repli = list(
+    fr = "postes concern\u00e9s : %s",
+    en = "items concerned: %s"
+  ),
+  valeur_risque_det_repli_un = list(
+    fr = "%s rabattu sur %s",
+    en = "%s mapped onto %s"
+  ),
+  valeur_risque_det_ugf_flux = list(
+    fr = "unit\u00e9s : %s",
+    en = "units: %s"
+  ),
+  valeur_risque_det_hors_partiel = list(
+    fr = "%d flux dat\u00e9s hors de la p\u00e9riode ]%s ; %s], montant net %s, non d\u00e9flat\u00e9",
+    en = "%d flows dated outside the period (%s, %s], net amount %s, not deflated"
+  ),
+  valeur_risque_det_ugf_unique = list(
+    fr = "%d placettes rattach\u00e9es \u00e0 l'unit\u00e9 %s",
+    en = "%d plots attached to unit %s"
+  ),
+  valeur_risque_det_deplacee = list(
+    fr = "d\u00e9placement de plus de %s m ; placettes : %s",
+    en = "moved by more than %s m; plots: %s"
+  ),
+  valeur_risque_det_defl_ann = list(
+    fr = "derni\u00e8re ann\u00e9e publi\u00e9e : %s ; ann\u00e9es ramen\u00e9es : %s",
+    en = "last published year: %s; years brought back: %s"
+  ),
+  valeur_risque_det_sans_lien = list(
+    fr = "identifiants du sommier : %s",
+    en = "ledger identifiers: %s"
+  ),
+  valeur_risque_det_lien_ids = list(
+    fr = "identifiants du sommier : %s ; num\u00e9ros d'unit\u00e9 correspondants : %s",
+    en = "ledger identifiers: %s; matching unit numbers: %s"
+  ),
+  valeur_risque_f_meth_seul = list(
+    fr = "Fourchette du capital \u00e0 la fin, calcul\u00e9e sur l'inventaire unique (pas de variation sans second inventaire).",
+    en = "Range of the capital at the end, computed on the single inventory (no change without a second inventory)."
+  ),
+  valeur_risque_f_meth_app = list(
+    fr = "Fourchette calcul\u00e9e sur les \u00e9carts par placette (m\u00eames placettes aux deux dates).",
+    en = "Range computed on per-plot differences (same plots on both dates)."
+  ),
+  valeur_risque_f_meth_ind = list(
+    fr = "Fourchette calcul\u00e9e sur deux \u00e9chantillons ind\u00e9pendants.",
+    en = "Range computed on two independent samples."
+  ),
+  valeur_risque_av_hors_periode = list(
+    fr = "Des flux du sommier sont hors de la p\u00e9riode du bilan et ne sont pas compt\u00e9s.",
+    en = "Some ledger flows fall outside the balance period and are not counted."
+  ),
+  valeur_risque_sommier_lien = list(
+    fr = "Import refus\u00e9 : le dossier contient un lien symbolique. Zippez le dossier ou retirez le lien.",
+    en = "Import refused: the folder contains a symbolic link. Zip the folder or remove the link."
+  ),
+  valeur_risque_sommier_dossier = list(
+    fr = "Import refus\u00e9 : le dossier n'a pas pu \u00eatre lu. V\u00e9rifiez son contenu, ou zippez-le.",
+    en = "Import refused: the folder could not be read. Check its content, or zip it."
+  ),
+  valeur_risque_sommier_zip = list(
+    fr = "Un dossier d'export sommieR doit \u00eatre zipp\u00e9 avant d'\u00eatre d\u00e9pos\u00e9 ici (.zip).",
+    en = "A sommieR export folder must be zipped before it is dropped here (.zip)."
+  ),
+  valeur_risque_camp_ret = list(
+    fr = "Campagnes retenues par le c\u0153ur (%d trouv\u00e9es) : t0 = %s, t1 = %s",
+    en = "Campaigns kept by the core (%d found): t0 = %s, t1 = %s"
+  ),
+  valeur_risque_err_introuv = list(
+    fr = "Le dossier d'inventaire du projet est introuvable.",
+    en = "The project inventory file is missing."
+  ),
+  valeur_risque_err_autre = list(
+    fr = "Le calcul a \u00e9chou\u00e9. Consultez les journaux de l'application.",
+    en = "The computation failed. Check the application logs."
+  ),
+  # Mission 333 : encart \u00ab Votre parcelle et la croissance libre \u00bb.
+  vr_ecl_titre = list(
+    fr = "Votre parcelle et la croissance libre",
+    en = "Your plot and free growth"
+  ),
+  vr_ecl_deux_inventaires = list(
+    fr = "Il faut deux inventaires (t0 et t1) pour comparer une parcelle \u00e0 la croissance libre.",
+    en = "Two inventories (t0 and t1) are needed to compare a plot with free growth."
+  ),
+  vr_ecl_calculer = list(
+    fr = "Lancez le calcul du bilan pour comparer chaque UGF \u00e0 la croissance libre.",
+    en = "Run the balance computation to compare each unit with free growth."
+  ),
+  vr_ecl_coeur_absent = list(
+    fr = "La version install\u00e9e de nemeton ne sait pas encore faire cette comparaison : mettez nemeton \u00e0 jour.",
+    en = "The installed nemeton version cannot make this comparison yet: update nemeton."
+  ),
+  vr_ecl_erreur = list(
+    fr = "La comparaison n'a pas pu \u00eatre calcul\u00e9e.",
+    en = "The comparison could not be computed."
+  ),
+  vr_ecl_brute = list(
+    fr = "La r\u00e9f\u00e9rence est brute : la mortalit\u00e9 naturelle n'est pas retir\u00e9e. C'est une borne haute de la croissance libre.",
+    en = "The reference is gross: natural mortality is not removed. It is an upper bound of free growth."
+  ),
+  vr_ecl_hausse = list(
+    fr = "Entre vos deux inventaires, le volume a augment\u00e9 de %s m\u00b3/ha/an ;",
+    en = "Between your two inventories, volume increased by %s m\u00b3/ha/yr;"
+  ),
+  vr_ecl_baisse = list(
+    fr = "Entre vos deux inventaires, le volume a diminu\u00e9 de %s m\u00b3/ha/an ;",
+    en = "Between your two inventories, volume decreased by %s m\u00b3/ha/yr;"
+  ),
+  vr_ecl_variation_inconnue = list(
+    fr = "La variation de volume entre vos deux inventaires n'est pas disponible ;",
+    en = "The volume change between your two inventories is not available;"
+  ),
+  vr_ecl_libre = list(
+    fr = "en croissance libre, une parcelle %s gagnerait %s m\u00b3/ha/an (%s).",
+    en = "in free growth, a plot %s would gain %s m\u00b3/ha/yr (%s)."
+  ),
+  vr_ecl_reference_inconnue = list(
+    fr = "la croissance libre de r\u00e9f\u00e9rence n'est pas disponible.",
+    en = "the free-growth reference is not available."
+  ),
+  vr_ecl_intervalle = list(
+    fr = "de %s \u00e0 %s",
+    en = "from %s to %s"
+  ),
+  vr_ecl_sans_intervalle = list(
+    fr = "intervalle non disponible",
+    en = "interval not available"
+  ),
+  vr_ecl_pas_preuve = list(
+    fr = "Ceci est une comparaison, pas une preuve.",
+    en = "This is a comparison, not a proof."
+  ),
+  vr_ecl_ou_ser = list(
+    fr = "de cette r\u00e9gion foresti\u00e8re",
+    en = "of this forest region"
+  ),
+  vr_ecl_ou_greco = list(
+    fr = "de cette grande r\u00e9gion \u00e9cologique",
+    en = "of this major ecological region"
+  ),
+  vr_ecl_ou_france = list(
+    fr = "moyenne en France",
+    en = "of average French forest"
+  ),
+  vr_ecl_niv_ser = list(
+    fr = "la r\u00e9gion foresti\u00e8re (SER)",
+    en = "the forest region (SER)"
+  ),
+  vr_ecl_niv_greco = list(
+    fr = "la grande r\u00e9gion \u00e9cologique (GRECO)",
+    en = "the major ecological region (GRECO)"
+  ),
+  vr_ecl_niv_france = list(
+    fr = "la France enti\u00e8re",
+    en = "the whole of France"
+  ),
+  vr_ecl_provenance = list(
+    fr = "R\u00e9f\u00e9rence : inventaire forestier national (IFN), niveau utilis\u00e9 : %s ; campagnes : %s.",
+    en = "Reference: French national forest inventory (IFN), level used: %s; campaigns: %s."
+  ),
+  vr_ecl_ecart = list(
+    fr = "\u00c9cart (variation du volume moins croissance libre) : %s m\u00b3/ha/an (de %s \u00e0 %s ; incertitude de la seule r\u00e9f\u00e9rence).",
+    en = "Gap (volume change minus free growth): %s m\u00b3/ha/yr (from %s to %s; uncertainty of the reference only)."
+  ),
+  vr_ecl_observee = list(
+    fr = "Croissance observ\u00e9e, pr\u00e9l\u00e8vements compris : %s m\u00b3/ha/an (pr\u00e9l\u00e8vements : %s m\u00b3/ha/an).",
+    en = "Observed growth, harvest included: %s m\u00b3/ha/yr (harvest: %s m\u00b3/ha/yr)."
+  ),
+  vr_ecl_prel_plusieurs = list(
+    fr = "Pr\u00e9l\u00e8vements inconnus par UGF : le sommier ne les donne ici que pour la for\u00eat enti\u00e8re. La croissance observ\u00e9e n'est donc pas calcul\u00e9e.",
+    en = "Harvest unknown per unit: the ledger only gives it here for the whole forest. Observed growth is therefore not computed."
+  ),
+  vr_ecl_prel_sommier = list(
+    fr = "Pr\u00e9l\u00e8vements inconnus : aucune donn\u00e9e de sommier sur la p\u00e9riode. La croissance observ\u00e9e n'est donc pas calcul\u00e9e.",
+    en = "Harvest unknown: no ledger data over the period. Observed growth is therefore not computed."
+  ),
+  vr_ecl_st_ok = list(
+    fr = "Statut : r\u00e9f\u00e9rence de la r\u00e9gion foresti\u00e8re.",
+    en = "Status: forest-region reference."
+  ),
+  vr_ecl_st_indicatif = list(
+    fr = "Statut : indicatif (r\u00e9f\u00e9rence de repli ou synth\u00e9tique).",
+    en = "Status: indicative (fallback or synthetic reference)."
+  ),
+  vr_ecl_st_ser_inconnue = list(
+    fr = "Statut : r\u00e9gion foresti\u00e8re inconnue, la r\u00e9f\u00e9rence est prise \u00e0 un niveau plus large.",
+    en = "Status: forest region unknown, the reference is taken at a broader level."
+  ),
+  vr_ecl_st_periode_trop_courte = list(
+    fr = "Statut : moins d'un an entre les deux inventaires, p\u00e9riode trop courte.",
+    en = "Status: less than one year between the two inventories, period too short."
+  ),
+  vr_ecl_st_donnees_manquantes = list(
+    fr = "Statut : donn\u00e9es manquantes (volume, date, surface ou r\u00e9f\u00e9rence).",
+    en = "Status: missing data (volume, date, area or reference)."
+  ),
+  vr_ecl_renvoi = list(
+    fr = "Avec trop peu d'unit\u00e9s \u00e0 comparer, voyez \u00ab Votre parcelle et la croissance libre \u00bb dans Valeur & risque (il faut deux inventaires).",
+    en = "With too few units to compare, see \u201cYour plot and free growth\u201d in Value & risk (two inventories are needed)."
+  ),
+  vr_prod_titre = list(
+    fr = "Production de valeur",
+    en = "Value production"
+  ),
+  vr_prod_mesure = list(
+    fr = "Accroissement net",
+    en = "Net increment"
+  ),
+  vr_prod_reference = list(
+    fr = "Accroissement de r\u00e9f\u00e9rence",
+    en = "Reference increment"
+  ),
+  vr_prod_brut_sain = list(
+    fr = "Brut, arbres sains (table de r\u00e9f\u00e9rence).",
+    en = "Gross, healthy trees (reference table)."
+  ),
+  vr_prod_delta = list(
+    fr = "Production de valeur \u03b4",
+    en = "Value production \u03b4"
+  ),
+  vr_prod_unite = list(
+    fr = "\u20ac/ha/an",
+    en = "\u20ac/ha/yr"
+  ),
+  vr_prod_net_de = list(
+    fr = "Net de la mortalit\u00e9 naturelle constat\u00e9e entre les deux inventaires. Les pertes des sinistres exceptionnels d\u00e9clar\u00e9s n'en sont pas retir\u00e9es : elles sont compt\u00e9es \u00e0 part (pertes catastrophiques).",
+    en = "Net of the natural mortality observed between the two inventories. The losses from declared exceptional disasters are not removed from it: they are counted separately (catastrophic losses)."
+  ),
+  vr_prod_net_de_sans_sin = list(
+    fr = "Net de la mortalit\u00e9 naturelle constat\u00e9e entre les deux inventaires, et des pertes des sinistres exceptionnels, qui ne peuvent pas en \u00eatre s\u00e9par\u00e9es sans fichier de sinistres.",
+    en = "Net of the natural mortality observed between the two inventories, and of the losses from exceptional disasters, which cannot be separated from it without a disasters file."
+  ),
+  vr_prod_decroissance = list(
+    fr = "D\u00e9croissance nette : la valeur du capital diminue.",
+    en = "Net decline: the capital value is decreasing."
+  ),
+  vr_prod_fourchette = list(
+    fr = "Fourchette : %s (m\u00e9thode %s)",
+    en = "Range: %s (%s method)"
+  ),
+  vr_prod_non_calc = list(
+    fr = "Production non calculable",
+    en = "Production not computable"
+  ),
+  vr_prod_non_calc_acc = list(
+    fr = "Production de r\u00e9f\u00e9rence non calculable sans table d'accroissement.",
+    en = "Reference production not computable without an increment table."
+  ),
+  vr_prod_non_calc_un = list(
+    fr = "Un seul inventaire : seul le capital est calcul\u00e9.",
+    en = "A single inventory: only the capital is computed."
+  ),
+  vr_prod_non_dispo = list(
+    fr = "non disponible",
+    en = "not available"
+  ),
+  vr_prod_sans_sommier = list(
+    fr = "Sans sommier : \u03b4 est affich\u00e9 ; le taux de pr\u00e9l\u00e8vement mesur\u00e9 et les ventes sans lot d\u00e9pendent du sommier.",
+    en = "Without a ledger: \u03b4 is shown; the measured removal rate and sales without a lot depend on the ledger."
+  ),
+  vr_prod_info_p4 = list(
+    fr = "\u03b4 ne remplace pas le gain en valeur de l'indicateur P4 (rendement net).",
+    en = "\u03b4 does not replace the value gain of the P4 indicator (net yield)."
+  ),
+  vr_prod_st_complet = list(
+    fr = "Statut : complet.",
+    en = "Status: complete."
+  ),
+  vr_prod_st_indicatif = list(
+    fr = "Statut : indicatif \u2014",
+    en = "Status: indicative \u2014"
+  ),
+  vr_prod_st_sans_second = list(
+    fr = "Statut : mode de r\u00e9f\u00e9rence calcul\u00e9, sans r\u00e9serve.",
+    en = "Status: reference mode computed, without reservation."
+  ),
+  vr_prod_st_indic_nu = list(
+    fr = "Statut : indicatif.",
+    en = "Status: indicative."
+  ),
+  vr_prod_st_sans_accr = list(
+    fr = "Statut : sans table d'accroissement, production non calculable.",
+    en = "Status: no increment table, production not computable."
+  ),
+  vr_prod_st_croiss_nulle = list(
+    fr = "Statut : croissance nulle ou n\u00e9gative.",
+    en = "Status: zero or negative growth."
+  ),
+  vr_prod_st_autre = list(
+    fr = "Statut : non calculable.",
+    en = "Status: not computable."
+  ),
+  vr_prod_r_comp_non_mes = list(
+    fr = "la grille de prix n'a pas de classes de diam\u00e8tre",
+    en = "the price grid has no diameter classes"
+  ),
+  vr_prod_r_vente_sans_vol = list(
+    fr = "des ventes n'ont pas de volume",
+    en = "some sales have no volume"
+  ),
+  vr_prod_r_tarif_diff = list(
+    fr = "le tarif de cubage diff\u00e8re entre t0 et t1",
+    en = "the volume tariff differs between t0 and t1"
+  ),
+  vr_prod_r_precomptage = list(
+    fr = "le pr\u00e9comptage diff\u00e8re entre t0 et t1",
+    en = "the pre-count threshold differs between t0 and t1"
+  ),
+  vr_prod_r_coupes_apres = list(
+    fr = "des coupes ont eu lieu apr\u00e8s l'inventaire",
+    en = "cuts took place after the inventory"
+  ),
+  vr_prod_r_accr_neg = list(
+    fr = "l'accroissement net est n\u00e9gatif",
+    en = "the net increment is negative"
+  ),
+  vr_prod_r_recrutement = list(
+    fr = "recrutement non s\u00e9par\u00e9",
+    en = "recruitment not separated"
+  ),
+  vr_prod_r_defl_ann = list(
+    fr = "ann\u00e9e du d\u00e9flateur non publi\u00e9e",
+    en = "deflator year not published"
+  ),
+  vr_prod_r_gradient_neg = list(
+    fr = "le gradient de prix est n\u00e9gatif",
+    en = "the price gradient is negative"
+  ),
+  vr_prod_r_ecorce = list(
+    fr = "accroissement mesur\u00e9 sous \u00e9corce",
+    en = "increment measured under bark"
+  ),
+  vr_prod_r_prix_apres_t1 = list(
+    fr = "des prix sont dat\u00e9s apr\u00e8s t1",
+    en = "some prices are dated after t1"
+  ),
+  vr_prod_r_ess_nouvelle = list(
+    fr = "une essence est nouvelle depuis t0",
+    en = "a species is new since t0"
+  ),
+  vr_prod_r_ess_disparue = list(
+    fr = "une essence a disparu depuis t0",
+    en = "a species has disappeared since t0"
+  ),
+  vr_prod_r_tarif_absent = list(
+    fr = "tarif de cubage absent pour une essence",
+    en = "volume tariff missing for a species"
+  ),
+  vr_prod_r_prix_cl_suiv = list(
+    fr = "prix de la classe suivante absent",
+    en = "price of the next class missing"
+  ),
+  vr_prod_r_accr_absent = list(
+    fr = "accroissement absent pour une essence ou une classe",
+    en = "increment missing for a species or a class"
+  ),
+  vr_prod_t_effets = list(
+    fr = "Effet de volume et effet de composition",
+    en = "Volume effect and composition effect"
+  ),
+  vr_prod_volume = list(
+    fr = "Effet de volume",
+    en = "Volume effect"
+  ),
+  vr_prod_composition = list(
+    fr = "Effet de composition (bois mieux pay\u00e9s)",
+    en = "Composition effect (better-paid timber)"
+  ),
+  vr_prod_comp_indic = list(
+    fr = "indicatif (recrutement non s\u00e9par\u00e9)",
+    en = "indicative (recruitment not separated)"
+  ),
+  vr_prod_comp_non_mes = list(
+    fr = "La grille de prix n'a pas de classes de diam\u00e8tre : l'effet de composition n'est pas mesurable.",
+    en = "The price grid has no diameter classes: the composition effect cannot be measured."
+  ),
+  vr_prod_croissance = list(
+    fr = "Croissance de la valeur sur la p\u00e9riode : %s",
+    en = "Value growth over the period: %s"
+  ),
+  vr_prod_t_taux_fonct = list(
+    fr = "Taux de fonctionnement",
+    en = "Operating rate"
+  ),
+  vr_prod_taux_denom = list(
+    fr = "D\u00e9nominateur : %s (%s par hectare)",
+    en = "Denominator: %s (%s per hectare)"
+  ),
+  vr_prod_den_capital_moyen = list(
+    fr = "capital moyen de la for\u00eat",
+    en = "mean capital of the forest"
+  ),
+  vr_prod_den_vc_t1 = list(
+    fr = "capital \u00e0 la date de l'inventaire",
+    en = "capital at the inventory date"
+  ),
+  vr_prod_taux_r = list(
+    fr = "Taux r utilis\u00e9 : %s (source : %s)",
+    en = "Rate r used: %s (source: %s)"
+  ),
+  vr_prod_taux_ecart = list(
+    fr = "\u00c9cart : %s",
+    en = "Gap: %s"
+  ),
+  vr_prod_avant_risque = list(
+    fr = "avant prise en compte du risque",
+    en = "before taking risk into account"
+  ),
+  vr_prod_t_prelevement = list(
+    fr = "Taux de pr\u00e9l\u00e8vement",
+    en = "Removal rate"
+  ),
+  vr_prod_prel_vol = list(
+    fr = "en volume",
+    en = "by volume"
+  ),
+  vr_prod_prel_val = list(
+    fr = "en valeur",
+    en = "by value"
+  ),
+  vr_prod_prel_repere = list(
+    fr = "rep\u00e8re : 100 %",
+    en = "benchmark: 100 %"
+  ),
+  vr_prod_prel_stable = list(
+    fr = "lecture : stable",
+    en = "reading: stable"
+  ),
+  vr_prod_prel_capital = list(
+    fr = "lecture : capitalisation",
+    en = "reading: capital build-up"
+  ),
+  vr_prod_prel_decap = list(
+    fr = "lecture : d\u00e9capitalisation",
+    en = "reading: capital depletion"
+  ),
+  vr_prod_prel_nature = list(
+    fr = "Brut, arbres sains, non comparable \u00e0 l'IFN.",
+    en = "Gross, healthy trees, not comparable to the NFI."
+  ),
+  vr_prod_prel_ref = list(
+    fr = "de r\u00e9f\u00e9rence",
+    en = "reference"
+  ),
+  vr_prod_t_ecart = list(
+    fr = "\u00c9cart r\u00e9f\u00e9rence \u2212 mesur\u00e9",
+    en = "Reference \u2212 measured gap"
+  ),
+  vr_prod_causes = list(
+    fr = "Causes : vigueur des arbres sains ; recrutement ; mortalit\u00e9.",
+    en = "Causes: vigour of healthy trees; recruitment; mortality."
+  ),
+  vr_prod_t_cours = list(
+    fr = "Effet des cours",
+    en = "Effect of price changes"
+  ),
+  vr_prod_cours_memoire = list(
+    fr = "Pour m\u00e9moire, hors du calcul : %s",
+    en = "For the record, outside the computation: %s"
+  ),
+  vr_prod_cours_non_mes = list(
+    fr = "Non mesur\u00e9 : pas de prix \u00e0 t0.",
+    en = "Not measured: no price at t0."
+  ),
+  vr_prod_t_classe = list(
+    fr = "Par classe de diam\u00e8tre",
+    en = "By diameter class"
+  ),
+  vr_prod_t_ugf = list(
+    fr = "Par unit\u00e9 de gestion",
+    en = "By management unit"
+  ),
+  vr_prod_niveau_arbre = list(
+    fr = "Niveau : arbre.",
+    en = "Level: tree."
+  ),
+  vr_prod_niveau_classe = list(
+    fr = "Niveau : classe de diam\u00e8tre ; ce \u03b4 n'est pas comparable \u00e0 un \u03b4 calcul\u00e9 \u00e0 l'arbre.",
+    en = "Level: diameter class; this \u03b4 is not comparable to a \u03b4 computed at tree level."
+  ),
+  vr_prod_meth_log = list(
+    fr = "M\u00e9thode : logarithmique.",
+    en = "Method: logarithmic."
+  ),
+  vr_prod_meth_passage = list(
+    fr = "M\u00e9thode : passage \u00e0 la classe.",
+    en = "Method: class transition."
+  ),
+  vr_prod_col_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  vr_prod_col_classe = list(
+    fr = "Classe (cm)",
+    en = "Class (cm)"
+  ),
+  vr_prod_col_ugf = list(
+    fr = "UGF",
+    en = "UGF"
+  ),
+  vr_prod_col_delta = list(
+    fr = "\u03b4 (\u20ac/ha/an)",
+    en = "\u03b4 (\u20ac/ha/yr)"
+  ),
+  vr_prod_col_variation = list(
+    fr = "Variation du capital, nette du retrait des ventes non exploit\u00e9es (\u20ac/ha/an)",
+    en = "Capital change, net of the removal of unharvested sales (\u20ac/ha/yr)"
+  ),
+  vr_prod_note_ugf_brut = list(
+    fr = "Cette variation est nette ; celle du bilan ci-dessus est brute.",
+    en = "This change is net; the one in the balance above is gross."
+  ),
+  vr_prod_note_pas_parts = list(
+    fr = "Pas de parts de volume ni de composition par classe ni par unit\u00e9.",
+    en = "No volume or composition shares by class or by unit."
+  ),
+  vr_ri_r_sans_sinistres = list(
+    fr = "aucun sinistre observ\u00e9 (calage du sommier sans objet)",
+    en = "no observed claim (ledger calibration not applicable)"
+  ),
+  vr_ri_r_bilan_absent = list(
+    fr = "bilan absent pour le calage du sommier",
+    en = "balance missing for the ledger calibration"
+  ),
+  vr_ri_r_foret_assuree = list(
+    fr = "for\u00eat assur\u00e9e : pertes nettes de l'indemnit\u00e9",
+    en = "insured forest: losses net of compensation"
+  ),
+  vr_ri_r_absent = list(
+    fr = "pas de calage du sommier",
+    en = "no ledger calibration"
+  ),
+  vr_ri_r_ifn_lecture_echec = list(
+    fr = "lecture de l'IFN en \u00e9chec",
+    en = "NFI reading failed"
+  ),
+  vr_ri_decision_nd = list(
+    fr = "D\u00e9cision non disponible%s.",
+    en = "Decision not available%s."
+  ),
+  vr_ri_decision_non_traduite = list(
+    fr = "d\u00e9cision non traduite (%s)",
+    en = "untranslated decision (%s)"
+  ),
+  vr_ri_src_code_inconnu = list(
+    fr = "source non reconnue (%s)",
+    en = "unrecognised source (%s)"
+  ),
+  vr_ri_cs_valeurs = list(
+    fr = "Sinistres observ\u00e9s : gravit\u00e9 %s, fr\u00e9quence %s, %s \u00e9v\u00e9nement(s).",
+    en = "Observed claims: severity %s, frequency %s, %s event(s)."
+  ),
+  vr_ri_cs_statut = list(
+    fr = "Calage sur le sommier : %s.",
+    en = "Ledger calibration: %s."
+  ),
+  vr_ri_pertes_m3 = list(
+    fr = "soit %s m\u00b3",
+    en = "i.e. %s m\u00b3"
+  ),
+  vr_ri_ifn_bouton = list(
+    fr = "Charger l'IFN",
+    en = "Load the NFI"
+  ),
+  vr_ri_ifn_aide = list(
+    fr = "T\u00e9l\u00e9charge l'export de l'IFN (archive volumineuse) pour caler \u2113 sur la mortalit\u00e9 observ\u00e9e ; jamais lanc\u00e9 automatiquement.",
+    en = "Downloads the NFI export (large archive) to calibrate \u2113 on observed mortality; never started automatically."
+  ),
+  vr_ri_ifn_en_cours = list(
+    fr = "Chargement de l'IFN en cours (t\u00e9l\u00e9chargement volumineux)\u2026",
+    en = "Loading the NFI (large download)\u2026"
+  ),
+  vr_ri_ifn_ok = list(
+    fr = "IFN charg\u00e9e : mortalit\u00e9 et accroissement mis en cache dans le projet.",
+    en = "NFI loaded: mortality and increment cached in the project."
+  ),
+  vr_ri_ifn_echec = list(
+    fr = "Lecture de l'IFN en \u00e9chec : %s",
+    en = "NFI reading failed: %s"
+  ),
+  vr_ri_ifn_charge = list(
+    fr = "IFN charg\u00e9 : archive du %s, campagne %s (mis en cache dans le projet le %s, heure de Paris).",
+    en = "NFI loaded: archive of %s, campaign %s (cached in the project on %s, Paris time)."
+  ),
+  vr_ri_ifn_charge_ancien = list(
+    fr = "IFN charg\u00e9 (date et campagne inconnues : cache ant\u00e9rieur \u00e0 leur enregistrement).",
+    en = "NFI loaded (date and campaign unknown: cache older than their recording)."
+  ),
+  vr_ri_ifn_recharger_titre = list(
+    fr = "Recharger l'IFN ?",
+    en = "Reload the NFI?"
+  ),
+  vr_ri_ifn_recharger_texte = list(
+    fr = "L'IFN est d\u00e9j\u00e0 charg\u00e9 pour ce projet. Le recharger relit l'archive (longue, plusieurs minutes) et remplace les tables en cache.",
+    en = "The NFI is already loaded for this project. Reloading reads the archive again (long, several minutes) and replaces the cached tables."
+  ),
+  vr_ri_ifn_recharger_oui = list(
+    fr = "Recharger",
+    en = "Reload"
+  ),
+  vr_ri_ifn_cache = list(
+    fr = "Tables IFN en cache dans le projet (nemeton %s).",
+    en = "NFI tables cached in the project (nemeton %s)."
+  ),
+  vr_ri_decision_signal = list(
+    fr = "D\u00e9cision non affich\u00e9e : sous NDP 3, les donn\u00e9es ne donnent qu'un signal (m\u00eame garde-fou que P4).",
+    en = "Decision not shown: below NDP 3 the data only give a signal (same safeguard as P4)."
+  ),
+  vr_ri_ifn_echec_conserve = list(
+    fr = "Rechargement de l'IFN en \u00e9chec, tables pr\u00e9c\u00e9dentes conserv\u00e9es : %s",
+    en = "NFI reload failed, previous tables kept: %s"
+  ),
+  vr_ri_ifn_perime = list(
+    fr = "Le cache IFN du projet vient de nemeton %s (install\u00e9 : %s) : il n'est pas utilis\u00e9, rechargez l'IFN.",
+    en = "The project's NFI cache comes from nemeton %s (installed: %s): it is not used, reload the NFI."
+  ),
+  vr_ri_rot_statut = list(
+    fr = "Temps de rotation \u2014 statut : %s.",
+    en = "Turnover time \u2014 status: %s."
+  ),
+  vr_ri_titre = list(
+    fr = "Risque",
+    en = "Risk"
+  ),
+  vr_ri_indep = list(
+    fr = "Les al\u00e9as et les ann\u00e9es sont suppos\u00e9s ind\u00e9pendants.",
+    en = "Hazards and years are assumed independent."
+  ),
+  vr_ri_indicatif = list(
+    fr = "Statut indicatif tant que les param\u00e8tres de risque sont provisoires.",
+    en = "Indicative status while the risk parameters are provisional."
+  ),
+  vr_ri_statut = list(
+    fr = "Statut du risque : %s.",
+    en = "Risk status: %s."
+  ),
+  vr_ri_statut_complet = list(
+    fr = "complet",
+    en = "complete"
+  ),
+  vr_ri_statut_indicatif = list(
+    fr = "indicatif",
+    en = "indicative"
+  ),
+  vr_ri_statut_autre = list(
+    fr = "autre",
+    en = "other"
+  ),
+  vr_ri_non_dispo = list(
+    fr = "non disponible",
+    en = "not available"
+  ),
+  vr_ri_non_dispo_raison = list(
+    fr = "non disponible (%s)",
+    en = "not available (%s)"
+  ),
+  vr_ri_t_perte = list(
+    fr = "Perte si sinistre",
+    en = "Loss if a claim occurs"
+  ),
+  vr_ri_t_ell = list(
+    fr = "Part du capital perdue par an (\u2113), en fourchette",
+    en = "Share of capital lost per year (\u2113), as a range"
+  ),
+  vr_ri_t_decision = list(
+    fr = "D\u00e9cision et son incertitude",
+    en = "Decision and its uncertainty"
+  ),
+  vr_ri_t_comptes = list(
+    fr = "Pertes du compte d'actifs",
+    en = "Losses in the asset account"
+  ),
+  vr_ri_t_rotation = list(
+    fr = "Temps de rotation du capital",
+    en = "Capital turnover time"
+  ),
+  vr_ri_col_ugf = list(
+    fr = "UGF",
+    en = "Unit"
+  ),
+  vr_ri_col_alea = list(
+    fr = "Al\u00e9a",
+    en = "Hazard"
+  ),
+  vr_ri_col_portee = list(
+    fr = "Port\u00e9e",
+    en = "Scope"
+  ),
+  vr_ri_col_perte_ha = list(
+    fr = "Perte (\u20ac/ha)",
+    en = "Loss (\u20ac/ha)"
+  ),
+  vr_ri_col_perte_foret = list(
+    fr = "Perte pour la for\u00eat (\u20ac)",
+    en = "Loss for the forest (\u20ac)"
+  ),
+  vr_ri_col_bas = list(
+    fr = "Bas",
+    en = "Low"
+  ),
+  vr_ri_col_central = list(
+    fr = "Central",
+    en = "Central"
+  ),
+  vr_ri_col_haut = list(
+    fr = "Haut",
+    en = "High"
+  ),
+  vr_ri_col_mesure = list(
+    fr = "Temps",
+    en = "Time"
+  ),
+  vr_ri_al_incendie = list(
+    fr = "Incendie",
+    en = "Fire"
+  ),
+  vr_ri_al_tempete = list(
+    fr = "Temp\u00eate",
+    en = "Storm"
+  ),
+  vr_ri_al_secheresse_sanitaire = list(
+    fr = "S\u00e9cheresse et sanitaire",
+    en = "Drought and health"
+  ),
+  vr_ri_al_abroutissement = list(
+    fr = "Abroutissement",
+    en = "Browsing"
+  ),
+  vr_ri_portee_systemique = list(
+    fr = "syst\u00e9mique (toute la for\u00eat)",
+    en = "systemic (whole forest)"
+  ),
+  vr_ri_portee_localisee = list(
+    fr = "localis\u00e9e (une UGF)",
+    en = "localised (one unit)"
+  ),
+  vr_ri_calage = list(
+    fr = "Calage IFN : niveau %s, niveau du fond %s.",
+    en = "NFI calibration: level %s, background level %s."
+  ),
+  vr_ri_calage_non = list(
+    fr = "Aucun calage IFN : \u2113 non cal\u00e9 sur la mortalit\u00e9 observ\u00e9e.",
+    en = "No NFI calibration: \u2113 is not calibrated on observed mortality."
+  ),
+  vr_ri_niveau_inconnu = list(
+    fr = "non pr\u00e9cis\u00e9",
+    en = "not stated"
+  ),
+  vr_ri_sommier = list(
+    fr = "Calage sur le sommier rendu \u00e0 c\u00f4t\u00e9, non inject\u00e9 dans \u2113 ni dans la d\u00e9cision.",
+    en = "Ledger calibration returned alongside, not injected into \u2113 nor the decision."
+  ),
+  vr_ri_p4_deux_jeux = list(
+    fr = "En mode p4, les \u2113 ci-dessus sont cal\u00e9s sur l'IFN ; ceux du temps net en valeur (ci-dessous) ne le sont pas. Ce sont deux jeux distincts, \u00e0 ne pas m\u00e9langer.",
+    en = "In p4 mode, the \u2113 above are calibrated on the NFI; those of the net time in value (below) are not. They are two separate sets, not to be mixed."
+  ),
+  vr_ri_decision_affichee = list(
+    fr = "D\u00e9cision affich\u00e9e : %s.",
+    en = "Decision shown: %s."
+  ),
+  vr_ri_decision_fourchette = list(
+    fr = "Selon \u2113 bas / central / haut : %s / %s / %s.",
+    en = "With \u2113 low / central / high: %s / %s / %s."
+  ),
+  vr_ri_decision_incertaine = list(
+    fr = "La d\u00e9cision change selon \u2113 : elle est incertaine.",
+    en = "The decision changes with \u2113: it is uncertain."
+  ),
+  vr_ri_decision_stable = list(
+    fr = "La d\u00e9cision ne change pas sur toute la fourchette de \u2113.",
+    en = "The decision does not change over the whole range of \u2113."
+  ),
+  vr_ri_decision_ecart = list(
+    fr = "\u00c9cart de rendement net par rapport au taux exig\u00e9 (bas / central / haut) : %s.",
+    en = "Net yield gap to the required rate (low / central / high): %s."
+  ),
+  vr_ri_mode_p4 = list(
+    fr = "Mode de \u03b4 : p4 (gain de P4).",
+    en = "Mode of \u03b4: p4 (P4 gain)."
+  ),
+  vr_ri_mode_reference = list(
+    fr = "Mode de \u03b4 : r\u00e9f\u00e9rence (table d'accroissement).",
+    en = "Mode of \u03b4: reference (increment table)."
+  ),
+  vr_ri_mode_mesure_avec_sinistres = list(
+    fr = "Mode de \u03b4 : mesur\u00e9, sinistres compris dans le flux.",
+    en = "Mode of \u03b4: measured, claims included in the flow."
+  ),
+  vr_ri_mode_mesure_sans_sinistres = list(
+    fr = "Mode de \u03b4 : mesur\u00e9, sans fichier de sinistres (borne favorable).",
+    en = "Mode of \u03b4: measured, without a claims file (favourable bound)."
+  ),
+  vr_ri_pertes_cata = list(
+    fr = "Pertes catastrophiques",
+    en = "Catastrophic losses"
+  ),
+  vr_ri_pertes_nat = list(
+    fr = "Pertes naturelles",
+    en = "Natural losses"
+  ),
+  vr_ri_pertes_source = list(
+    fr = "Source des pertes naturelles : %s.",
+    en = "Source of natural losses: %s."
+  ),
+  vr_ri_src_observe = list(
+    fr = "observ\u00e9es (sinistres)",
+    en = "observed (claims)"
+  ),
+  vr_ri_src_estime_ifn = list(
+    fr = "estim\u00e9es sur l'IFN",
+    en = "estimated from the NFI"
+  ),
+  vr_ri_src_aucune = list(
+    fr = "non connue",
+    en = "unknown"
+  ),
+  vr_ri_pertes_nd = list(
+    fr = "Non connu : jamais pr\u00e9sent\u00e9 comme z\u00e9ro.",
+    en = "Unknown: never shown as zero."
+  ),
+  vr_ri_limite_d99 = list(
+    fr = "Limite connue : un sinistre sans UGF rend la croissance de chaque UGF non disponible.",
+    en = "Known limit: a claim without a unit makes the growth of each unit not available."
+  ),
+  vr_ri_vol = list(
+    fr = "En volume (ans)",
+    en = "In volume (years)"
+  ),
+  vr_ri_val = list(
+    fr = "En valeur (ans)",
+    en = "In value (years)"
+  ),
+  vr_ri_vol_brut = list(
+    fr = "Brut",
+    en = "Gross"
+  ),
+  vr_ri_vol_net_fond = list(
+    fr = "Net du fond",
+    en = "Net of background mortality"
+  ),
+  vr_ri_vol_net_risque = list(
+    fr = "Net du risque",
+    en = "Net of risk"
+  ),
+  vr_ri_val_reference = list(
+    fr = "R\u00e9f\u00e9rence",
+    en = "Reference"
+  ),
+  vr_ri_val_mesure = list(
+    fr = "Mesur\u00e9",
+    en = "Measured"
+  ),
+  vr_ri_val_net = list(
+    fr = "Net du risque",
+    en = "Net of risk"
+  ),
+  vr_ri_rot_ugf = list(
+    fr = "UGF %s",
+    en = "Unit %s"
+  ),
+  vr_ri_rot_aleas = list(
+    fr = "Al\u00e9as retir\u00e9s du temps de rotation : %s.",
+    en = "Hazards withdrawn from the turnover time: %s."
+  ),
+  vr_ri_t_blocs = list(
+    fr = "Temps de rotation par bloc d'UGF",
+    en = "Turnover time by block of management units"
+  ),
+  vr_ri_col_bloc = list(
+    fr = "Bloc (essence principale et type de peuplement)",
+    en = "Block (main species and stand type)"
+  ),
+  vr_ri_col_ugf_comptees = list(
+    fr = "UGF compt\u00e9es / total",
+    en = "Units counted / total"
+  ),
+  vr_ri_col_surface = list(
+    fr = "Surface couverte / totale",
+    en = "Area covered / total"
+  ),
+  vr_ri_col_statut = list(
+    fr = "Statut et raisons",
+    en = "Status and reasons"
+  ),
+  vr_ri_bloc_essence_inconnue = list(
+    fr = "essence inconnue",
+    en = "unknown species"
+  ),
+  vr_ri_bloc_type_carhab = list(
+    fr = "%s (type d'apr\u00e8s la carte CarHab, non saisi)",
+    en = "%s (type taken from the CarHab map, not entered)"
+  ),
+  vr_ri_bloc_type_inconnu = list(
+    fr = "type inconnu",
+    en = "unknown type"
+  ),
+  vr_ri_blocs_limite = list(
+    fr = "Chaque temps est une moyenne pond\u00e9r\u00e9e par la surface : un bloc qui m\u00eale 20 et 80 ans \u00e0 surfaces \u00e9gales donne 50.",
+    en = "Each time is an area-weighted average: a block mixing 20 and 80 years over equal areas gives 50."
+  ),
+  vr_ri_blocs_carhab_absent = list(
+    fr = "Pour compl\u00e9ter les types manquants, chargez CarHab avec le bouton \u00ab Charger CarHab \u00bb de la carte.",
+    en = "To fill the missing types, load CarHab with the \"Load CarHab\" button of the map."
+  ),
+  vr_ri_blocs_carhab_sans_physio = list(
+    fr = "La carte CarHab charg\u00e9e ne donne pas de physionomie (for\u00eat, lande, etc.) : les types non saisis restent inconnus.",
+    en = "The loaded CarHab map gives no physiognomy (forest, heath, etc.): stand types not entered remain unknown."
+  ),
+  vr_ri_blocs_coeur = list(
+    fr = "Le temps de rotation par bloc demande une version plus r\u00e9cente du paquet nemeton.",
+    en = "The turnover time by block needs a newer version of the nemeton package."
+  ),
+  vr_ri_blocs_erreur = list(
+    fr = "Le temps de rotation par bloc n'a pas pu \u00eatre calcul\u00e9.",
+    en = "The turnover time by block could not be computed."
+  ),
+  vr_ri_r_ugf_exclues = list(
+    fr = "certaines UGF du bloc ne sont pas compt\u00e9es",
+    en = "some units of the block are not counted"
+  ),
+  vr_ri_r_aucune_ugf_comptee = list(
+    fr = "aucune UGF du bloc n'a pu \u00eatre compt\u00e9e",
+    en = "no unit of the block could be counted"
+  ),
+  vr_ri_rot_abroutissement = list(
+    fr = "Hors mode p4, l'abroutissement est exclu de la rotation par d\u00e9faut.",
+    en = "Outside p4 mode, browsing is excluded from the turnover by default."
+  ),
+  vr_ri_rot_p4_aleas = list(
+    fr = "En mode p4, tous les al\u00e9as sont retir\u00e9s du temps net en valeur, abroutissement compris ; le temps en volume retire les al\u00e9as de la rotation (sans l'abroutissement par d\u00e9faut).",
+    en = "In p4 mode, all hazards are withdrawn from the net time in value, browsing included; the time in volume withdraws the rotation hazards (browsing excluded by default)."
+  ),
+  vr_ri_rot_p4_val = list(
+    fr = "En mode p4, la part du capital perdue par an (\u2113) utilis\u00e9e pour le temps net en valeur n'est pas cal\u00e9e, m\u00eame si l'IFN est fournie ; le temps en volume, la mortalit\u00e9 de fond et le niveau restent cal\u00e9s.",
+    en = "In p4 mode, the share of capital lost per year (\u2113) used for the net time in value is not calibrated, even if the NFI is supplied; the time in volume, the background mortality and the level stay calibrated."
+  ),
+  vr_ri_rot_mfond = list(
+    fr = "Mortalit\u00e9 de fond retir\u00e9e : %s par an (niveau %s).",
+    en = "Background mortality withdrawn: %s per year (level %s)."
+  ),
+  vr_ri_rot_prix_classe = list(
+    fr = "Prix de classe par qualit\u00e9 non appliqu\u00e9 : le temps de r\u00e9f\u00e9rence est calcul\u00e9 au delta et au capital de l'UGF, sans le prix pond\u00e9r\u00e9.",
+    en = "Class price by quality not applied: the reference time is computed at the unit's delta and capital, without the weighted price."
+  ),
+  vr_ri_rot_source_acc = list(
+    fr = "Table d'accroissement : %s.",
+    en = "Increment table: %s."
+  ),
+  vr_ri_err_titre = list(
+    fr = "Risque non calculable",
+    en = "Risk not computable"
+  ),
+  vr_ri_err_coeur = list(
+    fr = "Le c\u0153ur nemeton install\u00e9 est trop ancien pour le risque (il faut nemeton >= 2026.12.12) : mettez-le \u00e0 jour.",
+    en = "The installed nemeton core is too old for risk (nemeton >= 2026.12.12 is needed): update it."
+  ),
+  vr_ri_err_sans_ugf = list(
+    fr = "Aucune UGF ne d\u00e9clare de vocation avec un capital et un gain : le risque n'est pas calculable.",
+    en = "No unit declares a vocation with a capital and a gain: risk is not computable."
+  ),
+  vr_ri_err_autre = list(
+    fr = "Le calcul du risque a \u00e9chou\u00e9.",
+    en = "The risk computation failed."
+  ),
+  vr_ri_err_rotation = list(
+    fr = "Le temps de rotation n'a pas pu \u00eatre calcul\u00e9 pour : %s.",
+    en = "The turnover time could not be computed for: %s."
+  ),
+  vr_ri_raison_inconnue = list(
+    fr = "raison non traduite (%s)",
+    en = "untranslated reason (%s)"
+  ),
+  vr_ri_r_prix_classe_non_applique = list(
+    fr = "prix de classe par qualit\u00e9 non appliqu\u00e9",
+    en = "class price by quality not applied"
+  ),
+  vr_ri_r_second_inventaire_absent = list(
+    fr = "un seul inventaire : pas de temps mesur\u00e9",
+    en = "only one inventory: no measured time"
+  ),
+  vr_ri_r_qualite_non_ventilee = list(
+    fr = "volumes non ventil\u00e9s par qualit\u00e9",
+    en = "volumes not split by quality"
+  ),
+  vr_ri_r_table_accroissement_absente = list(
+    fr = "pas de table d'accroissement",
+    en = "no increment table"
+  ),
+  vr_ri_r_mercuriale_classe_qualite_absente = list(
+    fr = "mercuriale par classe et qualit\u00e9 absente",
+    en = "price list by class and quality missing"
+  ),
+  vr_ri_r_mercuriale_colonnes_absentes = list(
+    fr = "colonnes de la mercuriale absentes",
+    en = "price list columns missing"
+  ),
+  vr_ri_r_prix_mercuriale_differents = list(
+    fr = "prix de la mercuriale diff\u00e9rents de ceux de la production",
+    en = "price list differs from the production prices"
+  ),
+  vr_ri_r_delta_reference_absent = list(
+    fr = "\u03b4 de r\u00e9f\u00e9rence absent",
+    en = "reference \u03b4 missing"
+  ),
+  vr_ri_r_donnee_absente = list(
+    fr = "donn\u00e9e absente",
+    en = "missing data"
+  ),
+  vr_ri_r_rotation_infinie = list(
+    fr = "rotation infinie (flux nul)",
+    en = "infinite turnover (zero flow)"
+  ),
+  vr_ri_r_production_absente = list(
+    fr = "production absente",
+    en = "production missing"
+  ),
+  vr_ri_r_volume_absent = list(
+    fr = "volume absent",
+    en = "volume missing"
+  ),
+  vr_ri_r_ugf_sans_volume = list(
+    fr = "UGF sans volume",
+    en = "unit without volume"
+  ),
+  vr_ri_r_ugf_sans_risque = list(
+    fr = "UGF sans risque calcul\u00e9",
+    en = "unit without computed risk"
+  ),
+  vr_ri_r_part_perdue_volume_absente = list(
+    fr = "part perdue en volume absente (la part en valeur sert de borne haute)",
+    en = "loss share in volume missing (the share in value is an upper bound)"
+  ),
+  vr_ri_r_production_synthetique = list(
+    fr = "production synth\u00e9tique",
+    en = "synthetic production"
+  ),
+  vr_ri_r_accroissement_sains_borne_haute = list(
+    fr = "accroissement des arbres sains : borne haute",
+    en = "increment of healthy trees: upper bound"
+  ),
+  vr_ri_r_pertes_catastrophiques_dans_delta = list(
+    fr = "pertes catastrophiques d\u00e9j\u00e0 dans \u03b4",
+    en = "catastrophic losses already in \u03b4"
+  ),
+  vr_ri_r_mortalite_ignoree_mode_p4 = list(
+    fr = "mortalit\u00e9 ignor\u00e9e en mode p4 (\u2113 du temps net en valeur non cal\u00e9s)",
+    en = "mortality ignored in p4 mode (\u2113 of the net time in value not calibrated)"
+  ),
+  vr_ri_r_ifn_mortalite_absente = list(
+    fr = "table de mortalit\u00e9 IFN absente",
+    en = "NFI mortality table missing"
+  ),
+  vr_ri_r_lambda_provisoire = list(
+    fr = "fr\u00e9quences \u03bb provisoires",
+    en = "provisional frequencies \u03bb"
+  ),
+  vr_ri_r_essence_sans_correspondance = list(
+    fr = "essence sans correspondance ESPAR",
+    en = "species without ESPAR match"
+  ),
+  vr_ri_r_ser_inconnue = list(
+    fr = "SER inconnue",
+    en = "unknown SER"
+  ),
+  vr_ri_r_calage_absent = list(
+    fr = "calage absent",
+    en = "calibration missing"
+  ),
+  vr_ri_r_calage_non_injecte_dans_ell = list(
+    fr = "calage du sommier non inject\u00e9 dans \u2113",
+    en = "ledger calibration not injected into \u2113"
+  ),
+  vr_ri_r_r_ref_provisoire = list(
+    fr = "vuln\u00e9rabilit\u00e9 de r\u00e9f\u00e9rence provisoire (R_ref = 50)",
+    en = "provisional reference vulnerability (R_ref = 50)"
+  ),
+  vr_ri_r_delta_reference_brut = list(
+    fr = "\u03b4 de r\u00e9f\u00e9rence brut",
+    en = "gross reference \u03b4"
+  ),
+  vr_ri_r_delta_absent = list(
+    fr = "\u03b4 absent",
+    en = "\u03b4 missing"
+  ),
+  vr_ri_r_periode_observation_absente = list(
+    fr = "p\u00e9riode d'observation absente",
+    en = "observation period missing"
+  ),
+  vr_ri_r_fichier_non_exhaustif = list(
+    fr = "fichier de sinistres non exhaustif",
+    en = "claims file not exhaustive"
+  ),
+  vr_prod_av_acc_absent = list(
+    fr = "L'accroissement manque pour une essence ou une classe : le r\u00e9sultat correspondant n'est pas disponible.",
+    en = "The increment is missing for a species or a class: the matching result is not available."
+  ),
+  vr_prod_av_cl_sans_prix = list(
+    fr = "Des classes de diam\u00e8tre n'ont pas de prix.",
+    en = "Some diameter classes have no price."
+  ),
+  vr_prod_av_ess_nouvelle = list(
+    fr = "Une essence est nouvelle depuis t0.",
+    en = "A species is new since t0."
+  ),
+  vr_prod_av_ess_hors_inv = list(
+    fr = "La table d'accroissement porte sur une essence absente de l'inventaire.",
+    en = "The increment table covers a species absent from the inventory."
+  ),
+  vr_prod_av_precomptage = list(
+    fr = "Le seuil de pr\u00e9comptage diff\u00e8re entre les deux inventaires.",
+    en = "The pre-count threshold differs between the two inventories."
+  ),
+  vr_prod_err_acc_colonne = list(
+    fr = "La table d'accroissement n'a pas toutes les colonnes obligatoires.",
+    en = "The increment table lacks some mandatory columns."
+  ),
+  vr_prod_err_acc_invalide = list(
+    fr = "La table d'accroissement contient une valeur n\u00e9gative, non finie ou hors \u00e9num\u00e9ration.",
+    en = "The increment table contains a negative, non-finite or out-of-list value."
+  ),
+  vr_prod_err_tarif = list(
+    fr = "Le tarif de cubage est invalide.",
+    en = "The volume tariff is invalid."
+  ),
+  vr_prod_err_coeur = list(
+    fr = "La production de valeur demande une version plus r\u00e9cente de nemeton (>= 2026.12.11).",
+    en = "Value production needs a newer version of nemeton (>= 2026.12.11)."
+  ),
+  vr_prod_err_autre = list(
+    fr = "Le calcul de la production de valeur a \u00e9chou\u00e9.",
+    en = "The value production computation failed."
+  ),
+  # --- Valeur & risque : vue Scenarios (spec 076 lot 4, mission 263) ---
+  vr_sc_titre = list(
+    fr = "Sc\u00e9narios",
+    en = "Scenarios"
+  ),
+  vr_sc_indep = list(
+    fr = "Les al\u00e9as et les ann\u00e9es sont suppos\u00e9s ind\u00e9pendants, y compris vis-\u00e0-vis du climat.",
+    en = "Hazards and years are assumed independent, including with respect to climate."
+  ),
+  vr_sc_indicatif = list(
+    fr = "Statut indicatif : les param\u00e8tres du sc\u00e9nario sont provisoires.",
+    en = "Indicative status: the scenario parameters are provisional."
+  ),
+  vr_sc_statut = list(
+    fr = "Statut : %s.",
+    en = "Status: %s."
+  ),
+  vr_sc_non_dispo = list(
+    fr = "non disponible",
+    en = "not available"
+  ),
+  vr_sc_non_dispo_raison = list(
+    fr = "non disponible (%s)",
+    en = "not available (%s)"
+  ),
+  vr_sc_raison_inconnue = list(
+    fr = "raison non traduite (%s)",
+    en = "untranslated reason (%s)"
+  ),
+  vr_sc_sans_risque = list(
+    fr = "Les sc\u00e9narios partent de la vue Risque : calculez d'abord le bilan et le risque.",
+    en = "Scenarios start from the Risk view: compute the balance and the risk first."
+  ),
+  vr_sc_err_titre = list(
+    fr = "Sc\u00e9nario non calculable.",
+    en = "Scenario not computable."
+  ),
+  vr_sc_err_coeur = list(
+    fr = "Le c\u0153ur nemeton install\u00e9 est trop ancien (2026.12.15 requis).",
+    en = "The installed nemeton core is too old (2026.12.15 required)."
+  ),
+  vr_sc_err_autre = list(
+    fr = "Le c\u0153ur a refus\u00e9 l'entr\u00e9e : %s",
+    en = "The core rejected the input: %s"
+  ),
+  vr_sc_col_ugf = list(
+    fr = "UGF",
+    en = "Unit"
+  ),
+  vr_sc_col_mesure = list(
+    fr = "Mesure",
+    en = "Measure"
+  ),
+  vr_sc_col_valeur = list(
+    fr = "Valeur",
+    en = "Value"
+  ),
+  vr_sc_t_climat = list(
+    fr = "Climat : coefficient climatique en deux sc\u00e9narios",
+    en = "Climate: climate coefficient in two scenarios"
+  ),
+  vr_sc_climat_expl = list(
+    fr = "Le coefficient climatique ne touche que la croissance : ni les prix, ni la fr\u00e9quence des al\u00e9as, ni leur gravit\u00e9.",
+    en = "The climate coefficient only affects growth: neither prices, nor hazard frequency, nor severity."
+  ),
+  vr_sc_sc_central = list(
+    fr = "central (k = 1)",
+    en = "central (k = 1)"
+  ),
+  vr_sc_sc_tendance_observee = list(
+    fr = "tendance observ\u00e9e",
+    en = "observed trend"
+  ),
+  vr_sc_sc_climat_degrade = list(
+    fr = "climat d\u00e9grad\u00e9",
+    en = "degraded climate"
+  ),
+  vr_sc_sc_crise = list(
+    fr = "crise",
+    en = "crisis"
+  ),
+  vr_sc_sc_tendance_aide = list(
+    fr = "Tendance observ\u00e9e (k = %s) : d\u00e9riv\u00e9e de deux communiqu\u00e9s de l'IGN (2023 et 2024), m\u00eame producteur, donc pas deux sources ind\u00e9pendantes ; valeur nationale, toutes essences.",
+    en = "Observed trend (k = %s): derived from two IGN releases (2023 and 2024), same producer, hence not two independent sources; national value, all species."
+  ),
+  vr_sc_sc_degrade_aide = list(
+    fr = "Climat d\u00e9grad\u00e9 (k = %s) : provisoire, sans source, r\u00e9glable.",
+    en = "Degraded climate (k = %s): provisional, unsourced, adjustable."
+  ),
+  vr_sc_col_scenario = list(
+    fr = "Sc\u00e9nario",
+    en = "Scenario"
+  ),
+  vr_sc_col_k = list(
+    fr = "Coefficient climatique",
+    en = "Climate coefficient"
+  ),
+  vr_sc_col_delta_k = list(
+    fr = "Gain \u00d7 k (\u20ac/ha/an)",
+    en = "Gain \u00d7 k (\u20ac/ha/yr)"
+  ),
+  vr_sc_col_ecart = list(
+    fr = "\u00c9cart",
+    en = "Gap"
+  ),
+  vr_sc_col_decision = list(
+    fr = "D\u00e9cision",
+    en = "Decision"
+  ),
+  vr_sc_col_tnet = list(
+    fr = "Temps net (ans)",
+    en = "Net time (yrs)"
+  ),
+  vr_sc_col_kbascule = list(
+    fr = "k de bascule (capitaliser / r\u00e9colter)",
+    en = "Switch k (capitalise / harvest)"
+  ),
+  vr_sc_t_crise = list(
+    fr = "Test de crise : sinistre et baisse des cours",
+    en = "Crisis test: disaster and price drop"
+  ),
+  vr_sc_crise_sep = list(
+    fr = "La perte physique et l'effet des cours sont s\u00e9par\u00e9s et ne s'additionnent jamais.",
+    en = "The physical loss and the effect of prices are separate and never added."
+  ),
+  vr_sc_crise_alea = list(
+    fr = "Al\u00e9a retenu : %s (%s), part emport\u00e9e d = %s.",
+    en = "Hazard used: %s (%s), share lost d = %s."
+  ),
+  vr_sc_crise_perte_phys = list(
+    fr = "Perte physique (bois emport\u00e9, \u20ac/ha)",
+    en = "Physical loss (wood lost, \u20ac/ha)"
+  ),
+  vr_sc_crise_effet_cours = list(
+    fr = "Effet des cours (bois sain restant, temporaire, \u20ac/ha)",
+    en = "Effect of prices (sound wood left, temporary, \u20ac/ha)"
+  ),
+  vr_sc_crise_pi = list(
+    fr = "Baisse des cours \u03c0",
+    en = "Price drop \u03c0"
+  ),
+  vr_sc_crise_duree_pi = list(
+    fr = "Dur\u00e9e de la baisse (ans)",
+    en = "Duration of the drop (yrs)"
+  ),
+  vr_sc_crise_manque = list(
+    fr = "Manque \u00e0 gagner sur la croissance (\u20ac/ha)",
+    en = "Growth shortfall (\u20ac/ha)"
+  ),
+  vr_sc_crise_reconst = list(
+    fr = "Temps de reconstitution (ans)",
+    en = "Reconstitution time (yrs)"
+  ),
+  vr_sc_crise_sens = list(
+    fr = "Sensibilit\u00e9 \u00e0 la dur\u00e9e de la baisse",
+    en = "Sensitivity to the duration of the drop"
+  ),
+  vr_sc_crise_sens_ligne = list(
+    fr = "%s ans : manque \u00e0 gagner %s",
+    en = "%s yrs: shortfall %s"
+  ),
+  vr_sc_crise_carbone = list(
+    fr = "Carbone du sinistre (tCO\u2082/ha)",
+    en = "Disaster carbon (tCO\u2082/ha)"
+  ),
+  vr_sc_portee_systemique = list(
+    fr = "syst\u00e9mique",
+    en = "systemic"
+  ),
+  vr_sc_portee_localisee = list(
+    fr = "localis\u00e9e",
+    en = "localised"
+  ),
+  vr_sc_t_traine = list(
+    fr = "Dur\u00e9e de rotation simul\u00e9e : la tra\u00eene",
+    en = "Simulated rotation time: the tail"
+  ),
+  vr_sc_sim_bouton = list(
+    fr = "Lancer la simulation",
+    en = "Run the simulation"
+  ),
+  vr_sc_sim_en_cours = list(
+    fr = "Simulation en cours (%s histoires)\u2026",
+    en = "Simulation running (%s histories)\u2026"
+  ),
+  vr_sc_sim_graine = list(
+    fr = "Graine (vide = tir\u00e9e au hasard)",
+    en = "Seed (empty = random)"
+  ),
+  vr_sc_sim_fourchette = list(
+    fr = "Fourchette bas / central / haut",
+    en = "Low / central / high range"
+  ),
+  vr_sc_r_scenario_aleas_enchaines = list(
+    fr = "Al\u00e9as encha\u00een\u00e9s : apr\u00e8s une temp\u00eate ou une s\u00e9cheresse, le risque de d\u00e9p\u00e9rissement par la s\u00e9cheresse est relev\u00e9 pendant quelques ann\u00e9es.",
+    en = "Chained hazards: after a storm or a drought, the risk of drought dieback is raised for a few years."
+  ),
+  vr_sc_r_scenario_sans_cible = list(
+    fr = "Le sc\u00e9nario ne change rien ici : aucun risque de d\u00e9p\u00e9rissement par la s\u00e9cheresse n'est tir\u00e9 pour ce peuplement.",
+    en = "The scenario changes nothing here: no drought dieback risk is drawn for this stand."
+  ),
+  vr_sc_scen_choix = list(
+    fr = "Encha\u00eenement des sinistres",
+    en = "Chaining of disasters"
+  ),
+  vr_sc_scen_indep = list(
+    fr = "Ind\u00e9pendants (d\u00e9faut)",
+    en = "Independent (default)"
+  ),
+  vr_sc_scen_enchaines = list(
+    fr = "Al\u00e9as encha\u00een\u00e9s",
+    en = "Chained hazards"
+  ),
+  vr_sc_scen_mult = list(
+    fr = "Sensibilit\u00e9 : multiplicateur du risque, de %g \u00e0 %g (vide = %g)",
+    en = "Sensitivity: risk multiplier, %g to %g (empty = %g)"
+  ),
+  vr_sc_scen_indispo = list(
+    fr = "Le sc\u00e9nario \u00ab al\u00e9as encha\u00een\u00e9s \u00bb n'est pas disponible avec la version install\u00e9e de nemeton : mettez-la \u00e0 jour.",
+    en = "The \u201cchained hazards\u201d scenario is not available with the installed version of nemeton: update it."
+  ),
+  vr_sc_scen_affiche = list(
+    fr = "Sc\u00e9nario affich\u00e9 : al\u00e9as encha\u00een\u00e9s (multiplicateur %s).",
+    en = "Scenario shown: chained hazards (multiplier %s)."
+  ),
+  vr_sc_scen_provisoire = list(
+    fr = "Param\u00e8tres provisoires : cal\u00e9s sur trois \u00e9v\u00e9nements, sur l'\u00e9pic\u00e9a.",
+    en = "Provisional parameters: calibrated on three events, on spruce."
+  ),
+  vr_sc_scen_cmp_titre = list(
+    fr = "Ce que change l'encha\u00eenement (m\u00eame graine : %d ; multiplicateur %s)",
+    en = "What chaining changes (same seed: %d; multiplier %s)"
+  ),
+  vr_sc_scen_cmp_graine = list(
+    fr = "Pour comparer, lancez la simulation avec chacun des deux choix en gardant la m\u00eame graine.",
+    en = "To compare, run the simulation with each of the two choices, keeping the same seed."
+  ),
+  vr_sc_scen_ecart = list(
+    fr = "\u00c9cart",
+    en = "Difference"
+  ),
+  vr_sc_scen_l_sinistres = list(
+    fr = "Sinistres touchant toute la for\u00eat sur %s ans (moyenne par histoire)",
+    en = "Forest-wide disasters over %s years (mean per history)"
+  ),
+  vr_sc_scen_l_mediane = list(
+    fr = "Dur\u00e9e m\u00e9diane de rotation (ans)",
+    en = "Median rotation time (yrs)"
+  ),
+  vr_sc_scen_l_prudence = list(
+    fr = "Seuil de prudence (ans)",
+    en = "Prudence threshold (yrs)"
+  ),
+  vr_sc_scen_l_censure = list(
+    fr = "Histoires au-del\u00e0 de l'horizon (%, \u00e9cart en points)",
+    en = "Histories beyond the horizon (%, difference in points)"
+  ),
+  vr_sc_err_mult_p = list(
+    fr = "Le multiplicateur doit \u00eatre compris entre %g et %g.",
+    en = "The multiplier must be between %g and %g."
+  ),
+  vr_sc_sim_attente = list(
+    fr = "La simulation ne part pas seule : lancez-la avec le bouton.",
+    en = "The simulation does not start by itself: run it with the button."
+  ),
+  vr_sc_sim_graine_aff = list(
+    fr = "Graine : %s \u2014 %s histoires \u2014 erreur de Monte-Carlo sur la moyenne : %s ans.",
+    en = "Seed: %s \u2014 %s histories \u2014 Monte Carlo error on the mean: %s yrs."
+  ),
+  vr_sc_sim_exp1 = list(
+    fr = "Chaque histoire tire les sinistres ann\u00e9e apr\u00e8s ann\u00e9e.",
+    en = "Each history draws disasters year after year."
+  ),
+  vr_sc_sim_exp2 = list(
+    fr = "La m\u00e9diane est la dur\u00e9e atteinte une fois sur deux ; le seuil de prudence est la dur\u00e9e tenue neuf fois sur dix.",
+    en = "The median is the duration reached one time in two; the prudence threshold is the duration held nine times in ten."
+  ),
+  vr_sc_sim_exp3 = list(
+    fr = "La queue \u00e0 droite, ce sont les histoires aux sinistres r\u00e9p\u00e9t\u00e9s.",
+    en = "The right-hand tail is the histories with repeated disasters."
+  ),
+  vr_sc_sim_axe_x = list(
+    fr = "Dur\u00e9e de rotation (ans)",
+    en = "Rotation time (yrs)"
+  ),
+  vr_sc_sim_axe_y = list(
+    fr = "Histoires",
+    en = "Histories"
+  ),
+  vr_sc_sim_repere_sans = list(
+    fr = "sans sinistre",
+    en = "no disaster"
+  ),
+  vr_sc_sim_repere_mediane = list(
+    fr = "m\u00e9diane",
+    en = "median"
+  ),
+  vr_sc_sim_repere_prudence = list(
+    fr = "seuil de prudence (9 fois sur 10)",
+    en = "prudence threshold (9 times in 10)"
+  ),
+  vr_sc_sim_repere_ligne = list(
+    fr = "%s : %s ans",
+    en = "%s: %s yrs"
+  ),
+  vr_sc_sim_queue = list(
+    fr = "70 ans et plus",
+    en = "70 years and over"
+  ),
+  vr_sc_sim_censure = list(
+    fr = "Part des histoires sans rotation avant l'horizon : %s.",
+    en = "Share of histories without rotation before the horizon: %s."
+  ),
+  vr_sc_sim_sans_syst = list(
+    fr = "Part sans sinistre syst\u00e9mique : %s (intervalle de Wilson %s \u2013 %s).",
+    en = "Share without systemic disaster: %s (Wilson interval %s \u2013 %s)."
+  ),
+  vr_sc_col_nb_sin = list(
+    fr = "Nombre de sinistres",
+    en = "Number of disasters"
+  ),
+  vr_sc_col_part = list(
+    fr = "Part des histoires",
+    en = "Share of histories"
+  ),
+  vr_sc_col_rot_med = list(
+    fr = "Rotation m\u00e9diane (ans)",
+    en = "Median rotation (yrs)"
+  ),
+  vr_sc_sim_valeur = list(
+    fr = "Valeur : perte annuelle moyenne %s (%s du capital par an).",
+    en = "Value: mean annual loss %s (%s of capital per year)."
+  ),
+  vr_sc_sim_volume_nd = list(
+    fr = "Volume non disponible : la valeur n'est jamais pr\u00e9sent\u00e9e sous le libell\u00e9 volume.",
+    en = "Volume not available: the value is never shown under the volume label."
+  ),
+  vr_sc_sim_borne_fav = list(
+    fr = "Seule la borne favorable T = K/G est rendue : %s ans.",
+    en = "Only the favourable bound T = K/G is returned: %s yrs."
+  ),
+  vr_sc_sim_non_simule = list(
+    fr = "Mesure sans sinistres : non simul\u00e9e.",
+    en = "Measure without disasters: not simulated."
+  ),
+  vr_sc_sim_fourchette_t = list(
+    fr = "Fourchette (\u00e9cart des jeux bas / central / haut)",
+    en = "Range (low / central / high sets)"
+  ),
+  vr_sc_sim_jeu = list(
+    fr = "Jeu %s : m\u00e9diane %s, seuil de prudence %s",
+    en = "Set %s: median %s, prudence threshold %s"
+  ),
+  vr_sc_sim_jeu_bas = list(
+    fr = "bas",
+    en = "low"
+  ),
+  vr_sc_sim_jeu_central = list(
+    fr = "central",
+    en = "central"
+  ),
+  vr_sc_sim_jeu_haut = list(
+    fr = "haut",
+    en = "high"
+  ),
+  vr_sc_t_regret = list(
+    fr = "Tableau de regret",
+    en = "Regret table"
+  ),
+  vr_sc_regret_info = list(
+    fr = "Le regret est une information, pas une recommandation. Le minimax d\u00e9pend des options propos\u00e9es : ajouter une option peut changer le classement des autres.",
+    en = "Regret is information, not a recommendation. The minimax depends on the options proposed: adding an option can change the ranking of the others."
+  ),
+  vr_sc_regret_ignore = list(
+    fr = "Frais de vente, imp\u00f4ts, reboisement et am\u00e9nit\u00e9s sont ignor\u00e9s.",
+    en = "Selling costs, taxes, reforestation and amenities are ignored."
+  ),
+  vr_sc_regret_h = list(
+    fr = "Richesse \u00e0 l'horizon de %s ans (\u20ac/ha) ; regret = ce que l'on perd par rapport \u00e0 la meilleure option du sc\u00e9nario.",
+    en = "Wealth at the %s-year horizon (\u20ac/ha); regret = what is lost against the best option of the scenario."
+  ),
+  vr_sc_regret_w = list(
+    fr = "Richesse W",
+    en = "Wealth W"
+  ),
+  vr_sc_regret_r = list(
+    fr = "Regret",
+    en = "Regret"
+  ),
+  vr_sc_col_option = list(
+    fr = "Option",
+    en = "Option"
+  ),
+  vr_sc_col_regret_max = list(
+    fr = "Regret maximal",
+    en = "Maximum regret"
+  ),
+  vr_sc_regret_min = list(
+    fr = "Option de regret maximal le plus faible : %s.",
+    en = "Option with the lowest maximum regret: %s."
+  ),
+  vr_sc_regret_ex = list(
+    fr = "Ex \u00e6quo : %s.",
+    en = "Tie: %s."
+  ),
+  vr_sc_regret_nc = list(
+    fr = "Matrice non calculable : toute la matrice est non disponible (%s).",
+    en = "Matrix not computable: the whole matrix is not available (%s)."
+  ),
+  vr_sc_regret_sans_classes = list(
+    fr = "Aucune classe de diam\u00e8tre avec capital dans la production de valeur : tableau non calculable.",
+    en = "No diameter class with capital in the value production: table not computable."
+  ),
+  vr_sc_regret_hyp = list(
+    fr = "Hypoth\u00e8ses : taux r = %s, part emport\u00e9e par le sinistre d = %s.",
+    en = "Assumptions: rate r = %s, share lost to the disaster d = %s."
+  ),
+  vr_sc_opt_capitaliser = list(
+    fr = "tout garder (capitaliser)",
+    en = "keep everything (capitalise)"
+  ),
+  vr_sc_opt_recolter_tout = list(
+    fr = "tout r\u00e9colter",
+    en = "harvest everything"
+  ),
+  vr_sc_opt_recolter = list(
+    fr = "r\u00e9colter la classe %s",
+    en = "harvest class %s"
+  ),
+  vr_sc_opt_mixte = list(
+    fr = "mixte (part r\u00e9colt\u00e9e %s)",
+    en = "mixed (harvested share %s)"
+  ),
+  vr_sc_t_bilan = list(
+    fr = "Bilan \u00e9largi : carbone et biodiversit\u00e9",
+    en = "Extended balance: carbon and biodiversity"
+  ),
+  vr_sc_bilan_note = list(
+    fr = "Le bilan bois ne change pas ; le carbone et la biodiversit\u00e9 ne s'additionnent \u00e0 rien.",
+    en = "The timber balance is unchanged; carbon and biodiversity add up to nothing."
+  ),
+  vr_sc_carbone_aerien = list(
+    fr = "Carbone a\u00e9rien seul : sol, lani\u00e8re et racines exclus ; les arbres vivants ne font que 45 % du carbone de l'\u00e9cosyst\u00e8me.",
+    en = "Above-ground carbon only: soil, litter and roots excluded; living trees are only 45% of ecosystem carbon."
+  ),
+  vr_sc_carbone_stock = list(
+    fr = "Stock a\u00e9rien : %s tC/ha au d\u00e9but, %s tC/ha \u00e0 la fin.",
+    en = "Above-ground stock: %s tC/ha at start, %s tC/ha at end."
+  ),
+  vr_sc_carbone_dc = list(
+    fr = "Variation \u0394C : %s tCO\u2082.",
+    en = "Change \u0394C: %s tCO\u2082."
+  ),
+  vr_sc_carbone_valeur = list(
+    fr = "Valeur de r\u00e9f\u00e9rence en euros de %s.",
+    en = "Reference value in %s euros."
+  ),
+  vr_sc_carbone_valeur_info = list(
+    fr = "Valeur avant d\u00e9flateur : %s. Ce n'est pas un revenu.",
+    en = "Value before deflator: %s. This is not income."
+  ),
+  vr_sc_carbone_ign = list(
+    fr = "Contr\u00f4le IGN : %s du stock de r\u00e9f\u00e9rence de %s tC/ha (jamais bloquant).",
+    en = "IGN check: %s of the reference stock of %s tC/ha (never blocking)."
+  ),
+  vr_sc_t_prix = list(
+    fr = "Trois prix du carbone, trois sens",
+    en = "Three carbon prices, three meanings"
+  ),
+  vr_sc_prix_lbc = list(
+    fr = "Label bas-carbone : %s \u20ac/tCO\u2082 en moyenne, de %s \u00e0 %s en for\u00eat.",
+    en = "Low-carbon label: %s \u20ac/tCO\u2082 on average, %s to %s in forests."
+  ),
+  vr_sc_prix_ets = list(
+    fr = "Quota europ\u00e9en (observation du %s) : %s \u20ac/tCO\u2082, pour m\u00e9moire : la for\u00eat est hors march\u00e9.",
+    en = "EU quota (observation of %s): %s \u20ac/tCO\u2082, for reference: forests are outside the market."
+  ),
+  vr_sc_prix_edition = list(
+    fr = "\u00c9dition du prix du carbone",
+    en = "Carbon price edition"
+  ),
+  vr_sc_ed_lbc = list(
+    fr = "Label bas-carbone (par d\u00e9faut)",
+    en = "Low-carbon label (default)"
+  ),
+  vr_sc_prix_espere = list(
+    fr = "Ce que le propri\u00e9taire peut esp\u00e9rer toucher : %s \u20ac/tCO\u2082 (Label bas-carbone, prix retenu par d\u00e9faut).",
+    en = "What the owner can hope to receive: %s \u20ac/tCO\u2082 (low-carbon label, default price)."
+  ),
+  vr_sc_prix_retenu = list(
+    fr = "Prix retenu : %s \u20ac/tCO\u2082 (%s), choisi \u00e0 l'\u00e9cran.",
+    en = "Price used: %s \u20ac/tCO\u2082 (%s), chosen on screen."
+  ),
+  vr_sc_prix_porteur = list(
+    fr = "Part qui revient au porteur de projet : %s du prix du Label bas-carbone.",
+    en = "Share going to the project holder: %s of the low-carbon label price."
+  ),
+  vr_sc_prix_collectivite = list(
+    fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : %s \u20ac/tCO\u2082, en euros de %s.",
+    en = "Value for the community (climate action): %s \u20ac/tCO\u2082, in %s euros."
+  ),
+  vr_sc_prix_collectivite_nd = list(
+    fr = "Valeur pour la collectivit\u00e9 (action pour le climat) : non disponible",
+    en = "Value for the community (climate action): not available"
+  ),
+  vr_sc_sim_volume_t = list(
+    fr = "En volume (m\u00b3/ha, ann\u00e9es)",
+    en = "In volume (m\u00b3/ha, years)"
+  ),
+  vr_sc_sim_volume_perte = list(
+    fr = "Perte annuelle moyenne : %s m\u00b3/ha/an (%s du capital en volume, %s m\u00b3/ha).",
+    en = "Mean annual loss: %s m\u00b3/ha/yr (%s of the volume capital, %s m\u00b3/ha)."
+  ),
+  vr_sc_sim_volume_borne = list(
+    fr = "Borne haute : la part perdue en volume n'est pas mesur\u00e9e, la part perdue en valeur est utilis\u00e9e.",
+    en = "Upper bound: the share lost in volume is not measured, the share lost in value is used."
+  ),
+  vr_sc_r_volume_capital_absent = list(
+    fr = "volume sur pied de l'UGF absent",
+    en = "standing volume of the unit missing"
+  ),
+  vr_sc_r_production_volume_absente = list(
+    fr = "production en volume absente",
+    en = "production in volume missing"
+  ),
+  vr_sc_r_gain_volume_nul = list(
+    fr = "gain en volume nul ou n\u00e9gatif : rotation infinie",
+    en = "zero or negative volume gain: infinite rotation"
+  ),
+  vr_sc_prix_collectivite_montant = list(
+    fr = "Sur la p\u00e9riode : %s, en euros de %s. Ce n'est pas un revenu du propri\u00e9taire.",
+    en = "Over the period: %s, in %s euros. Not an income for the owner."
+  ),
+  vr_sc_prix_collectivite_montant_nd = list(
+    fr = "Montant sur la p\u00e9riode : non disponible.",
+    en = "Amount over the period: not available."
+  ),
+  vr_sc_prix_collectivite_montant_sans_annee = list(
+    fr = "Sur la p\u00e9riode : %s (ann\u00e9e des euros non connue). Ce n'est pas un revenu du propri\u00e9taire.",
+    en = "Over the period: %s (year of the euros not known). Not an income for the owner."
+  ),
+  vr_sc_ed_fs_2025 = list(
+    fr = "France Strat\u00e9gie, mars 2025",
+    en = "France Strat\u00e9gie, March 2025"
+  ),
+  vr_sc_ed_fs_2019 = list(
+    fr = "France Strat\u00e9gie, f\u00e9vrier 2019",
+    en = "France Strat\u00e9gie, February 2019"
+  ),
+  vr_sc_reservoirs = list(
+    fr = "R\u00e9servoirs : %s.",
+    en = "Pools: %s."
+  ),
+  vr_sc_res_arbres_vivants = list(
+    fr = "arbres vivants",
+    en = "living trees"
+  ),
+  vr_sc_res_arbres_morts = list(
+    fr = "arbres morts",
+    en = "dead trees"
+  ),
+  vr_sc_res_litiere = list(
+    fr = "lani\u00e8re",
+    en = "litter"
+  ),
+  vr_sc_res_sol_30_cm = list(
+    fr = "sol (30 cm)",
+    en = "soil (30 cm)"
+  ),
+  vr_sc_res_ligne = list(
+    fr = "%s %s (%s)",
+    en = "%s %s (%s)"
+  ),
+  vr_sc_pe_part_aerienne_seule_incluse = list(
+    fr = "inclus (part a\u00e9rienne seule)",
+    en = "included (above-ground share only)"
+  ),
+  vr_sc_pe_exclu = list(
+    fr = "exclu",
+    en = "excluded"
+  ),
+  vr_sc_t_bio = list(
+    fr = "Biodiversit\u00e9 (non mon\u00e9tis\u00e9e)",
+    en = "Biodiversity (not monetised)"
+  ),
+  vr_sc_bio_msg = list(
+    fr = "La biodiversit\u00e9 n'est pas mon\u00e9tis\u00e9e ; elle ne s'ajoute ni au bilan bois ni au carbone.",
+    en = "Biodiversity is not monetised; it adds to neither the timber balance nor carbon."
+  ),
+  vr_sc_bio_sensibles = list(
+    fr = "Sensibles \u00e0 la gestion",
+    en = "Sensitive to management"
+  ),
+  vr_sc_bio_contexte = list(
+    fr = "Contexte",
+    en = "Context"
+  ),
+  vr_sc_col_indic = list(
+    fr = "Indicateur",
+    en = "Indicator"
+  ),
+  vr_sc_col_t0 = list(
+    fr = "D\u00e9but",
+    en = "Start"
+  ),
+  vr_sc_col_t1 = list(
+    fr = "Fin",
+    en = "End"
+  ),
+  vr_sc_col_diff = list(
+    fr = "Diff\u00e9rence",
+    en = "Difference"
+  ),
+  vr_sc_col_sens = list(
+    fr = "Sens",
+    en = "Direction"
+  ),
+  vr_sc_col_raisons = list(
+    fr = "Raisons",
+    en = "Reasons"
+  ),
+  vr_sc_sens_hausse = list(
+    fr = "hausse",
+    en = "increase"
+  ),
+  vr_sc_sens_baisse = list(
+    fr = "baisse",
+    en = "decrease"
+  ),
+  vr_sc_sens_stable = list(
+    fr = "stable",
+    en = "stable"
+  ),
+  vr_sc_bio_vide = list(
+    fr = "Aucun indicateur de biodiversit\u00e9 fourni \u00e0 cette vue.",
+    en = "No biodiversity indicator provided to this view."
+  ),
+  vr_sc_bilan_sans_volumes = list(
+    fr = "Bilan \u00e9largi non calculable : volumes par essence absents de la production de valeur.",
+    en = "Extended balance not computable: volumes per species missing from the value production."
+  ),
+  vr_sc_st_complet = list(
+    fr = "complet",
+    en = "complete"
+  ),
+  vr_sc_st_indicatif = list(
+    fr = "indicatif",
+    en = "indicative"
+  ),
+  vr_sc_st_p4_absent = list(
+    fr = "P4 absent",
+    en = "P4 absent"
+  ),
+  vr_sc_hyp_titre = list(
+    fr = "Hypoth\u00e8ses",
+    en = "Assumptions"
+  ),
+  vr_sc_hyp_aerien = list(
+    fr = "Carbone a\u00e9rien seul.",
+    en = "Above-ground carbon only."
+  ),
+  vr_sc_hyp_bio = list(
+    fr = "La biodiversit\u00e9 n'est pas mon\u00e9tis\u00e9e.",
+    en = "Biodiversity is not monetised."
+  ),
+  vr_sc_r_parametres_provisoires = list(
+    fr = "param\u00e8tres provisoires",
+    en = "provisional parameters"
+  ),
+  vr_sc_r_pi_provisoire = list(
+    fr = "baisse des cours \u03c0 provisoire",
+    en = "provisional price drop \u03c0"
+  ),
+  vr_sc_r_duree_pi_provisoire = list(
+    fr = "dur\u00e9e de la baisse provisoire",
+    en = "provisional duration of the drop"
+  ),
+  vr_sc_r_k_superieur_a_1 = list(
+    fr = "Coefficient climatique sup\u00e9rieur \u00e0 1 (accept\u00e9)",
+    en = "Climate coefficient above 1 (accepted)"
+  ),
+  vr_sc_r_crise_apres_horizon = list(
+    fr = "crise apr\u00e8s l'horizon",
+    en = "crisis after the horizon"
+  ),
+  vr_sc_r_d_absent = list(
+    fr = "part emport\u00e9e d absente",
+    en = "share lost d missing"
+  ),
+  vr_sc_r_r_absent = list(
+    fr = "taux r absent",
+    en = "rate r missing"
+  ),
+  vr_sc_r_delta_absent = list(
+    fr = "gain en valeur absent",
+    en = "value gain missing"
+  ),
+  vr_sc_r_duree_absente = list(
+    fr = "dur\u00e9e absente",
+    en = "duration missing"
+  ),
+  vr_sc_r_duree_nulle = list(
+    fr = "dur\u00e9e nulle",
+    en = "zero duration"
+  ),
+  vr_sc_r_capital_nul = list(
+    fr = "capital nul",
+    en = "zero capital"
+  ),
+  vr_sc_r_surface_absente = list(
+    fr = "surface absente",
+    en = "area missing"
+  ),
+  vr_sc_r_pertes_retirees_absentes = list(
+    fr = "pertes retir\u00e9es absentes",
+    en = "removed losses missing"
+  ),
+  vr_sc_r_gain_nul = list(
+    fr = "gain nul",
+    en = "zero gain"
+  ),
+  vr_sc_r_rotation_infinie = list(
+    fr = "rotation infinie (jamais atteinte)",
+    en = "infinite rotation (never reached)"
+  ),
+  vr_sc_r_seuil_decision_defaut = list(
+    fr = "seuil de d\u00e9cision par d\u00e9faut",
+    en = "default decision threshold"
+  ),
+  vr_sc_r_stock_carbone_absent = list(
+    fr = "stock de carbone absent",
+    en = "carbon stock missing"
+  ),
+  vr_sc_r_part_perdue_volume_absente = list(
+    fr = "part perdue en volume absente",
+    en = "share lost in volume missing"
+  ),
+  vr_sc_r_part_perdue_volume_absente_d_utilise = list(
+    fr = "part perdue en volume absente : d utilis\u00e9 (borne haute)",
+    en = "share lost in volume missing: d used (upper bound)"
+  ),
+  vr_sc_r_part_perdue_borne_haute = list(
+    fr = "part perdue : borne haute",
+    en = "share lost: upper bound"
+  ),
+  vr_sc_r_volume_non_disponible = list(
+    fr = "volume non disponible",
+    en = "volume not available"
+  ),
+  vr_sc_r_valeur_non_disponible = list(
+    fr = "valeur non disponible",
+    en = "value not available"
+  ),
+  vr_sc_r_mesure_sans_sinistres_non_simule = list(
+    fr = "mesure sans sinistres : non simul\u00e9e",
+    en = "measure without disasters: not simulated"
+  ),
+  vr_sc_r_ugf_ecartees = list(
+    fr = "UGF \u00e9cart\u00e9es",
+    en = "units set aside"
+  ),
+  vr_sc_r_p4_absent = list(
+    fr = "P4 absent",
+    en = "P4 absent"
+  ),
+  vr_sc_r_regret_minimal_ex_aequo = list(
+    fr = "regret minimal ex \u00e6quo",
+    en = "tie for minimal regret"
+  ),
+  vr_sc_r_regret_non_calculable = list(
+    fr = "regret non calculable",
+    en = "regret not computable"
+  ),
+  vr_sc_r_une_seule_option = list(
+    fr = "une seule option",
+    en = "a single option"
+  ),
+  vr_sc_r_entree_manquante = list(
+    fr = "entr\u00e9e manquante : classe %s, entr\u00e9e %s",
+    en = "missing input: class %s, input %s"
+  ),
+  vr_sc_r_second_inventaire_absent = list(
+    fr = "un seul inventaire : variation du carbone non disponible",
+    en = "single inventory: carbon change not available"
+  ),
+  vr_sc_r_volumes_absents = list(
+    fr = "volumes absents",
+    en = "volumes missing"
+  ),
+  vr_sc_r_methode_differente = list(
+    fr = "m\u00e9thode diff\u00e9rente entre les deux inventaires",
+    en = "method differs between the two inventories"
+  ),
+  vr_sc_r_lidar_sous_echantillonne = list(
+    fr = "LiDAR : sous-\u00e9tage sous-\u00e9chantillonn\u00e9",
+    en = "LiDAR: understorey under-sampled"
+  ),
+  vr_sc_r_proxy_teledetection = list(
+    fr = "indicateur de t\u00e9l\u00e9d\u00e9tection (proxy)",
+    en = "remote-sensing indicator (proxy)"
+  ),
+  vr_sc_r_indicateur_absent = list(
+    fr = "indicateur absent",
+    en = "indicator missing"
+  ),
+  vr_sc_r_deflateur_manquant = list(
+    fr = "indice de prix absent : valeur non disponible",
+    en = "price index missing: value not available"
+  ),
+  vr_sc_r_annee_absente = list(
+    fr = "ann\u00e9e absente",
+    en = "year missing"
+  ),
+  vr_sc_r_capital_absent = list(
+    fr = "capital absent",
+    en = "capital missing"
+  ),
+  vr_sc_r_fraction_par_defaut = list(
+    fr = "fraction de carbone par d\u00e9faut",
+    en = "default carbon fraction"
+  ),
+  vr_sc_r_fraction_par_groupe = list(
+    fr = "fraction de carbone par groupe d'essences",
+    en = "carbon fraction per species group"
+  ),
+  vr_sc_r_annee_hors_trajectoire = list(
+    fr = "ann\u00e9e hors de la trajectoire publi\u00e9e",
+    en = "year outside the published trajectory"
+  ),
+  vr_sc_r_lambda_provisoire = list(
+    fr = "fr\u00e9quence des al\u00e9as provisoire",
+    en = "provisional hazard frequency"
+  ),
+  vr_sc_r_ifn_mortalite_absente = list(
+    fr = "mortalit\u00e9 IFN absente",
+    en = "NFI mortality missing"
+  ),
+  vr_sc_k1_redonne = list(
+    fr = "\u00c0 k = 1, la d\u00e9cision redonne celle de la vue Risque (contr\u00f4le du c\u0153ur).",
+    en = "At k = 1, the decision gives back that of the Risk view (core check)."
+  ),
+  vr_sc_k1_non_redonne = list(
+    fr = "Attention : \u00e0 k = 1, la d\u00e9cision ne redonne PAS celle de la vue Risque (contr\u00f4le du c\u0153ur).",
+    en = "Warning: at k = 1, the decision does NOT give back that of the Risk view (core check)."
+  ),
+  vr_sc_crise_carbone_eur = list(
+    fr = "Carbone du sinistre, valeur (\u20ac/ha)",
+    en = "Disaster carbon, value (\u20ac/ha)"
+  ),
+  vr_sc_regret_alloc = list(
+    fr = "Allocation : tout est en \u20ac par hectare de for\u00eat ; gain et perte retir\u00e9e d'une classe = somme sur les UGF pond\u00e9r\u00e9e par la surface ; r et d = moyennes des UGF pond\u00e9r\u00e9es par la surface.",
+    en = "Allocation: everything is in \u20ac per hectare of forest; gain and removed loss of a class = sum over the units weighted by area; r and d = means of the units weighted by area."
+  ),
+  vr_sc_carbone_stock_un = list(
+    fr = "Stock a\u00e9rien (inventaire unique) : %s tC/ha.",
+    en = "Above-ground stock (single inventory): %s tC/ha."
   )
 )
 
@@ -7335,6 +11904,11 @@ translate_task_message <- function(task, i18n) {
   # Production IFN par SER (spec 054) - localisation SER + production du massif
   if (task == "production_ifn") {
     return(i18n$t("task_production_ifn"))
+  }
+
+  # Embedding AlphaEarth (N5, B4/L3 ; mission 080)
+  if (task == "aef_embedding") {
+    return(i18n$t("task_aef_embedding"))
   }
 
   # Serie FORMS-T de T2 (spec 060)

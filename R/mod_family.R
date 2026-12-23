@@ -28,6 +28,16 @@ mod_family_server <- function(id, family_code, app_state) {
     # (cf. attach_indicators_sf), donc les deux reactifs ci-dessous derivent
     # de cette meme source enrichie : la colonne R5 apparait cote config
     # (deja listee dans INDICATOR_FAMILIES$R) ET cote donnees.
+    # P4 calcule UNE fois par rendu, partage par le panneau P4 et la carte/le
+    # tableau de la famille P. NULL hors famille P.
+    p4_res <- shiny::reactive({
+      if (!identical(toupper(family_code), "P")) return(NULL)
+      project <- app_state$current_project
+      if (is.null(project)) return(NULL)
+      tryCatch(p4_calculer(project, project_family_scores(project)),
+               error = function(e) NULL)
+    })
+
     enriched_sf <- shiny::reactive({
       project <- app_state$current_project
       if (is.null(project)) return(NULL)
@@ -50,6 +60,11 @@ mod_family_server <- function(id, family_code, app_state) {
         .add_normalized_indicators(
           add_regen_r_indicators(add_r5_to_indicators(base_sf, project), project),
           quiet = TRUE)
+      } else if (identical(toupper(family_code), "P")) {
+        # P4 est calcule a la demande (absent du parquet) : meme traitement
+        # que R5 pour la famille R. Sans P4 la table est rendue inchangee.
+        .add_normalized_indicators(
+          add_p4_to_indicators(base_sf, project, res = p4_res()), quiet = TRUE)
       } else {
         base_sf
       }
@@ -203,7 +218,15 @@ mod_family_server <- function(id, family_code, app_state) {
           t2_forms_t_banner(enriched_sf(), ind_cols[i], i18n),
           # T4 vitalite dynamique (spec 068) : accroissement observe / attendu
           # et la reference sur laquelle le score est centre.
-          t4_vitalite_banner(enriched_sf(), ind_cols[i], i18n)
+          t4_vitalite_banner(enriched_sf(), ind_cols[i], i18n),
+          # B4 / L3 (spec 064) : la methode qui a produit la valeur, a lire
+          # avant de la comparer.
+          methode_banner(enriched_sf(), ind_cols[i], i18n),
+          # N5 (spec 064) : l'annee de l'embedding AlphaEarth lu.
+          n5_annee_banner(sf_data, ind_cols[i],
+                          aef_annee(app_state$current_project$path), i18n),
+          # N5 calcule sur une reference RELATIVE (mission 299b) : a dire.
+          n5_reference_banner(enriched_sf(), ind_cols[i], i18n)
         )
       })
 
@@ -228,6 +251,16 @@ mod_family_server <- function(id, family_code, app_state) {
       production_ifn_panel(
         read_production_ifn_summary(app_state$current_project$path),
         get_i18n(app_state$language))
+    })
+
+    # ================================================================
+    # OUTPUT: P4, rendement net du risque (famille P, spec 072). Calcule par
+    # le coeur via service_p4.R ; vide sans vocation declaree.
+    # ================================================================
+    output$p4_panel <- shiny::renderUI({
+      if (!identical(toupper(family_code), "P")) return(NULL)
+      project <- app_state$current_project
+      p4_panel(p4_res(), get_i18n(app_state$language))
     })
 
     # Render maps dynamically
@@ -372,12 +405,39 @@ mod_family_server <- function(id, family_code, app_state) {
       popup_lines <- vapply(ind_cols, function(col) {
         label <- indicator_display_label(full_sf, col, i18n)
         val <- dropped[[col]]
-        sprintf("%s: %s", label, if (is.na(val)) "NA" else round(val, 3))
+        # B4 / L3 : la methode de calcul a cote de la valeur (rien si absente).
+        meth <- .methode_pour_unite(full_sf, dropped, col, i18n)
+        # N5 : l'annee de l'embedding AlphaEarth (cache du projet).
+        if (!nzchar(meth)) {
+          meth <- .n5_annee_etiquette(
+            col, aef_annee(app_state$current_project$path), i18n)
+        }
+        sprintf("%s: %s%s", label, if (is.na(val)) "NA" else round(val, 3),
+                if (nzchar(meth)) paste0(" (", meth, ")") else "")
       }, character(1))
       # Le libelle d'UGF est une saisie de l'utilisateur : echappe.
       popup_html <- paste0("<strong>", htmltools::htmlEscape(ug_label),
                            "</strong><br/>",
                            paste(popup_lines, collapse = "<br/>"))
+      # B5 (spec 067) : profil vertical et densite dans la fiche de l'UGF, dans
+      # la famille qui porte B5 seulement. Les colonnes `.b5_*` ne sont que
+      # dans l'sf enrichi, d'ou la recherche par ug_id.
+      if ("indicateur_b5_stratification" %in%
+          c(family_config$indicators, family_config$column_names) &&
+          is.data.frame(full_sf) && ".b5_status" %in% names(full_sf)) {
+        ligne_b5 <- if ("ug_id" %in% names(full_sf) &&
+                        "ug_id" %in% names(dropped)) {
+          full_sf[full_sf[["ug_id"]] %in% dropped[["ug_id"]], , drop = FALSE]
+        } else {
+          NULL
+        }
+        b5_tag <- b5_profil_tag(
+          if (!is.null(ligne_b5)) sf::st_drop_geometry(ligne_b5) else NULL,
+          i18n)
+        if (!is.null(b5_tag)) {
+          popup_html <- paste0(popup_html, as.character(b5_tag))
+        }
+      }
 
       # Zoom all maps and show popup
       for (i in seq_along(ind_cols)) {
@@ -596,6 +656,12 @@ mod_family_server <- function(id, family_code, app_state) {
       }
 
       df <- project$indicators
+      # Colonnes calculees a la demande (R5, R6/R7, P4) : lues sur la table
+      # enrichie pour ne pas les declarer manquantes alors qu'elles existent.
+      enr <- enriched_sf()
+      if (!is.null(enr)) {
+        df <- tryCatch(sf::st_drop_geometry(enr), error = function(e) df)
+      }
       all_cols <- names(df)
 
       # Check both short codes and long-form column names
@@ -627,6 +693,17 @@ mod_family_server <- function(id, family_code, app_state) {
       }
 
       warnings <- list()
+      # P4 est calcule a la demande : s'il manque, dire pourquoi en une phrase
+      # plutot que de le ranger parmi les "sources manquantes".
+      if ("P4" %in% c(missing, all_na) && identical(toupper(family_code), "P")) {
+        res <- p4_res()
+        cle <- .p4_cle_non_calcule(res)
+        warnings <- c(warnings, list(htmltools::p(
+          class = "mb-1", shiny::icon("exclamation-triangle"),
+          " ", i18n$t(cle))))
+        missing <- setdiff(missing, "P4")
+        all_na <- setdiff(all_na, "P4")
+      }
       if (length(missing) > 0) {
         warnings <- c(warnings, list(htmltools::p(
           class = "mb-1",
@@ -907,6 +984,183 @@ indicator_na_banner <- function(sf_data, ind_col, i18n) {
 }
 
 
+#' Methods that can produce a B4 / L3 value
+#'
+#' @description
+#' `b4_methode` / `l3_methode` (spec 064) say which scale a value is on:
+#' `biodivmapr` (Sentinel-2 cube) or `embedding` (foundation model). The
+#' labels are the app's; the codes are the core's.
+#'
+#' @noRd
+.METHODES_B4_L3 <- c(
+  indicateur_b4_div_spectrale = ".b4_methode",
+  indicateur_l3_het_spectrale = ".l3_methode"
+)
+
+
+#' Display label of a B4 / L3 method code
+#'
+#' @param code Character. Method code from the core.
+#' @param i18n Translator object.
+#' @return Label; an unknown code is returned as is, `NA` / empty gives `""`
+#'   (nothing is invented).
+#' @noRd
+.methode_label <- function(code, i18n) {
+  code <- as.character(code)
+  if (length(code) != 1L || is.na(code) || !nzchar(code)) return("")
+  cle <- paste0("methode_", code)
+  if (isTRUE(i18n$has(cle))) i18n$t(cle) else code
+}
+
+
+#' Method of one unit for a B4 / L3 column (`""` otherwise)
+#'
+#' @param full_sf Enriched sf / data.frame carrying the `.b4_methode` annex.
+#' @param unit One-row data.frame of the unit (looked up by `ug_id`).
+#' @param ind_col Indicator column (raw or `_norm`).
+#' @param i18n Translator object.
+#' @noRd
+.methode_pour_unite <- function(full_sf, unit, ind_col, i18n) {
+  col <- .METHODES_B4_L3[sub("_norm$", "", ind_col)]
+  if (is.na(col) || !is.data.frame(full_sf) || !col %in% names(full_sf)) {
+    return("")
+  }
+  ligne <- full_sf
+  if ("ug_id" %in% names(full_sf) && "ug_id" %in% names(unit)) {
+    ligne <- full_sf[full_sf[["ug_id"]] %in% unit[["ug_id"]], , drop = FALSE]
+  }
+  if (nrow(ligne) != 1L) return("")
+  .methode_label(ligne[[col]][1], i18n)
+}
+
+
+#' Banner naming the method behind a B4 / L3 value
+#'
+#' @description
+#' Under the map of B4 or L3: the method that produced the values, and the
+#' reminder that values of different methods do not compare. `NULL` for any
+#' other indicator, and when no unit carries a method (nothing is invented).
+#'
+#' @param data data.frame / sf carrying the `.b4_methode` / `.l3_methode`
+#'   annex columns.
+#' @param ind_col Character. Indicator column (raw or `_norm`).
+#' @param i18n Translator object.
+#'
+#' @return A [htmltools::div] or `NULL`.
+#'
+#' @noRd
+methode_banner <- function(data, ind_col, i18n) {
+  col <- .METHODES_B4_L3[sub("_norm$", "", ind_col)]
+  if (is.na(col) || is.null(data) || !col %in% names(data)) return(NULL)
+  codes <- .annex_values(data, col)
+  if (length(codes) == 0L) return(NULL)
+
+  etiquettes <- vapply(codes, .methode_label, character(1), i18n = i18n,
+                       USE.NAMES = FALSE)
+  txt <- sprintf(i18n$t("methode_calcul_fmt"), paste(etiquettes, collapse = ", "))
+  # Deux methodes dans un meme projet : l'avertissement n'a de sens que la.
+  if (length(codes) > 1L) txt <- paste(txt, i18n$t("methode_non_comparable"))
+
+  htmltools::div(
+    class = "small text-muted px-1 pb-1",
+    bsicons::bs_icon("info-circle", class = "me-1"),
+    txt
+  )
+}
+
+
+#' Label of the AlphaEarth year next to N5 (`""` for any other indicator)
+#'
+#' @param ind_col Character. Indicator column (raw or `_norm`).
+#' @param annee Integer. Year of the embedding, `NA` when unknown.
+#' @param i18n Translator object.
+#' @noRd
+.n5_annee_etiquette <- function(ind_col, annee, i18n) {
+  if (!identical(sub("_norm$", "", ind_col), "indicateur_n5_distance_reference")) {
+    return("")
+  }
+  if (length(annee) != 1L || is.na(annee)) return("")
+  sprintf(i18n$t("aef_annee_etiq"), annee)
+}
+
+
+#' Banner naming the AlphaEarth year behind N5
+#'
+#' @description
+#' N5 is read on one yearly embedding; the year is in the project cache
+#' (`aef_annee()`). `NULL` for another indicator, when N5 holds no value, and
+#' when the year is unknown (nothing is invented).
+#'
+#' @param data data.frame / sf carrying the indicator column.
+#' @param ind_col Character. Indicator column (raw or `_norm`).
+#' @param annee Integer. Year of the embedding, `NA` when unknown.
+#' @param i18n Translator object.
+#' @return A [htmltools::div] or `NULL`.
+#' @noRd
+n5_annee_banner <- function(data, ind_col, annee, i18n) {
+  txt <- .n5_annee_etiquette(ind_col, annee, i18n)
+  if (!nzchar(txt) || is.null(data) || !ind_col %in% names(data) ||
+      all(is.na(data[[ind_col]]))) {
+    return(NULL)
+  }
+  htmltools::div(
+    class = "small text-muted px-1 pb-1",
+    bsicons::bs_icon("info-circle", class = "me-1"),
+    sprintf(i18n$t("aef_annee_n5"), annee)
+  )
+}
+
+
+#' Minimum number of reference units of N5, read from the core
+#'
+#' @return Integer; the default of `min_reference` in the core, 15 if unreadable.
+#' @noRd
+.n5_min_reference <- function() {
+  v <- tryCatch(
+    eval(formals(nemeton::indicateur_n5_distance_reference)$min_reference),
+    error = function(e) NULL
+  )
+  if (length(v) == 1L && is.numeric(v) && is.finite(v)) as.integer(v) else 15L
+}
+
+
+#' Banner saying N5 was measured against a relative reference
+#'
+#' @description
+#' With `n5_reference` = `relative_foret_ancienne` or `relative_massif` the
+#' score reads "close to what the massif has least disturbed" and does not
+#' compare from one project to another. `NULL` for any other indicator, for
+#' `defaut` / `utilisateur`, and when N5 holds no value.
+#'
+#' @param data data.frame / sf carrying the `.n5_reference` annex column.
+#' @param ind_col Character. Indicator column (raw or `_norm`).
+#' @param i18n Translator object.
+#' @return A [htmltools::div] or `NULL`.
+#' @noRd
+n5_reference_banner <- function(data, ind_col, i18n) {
+  if (!identical(sub("_norm$", "", ind_col), "indicateur_n5_distance_reference") ||
+      is.null(data) || !ind_col %in% names(data) ||
+      all(is.na(data[[ind_col]]))) {
+    return(NULL)
+  }
+  refs <- .annex_values(data, ".n5_reference")
+  cle <- c(relative_foret_ancienne = "n5_reference_foret_ancienne",
+           relative_massif = "n5_reference_massif")
+  cle <- unname(cle[intersect(names(cle), refs)])
+  if (length(cle) == 0L) return(NULL)
+  n <- .n5_min_reference()
+  txt <- paste(
+    vapply(cle, function(k) sprintf(i18n$t(k), n), character(1)),
+    i18n$t("n5_reference_non_comparable")
+  )
+  htmltools::div(
+    class = "small text-muted px-1 pb-1",
+    bsicons::bs_icon("info-circle", class = "me-1"),
+    txt
+  )
+}
+
+
 #' Banner reading a T2 measured on FORMS-T
 #'
 #' @description
@@ -998,6 +1252,84 @@ t4_vitalite_banner <- function(data, ind_col, i18n) {
     class = "small text-muted fst-italic px-1 pb-1",
     bsicons::bs_icon("info-circle", class = "me-1"),
     txt, " ", i18n$t("t4_reference_bfc")
+  )
+}
+
+
+#' Vertical profile of one unit (B5), for the unit sheet
+#'
+#' @description
+#' B5 (spec 067) is the evenness of the LiDAR returns between five height
+#' strata. The score alone does not say how the returns are spread: this block
+#' draws the five shares as a small horizontal histogram and gives the density
+#' of returns beside it, with the caveat when it is under 10 returns/m2. When
+#' the core named a cause instead of a profile (`skipped_*`), the translated
+#' status replaces the histogram. Nothing is computed here: shares, density and
+#' status are the core's columns, carried as `.b5_*` annex columns.
+#'
+#' @param row One-row data.frame / sf carrying `.b5_status` and `.b5_s1`...
+#'   `.b5_s5` / `.b5_densite`.
+#' @param i18n Translator object.
+#'
+#' @return A [htmltools::div] or `NULL` (no B5 status on this row).
+#'
+#' @noRd
+b5_profil_tag <- function(row, i18n) {
+  if (is.null(row) || nrow(row) == 0L || !".b5_status" %in% names(row)) {
+    return(NULL)
+  }
+  statut <- as.character(row[[".b5_status"]][1])
+  if (is.na(statut) || !nzchar(statut)) return(NULL)
+
+  if (!identical(statut, "calculated")) {
+    cle <- paste0("b5_", statut)
+    txt <- if (isTRUE(i18n$has(cle))) i18n$t(cle) else i18n$t("indicator_all_na")
+    return(htmltools::div(class = "small text-muted fst-italic", txt))
+  }
+
+  parts <- vapply(1:5, function(k) {
+    v <- suppressWarnings(as.numeric(row[[paste0(".b5_s", k)]][1]))
+    if (length(v) == 0L || is.na(v)) NA_real_ else v
+  }, numeric(1))
+  if (all(is.na(parts))) return(NULL)
+
+  # Bornes des strates du coeur (0,5-2, 2-5, 5-10, 10-20, > 20 m) ; la
+  # virgule decimale suit la langue.
+  etiquettes <- c("0,5\u20132", "2\u20135", "5\u201310", "10\u201320", "> 20")
+  if (!identical(i18n$language, "fr")) etiquettes[1] <- "0.5\u20132"
+
+  barres <- lapply(5:1, function(k) {  # la strate haute en haut
+    pct <- if (is.na(parts[k])) 0 else round(100 * parts[k])
+    htmltools::div(
+      style = "display:flex; align-items:center; gap:4px; line-height:1.2;",
+      htmltools::span(style = "width:64px; text-align:right;",
+                      paste(etiquettes[k], "m")),
+      htmltools::div(
+        style = "flex:1; background:#e9ecef; height:10px;",
+        htmltools::div(style = sprintf(
+          "width:%d%%; height:10px; background:#1B6B1B;", as.integer(pct)))
+      ),
+      htmltools::span(style = "width:34px;", paste0(pct, "%"))
+    )
+  })
+
+  dens <- suppressWarnings(as.numeric(row[[".b5_densite"]][1]))
+  densite <- if (length(dens) == 1L && !is.na(dens)) {
+    htmltools::div(
+      class = "mt-1",
+      sprintf(i18n$t("b5_densite_fmt"), .fmt_num(dens, i18n, 1)),
+      if (dens < 10) {
+        htmltools::div(class = "text-muted fst-italic",
+                       i18n$t("b5_densite_faible"))
+      }
+    )
+  }
+
+  htmltools::div(
+    class = "small mt-2",
+    htmltools::div(class = "fw-semibold", i18n$t("b5_statut_calculated")),
+    barres,
+    densite
   )
 }
 
@@ -1325,4 +1657,22 @@ doc_icon <- function(row, lang, i18n) {
     # qui gagne sur la feuille. 0.875em est la taille du " i " voisin (`fa-sm`).
     bsicons::bs_icon("journal-text", size = "0.875em")
   )
+}
+
+
+#' Cle i18n de la phrase "P4 non calcule" de la famille Production
+#'
+#' Pas de resultat : aucune vocation. Une erreur precise de `p4_calculer()`
+#' (autre que l'absence de source de prix) est dite telle quelle ; sinon les
+#' prix manquent.
+#' @param res Resultat de `p4_calculer()` ou `NULL`.
+#' @noRd
+.p4_cle_non_calcule <- function(res) {
+  if (is.null(res)) return("p4_non_calcule_vocation")
+  e <- res$erreur
+  if (is.character(e) && length(e) == 1L && !is.na(e) &&
+      !identical(e, "p4_err_sans_source") && !is.null(TRANSLATIONS[[e]])) {
+    return(e)
+  }
+  "p4_non_calcule_prix"
 }

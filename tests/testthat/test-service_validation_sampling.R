@@ -61,7 +61,7 @@ test_that("generate_validation_plan aborts when monitoring_zone_id is missing", 
 
 test_that("generate_validation_plan FORDEAD happy path enriches provenance", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead",
+  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead_sen2cor",
                            "zone_7")
   dir.create(fordead_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(fordead_dir, "dieback_mask_20260520T100000.tif"))
@@ -82,7 +82,7 @@ test_that("generate_validation_plan FORDEAD happy path enriches provenance", {
   )
   testthat::local_mocked_bindings(
     read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                         cache_dir) fake_raster,
+                                         cache_dir, source_s2 = NULL) fake_raster,
     create_validation_sampling_plan = function(zone, alert_raster,
                                                n_validation, n_control,
                                                classes, control_classes,
@@ -130,7 +130,7 @@ test_that("generate_validation_plan FAST path reuses cached mask when present", 
   )
   testthat::local_mocked_bindings(
     read_fast_alert_mask = function(con, zone_id, run_id = NULL,
-                                    cache_dir) fake_raster,
+                                    cache_dir, source_s2 = NULL) fake_raster,
     compute_fast_alert_mask = function(...) {
       compute_calls <<- compute_calls + 1L
       "irrelevant"
@@ -185,7 +185,7 @@ test_that("generate_validation_plan errors as validation_no_mask when source has
 
 test_that("generate_validation_plan translates nemeton_empty_alert_mask to validation_empty_mask", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead",
+  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead_sen2cor",
                            "zone_7")
   dir.create(fordead_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(fordead_dir, "dieback_mask_20260520T100000.tif"))
@@ -222,7 +222,7 @@ test_that("generate_validation_plan translates nemeton_empty_alert_mask to valid
 
 test_that("generate_validation_plan propagates control_classes to the cœur planner", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead",
+  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead_sen2cor",
                            "zone_7")
   dir.create(fordead_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(fordead_dir, "dieback_mask_20260520T100000.tif"))
@@ -301,7 +301,7 @@ test_that("generate_validation_plan FAST requires compute params when no cache",
 
 test_that("generate_validation_plan RECONFORT reads the reconfort mask + classes 2/3, control 1", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  rc_dir <- file.path(proj$path, "cache", "layers", "reconfort", "zone_7")
+  rc_dir <- file.path(proj$path, "cache", "layers", "reconfort_theia", "zone_7")
   dir.create(rc_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(rc_dir, "reconfort_mask_20260601T120000.tif"))
 
@@ -390,7 +390,7 @@ test_that("generate_validation_plan RECONFORT errors as validation_no_mask witho
 
 test_that("FORDEAD continuous weighting resolves anomaly_index and forwards it", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead", "zone_7")
+  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead_sen2cor", "zone_7")
   dir.create(fordead_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(fordead_dir, "dieback_mask_20260520T100000.tif"))
 
@@ -402,7 +402,7 @@ test_that("FORDEAD continuous weighting resolves anomaly_index and forwards it",
   .mock_zone_aoi()
   testthat::local_mocked_bindings(
     read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                         cache_dir) alert_r,
+                                         cache_dir, source_s2 = NULL) alert_r,
     read_fordead_layer = function(con, zone_id, layer, run_id = NULL,
                                   cache_dir = NULL, ...) {
       seen$layer <- layer; seen$zone_id <- zone_id; sev_r
@@ -438,7 +438,7 @@ test_that("FORDEAD continuous weighting resolves anomaly_index and forwards it",
 
 test_that("FORDEAD continuous falls back to uniform when anomaly_index is absent", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead", "zone_7")
+  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead_sen2cor", "zone_7")
   dir.create(fordead_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(fordead_dir, "dieback_mask_20260520T100000.tif"))
 
@@ -448,7 +448,7 @@ test_that("FORDEAD continuous falls back to uniform when anomaly_index is absent
   .mock_zone_aoi()
   testthat::local_mocked_bindings(
     read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                         cache_dir) alert_r,
+                                         cache_dir, source_s2 = NULL) alert_r,
     read_fordead_layer = function(con, zone_id, layer, run_id = NULL,
                                   cache_dir = NULL, ...) NULL,  # ancien run : pas de couche
     find_zones_by_project = function(con, project_uuid) {
@@ -478,7 +478,7 @@ test_that("FORDEAD continuous falls back to uniform when anomaly_index is absent
 
 test_that("continuous weighting maps the core mismatch to validation_weight_mismatch", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead", "zone_7")
+  fordead_dir <- file.path(proj$path, "cache", "layers", "fordead_sen2cor", "zone_7")
   dir.create(fordead_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(fordead_dir, "dieback_mask_20260520T100000.tif"))
 
@@ -489,7 +489,7 @@ test_that("continuous weighting maps the core mismatch to validation_weight_mism
   .mock_zone_aoi()
   testthat::local_mocked_bindings(
     read_fordead_dieback_mask = function(con, zone_id, run_id = NULL,
-                                         cache_dir) alert_r,
+                                         cache_dir, source_s2 = NULL) alert_r,
     read_fordead_layer = function(con, zone_id, layer, run_id = NULL,
                                   cache_dir = NULL, ...) sev_r,
     find_zones_by_project = function(con, project_uuid) {
@@ -516,7 +516,7 @@ test_that("continuous weighting maps the core mismatch to validation_weight_mism
 
 test_that("RECONFORT continuous weighting resolves the score layer from the cache manifest", {
   proj <- .make_project_with_zone(zone_id = 7L)
-  reconfort_dir <- file.path(proj$path, "cache", "layers", "reconfort", "zone_7")
+  reconfort_dir <- file.path(proj$path, "cache", "layers", "reconfort_theia", "zone_7")
   dir.create(reconfort_dir, recursive = TRUE, showWarnings = FALSE)
   file.create(file.path(reconfort_dir, "reconfort_mask_20260601T120000.tif"))
 
@@ -528,9 +528,9 @@ test_that("RECONFORT continuous weighting resolves the score layer from the cach
   .mock_zone_aoi()
   testthat::local_mocked_bindings(
     read_reconfort_alert_mask = function(con, zone_id, run_id = NULL,
-                                         cache_dir) alert_r,
+                                         cache_dir, source_s2 = NULL) alert_r,
     reconfort_cache_manifest = function(cache_dir, zone_id, run_id = NULL,
-                                        include_range = FALSE) {
+                                        include_range = FALSE, source_s2 = NULL) {
       data.frame(id = c("score", "classification"),
                  type = c("raster", "raster"),
                  stringsAsFactors = FALSE)

@@ -656,8 +656,20 @@ precompute_houppiers <- function(project_id) {
   }
   out_path <- .houppiers_cache_path(project_id)
   if (is.null(out_path)) return(fin("projet_absent"))
-  chm <- .project_chm(project_id)
-  if (is.null(chm)) return(fin("sans_chm"))
+  res_chm <- .project_chm_detail(project_id)
+  if (!is.null(res_chm$erreur)) {
+    return(fin("erreur_chm",
+               detail = paste0(class(res_chm$erreur)[1], " : ",
+                               conditionMessage(res_chm$erreur))))
+  }
+  chm <- res_chm$chm
+  if (is.null(chm)) {
+    cli::cli_alert_info(
+      "Houppiers : aucun mod\u00e8le de hauteur exploitable dans le cache du \
+       projet (pas de LiDAR HD, et le mod\u00e8le Open-Canopy ne porte aucune \
+       v\u00e9g\u00e9tation).")
+    return(fin("sans_chm"))
+  }
 
   projet <- load_project(project_id)
   aoi <- if (is.null(projet)) NULL else .marculus_aoi(projet)
@@ -694,7 +706,7 @@ precompute_houppiers <- function(project_id) {
 #' @description
 #' Writes `metadata$houppiers` = `statut`, `nombre`, `date` and, on failure,
 #' `detail` (the error message). The status is one of `"ok"`, `"coeur_ancien"`,
-#' `"projet_absent"`, `"sans_chm"`, `"vide"`, `"chm_suspect"`,
+#' `"projet_absent"`, `"sans_chm"`, `"erreur_chm"`, `"vide"`, `"chm_suspect"`,
 #' `"echec_segmentation"`, `"echec_ecriture"`; each calls for a different action,
 #' and the Marculus export names it when it ships a bundle without crowns.
 #' Never fails: a project that cannot be found simply keeps no trace.
@@ -936,20 +948,37 @@ precompute_houppiers <- function(project_id) {
 #'   `NULL` when no usable model exists.
 #' @noRd
 .project_chm <- function(project_id) {
-  path <- get_project_path(project_id)
-  if (is.null(path)) return(NULL)
-
-  r <- tryCatch(
-    nemeton::resolve_project_chm(path, validate = .chm_exploitable,
-                                 verbose = FALSE),
-    error = function(e) NULL)
-  if (inherits(r, "SpatRaster")) return(r)
+  res <- .project_chm_detail(project_id)
+  if (!is.null(res$erreur)) {
+    # Une erreur du coeur n'est pas « pas de LiDAR HD » : on dit la vraie cause.
+    cli::cli_warn(c(
+      "Houppiers : la recherche du mod\u00e8le de hauteur a \u00e9chou\u00e9.",
+      x = "{conditionMessage(res$erreur)}",
+      i = "Classe : {.cls {class(res$erreur)[1]}}."))
+    return(NULL)
+  }
+  if (inherits(res$chm, "SpatRaster")) return(res$chm)
+  if (is.null(res$chemin)) return(NULL)
 
   cli::cli_alert_info(
     "Houppiers : aucun mod\u00e8le de hauteur exploitable dans le cache du \
      projet (pas de LiDAR HD, et le mod\u00e8le Open-Canopy ne porte aucune \
      v\u00e9g\u00e9tation).")
   NULL
+}
+
+# Distingue « rien trouve » (NULL du coeur) de « erreur » (condition levee).
+# Rend list(chemin, chm, erreur) : `erreur` est la condition, sinon NULL.
+.project_chm_detail <- function(project_id) {
+  path <- get_project_path(project_id)
+  if (is.null(path)) return(list(chemin = NULL, chm = NULL, erreur = NULL))
+  err <- NULL
+  r <- tryCatch(
+    nemeton::resolve_project_chm(path, validate = .chm_exploitable,
+                                 verbose = FALSE),
+    error = function(e) { err <<- e; NULL })
+  if (!inherits(r, "SpatRaster")) r <- NULL
+  list(chemin = path, chm = r, erreur = err)
 }
 
 #' Reproject to WGS84, re-stamping a CRS that carries no authority block
@@ -1161,6 +1190,56 @@ marculus_eligible_actions <- function(plan) {
   }, actions)
 }
 
+#' Rows of the Marculus export dialog
+#'
+#' @param plan The action plan.
+#' @param project The project (for the UGF labels), may be `NULL`.
+#' @return A data frame: `id`, `ug`, `type`, `annee` (calendar year, `NA`
+#'   when unreadable), `statut`; one row per eligible action, in plan order.
+#' @noRd
+marculus_choix_lignes <- function(plan, project = NULL) {
+  actions <- marculus_eligible_actions(plan %||% list())
+  base <- action_plan_annee_base(plan)
+  chr <- function(f) vapply(actions, f, character(1))
+  data.frame(
+    id = chr(function(a) as.character(a$id %||% "")),
+    ug = chr(function(a) .marculus_ug_label(project, a$ug_id)),
+    type = chr(function(a) as.character(a$type %||% "")),
+    annee = vapply(actions, function(a)
+      .marculus_annee_civile(a$annee_cible, base = base), integer(1)),
+    statut = chr(function(a) as.character(a$statut %||% "")),
+    stringsAsFactors = FALSE)
+}
+
+#' Statuses of an action that is over (nothing left to do on the ground)
+#' @noRd
+MARCULUS_STATUTS_TERMINES <- c("realisee", "abandonnee")
+
+#' Actions ticked by default in the Marculus export dialog
+#'
+#' @description
+#' The marker only takes to the field what is still to do: the eligible
+#' actions of the current year and of the following years, whose status is not
+#' over (`realisee`, `abandonnee`). An action whose year cannot be read is
+#' kept (ticked): losing it silently would cost more than showing it.
+#'
+#' @param plan The action plan.
+#' @param aujourd_hui Date. "Today", injectable for the tests.
+#' @return Character vector of the ids of the actions to tick.
+#' @noRd
+marculus_selection_defaut <- function(plan, aujourd_hui = Sys.Date()) {
+  actions <- marculus_eligible_actions(plan %||% list())
+  if (length(actions) == 0L) return(character(0))
+  annee_courante <- as.integer(format(as.Date(aujourd_hui), "%Y"))
+  base <- action_plan_annee_base(plan)
+  garde <- vapply(actions, function(a) {
+    if ((a$statut %||% "") %in% MARCULUS_STATUTS_TERMINES) return(FALSE)
+    annee <- .marculus_annee_civile(a$annee_cible, base = base)
+    is.na(annee) || annee >= annee_courante
+  }, logical(1))
+  vapply(actions[garde], function(a) as.character(a$id %||% ""), character(1))
+}
+
 #' Build the whole Marculus bundle of a project
 #'
 #' @description
@@ -1180,6 +1259,35 @@ marculus_eligible_actions <- function(plan) {
 #'   ([.marculus_tarifs_comptes()]).
 #' @noRd
 marculus_export_bundle <- function(project_id, file, essences = NULL) {
+  marculus_export_bundle_choix(project_id, file, essences = essences,
+                               ids_actions = NULL)
+}
+
+#' Keep the actions whose id is in a selection
+#'
+#' @param actions List of actions.
+#' @param ids Character vector of ids, or `NULL` for no filtering.
+#' @return The kept actions, in plan order.
+#' @noRd
+marculus_filtrer_actions <- function(actions, ids) {
+  if (is.null(ids)) return(actions)
+  Filter(function(a) as.character(a$id %||% "") %in% as.character(ids), actions)
+}
+
+#' Build the Marculus bundle of the chosen actions only
+#'
+#' @description
+#' Same bundle as [marculus_export_bundle()], restricted to the actions the
+#' user ticked in the export dialog. Kept apart so that the signature of
+#' `marculus_export_bundle()`, pinned by the nemetonmcp contract, does not move.
+#'
+#' @param project_id,file,essences As [marculus_export_bundle()].
+#' @param ids_actions Character vector of action ids to export. `NULL` keeps
+#'   every eligible action; `character(0)` exports nothing.
+#' @return As [marculus_export_bundle()].
+#' @noRd
+marculus_export_bundle_choix <- function(project_id, file, essences = NULL,
+                                         ids_actions = NULL) {
   project <- load_project(project_id)
   plan    <- load_action_plan(project_id)
   vide    <- list(n_contexts = 0L, n_gpkg = 0L, has_desserte = FALSE)
@@ -1194,6 +1302,7 @@ marculus_export_bundle <- function(project_id, file, essences = NULL) {
   }
 
   actions <- marculus_eligible_actions(plan)
+  actions <- marculus_filtrer_actions(actions, ids_actions)
   if (length(actions) == 0L) return(invisible(vide))
   annee_base <- action_plan_annee_base(plan)
 

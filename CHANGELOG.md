@@ -10,6 +10,71 @@ leading zero, rank of the release in the month).
 For a narrative, per-feature description of each release, see
 [NEWS.md](NEWS.md). This file is the concise, categorised trail.
 
+## [2026.12.4] - 2026-12-10
+
+This release groups the dev cycle `2026.12.3.9000` (see NEWS.md for details). It requires `nemeton (>= 2026.12.8)`.
+
+### Added
+- "Run all computations" panel: "B5 not computable: no point cloud" under the Indicators step when the project has no LiDAR point cloud (B5 stays in the list).
+
+### Changed
+- "Run all computations" dialog: steps and profile selector use the full width, one line per step.
+- The Indicators step label counts what the step computes (same source as the progress panel).
+
+## [2026.12.3] - 2026-12-08
+
+This release groups the dev cycle `2026.12.2.9000` (see NEWS.md for details). It requires `nemeton (>= 2026.12.8)`.
+
+### Added
+- "Valeur & risque": t0 and t1 inventory campaigns can be chosen; a wrong order is refused before any computation.
+- A sommieR export can also be imported from a folder (same validation and safe replacement as a `.zip`).
+- New core warnings are translated: indicative balance when the price index does not yet cover a year, paired sampling interval, sommieR units not linked to the project, flows partly outside the period, plots attached to the single management unit, moved plot.
+
+### Changed
+- A project with a single inventory now gets a balance (`sans_second_inventaire`).
+- Plots without a management unit are joined to it through the tenement geometry; `field_data.gpkg` is never modified.
+- A refused sommieR import shows the core's cause.
+
+## [2026.12.2] - 2026-12-07
+
+This release groups the dev cycle `2026.12.1.9001` to `.9003` (see NEWS.md for details). It requires `nemeton (>= 2026.12.6)`.
+
+### Changed
+- **Breaking:** the layer cache of each project is now stored by method (`fast/`, `fordead/`, `icd/`, `reconfort/`). Each project is migrated once, when it is opened. In read-only mode the migration is postponed and launches are disabled.
+- RECONFORT and FORDEAD now use the native engine by default.
+- Health monitoring:
+  - each tab has its own zone list, offering four surfaces;
+  - all banners sit under the left sidebar;
+  - charts read the same Sentinel-2 source as the map they belong to.
+- "Compute all" skips the steps that are already up to date.
+
+### Added
+- New "Valeur & risque" tab:
+  - standing capital at t0 and t1;
+  - management balance read from the sommieR flows, with its status and its sampling interval;
+  - the inventory is read from the project plots;
+  - a sommieR export (`.zip`) can be imported. The core validates it before it replaces the previous one. Size cap: 200 MB, a provisional value that can be changed with `nemetonshiny.sommier_max_mo`.
+- Video inventory: a LiDAR calibration campaign.
+
+## [2026.12.1] - 2026-12-02
+
+Groups the dev cycle `2026.11.6.9001` to `.9038`. See NEWS.md for details.
+Requires `nemeton (>= 2026.12.2)`.
+
+### Changed
+- **Breaking:** health monitoring (FAST, FORDEAD, ICD, RECONFORT) reads and writes every project by Sentinel-2 source (`<folder>_sen2cor` / `<folder>_theia`); projects are migrated once when opened, launches are disabled if the migration fails, and an earlier app version cannot read a migrated project.
+- RECONFORT "Relaunch" asks the core (`nemeton::reconfort_reprise_possible()`) whether ingestion can be skipped, with the project's source; a last run from the other source now forces re-ingestion.
+
+### Added
+- Fallback source labelled under each health map and pixel series; RECONFORT dialog (Cancel / Show existing / Relaunch) before re-running an existing result.
+
+## [2026.11.6] - 2026-11-23
+
+### Changed
+- Regeneration: ERA5 download counter reads "requests i/n" instead of "months i/n" (nemeton `timeseries` forcing counts grid-cell years, 4 per point and year); engine tooltip no longer announces hours to two days.
+- A `rsen_era5ts_echec` error from the core is shown as is (cause and `options(nemeton.era5_source = "classique")`); the app never switches to the classic path by itself.
+- Requires `nemeton (>= 2026.11.42)`.
+
 ## [2026.11.5] - 2026-11-23
 
 Groups the dev cycle `2026.11.4.9001` to `.9002`. See NEWS.md for details.

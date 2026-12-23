@@ -152,7 +152,14 @@ mod_sources_config_ui <- function(id) {
     # Calibrages du Suivi sanitaire (spec 013). Ce ne sont pas des sources,
     # d'ou un bloc distinct sur toute la largeur plutot qu'une troisieme
     # colonne : le lecteur ne doit pas croire qu'il active une donnee.
+    shiny::uiOutput(ns("aef_block")),
+    # Source Sentinel-2 du suivi sanitaire (mission 099) : un choix par projet,
+    # transmis a FAST, FORDEAD, RECONFORT et l'ICD.
+    shiny::uiOutput(ns("s2_block")),
     shiny::uiOutput(ns("fast_block")),
+    # Poids de la formule de l'ICD (indicateur composite de decoloration) :
+    # un calibrage par projet, a cote des seuils FAST et FORDEAD.
+    shiny::uiOutput(ns("icd_block")),
     # Meme raison pour la zone tampon de l'Accessibilite : un calibrage
     # d'emprise, regle une fois par massif, pas une source a activer.
     shiny::uiOutput(ns("acc_block")),
@@ -171,7 +178,11 @@ mod_sources_config_ui <- function(id) {
     # calibrages qui vivaient dans la barre d'actions de Carte UGF, a cote du
     # bouton qui les consomme - donc regles a chaque essai au lieu d'une fois
     # par massif.
-    shiny::uiOutput(ns("onf_block"))
+    shiny::uiOutput(ns("onf_block")),
+    # Idem pour la generation du projet QField de l'Inventaire video (rayon,
+    # diametre minimal, unite d'azimut, declinaison) : regles une fois par
+    # massif, rappelees dans la vue Terrain > Inventaire video.
+    shiny::uiOutput(ns("vp_block"))
   )
 }
 
@@ -197,9 +208,9 @@ mod_sources_config_server <- function(id, app_state) {
     # compteur unique (et la dependance a l'objet projet, recharge apres
     # chaque enregistrement), les sept autres blocs etaient re-rendus avec les
     # valeurs stockees et leurs modifications en cours disparaissaient.
-    refresh <- shiny::reactiveValues(sufosat = 0, lst = 0, fast = 0, acc = 0,
+    refresh <- shiny::reactiveValues(sufosat = 0, lst = 0, aef = 0, fast = 0, acc = 0,
                                      production = 0, desserte = 0, onf = 0,
-                                     regen = 0)
+                                     regen = 0, video = 0, icd = 0, s2 = 0)
 
     # Identifiant du projet, qui ne change qu'avec le projet (pas a chaque
     # rechargement du meme projet).
@@ -427,6 +438,129 @@ mod_sources_config_server <- function(id, app_state) {
     })
 
     # ========================================
+    # Embedding AlphaEarth -> N5, B4, L3 (spec 064, mission 080)
+    # ========================================
+
+    output$aef_block <- shiny::renderUI({
+      i18n <- i18n_r()
+      refresh$aef
+      header <- htmltools::tags$label(
+        class = "form-label fw-semibold", i18n$t("aef_section"))
+      hint <- htmltools::tags$small(
+        class = "text-muted d-block mb-2", i18n$t("aef_hint"))
+      if (is.null(.pid())) {
+        return(htmltools::div(
+          class = "mb-3 p-2 border rounded", header, hint,
+          htmltools::div(class = "text-muted small fst-italic",
+                         i18n$t("sources_need_project"))))
+      }
+      if (!aef_disponible()) {
+        return(htmltools::div(
+          class = "mb-3 p-2 border rounded", header, hint,
+          htmltools::div(
+            class = "small text-warning fst-italic",
+            bsicons::bs_icon("exclamation-triangle", class = "me-1"),
+            i18n$t("aef_need_pkg"))))
+      }
+      proj    <- shiny::isolate(app_state$current_project)
+      enabled <- project_aef_enabled(proj$metadata)
+      status <- if (enabled) {
+        htmltools::div(
+          class = "small mb-2",
+          bsicons::bs_icon("check-circle-fill", class = "text-success me-1"),
+          i18n$t("aef_active"))
+      } else {
+        htmltools::div(class = "small text-muted mb-2 fst-italic",
+                       i18n$t("aef_none"))
+      }
+      # Annee de l'embedding deja acquis (cache du projet), quand elle est connue.
+      an <- aef_annee(proj$path)
+      annee <- if (enabled && !is.na(an)) {
+        htmltools::div(class = "small text-muted mb-2",
+                       sprintf(i18n$t("aef_annee_utilisee"), an))
+      }
+      htmltools::div(
+        class = "mb-3 p-2 border rounded",
+        header, hint, status, annee,
+        shiny::checkboxInput(ns("aef_enabled"), i18n$t("aef_enable"),
+                             value = enabled),
+        shiny::actionButton(
+          ns("aef_save"), i18n$t("aef_save"),
+          class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
+      )
+    })
+
+    shiny::observeEvent(input$aef_save, {
+      i18n <- i18n_r()
+      if (deny_if_readonly(app_state)) return()
+      pid <- .pid()
+      if (is.null(pid)) {
+        shiny::showNotification(i18n$t("sources_need_project"), type = "warning")
+        return()
+      }
+      tryCatch({
+        set_project_aef(pid, enabled = isTRUE(input$aef_enabled))
+        .refresh_project(pid, "aef")
+        shiny::showNotification(i18n$t("aef_saved"), type = "message")
+      }, error = function(e) {
+        shiny::showNotification(paste(i18n$t("error"), conditionMessage(e)),
+                                type = "error")
+      })
+    })
+
+    # ========================================
+    # Source Sentinel-2 du suivi sanitaire (mission 099)
+    # ========================================
+
+    output$s2_block <- shiny::renderUI({
+      i18n <- i18n_r()
+      refresh$s2
+      header <- htmltools::tags$label(
+        class = "form-label fw-semibold", i18n$t("s2_source_titre"))
+      hint <- htmltools::tags$small(
+        class = "text-muted d-block mb-2", i18n$t("s2_source_aide"))
+      pid <- .pid()
+      if (is.null(pid)) {
+        return(htmltools::div(
+          class = "mt-3 p-2 border rounded", header, hint,
+          htmltools::div(class = "text-muted small fst-italic",
+                         i18n$t("sources_need_project"))))
+      }
+      actuel <- .source_s2_vers_choix(project_source_s2(
+        shiny::isolate(app_state$current_project)$metadata))
+      choix <- stats::setNames(
+        c("methode", "theia", "sen2cor"),
+        c(i18n$t("s2_choix_methode"), i18n$t("s2_choix_theia"),
+          i18n$t("s2_choix_sen2cor")))
+      htmltools::div(
+        class = "mt-3 p-2 border rounded",
+        header, hint,
+        shiny::selectInput(ns("s2_source"), label = NULL, choices = choix,
+                           selected = actuel, width = "100%"),
+        shiny::actionButton(
+          ns("s2_save"), i18n$t("s2_source_save"),
+          class = "btn-primary btn-sm", icon = bsicons::bs_icon("save")))
+    })
+
+    shiny::observeEvent(input$s2_save, {
+      i18n <- i18n_r()
+      if (deny_if_readonly(app_state)) return()
+      pid <- .pid()
+      if (is.null(pid)) {
+        shiny::showNotification(i18n$t("sources_need_project"), type = "warning")
+        return()
+      }
+      tryCatch({
+        set_project_source_s2(pid, input$s2_source)
+        .refresh_project(pid, "s2")
+        shiny::showNotification(i18n$t("s2_source_saved"), type = "message")
+      }, error = function(e) {
+        shiny::showNotification(paste(i18n$t("error"), conditionMessage(e)),
+                                type = "error")
+      })
+    })
+
+    # ========================================
     # Calibrages du Suivi sanitaire -> FAST (spec 013)
     # ========================================
     #
@@ -524,6 +658,142 @@ mod_sources_config_server <- function(id, app_state) {
           pid, threshold_anomaly = input$fordead_threshold_anomaly)
         .refresh_project(pid, "fast")
         shiny::showNotification(i18n$t("fast_params_saved"), type = "message")
+      }, error = function(e) {
+        shiny::showNotification(paste(i18n$t("error"), conditionMessage(e)),
+                                type = "error")
+      })
+    })
+
+    # ========================================
+    # Poids de l'ICD (indicateur composite de decoloration)
+    # ========================================
+    #
+    # Seuls les poids se reglent (pas les seuils ni les mois : ceux de la note de
+    # methode). Une somme differente de 1 est acceptee et ramenee a 1 par le
+    # coeur : on affiche la somme saisie ET les poids effectivement utilises.
+
+    .icd_id <- function(ess, idx) sprintf("icd_w_%s_%s", ess, idx)
+
+    # Table lue dans les champs (repli sur les poids du projet tant qu'un champ
+    # n'est pas encore remonte au serveur).
+    .icd_table_saisie <- function() {
+      base <- project_icd_poids(shiny::isolate(app_state$current_project)$metadata)
+      figees <- .icd_cases_figees()
+      for (i in seq_len(nrow(base))) {
+        for (k in .icd_indices_noms()) {
+          if (isTRUE(figees[base$essence[i], k])) { base[i, k] <- 0; next }
+          v <- suppressWarnings(as.numeric(input[[.icd_id(base$essence[i], k)]]))
+          if (length(v) == 1L && is.finite(v)) base[i, k] <- v
+        }
+      }
+      base
+    }
+
+    output$icd_block <- shiny::renderUI({
+      i18n <- i18n_r()
+      refresh$icd
+      header <- htmltools::tags$label(
+        class = "form-label fw-semibold", i18n$t("icd_poids_section"))
+      hint <- htmltools::tags$small(
+        class = "text-muted d-block mb-2", i18n$t("icd_poids_hint"))
+      pid <- .pid()
+      if (is.null(pid)) {
+        return(htmltools::div(
+          class = "mt-3 p-2 border rounded", header, hint,
+          htmltools::div(class = "text-muted small fst-italic",
+                         i18n$t("sources_need_project"))))
+      }
+      w <- project_icd_poids(shiny::isolate(app_state$current_project)$metadata)
+      figees <- .icd_cases_figees()
+      idx <- .icd_indices_noms()
+      ligne <- function(i) {
+        ess <- w$essence[i]
+        htmltools::tags$tr(
+          htmltools::tags$th(scope = "row", i18n$t(paste0("icd_ess_", ess))),
+          lapply(idx, function(k) htmltools::tags$td(
+            if (isTRUE(figees[ess, k])) {
+              htmltools::tags$input(
+                type = "number", value = 0, disabled = NA,
+                class = "form-control form-control-sm",
+                `aria-label` = sprintf("%s %s", ess, k))
+            } else {
+              shiny::numericInput(
+                ns(.icd_id(ess, k)), label = NULL, value = w[i, k],
+                min = 0, max = 1, step = 0.05, width = "100%")
+            })))
+      }
+      htmltools::div(
+        class = "mt-3 p-2 border rounded",
+        header, hint,
+        htmltools::tags$p(class = "small fst-italic mb-2",
+                          i18n$t("icd_poids_formule")),
+        htmltools::tags$table(
+          class = "table table-sm align-middle mb-2",
+          htmltools::tags$thead(htmltools::tags$tr(
+            htmltools::tags$th(i18n$t("icd_poids_essence")),
+            lapply(idx, function(k) htmltools::tags$th(k)))),
+          htmltools::tags$tbody(lapply(seq_len(nrow(w)), ligne))),
+        shiny::uiOutput(ns("icd_apercu")),
+        htmltools::div(
+          class = "d-flex gap-2",
+          shiny::actionButton(
+            ns("icd_defaut"), i18n$t("icd_poids_defaut"),
+            class = "btn-outline-secondary btn-sm",
+            icon = bsicons::bs_icon("arrow-counterclockwise")),
+          shiny::actionButton(
+            ns("icd_save"), i18n$t("icd_poids_save"),
+            class = "btn-primary btn-sm", icon = bsicons::bs_icon("save")))
+      )
+    })
+
+    # Somme saisie et poids utilises, par essence, en direct.
+    output$icd_apercu <- shiny::renderUI({
+      i18n <- i18n_r()
+      r <- icd_poids_resume(.icd_table_saisie())
+      if (is.null(r$valide)) {
+        return(htmltools::div(class = "alert alert-warning small",
+                              paste(i18n$t("icd_poids_refuses"), r$erreur)))
+      }
+      idx <- .icd_indices_noms()
+      lignes <- lapply(seq_len(nrow(r$valide)), function(i) {
+        ess <- r$valide$essence[i]
+        somme <- unname(r$somme_saisie[ess])
+        utilises <- paste(sprintf("%s %s", idx,
+                                  format(round(unlist(r$valide[i, idx]), 3),
+                                         nsmall = 2)), collapse = " \u00b7 ")
+        htmltools::tags$li(
+          sprintf(i18n$t("icd_poids_somme"), i18n$t(paste0("icd_ess_", ess)),
+                  format(round(somme, 3), nsmall = 2)),
+          if (ess %in% r$renormalise)
+            htmltools::tags$span(
+              class = "text-warning ms-1",
+              sprintf(i18n$t("icd_poids_utilises"), utilises)))
+      })
+      htmltools::tags$ul(class = "small mb-2", lignes)
+    })
+
+    shiny::observeEvent(input$icd_defaut, {
+      d <- nemeton::icd_poids_defaut()
+      figees <- .icd_cases_figees()
+      for (i in seq_len(nrow(d))) for (k in .icd_indices_noms()) {
+        if (isTRUE(figees[d$essence[i], k])) next
+        shiny::updateNumericInput(session, .icd_id(d$essence[i], k),
+                                  value = d[i, k])
+      }
+    })
+
+    shiny::observeEvent(input$icd_save, {
+      i18n <- i18n_r()
+      if (deny_if_readonly(app_state)) return()
+      pid <- .pid()
+      if (is.null(pid)) {
+        shiny::showNotification(i18n$t("sources_need_project"), type = "warning")
+        return()
+      }
+      tryCatch({
+        set_project_icd_poids(pid, .icd_table_saisie())
+        .refresh_project(pid, "icd")
+        shiny::showNotification(i18n$t("icd_poids_saved"), type = "message")
       }, error = function(e) {
         shiny::showNotification(paste(i18n$t("error"), conditionMessage(e)),
                                 type = "error")
@@ -779,6 +1049,21 @@ mod_sources_config_server <- function(id, app_state) {
               value = dp$largeur_m, min = 2.5, max = 6, step = 0.5,
               width = "100%"))
         ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          shiny::numericInput(
+            ns("dess_part_primaire_pct"),
+            htmltools::tagList(i18n$t("dess_part_primaire"),
+                               info_popover_in_label(i18n$t("dess_part_primaire_help"))),
+            value = dp$part_primaire_pct, min = 0, max = 100, step = 5,
+            width = "100%"),
+          shiny::numericInput(
+            ns("dess_part_secondaire_pct"),
+            htmltools::tagList(i18n$t("dess_part_secondaire"),
+                               info_popover_in_label(i18n$t("dess_part_secondaire_help"))),
+            value = dp$part_secondaire_pct, min = 0, max = 100, step = 5,
+            width = "100%")
+        ),
         shiny::actionButton(
           ns("desserte_save"), i18n$t("dess_params_save"),
           class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
@@ -800,7 +1085,9 @@ mod_sources_config_server <- function(id, app_state) {
           skidding_m    = input$dess_skidding_m,
           pente_max_pct = input$dess_pente_max_pct,
           methode_pente = input$dess_methode_pente_cfg,
-          largeur_m     = input$dess_largeur_m)
+          largeur_m     = input$dess_largeur_m,
+          part_primaire_pct   = input$dess_part_primaire_pct,
+          part_secondaire_pct = input$dess_part_secondaire_pct)
         .refresh_project(pid, "desserte")
         shiny::showNotification(i18n$t("dess_params_saved"), type = "message")
       }, error = function(e) {
@@ -1052,6 +1339,85 @@ mod_sources_config_server <- function(id, app_state) {
       })
     })
 
+    # ========================================
+    # Inventaire video - parametres de generation du projet QField
+    # ========================================
+
+    output$vp_block <- shiny::renderUI({
+      i18n <- i18n_r()
+      refresh$video
+      header <- htmltools::tags$label(
+        class = "form-label fw-semibold", i18n$t("video_params_section"))
+      hint <- htmltools::tags$small(
+        class = "text-muted d-block mb-2", i18n$t("video_params_hint"))
+
+      pid <- .pid()
+      if (is.null(pid)) {
+        return(htmltools::div(class = "mt-3 p-2 border rounded", header, hint,
+                              htmltools::tags$em(class = "text-muted small",
+                                                 i18n$t("sources_need_project"))))
+      }
+      vp <- project_video_params(shiny::isolate(app_state$current_project)$metadata)
+
+      htmltools::div(
+        class = "mt-3 p-2 border rounded",
+        header, hint,
+        bslib::layout_columns(
+          col_widths = c(4, 4, 4),
+          shiny::numericInput(ns("vp_rayon"), i18n$t("video_rayon"),
+                              value = vp$rayon_m, min = 5, max = 50, step = 1,
+                              width = "100%"),
+          shiny::numericInput(ns("vp_seuil"), i18n$t("video_seuil_diam"),
+                              value = vp$seuil_diam_cm, min = 0, max = 100,
+                              step = 0.5, width = "100%"),
+          shiny::radioButtons(
+            ns("vp_unite"), i18n$t("video_unite_azimut"), inline = TRUE,
+            choices = stats::setNames(
+              c("deg", "gr"), c(i18n$t("video_degres"), i18n$t("video_grades"))),
+            selected = vp$unite_azimut, width = "100%")),
+        shiny::numericInput(ns("vp_decl"), i18n$t("video_declinaison"),
+                            value = vp$declinaison_deg, min = -30, max = 30,
+                            step = 0.1, width = "100%"),
+        htmltools::tags$small(class = "text-muted d-block mb-2",
+                              i18n$t("video_declinaison_aide")),
+        shiny::actionButton(
+          ns("vp_save"), i18n$t("video_params_save"),
+          class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
+      )
+    })
+
+    shiny::observeEvent(input$vp_save, {
+      i18n <- i18n_r()
+      if (deny_if_readonly(app_state)) return()
+      pid <- .pid()
+      if (is.null(pid)) {
+        shiny::showNotification(i18n$t("sources_need_project"), type = "warning")
+        return()
+      }
+      tryCatch({
+        set_project_video_params(
+          pid,
+          rayon_m         = input$vp_rayon,
+          seuil_diam_cm   = input$vp_seuil,
+          unite_azimut    = input$vp_unite,
+          declinaison_deg = input$vp_decl)
+        .refresh_project(pid, "video")
+        shiny::showNotification(i18n$t("video_params_saved"), type = "message")
+        rem <- video_params_remplaces(input$vp_rayon, input$vp_seuil,
+                                      input$vp_unite, input$vp_decl)
+        if (length(rem)) {
+          shiny::showNotification(
+            sprintf(i18n$t("video_params_remplaces"),
+                    paste(tolower(vapply(rem, i18n$t, character(1))), collapse = ", ")),
+            type = "warning", duration = 10)
+        }
+      }, error = function(e) {
+        shiny::showNotification(paste(i18n$t("error"), conditionMessage(e)),
+                                type = "error")
+      })
+    })
+
     invisible(NULL)
+
   })
 }

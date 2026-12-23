@@ -45,6 +45,15 @@ PRODUCTION_ANNEX_COLS <- list(
   indicateur_e1_bois_energie = c(
     E1_mode = ".e1_mode"
   ),
+  # B4 / L3 (spec 064) : la methode (`biodivmapr`, `embedding` ou NA) qui dit
+  # laquelle des deux echelles la valeur porte ; le statut voyage en
+  # `.b4_status` / `.l3_status` (dont `calculated_embedding`).
+  indicateur_b4_div_spectrale = c(
+    b4_methode = ".b4_methode"
+  ),
+  indicateur_l3_het_spectrale = c(
+    l3_methode = ".l3_methode"
+  ),
   indicateur_t2_changement = c(
     t2_perte_pct       = ".t2_perte_pct",
     t2_croissance_m_an = ".t2_croissance_m_an",
@@ -57,6 +66,25 @@ PRODUCTION_ANNEX_COLS <- list(
     t4_accroissement_att = ".t4_accroissement_att",
     t4_h_dom             = ".t4_h_dom",
     t4_n_analogues       = ".t4_n_analogues"
+  ),
+  # B5 (spec 067) : profil vertical (parts des cinq strates, somme 1) et
+  # densite de retours, que la fiche de l'UGF affiche a cote du score. Le
+  # statut voyage en `.b5_status`.
+  indicateur_b5_stratification = c(
+    b5_densite = ".b5_densite",
+    b5_points  = ".b5_points",
+    b5_profil  = ".b5_profil",
+    b5_s1      = ".b5_s1",
+    b5_s2      = ".b5_s2",
+    b5_s3      = ".b5_s3",
+    b5_s4      = ".b5_s4",
+    b5_s5      = ".b5_s5"
+  ),
+  # N5 (mission 299b) : la reference sur laquelle la distance est mesuree
+  # (`utilisateur`, `defaut`, `relative_foret_ancienne`, `relative_massif`) ;
+  # une reference relative ne se compare pas d'un projet a l'autre.
+  indicateur_n5_distance_reference = c(
+    n5_reference = ".n5_reference"
   )
 )
 
@@ -159,7 +187,9 @@ PRODUCTION_ANNEX_COLS <- list(
                                L1 = "indicateur_l1_effet_lisiere",
                                B3 = "indicateur_b3_connectivite"),
   # T4 ecarte les unites coupees (`T3 > 0`) : T3 brut, non inverse.
-  indicateur_t4_vitalite = c(T3 = "indicateur_t3_coupes_rases")
+  indicateur_t4_vitalite = c(T3 = "indicateur_t3_coupes_rases"),
+  # N5 : sa reference par defaut croise `foret_ancienne` et `N1 >= n1_min`.
+  indicateur_n5_distance_reference = c(N1 = "indicateur_n1_distance")
 )
 
 

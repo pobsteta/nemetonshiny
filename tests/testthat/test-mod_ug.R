@@ -476,3 +476,129 @@ test_that("la modale du chemin A propose la commune du projet ouvert", {
     expect_false(identical(onf_creer_task$status(), "running"))
   })
 })
+
+# ==============================================================================
+# Colonne Vocation du tableau des UGF (mission 107)
+# ==============================================================================
+
+test_that(".ug_table_affichage porte la colonne Vocation apres le groupe", {
+  listing <- data.frame(
+    ug_id = c("a", "b", "c"), label = c("A", "B", "C"),
+    groupe = c("G1", NA, "G2"), n_tenements = c(1L, 2L, 3L),
+    surface_m2 = c(10000, 20000, 30000), surface_sig_m2 = c(10000, 20000, 30000),
+    onf_foret_id = NA_character_, onf_foret_nom = NA_character_,
+    onf_parcelle = NA_character_,
+    vocation = c("production", NA, "protection"),
+    stringsAsFactors = FALSE
+  )
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    df <- nemetonshiny:::.ug_table_affichage(listing, i18n, "Groupe", c("", "", ""))
+    expect_equal(names(df)[4], i18n$t("ug_col_vocation"))
+    expect_equal(names(df)[2], "Groupe")
+    expect_equal(df[[4]], c(i18n$t("p4_vocation_production"), "---",
+                            i18n$t("p4_vocation_protection")))
+  }
+  expect_equal(nemetonshiny:::get_i18n("fr")$t("ug_col_vocation"), "Vocation")
+  expect_equal(nemetonshiny:::get_i18n("en")$t("ug_col_vocation"), "Vocation")
+})
+
+test_that(".ug_table_affichage garde la colonne sans aucune vocation", {
+  listing <- data.frame(
+    ug_id = "a", label = "A", groupe = "G", n_tenements = 1L,
+    surface_m2 = 10000, onf_foret_id = NA_character_,
+    vocation = NA_character_, stringsAsFactors = FALSE
+  )
+  i18n <- nemetonshiny:::get_i18n("fr")
+  df <- nemetonshiny:::.ug_table_affichage(listing, i18n, "Groupe")
+  expect_equal(df[["Vocation"]], "---")
+})
+
+# ==============================================================================
+# Colonnes Type de gestion et Perte saisie + "i" d'information (mission 269)
+# ==============================================================================
+
+.ug269_projet <- function() {
+  p <- lapply(1:3, function(i) sf::st_polygon(list(matrix(c(
+    i - 1, 0, i, 0, i, 1, i - 1, 1, i - 1, 0), ncol = 2, byrow = TRUE))))
+  parcels <- sf::st_sf(
+    id = c("p1", "p2", "p3"), geo_parcelle = c("R1", "R2", "R3"),
+    contenance = c(10000, 10000, 10000),
+    geometry = sf::st_sfc(p, crs = 4326))
+  nemetonshiny:::ug_init_default(list(parcels = parcels, metadata = list(id = "t")))
+}
+
+test_that("le tableau place Type de gestion entre Groupe et Vocation et suit l'application d'un type", {
+  projet <- .ug269_projet()
+  uid <- projet$ugs$ug_id[2]
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    df0 <- nemetonshiny:::.ug_table_affichage(nemetonshiny:::ug_list(projet), i18n, "Groupe")
+    expect_equal(names(df0)[2:4], c("Groupe", i18n$t("ug_col_gestion"), i18n$t("ug_col_vocation")))
+    expect_true(all(df0[[3]] == i18n$t("ug_gestion_non_renseigne")))
+    p2 <- nemetonshiny:::ug_set_type_gestion(projet, uid, "taillis_sous_futaie")
+    df1 <- nemetonshiny:::.ug_table_affichage(nemetonshiny:::ug_list(p2), i18n, "Groupe")
+    expect_equal(df1[[3]][2], i18n$t("ug_gestion_taillis_sous_futaie"))
+    expect_equal(df1[[3]][1], i18n$t("ug_gestion_non_renseigne"))
+  }
+})
+
+test_that("la perte saisie est affichee en % par an (stockee en proportion)", {
+  projet <- .ug269_projet()
+  uid <- projet$ugs$ug_id[1]
+  projet <- nemetonshiny:::ug_set_perte_saisie(projet, uid, 0.01)
+  i18n <- nemetonshiny:::get_i18n("fr")
+  df <- nemetonshiny:::.ug_table_affichage(nemetonshiny:::ug_list(projet), i18n, "Groupe")
+  col <- i18n$t("ug_col_perte")
+  expect_true(grepl("% par an", col, fixed = TRUE))
+  expect_equal(df[[col]][1], 1)
+  expect_true(is.na(df[[col]][2]))
+})
+
+test_that("chaque titre porte un i d'information avec son texte, en fr et en", {
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    for (cle in c("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte")) {
+      txt <- i18n$t(cle)
+      expect_gt(nchar(txt), 80)
+      expect_false(identical(txt, cle))
+    }
+    noms <- c("Label UGF", "Groupe", i18n$t("ug_col_gestion"), i18n$t("ug_col_vocation"),
+              i18n$t("ug_col_perte"))
+    infos <- stats::setNames(
+      list("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte"),
+      noms[2:5])
+    html <- as.character(nemetonshiny:::.ug_table_entete(noms, infos, i18n))
+    expect_equal(lengths(regmatches(html, gregexpr("fa-circle-info", html))), 4L)
+    # panneau lateral : meme "i" a cote de chaque libelle
+    ui <- as.character(nemetonshiny:::mod_ug_ui("ug"))
+    expect_gte(lengths(regmatches(ui, gregexpr("fa-circle-info", ui))), 4L)
+    # chaque libelle du panneau, reecrit dans la langue, porte son "i" et son texte
+    for (cle in c("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte")) {
+      lab <- as.character(nemetonshiny:::.ug_label_info("Libelle", cle, i18n))
+      expect_match(lab, "fa-circle-info", fixed = TRUE)
+      expect_match(lab, substr(i18n$t(cle), 1, 30), fixed = TRUE)
+    }
+  }
+  # Pas d'effet invente ; titre exact du sous-onglet de la Synthese.
+  for (lg in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lg)
+    expect_false(grepl("production indicators|indicateurs de production",
+                       i18n$t("ug_info_groupe")))
+    expect_true(grepl(i18n$t("eg_title"), i18n$t("ug_info_gestion"), fixed = TRUE))
+  }
+  # Les mises a jour de libelle (changement de langue) gardent le "i".
+  skip_if_not(file.exists(testthat::test_path("../../R/mod_ug.R")), "sources R/ absentes")
+  src <- paste(readLines(testthat::test_path("../../R/mod_ug.R"), warn = FALSE), collapse = "\n")
+  for (cle in c("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte")) {
+    # une fois a la creation de l'UI, une fois dans la mise a jour du libelle
+    expect_gte(lengths(regmatches(src, gregexpr(paste0('"', cle, '"'), src, fixed = TRUE))), 2L)
+  }
+  expect_equal(lengths(regmatches(src, gregexpr("update(Select|Numeric)Input\\(", src))) >= 4L, TRUE)
+  expect_match(as.character(nemetonshiny:::.ug_table_entete("a", list(a = "ug_info_perte"),
+                                                           nemetonshiny:::get_i18n("fr"))),
+               "onkeydown", fixed = TRUE)
+  # L'unite est dite, avec l'exemple.
+  expect_match(nemetonshiny:::get_i18n("fr")$t("ug_info_perte"), "1 = 1 %", fixed = TRUE)
+  expect_match(nemetonshiny:::get_i18n("en")$t("ug_info_perte"), "1 = 1 %", fixed = TRUE)
+})

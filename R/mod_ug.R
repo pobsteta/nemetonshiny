@@ -391,7 +391,7 @@ mod_ug_table_actions_bar <- function(id) {
       class = "mb-3",
       shiny::selectInput(
         ns("sel_groupe"),
-        label = i18n$t("ug_group"),
+        label = .ug_label_info(i18n$t("ug_group"), "ug_info_groupe", i18n),
         choices = c(
           "---" = "",
           "AMETS" = "AMETS", "AMER" = "AMER", "IRR" = "IRR",
@@ -411,6 +411,61 @@ mod_ug_table_actions_bar <- function(id) {
 
     shiny::hr(),
 
+    # Type de gestion declare (liste fermee, mission 067) : alimente le
+    # tableau "effet de la gestion" de la Synthese.
+    htmltools::div(
+      class = "mb-3",
+      shiny::selectInput(
+        ns("sel_type_gestion"),
+        label = .ug_label_info(i18n$t("ug_gestion"), "ug_info_gestion", i18n),
+        choices = .ug_gestion_choix(i18n),
+        selected = UG_TYPE_GESTION_DEFAUT
+      ),
+      shiny::actionButton(
+        ns("btn_set_type_gestion"),
+        label = i18n$t("ug_gestion_apply"),
+        icon = shiny::icon("tree"),
+        class = "btn-outline-primary",
+        width = "100%"
+      )
+    ),
+
+    shiny::hr(),
+
+    # Vocation declaree (liste fermee) et perte saisie facultative : entrees de
+    # P4 (rendement net du risque, spec 072). Sans vocation, P4 reste absent.
+    htmltools::div(
+      class = "mb-3",
+      shiny::selectInput(
+        ns("sel_vocation"),
+        label = .ug_label_info(i18n$t("ug_vocation"), "ug_info_vocation", i18n),
+        choices = .ug_vocation_choix(i18n),
+        selected = ""
+      ),
+      shiny::numericInput(
+        ns("num_perte_saisie"),
+        label = .ug_label_info(i18n$t("ug_perte_saisie"), "ug_info_perte", i18n),
+        value = NA, min = 0, max = 100, step = 0.1
+      ),
+      shiny::actionButton(
+        ns("btn_set_vocation"),
+        label = i18n$t("ug_vocation_apply"),
+        icon = shiny::icon("scale-balanced"),
+        class = "btn-outline-primary",
+        width = "100%"
+      ),
+      # Prix du bois sur pied de P4 : meme vocation que les reglages ci-dessus.
+      shiny::actionButton(
+        ns("btn_p4_prix"),
+        label = i18n$t("p4_prix_ouvrir"),
+        icon = shiny::icon("euro-sign"),
+        class = "btn-outline-primary mt-2",
+        width = "100%"
+      )
+    ),
+
+    shiny::hr(),
+
     # UG detail panel
     htmltools::div(
       id = ns("detail_panel"),
@@ -418,6 +473,333 @@ mod_ug_table_actions_bar <- function(id) {
       shiny::uiOutput(ns("ug_detail"))
     )
   )
+}
+
+
+#' Libelle i18n d'une categorie de prix (cle stable -> texte)
+#'
+#' `moyenne` (foret privee), `total` et les classes de diametre de l'ONF ; une
+#' categorie inconnue est rendue telle quelle.
+#' @noRd
+.p4_prix_categorie_libelle <- function(i18n, categorie) {
+  if (is.null(categorie) || length(categorie) != 1L || is.na(categorie)) return("")
+  cle <- paste0("p4_prix_cat_", categorie)
+  if (is.null(TRANSLATIONS[[cle]])) return(as.character(categorie))
+  i18n$t(cle)
+}
+
+#' Cellule "Essence" d'une ligne de prix
+#'
+#' Les codes generiques du coeur (`BROADLEAF_GENUS`, `CONIFER_GENUS` : formation
+#' BD Foret sans essence dominante) recoivent un nom lisible et une aide courte ;
+#' le code reste dans la colonne "Code". Toute autre essence garde son libelle.
+#' @noRd
+.p4_prix_essence_cellule <- function(i18n, code, libelle) {
+  cle <- switch(as.character(code),
+                BROADLEAF_GENUS = "p4_prix_gen_feuillus",
+                CONIFER_GENUS = "p4_prix_gen_coniferes",
+                NULL)
+  if (is.null(cle)) return(as.character(libelle))
+  htmltools::tags$span(p4_essence_nom(i18n, code), " ",
+                       info_popover_in_label(i18n$t("p4_prix_gen_aide"), placement = "right"))
+}
+
+#' Libelle de la source d'un prix (cle stable -> texte i18n)
+#'
+#' Source, annee et page quand elle existe ; une correspondance approchee est
+#' signalee.
+#' @noRd
+.p4_prix_source_libelle <- function(i18n, source, annee = NA, page = NA,
+                                    approchee = FALSE) {
+  if (is.null(source) || is.na(source)) return(i18n$t("p4_prix_a_saisir"))
+  if (identical(source, "saisi")) return(i18n$t("p4_prix_src_saisi"))
+  base <- if (identical(source, "foret_privee")) {
+    sprintf(i18n$t("p4_prix_src_privee_fmt"), annee)
+  } else {
+    sprintf(i18n$t("p4_prix_src_onf_fmt"), annee)
+  }
+  if (!is.null(page) && !is.na(page) && nzchar(page)) {
+    base <- paste0(base, ", ", sprintf(i18n$t("p4_prix_pages_fmt"), page))
+  }
+  if (isTRUE(approchee)) base <- paste0(base, " (", i18n$t("p4_prix_approchee"), ")")
+  base
+}
+
+#' Licence courte d'une ligne de prix
+#'
+#' ONF : la licence du coeur (CC BY 4.0) ; foret privee : la mention i18n
+#' "reutilisation autorisee" (le texte complet est sous le tableau).
+#' @noRd
+.p4_prix_licence_libelle <- function(i18n, source, licence) {
+  if (is.null(source) || is.na(source) || identical(source, "saisi")) return("")
+  if (identical(source, "foret_privee")) return(i18n$t("p4_prix_lic_autorisee"))
+  if (is.null(licence) || is.na(licence)) "" else licence
+}
+
+#' Les quatre colonnes d'information d'une ligne, depuis la table
+#' @noRd
+.p4_prix_infos_ligne <- function(i18n, t, i) {
+  list(
+    categorie = .p4_prix_categorie_libelle(i18n, t$categorie[i]),
+    source = .p4_prix_source_libelle(i18n, t$source[i], t$annee[i], t$page[i],
+                                     t$approchee[i]),
+    annee = if (is.na(t$annee[i])) "" else as.character(t$annee[i]),
+    licence = .p4_prix_licence_libelle(i18n, t$source[i], t$licence[i]))
+}
+
+#' Number of UGF that keep a recorded price independent of the diameter
+#'
+#' Only UGF that HAVE a species (`esp` not `NA`) whose species is not among the
+#' codes whose price follows the diameter; UGF without species are not counted.
+#' @noRd
+.p4_n_ugf_prix_fixe <- function(esp, codes_par_diametre) {
+  sum(!is.na(esp) & !esp %in% codes_par_diametre)
+}
+
+#' Tableau "diametre et categorie de prix par UGF" de la fenetre des prix
+#'
+#' @param cats Sortie de `p4_categories_ugf()` (ou `NULL`).
+#' @param n_fixes Number of UGF whose recorded price does not follow the
+#'   diameter (left out of the table); a sentence says so when > 0.
+#' @noRd
+.p4_prix_ugf_ui <- function(i18n, cats, ess = NULL, libelles = NULL, n_fixes = 0L) {
+  if (!is.data.frame(cats) || !nrow(cats)) return(NULL)
+  if (all(cats$source == "aucune")) {
+    return(htmltools::p(class = "small text-muted", i18n$t("p4_prix_ugf_vide")))
+  }
+  par_essence <- is.data.frame(ess) && nrow(ess) > 0L
+  tab <- if (par_essence) ess else cats
+  src <- function(i) {
+    if (tab$source[i] == "aucune") return(i18n$t("p4_prix_ugf_src_aucune"))
+    sprintf(i18n$t(paste0("p4_prix_ugf_src_", tab$source[i])), tab$n_tiges[i])
+  }
+  essence <- function(i) {
+    cd <- tab$code_p4[i]
+    lib <- if (!is.null(libelles)) unname(libelles[cd]) else NA_character_
+    if (is.na(lib) || !nzchar(lib)) cd else lib
+  }
+  categorie <- function(i) {
+    if (is.na(tab$classe_cm[i])) return(i18n$t("p4_prix_cat_total"))
+    if (!par_essence) return(sprintf(i18n$t("p4_prix_ugf_classe_fmt"), tab$classe_cm[i]))
+    .p4_prix_categorie_libelle(i18n, p4_categorie_diametre(
+      tab$dg_cm[i], p4_prix_categories_onf(tab$code_p4[i])))
+  }
+  lignes <- lapply(seq_len(nrow(tab)), function(i) {
+    htmltools::tags$tr(
+      htmltools::tags$td(tab$ug_id[i]),
+      if (par_essence) htmltools::tags$td(essence(i)),
+      htmltools::tags$td(if (is.na(tab$dg_cm[i])) "" else format(round(tab$dg_cm[i], 1))),
+      htmltools::tags$td(src(i)),
+      htmltools::tags$td(categorie(i)))
+  })
+  htmltools::tags$details(
+    class = "mb-2",
+    htmltools::tags$summary(i18n$t("p4_prix_ugf_titre")),
+    htmltools::tags$table(
+      class = "table table-sm",
+      htmltools::tags$thead(htmltools::tags$tr(
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_ugf")),
+        if (par_essence) htmltools::tags$th(i18n$t("p4_prix_col_essence")),
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_diametre")),
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_source")),
+        htmltools::tags$th(i18n$t("p4_prix_ugf_col_classe")))),
+      htmltools::tags$tbody(lignes)),
+    if (par_essence && isTRUE(n_fixes > 0L))
+      htmltools::p(class = "small text-muted",
+                   sprintf(i18n$t(if (n_fixes == 1L) "p4_prix_ugf_fixe" else "p4_prix_ugf_fixes"),
+                           as.integer(n_fixes))))
+}
+
+#' Fenetre des prix du bois sur pied (P4)
+#'
+#' Tableau des essences du projet (saisie, categorie, source, annee, licence) et
+#' pre-remplissage depuis la foret privee ou l'ONF. Les prix sont provisoires.
+#' @param ns Fonction d'espace de noms du module.
+#' @param i18n Objet i18n.
+#' @param table Table de `p4_prix_lire()`.
+#' @noRd
+.p4_prix_modal <- function(ns, i18n, table) {
+  lignes <- lapply(seq_len(nrow(table)), function(i) {
+    id <- p4_prix_id(table$code[i])
+    htmltools::tags$tr(
+      htmltools::tags$td(.p4_prix_essence_cellule(i18n, table$code[i], table$libelle[i])),
+      htmltools::tags$td(htmltools::tags$code(table$code[i])),
+      htmltools::tags$td(shiny::numericInput(
+        ns(paste0("p4_prix_", id)), label = NULL,
+        value = table$prix[i], min = 0, step = 1, width = "110px")),
+      htmltools::tags$td(shiny::textOutput(ns(paste0("p4_prix_cat_", id)), inline = TRUE)),
+      htmltools::tags$td(shiny::textOutput(ns(paste0("p4_prix_src_", id)), inline = TRUE)),
+      htmltools::tags$td(shiny::textOutput(ns(paste0("p4_prix_an_", id)), inline = TRUE)),
+      htmltools::tags$td(class = "small",
+                         shiny::textOutput(ns(paste0("p4_prix_lic_", id)), inline = TRUE))
+    )
+  })
+  srcs <- p4_prix_sources()
+  notes <- lapply(seq_len(nrow(srcs)), function(i) {
+    pages <- if (is.na(srcs$pages[i])) "" else
+      paste0(", ", sprintf(i18n$t("p4_prix_pages_fmt"), srcs$pages[i]))
+    htmltools::tags$li(htmltools::tags$strong(
+      if (srcs$foret[i] == "privee") i18n$t("p4_prix_foret_privee") else i18n$t("p4_prix_foret_publique")),
+      " : ", srcs$source[i], pages, " \u2014 ", srcs$licence[i], " ",
+      htmltools::tags$a(href = srcs$url[i], target = "_blank", rel = "noopener", srcs$url[i]))
+  })
+  shiny::modalDialog(
+    title = i18n$t("p4_prix_titre"),
+    size = "xl",
+    easyClose = FALSE,
+    htmltools::div(class = "alert alert-warning py-2", i18n$t("p4_prix_provisoire")),
+    htmltools::div(
+      class = "p4-prix-bandeau d-flex flex-wrap gap-3 align-items-center mb-3",
+      shiny::radioButtons(
+        ns("p4_prix_foret"), label = i18n$t("p4_prix_prerempli_depuis"),
+        choices = stats::setNames(c("privee", "publique"),
+                                  c(i18n$t("p4_prix_foret_privee"), i18n$t("p4_prix_foret_publique"))),
+        selected = "privee", inline = TRUE),
+      shiny::actionButton(
+        ns("btn_p4_prix_prerempli"), label = i18n$t("p4_prix_prerempli"),
+        icon = shiny::icon("wand-magic-sparkles"), class = "btn-outline-primary")
+    ),
+    htmltools::p(class = "small text-muted", i18n$t("p4_prix_regle_onf")),
+    shiny::uiOutput(ns("p4_prix_ugf_tableau")),
+    htmltools::tags$table(
+      class = "table table-sm align-middle",
+      htmltools::tags$thead(htmltools::tags$tr(
+        htmltools::tags$th(i18n$t("p4_prix_col_essence")),
+        htmltools::tags$th(i18n$t("p4_prix_col_code")),
+        htmltools::tags$th(i18n$t("p4_prix_col_prix")),
+        htmltools::tags$th(i18n$t("p4_prix_col_categorie")),
+        htmltools::tags$th(i18n$t("p4_prix_col_source")),
+        htmltools::tags$th(i18n$t("p4_prix_col_annee")),
+        htmltools::tags$th(i18n$t("p4_prix_col_licence")))),
+      htmltools::tags$tbody(lignes)),
+    htmltools::tags$small(class = "text-muted", i18n$t("p4_prix_sources_titre")),
+    htmltools::tags$ul(class = "small text-muted", notes),
+    footer = htmltools::tagList(
+      shiny::actionButton(ns("btn_p4_prix_enregistrer"), i18n$t("p4_prix_enregistrer"),
+                          class = "btn-primary"),
+      shiny::modalButton(i18n$t("p4_prix_annuler")) |>
+        htmltools::tagAppendAttributes(class = "btn-secondary")
+    )
+  )
+}
+
+
+#' Libelle + "i" d'information (popover) d'un champ de l'onglet UGF
+#'
+#' Le "i" est le motif unique de l'application (`info_popover_in_label()` : un
+#' clic dessus n'active pas le champ). `cle` est une cle i18n `ug_info_*`.
+#' @noRd
+.ug_label_info <- function(texte, cle, i18n) {
+  htmltools::tagList(texte, " ", info_popover_in_label(i18n$t(cle), placement = "right"))
+}
+
+
+#' En-tete du tableau UGF avec un "i" a cote des titres expliques
+#'
+#' Un conteneur `<table>` pour `DT::datatable(container = )` : le "i" est place
+#' dans le `<th>` (les cellules restent echappees par DT). Le clic sur le "i"
+#' ne declenche pas le tri de la colonne (`stopPropagation`, souris et clavier).
+#' @param noms Noms des colonnes de `.ug_table_affichage()`.
+#' @param infos Liste nommee : nom de colonne -> cle i18n `ug_info_*`.
+#' @noRd
+.ug_table_entete <- function(noms, infos, i18n) {
+  ths <- lapply(noms, function(n) {
+    cle <- infos[[n]]
+    if (is.null(cle)) return(htmltools::tags$th(n))
+    htmltools::tags$th(
+      n, " ",
+      htmltools::tags$span(onclick = "event.stopPropagation();",
+                           onkeydown = "event.stopPropagation();",
+                           info_popover(i18n$t(cle), placement = "bottom"))
+    )
+  })
+  htmltools::tags$table(
+    class = "display",
+    htmltools::tags$thead(htmltools::tags$tr(ths))
+  )
+}
+
+
+#' Choix du selecteur de type de gestion (cle stable -> libelle i18n)
+#' @noRd
+.ug_gestion_choix <- function(i18n) {
+  stats::setNames(UG_TYPES_GESTION, effet_gestion_libelle_type(UG_TYPES_GESTION, i18n))
+}
+
+
+#' Table d'affichage des UGF (onglet UGF)
+#'
+#' Fonction pure, testable hors Shiny. La colonne Vocation suit la colonne
+#' du type de gestion (lui-meme apres le groupe) et est toujours presente : sans vocation declaree, "---" (P4
+#' absent pour l'UGF). Le libelle vient de la cle i18n `p4_vocation_<cle>`.
+#' @param listing Data.frame de `ug_list()`.
+#' @param i18n Objet i18n (`get_i18n()`).
+#' @param groupe_col Libelle de la colonne du groupe.
+#' @param refs Vecteur des references cadastrales, ou `NULL` (colonne omise).
+#' @noRd
+.ug_table_affichage <- function(listing, i18n, groupe_col, refs = NULL) {
+  sig_col <- if (!is.null(listing$surface_sig_m2)) {
+    round(listing$surface_sig_m2 / 10000, 2)
+  } else {
+    round(listing$surface_m2 / 10000, 2)
+  }
+  voc <- as.character(listing$vocation %||% rep(NA_character_, nrow(listing)))
+  voc_lib <- vapply(voc, function(k) {
+    if (is.na(k) || !nzchar(k)) return("---")
+    i18n$t(paste0("p4_vocation_", k))
+  }, character(1), USE.NAMES = FALSE)
+
+  ges <- as.character(listing$type_gestion %||% rep(NA_character_, nrow(listing)))
+  ges_lib <- vapply(ges, function(k) {
+    if (is.na(k) || !nzchar(k)) return("---")
+    i18n$t(paste0("ug_gestion_", k))
+  }, character(1), USE.NAMES = FALSE)
+  # Stockee en proportion par an (0-1), affichee en % par an.
+  perte <- suppressWarnings(as.numeric(listing$perte_saisie %||%
+                                         rep(NA_real_, nrow(listing))))
+  perte_pct <- round(perte * 100, 2)
+
+  display_df <- data.frame(
+    `Label UGF` = listing$label,
+    `__groupe__` = ifelse(is.na(listing$groupe), "---", listing$groupe),
+    `__gestion__` = ges_lib,
+    `__vocation__` = voc_lib,
+    `__perte__` = perte_pct,
+    Tenements = listing$n_tenements,
+    `Surface cadastrale (ha)` = round(listing$surface_m2 / 10000, 2),
+    `Surface SIG (ha)` = sig_col,
+    check.names = FALSE,
+    stringsAsFactors = FALSE
+  )
+  names(display_df)[names(display_df) == "__groupe__"] <- groupe_col
+  names(display_df)[names(display_df) == "__gestion__"] <- i18n$t("ug_col_gestion")
+  names(display_df)[names(display_df) == "__vocation__"] <- i18n$t("ug_col_vocation")
+  names(display_df)[names(display_df) == "__perte__"] <- i18n$t("ug_col_perte")
+
+  # Foret et parcelle ONF : colonnes affichees seulement quand le projet en
+  # porte, sinon deux colonnes vides pour une foret privee.
+  if (any(!is.na(listing$onf_foret_id))) {
+    foret <- ifelse(is.na(listing$onf_foret_nom), listing$onf_foret_id,
+                    listing$onf_foret_nom)
+    display_df[[i18n$t("ug_col_onf_foret")]] <- ifelse(is.na(foret), "---", foret)
+    display_df[[i18n$t("ug_col_onf_parcelle")]] <-
+      ifelse(is.na(listing$onf_parcelle), "---", listing$onf_parcelle)
+  }
+  if (!is.null(refs)) display_df[["Refs cadastrales"]] <- refs
+  display_df
+}
+
+
+#' Choix du selecteur de vocation (cle stable -> libelle i18n)
+#'
+#' La liste vient du coeur (`ug_vocations()`) ; le premier choix, vide, efface
+#' la vocation (P4 absent pour l'UGF).
+#' @noRd
+.ug_vocation_choix <- function(i18n) {
+  v <- ug_vocations()
+  c(stats::setNames("", i18n$t("ug_vocation_aucune")),
+    stats::setNames(v, vapply(v, function(k) i18n$t(paste0("p4_vocation_", k)),
+                              character(1))))
 }
 
 
@@ -517,8 +899,33 @@ mod_ug_server <- function(id, app_state) {
       shiny::updateSelectInput(
         session,
         "sel_groupe",
-        label = get_groupes_field_label(pk, lang = lang()),
+        label = .ug_label_info(get_groupes_field_label(pk, lang = lang()),
+                               "ug_info_groupe", i18n()),
         choices = get_groupes_choices(pk, lang = lang(), include_empty = TRUE)
+      )
+    })
+
+    # Libelles du type de gestion dans la langue courante.
+    shiny::observe({
+      shiny::updateSelectInput(
+        session, "sel_type_gestion",
+        label = .ug_label_info(i18n()$t("ug_gestion"), "ug_info_gestion", i18n()),
+        choices = .ug_gestion_choix(i18n()),
+        selected = shiny::isolate(input$sel_type_gestion) %||% UG_TYPE_GESTION_DEFAUT
+      )
+    })
+
+    # Libelles de la vocation dans la langue courante.
+    shiny::observe({
+      shiny::updateSelectInput(
+        session, "sel_vocation",
+        label = .ug_label_info(i18n()$t("ug_vocation"), "ug_info_vocation", i18n()),
+        choices = .ug_vocation_choix(i18n()),
+        selected = shiny::isolate(input$sel_vocation) %||% ""
+      )
+      shiny::updateNumericInput(
+        session, "num_perte_saisie",
+        label = .ug_label_info(i18n()$t("ug_perte_saisie"), "ug_info_perte", i18n())
       )
     })
 
@@ -583,6 +990,15 @@ mod_ug_server <- function(id, app_state) {
       # Reset map zoom flag for new project
       rv$map_needs_zoom <- TRUE
       rv$selected_tenement_ids <- character(0)
+
+      # Fichier cree par une app plus recente : on le dit, au lieu d'un
+      # decoupage par defaut silencieux (le fichier est mis de cote).
+      if (!is.null(project$metadata$id) &&
+          identical(.ug_motif_prendre(project$metadata$id), "schema_futur")) {
+        shiny::showNotification(
+          get_i18n(shiny::isolate(app_state$language) %||% "fr")$t("ug_schema_futur"),
+          type = "error", duration = NULL)
+      }
 
       # Try to load existing UG data
       if (has_ug_data(project)) {
@@ -1580,12 +1996,6 @@ mod_ug_server <- function(id, app_state) {
         ))
       }
 
-      # Build display table (show both cadastral and SIG surfaces)
-      sig_col <- if (!is.null(listing$surface_sig_m2)) {
-        round(listing$surface_sig_m2 / 10000, 2)
-      } else {
-        round(listing$surface_m2 / 10000, 2)
-      }
       # Column header for the groupe column matches the profile's
       # field_label (e.g. "Groupe d'amenagement" / "Groupe" / "Zone").
       groupe_col <- get_groupes_field_label(profile_key(), lang = lang())
@@ -1603,39 +2013,22 @@ mod_ug_server <- function(id, app_state) {
       }
       profile_colors_full <- get_groupes_colors(profile_key())
       groupe_bg_colors <- vapply(profile_colors_full, lighten, character(1))
-      display_df <- data.frame(
-        `Label UGF` = listing$label,
-        `__groupe__` = ifelse(is.na(listing$groupe), "---", listing$groupe),
-        Tenements = listing$n_tenements,
-        `Surface cadastrale (ha)` = round(listing$surface_m2 / 10000, 2),
-        `Surface SIG (ha)` = sig_col,
-        check.names = FALSE,
-        stringsAsFactors = FALSE
-      )
-      names(display_df)[names(display_df) == "__groupe__"] <- groupe_col
-
-      # Foret et parcelle ONF (brief 2026-10-08) : colonnes affichees seulement
-      # quand le projet en porte, sinon deux colonnes vides pour une foret
-      # privee.
-      if (any(!is.na(listing$onf_foret_id))) {
-        foret <- ifelse(is.na(listing$onf_foret_nom), listing$onf_foret_id,
-                        listing$onf_foret_nom)
-        display_df[[i18n()$t("ug_col_onf_foret")]] <- ifelse(is.na(foret), "---", foret)
-        display_df[[i18n()$t("ug_col_onf_parcelle")]] <-
-          ifelse(is.na(listing$onf_parcelle), "---", listing$onf_parcelle)
-      }
-
-      # Get cadastral refs for each UG
+      # Refs cadastrales de chaque UG
       projet <- rv$projet_ug
       refs <- vapply(listing$ug_id, function(uid) {
         r <- ug_cadastral_refs(projet, uid)
         if (nrow(r) == 0) return("")
         paste(r$geo_parcelle, collapse = ", ")
       }, character(1))
-      display_df[["Refs cadastrales"]] <- refs
+      display_df <- .ug_table_affichage(listing, i18n(), groupe_col, refs)
 
+      infos <- stats::setNames(
+        list("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte"),
+        c(groupe_col, i18n()$t("ug_col_gestion"), i18n()$t("ug_col_vocation"),
+          i18n()$t("ug_col_perte")))
       DT::datatable(
         display_df,
+        container = .ug_table_entete(names(display_df), infos, i18n()),
         selection = "multiple",
         rownames = FALSE,
         options = list(
@@ -1992,6 +2385,226 @@ mod_ug_server <- function(id, app_state) {
     })
 
     # ================================================================
+    # ACTION: Set the declared management type (closed list)
+    # ================================================================
+    shiny::observeEvent(input$btn_set_type_gestion, {
+      if (deny_if_readonly(app_state)) return()
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      type <- input$sel_type_gestion
+
+      if (is.null(sel) || length(sel) == 0 || is.null(listing)) {
+        shiny::showNotification(i18n()$t("ug_select_one"), type = "warning")
+        return()
+      }
+      # Valeur hors liste : refusee, rien n'est ecrit.
+      if (is.null(type) || !type %in% UG_TYPES_GESTION) {
+        shiny::showNotification(i18n()$t("ug_gestion_refuse"), type = "error")
+        return()
+      }
+
+      projet <- rv$projet_ug
+      for (idx in sel) {
+        projet <- ug_set_type_gestion(projet, listing$ug_id[idx], type)
+      }
+
+      if (!is.null(projet$metadata$id) && !isTRUE(.sauver_ug(projet))) return()
+      rv$projet_ug <- projet
+      app_state$current_project$ugs <- projet$ugs
+
+      shiny::showNotification(
+        sprintf(i18n()$t("ug_gestion_maj_fmt"), length(sel)),
+        type = "message"
+      )
+    })
+
+    # ================================================================
+    # ACTION: Set the declared vocation and the entered loss (P4)
+    # ================================================================
+    # Le formulaire est pre-rempli depuis la selection : seule la valeur
+    # CHANGEE est ecrite (appliquer une vocation n'efface pas une perte saisie).
+    p4_init <- shiny::reactiveVal(list(vocation = "", perte = NA_real_))
+    shiny::observeEvent(input$ug_table_rows_selected, {
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      init <- list(vocation = "", perte = NA_real_)
+      if (length(sel) > 0 && !is.null(listing)) {
+        voc <- unique(listing$vocation[sel])
+        per <- unique(listing$perte_saisie[sel])
+        if (length(voc) == 1L && !is.na(voc)) init$vocation <- voc
+        if (length(per) == 1L && !is.na(per)) init$perte <- 100 * per
+      }
+      p4_init(init)
+      shiny::updateSelectInput(session, "sel_vocation", selected = init$vocation)
+      shiny::updateNumericInput(session, "num_perte_saisie", value = init$perte)
+    }, ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$btn_set_vocation, {
+      if (deny_if_readonly(app_state)) return()
+      sel <- input$ug_table_rows_selected
+      listing <- ug_listing()
+      voc <- input$sel_vocation %||% ""
+      # Pourcentage par an saisi, proportion stockee.
+      perte_pct <- suppressWarnings(as.numeric(input$num_perte_saisie))
+      perte <- perte_pct / 100
+
+      if (is.null(sel) || length(sel) == 0 || is.null(listing)) {
+        shiny::showNotification(i18n()$t("ug_select_one"), type = "warning")
+        return()
+      }
+      # Valeur hors liste ou perte hors 0-100 % : refusee, rien n'est ecrit.
+      if (nzchar(voc) && !voc %in% ug_vocations()) {
+        shiny::showNotification(i18n()$t("ug_vocation_refuse"), type = "error")
+        return()
+      }
+      if (!is.na(perte) && (perte < 0 || perte > 1)) {
+        shiny::showNotification(i18n()$t("ug_perte_saisie_refuse"), type = "error")
+        return()
+      }
+      ch <- .ug_p4_champs_modifies(p4_init(), voc, perte_pct)
+
+      projet <- rv$projet_ug
+      for (idx in sel) {
+        if (ch$vocation) {
+          projet <- ug_set_vocation(projet, listing$ug_id[idx],
+                                    if (nzchar(voc)) voc else NA_character_)
+        }
+        if (ch$perte) {
+          projet <- ug_set_perte_saisie(projet, listing$ug_id[idx], perte)
+        }
+      }
+
+      if (!is.null(projet$metadata$id) && !isTRUE(.sauver_ug(projet))) return()
+      rv$projet_ug <- projet
+      app_state$current_project$ugs <- projet$ugs
+      p4_init(list(vocation = voc, perte = perte_pct))
+
+      shiny::showNotification(
+        sprintf(i18n()$t("ug_vocation_maj_fmt"), length(sel)),
+        type = "message"
+      )
+    })
+
+    # ================================================================
+    # ACTION: Prix du bois sur pied (P4), mission 119
+    # ================================================================
+    # Tout passe par service_p4_prix.R : le module ne lit ni n'ecrit les prix.
+    p4_prix_etat <- shiny::reactiveVal(NULL)
+
+    p4_prix_synchro <- shiny::reactive({
+      t <- p4_prix_etat()
+      if (is.null(t)) return(NULL)
+      v <- vapply(p4_prix_id(t$code), function(id) {
+        x <- suppressWarnings(as.numeric(input[[paste0("p4_prix_", id)]]))
+        if (length(x) == 1L) x else NA_real_
+      }, numeric(1), USE.NAMES = FALSE)
+      p4_prix_synchroniser(t, v)
+    })
+
+    # Colonnes d'information d'une ligne (categorie, source, annee, licence) :
+    # enregistrees a l'ouverture de la fenetre, une fois par essence.
+    .p4_prix_sorties <- function(codes) {
+      for (i in seq_along(codes)) {
+        local({
+          cd <- codes[i]
+          id <- p4_prix_id(cd)
+          info <- function(champ) {
+            t <- p4_prix_synchro()
+            k <- match(cd, t$code)
+            if (is.null(t) || is.na(k)) return("")
+            .p4_prix_infos_ligne(i18n(), t, k)[[champ]]
+          }
+          output[[paste0("p4_prix_cat_", id)]] <- shiny::renderText(info("categorie"))
+          output[[paste0("p4_prix_src_", id)]] <- shiny::renderText(info("source"))
+          output[[paste0("p4_prix_an_", id)]] <- shiny::renderText(info("annee"))
+          output[[paste0("p4_prix_lic_", id)]] <- shiny::renderText(info("licence"))
+        })
+      }
+    }
+
+    shiny::observeEvent(input$btn_p4_prix, {
+      projet <- app_state$current_project
+      codes <- if (is.null(projet)) character(0) else p4_prix_essences_projet(projet)
+      if (!length(codes)) {
+        shiny::showNotification(.p4_prix_message_sans_essence(i18n()), type = "warning")
+        return()
+      }
+      t <- p4_prix_lire(projet, codes, i18n()$language %||% "fr")
+      p4_prix_etat(t)
+      .p4_prix_sorties(codes)
+      ids <- as.character(projet$ugs$ug_id %||% projet$indicators_sf$ug_id)
+      dg_ugf <- tryCatch(p4_diametre_ugf(projet), error = function(e) NULL)
+      cats <- tryCatch(p4_categories_ugf(ids, dg_ugf), error = function(e) NULL)
+      # P4 du coeur : un prix par UGF, celui de l'essence de l'UGF (`species`) ;
+      # le tableau ne montre que cette essence, avec le Dg de cette essence.
+      n_fixes <- 0L
+      ess <- tryCatch({
+        dg_ess <- p4_diametre_ugf_essence(projet)
+        ind <- projet$indicators_sf
+        esp <- if (is.data.frame(ind) && all(c("ug_id", "species") %in% names(ind)))
+          as.character(ind$species[match(ids, as.character(ind$ug_id))]) else
+          rep(NA_character_, length(ids))
+        suit <- !is.na(esp) & esp %in% .p4_prix_codes_par_diametre(projet) & nrow(dg_ess) > 0L
+        n_fixes <- .p4_n_ugf_prix_fixe(esp, .p4_prix_codes_par_diametre(projet))
+        if (any(suit))
+          p4_categories_essence(ids[suit], esp[suit], dg_ugf, dg_ess) else NULL
+      }, error = function(e) NULL)
+      lib <- stats::setNames(t$libelle, t$code)
+      output$p4_prix_ugf_tableau <- shiny::renderUI(.p4_prix_ugf_ui(i18n(), cats, ess, lib, n_fixes))
+      shiny::showModal(.p4_prix_modal(session$ns, i18n(), t))
+    })
+
+    shiny::observeEvent(input$btn_p4_prix_prerempli, {
+      t <- p4_prix_synchro()
+      if (is.null(t)) return()
+      t <- p4_prix_preremplir(t, input$p4_prix_foret %||% "privee")
+      remplies <- attr(t, "remplies")
+      n_ajoutes <- length(attr(t, "ajoutes"))
+      n_remplaces <- length(attr(t, "remplaces"))
+      n_gardes <- length(attr(t, "gardes"))
+      for (cd in remplies) {
+        shiny::updateNumericInput(session, paste0("p4_prix_", p4_prix_id(cd)),
+                                  value = t$prix[t$code == cd])
+      }
+      attr(t, "remplies") <- NULL
+      p4_prix_etat(t)
+      shiny::showNotification(
+        sprintf(i18n()$t("p4_prix_prerempli_fmt"), n_ajoutes, n_remplaces, n_gardes),
+        type = "message")
+    })
+
+    shiny::observeEvent(input$btn_p4_prix_enregistrer, {
+      if (deny_if_readonly(app_state)) return()
+      projet <- app_state$current_project
+      t <- p4_prix_synchro()
+      if (is.null(projet) || is.null(t)) return()
+      bouton <- session$ns("btn_p4_prix_enregistrer")
+      session$sendCustomMessage("nemetonSetDisabled", list(id = bouton, disabled = TRUE))
+      fini <- FALSE
+      on.exit(if (!fini) session$sendCustomMessage(
+        "nemetonSetDisabled", list(id = bouton, disabled = FALSE)), add = TRUE)
+      shiny::showNotification(i18n()$t("p4_prix_enregistrement"), type = "message",
+                              duration = 3)
+      neuf <- tryCatch(p4_prix_enregistrer(projet, t), error = function(e) {
+        # Jamais le texte anglais du coeur : une cle i18n.
+        cle <- if (inherits(e, "nemetonshiny_p4_prix_refuse")) e$cle else "p4_prix_err_generique"
+        if (!inherits(e, "nemetonshiny_p4_prix_refuse")) {
+          cli::cli_alert_warning("P4 prices not saved: {conditionMessage(e)}")
+        }
+        shiny::showNotification(
+          sprintf(i18n()$t("p4_prix_echec_fmt"), i18n()$t(cle)),
+          type = "error", duration = 10)
+        NULL
+      })
+      if (is.null(neuf)) return()
+      fini <- TRUE
+      # P4 se recalcule : la carte et la synthese lisent le projet courant.
+      app_state$current_project <- neuf
+      shiny::removeModal()
+      shiny::showNotification(i18n()$t("p4_prix_enregistre"), type = "message")
+    })
+
+    # ================================================================
     # ACTION: Export current tenement split as GPKG
     # ================================================================
     # Users can edit the file externally and re-import via btn_import_split.
@@ -2176,7 +2789,7 @@ mod_ug_server <- function(id, app_state) {
             # indicators.parquet still references the OLD ug_ids, which
             # would cause compute_all_indicators() to skip everything
             # ("already computed") and leave the fresh UGFs unpopulated.
-            # Drop the cache so the next "Lancer les calculs" starts from
+            # Drop the cache so the next "Tout calculer" starts from
             # scratch on the new layout.
             invalidate_indicators(projet$metadata$id, motif = "ugf")
           }
@@ -2199,8 +2812,7 @@ mod_ug_server <- function(id, app_state) {
             cur_proj$ugs       <- projet$ugs
             # Mirror invalidate_indicators() in memory: the cached
             # indicator columns would otherwise render on top of the
-            # new UGF layout with mismatched ug_ids, and also prevent
-            # the "Lancer les calculs" button from showing up again.
+            # new UGF layout with mismatched ug_ids.
             cur_proj$indicators <- NULL
             cur_proj$indicators_sf <- NULL
             if (!is.null(cur_proj$metadata)) {

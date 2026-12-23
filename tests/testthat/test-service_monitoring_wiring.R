@@ -69,11 +69,13 @@ test_that(".resolve_s2_cache_dir uses <project>/cache/layers/sentinel2", {
   tmp_project <- withr::local_tempdir()
   project <- list(id = "test", path = tmp_project)
 
+  # Lire ne cree rien : un dossier de source vide fausserait la lecture suivante.
   cache_dir <- nemetonshiny:::.resolve_s2_cache_dir(project)
-
   expect_false(is.null(cache_dir))
-  # normalizePath collapses slashes — compare via basename chain.
-  expect_equal(basename(cache_dir), "sentinel2")
+  expect_false(dir.exists(cache_dir))
+  # Un lancement le cree : un dossier par source (defaut de FAST : Sen2Cor).
+  cache_dir <- nemetonshiny:::.resolve_s2_cache_dir(project, "fast", creer = TRUE)
+  expect_equal(basename(cache_dir), "sentinel2_sen2cor")
   expect_equal(basename(dirname(cache_dir)), "layers")
   expect_equal(basename(dirname(dirname(cache_dir))), "cache")
   expect_true(dir.exists(cache_dir))

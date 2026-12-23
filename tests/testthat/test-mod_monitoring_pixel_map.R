@@ -95,7 +95,7 @@ test_that("scenes_df enumerates populated cache dirs, date parsed from scene id"
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       dir.create(cd, recursive = TRUE)
       sids <- c("S2A_MSIL2A_20250610T103021_T31TGM",
                 "S2A_MSIL2A_20250610T103021_T31TFM")
@@ -141,7 +141,7 @@ test_that("returned list exposes a loading reactive, FALSE once the stack settle
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       dir.create(cd, recursive = TRUE)
       sid  <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid))
@@ -234,7 +234,7 @@ test_that("map_click invokes extract_pixel_timeseries with lat/lng", {
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       dir.create(cd, recursive = TRUE)
       sid <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid))
@@ -291,7 +291,7 @@ test_that("pixel plot calls smooth_pixel_series with the smoothing window", {
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       dir.create(cd, recursive = TRUE)
       sid <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid)); file.create(file.path(cd, sid, "B08.tif"))
@@ -349,7 +349,7 @@ test_that("harmonic method forwards method + n_harmonics to the core", {
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       dir.create(cd, recursive = TRUE)
       sid <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid)); file.create(file.path(cd, sid, "B08.tif"))
@@ -396,7 +396,7 @@ test_that("returning to the Suivi tab does not rebuild an unchanged stack", {
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       sid  <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid), recursive = TRUE)
       file.create(file.path(cd, sid, "B08.tif"))
@@ -445,7 +445,7 @@ test_that("a failed stack build is retried on the next tab entry", {
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       sid  <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid), recursive = TRUE)
       file.create(file.path(cd, sid, "B08.tif"))
@@ -493,7 +493,7 @@ test_that("la Carte FAST demande le cache disque du stack, sans parallel", {
     .package = "nemeton",
     {
       proj <- list(path = withr::local_tempdir())
-      cd   <- file.path(proj$path, "cache", "layers", "sentinel2")
+      cd   <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
       dir.create(cd, recursive = TRUE)
       sid  <- "S2A_MSIL2A_20250610T103021_T31TGM"
       dir.create(file.path(cd, sid))

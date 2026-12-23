@@ -802,6 +802,24 @@ html[data-shiny-busy] .bslib-card::after {
   right: 20px !important;
   left: auto !important;
 }
+/* Mission 302 : pile UNIQUE des messages (seule source de la regle). Le panneau
+   Shiny et le toast de tache s'y empilent en colonne, jamais superposes ;
+   custom.js (nemetonRangerPanneau) y replace le panneau, que Shiny supprime et
+   recree dans <body> a chaque fois que la derniere notification disparait.
+   z-index 99999 = celui du panneau Shiny d'origine (voile de la carte inclus). */
+#nemeton-pile-messages {
+  position: fixed; bottom: 13px; right: 13px; z-index: 99999;
+  display: flex; flex-direction: column-reverse; align-items: flex-end;
+  gap: 8px; max-width: calc(100vw - 26px); max-height: calc(100vh - 26px);
+  overflow-y: auto; pointer-events: none;
+}
+#nemeton-pile-messages > * { pointer-events: auto; max-width: 100%; }
+#nemeton-pile-messages #shiny-notification-panel {
+  position: static !important; top: auto !important; bottom: auto !important;
+  left: auto !important; right: auto !important; flex: none;
+}
+#nemeton-pile-messages .nemeton-task-toast { position: static; }
+.nemeton-task-toast { position: fixed; bottom: 13px; right: 13px; z-index: 1080; }
 
 /* ============================================================
    Action plan — clickable commentaire cells (v0.52.10)
@@ -847,3 +865,24 @@ table.dataTable td.action-comment-trigger:hover {
 .nmt-doc-link:focus-visible {
   color: var(--nemeton-primary);
 }
+
+/* Mission 146 - bandeaux du suivi sanitaire dans la barre laterale :
+   le texte se replie sur plusieurs lignes, sans debordement horizontal. */
+.monitoring-bandeaux-sidebar {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.monitoring-bandeaux-sidebar .alert,
+.monitoring-bandeaux-sidebar .card {
+  max-width: 100%;
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* Mission 294 : bandeau de pre-remplissage P4 sur une seule ligne, sans marge basse parasite */
+.p4-prix-bandeau .shiny-input-container { margin-bottom: 0; }
+.p4-prix-bandeau .shiny-input-container > .control-label { margin-bottom: 0; }
+
+/* Famille : les cartes tableau / statistiques / commentaires gardent une
+   hauteur lisible (mission 297). */
+.family-data-row > .card { min-height: 26rem; }

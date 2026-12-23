@@ -475,6 +475,11 @@ test_that("the regen_climat step chains the three maps, skips the cached one, an
   as <- shiny::reactiveValues(current_project = list(id = "p1", path = pp,
                                                      indicators_sf = .climat_units()))
   .climat_ecrire_cache(pp, "eobs", 25, c(2006, 2020))
+  # Carte en cache AVEC sa cle d'etape (mission 164) : sautee. Sans cle, elle
+  # serait purgee et recalculee (test suivant).
+  nemetonshiny:::.etape_ecrire_cle(
+    nemetonshiny:::.regen_etape_cache_dir(pp), "regen_climat_eobs",
+    nemetonshiny:::.cle_etape_regen_climat(.climat_units(), pp, "eobs", 25, c(2006, 2020)))
   vu <- new.env(); vu$sources <- character(0)
   .climat_mocks_app()
   testthat::local_mocked_bindings(
@@ -505,6 +510,43 @@ test_that("the regen_climat step chains the three maps, skips the cached one, an
     expect_match(rep$message, "SAFRAN : hors couverture", fixed = TRUE)
     expect_identical(climat$chelsa$status, "ok")
     expect_false(isTRUE(busy()))
+  })
+})
+
+test_that("regen_climat : une carte en cache SANS cle valide est recalculee, sans purge prealable", {
+  skip_if_not_installed("shiny"); skip_if_not_installed("sf"); skip_if_not_installed("terra")
+  withr::local_options(nemetonshiny.analyse_inline = TRUE)
+  pp <- withr::local_tempdir()
+  as <- shiny::reactiveValues(current_project = list(id = "p1", path = pp,
+                                                     indicators_sf = .climat_units()))
+  .climat_ecrire_cache(pp, "eobs", 25, c(2006, 2020))   # pas de cle
+  vu <- new.env(); vu$sources <- character(0); vu$avant <- NA
+  .climat_mocks_app()
+  testthat::local_mocked_bindings(
+    run_regeneration_climat = function(units, project_path, source, rayon_km, periode) {
+      vu$sources <- c(vu$sources, source)
+      # L'ancienne carte est encore la au moment du recalcul (pas de purge).
+      if (identical(source, "eobs")) {
+        vu$avant <- file.exists(nemetonshiny:::.regen_climat_paths(
+          project_path, source, rayon_km, periode)$tif)
+      }
+      .climat_ecrire_cache(project_path, source, rayon_km, periode)
+      list(series = list(status = "ok"), carte = list(status = "ok"))
+    },
+    .package = "nemetonshiny")
+  shiny::testServer(nemetonshiny:::mod_regeneration_server, args = list(app_state = as), {
+    session$setInputs(climat_onglet = "eobs", climat_rayon_km = 25,
+                      climat_periode = "libre", climat_periode_libre = c(2006, 2020))
+    as$pipeline_request <- .climat_req()
+    session$flushReact()
+    .climat_attendre(session, 80L)
+    expect_identical(vu$sources, c("eobs", "chelsa", "safran"))
+    expect_true(vu$avant)
+    expect_identical(as$pipeline_answer$status, "ok")
+    # Une carte calculee a pose sa cle : un second passage la sauterait.
+    expect_false(is.null(nemetonshiny:::.etape_a_jour(
+      nemetonshiny:::.regen_etape_cache_dir(pp), "regen_climat_chelsa",
+      nemetonshiny:::.cle_etape_regen_climat(.climat_units(), pp, "chelsa", 25, c(2006, 2020)))))
   })
 })
 

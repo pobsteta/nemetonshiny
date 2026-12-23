@@ -81,12 +81,68 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
         sprintf(i18n$t("dess_typage_volume_ifn"), ifn, sum(src)))
     }
   }
+  note <- if (identical(res$taux_mode, "domaine")) {
+    htmltools::tags$small(class = "text-muted d-block mt-1",
+                          i18n$t("dess_typage_taux_domaine"))
+  }
   warn <- if (n_nr > 0) {
     htmltools::div(class = "alert alert-warning py-1 px-2 small mt-2 mb-0",
       sprintf(i18n$t("dess_typage_essences_nr"), n_nr))
   }
-  if (is.null(badge) && is.null(vol) && is.null(warn)) return(NULL)
-  htmltools::tagList(badge, vol, warn)
+  if (is.null(badge) && is.null(vol) && is.null(warn) && is.null(note)) return(NULL)
+  htmltools::tagList(badge, note, vol, warn)
+}
+
+#' Tableau recapitulatif du typage : type, longueur (km), part obtenue (%)
+#' @noRd
+.typage_recap_ui <- function(rec, i18n) {
+  km <- round(suppressWarnings(as.numeric(rec$longueur)) / 1000, 2)
+  tot <- sum(suppressWarnings(as.numeric(rec$longueur)), na.rm = TRUE)
+  rows <- lapply(seq_len(nrow(rec)), function(i) {
+    htmltools::tags$tr(
+      htmltools::tags$td(class = "small", as.character(rec$type[i])),
+      htmltools::tags$td(class = "small text-end", sprintf("%.2f km", km[i])),
+      htmltools::tags$td(class = "small text-end", if (tot > 0) {
+        sprintf("%.1f %%", 100 * as.numeric(rec$longueur[i]) / tot)
+      } else ""))
+  })
+  htmltools::tags$table(
+    class = "table table-sm table-striped small mb-0",
+    htmltools::tags$thead(htmltools::tags$tr(
+      htmltools::tags$th(i18n$t("dess_typage_col_type")),
+      htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_long")),
+      htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_part")))),
+    htmltools::tags$tbody(rows))
+}
+
+#' Parts demandees et seuils de flux deduits du dernier typage
+#' @noRd
+.typage_seuils_ui <- function(res, i18n) {
+  se <- res$seuils
+  pd <- res$parts_demandees
+  if (is.null(se) || is.null(pd)) return(NULL)
+  fmt <- function(x) format(round(x, 1))
+  d <- function(x) htmltools::tags$small(class = "text-muted d-block mt-1", x)
+  sec <- unname(se[["secondaire"]]); pri <- unname(se[["primaire"]])
+  ps <- format(pd[["primaire"]]); ss <- format(pd[["secondaire"]])
+  # Les deux parts a 0 : tout est tertiaire parce qu'on l'a demande.
+  if (pd[["primaire"]] <= 0 && pd[["secondaire"]] <= 0) {
+    return(d(sprintf(i18n$t("dess_typage_parts_nulles"), ps, ss)))
+  }
+  # Aucun seuil fini : aucun flux positif, tout est tertiaire. Pas de seuils
+  # affiches (un infini en m3 ne dirait rien).
+  if (!is.finite(sec) && !is.finite(pri)) {
+    return(d(i18n$t("dess_typage_aucun_flux")))
+  }
+  # Une classe a part 0 est vide : on le dit au lieu d'afficher un seuil
+  # infini, ou le meme seuil pour les deux classes.
+  if (!is.finite(pri)) {
+    return(d(sprintf(i18n$t("dess_typage_seuils_sans_primaire"), ps, ss, fmt(sec))))
+  }
+  if (pd[["secondaire"]] <= 0 || sec >= pri) {
+    return(d(sprintf(i18n$t("dess_typage_seuils_sans_secondaire"), ps, ss, fmt(pri))))
+  }
+  d(sprintf(i18n$t("dess_typage_seuils_deduits"), ps, ss, fmt(sec), fmt(pri)))
 }
 
 #' @noRd
@@ -352,7 +408,7 @@ mod_desserte_ui <- function(id) {
               title = i18n$t("dess_typage_title"),
               value = "typage",
               icon = bsicons::bs_icon("diagram-2"),
-              # Taux saisi, ou resolu par essence dans la table IFN (brief 040
+              # Taux saisi, ou resolu en prelevement moyen du domaine (table IFN) (brief 040
               # sect.4) - le coeur dit alors quel echelon a servi.
               shiny::radioButtons(
                 ns("typage_voie"), i18n$t("dess_typage_voie"),
@@ -515,6 +571,10 @@ mod_desserte_server <- function(id, app_state) {
           if (identical(dp$methode_pente, "terrassement")) {
             sprintf(" (%s m)", format(dp$largeur_m))
           } else "")),
+        htmltools::tags$div(sprintf(
+          "%s : %s %% \u00b7 %s : %s %%",
+          i18n$t("dess_part_primaire_short"), format(dp$part_primaire_pct),
+          i18n$t("dess_part_secondaire_short"), format(dp$part_secondaire_pct))),
         htmltools::tags$div(class = "fst-italic mt-1",
                             i18n$t("dess_params_where"))
       )
@@ -601,6 +661,7 @@ mod_desserte_server <- function(id, app_state) {
     # ORCHESTRATION - meme motif que mod_accessibility : corps extrait pour
     # que le bouton de l'onglet et le lancement enchaine partagent le meme
     # chemin, gardes comprises.
+    cle_desserte_run <- shiny::reactiveVal(NULL)
     .lancer_desserte <- function() {
       if (isTRUE(rv$running)) {
         shiny::showNotification(i18n$t("dess_busy_already"), type = "warning",
@@ -649,6 +710,12 @@ mod_desserte_server <- function(id, app_state) {
       buffer_m <- dp$buffer_km * 1000
       params <- .desserte_params_projet(dp)
       skidding_m <- params$skidding_m
+      # Cle des entrees de CE lancement, posee sur disque apres un succes
+      # seulement (cf. utils_etape_a_jour.R).
+      cle_desserte_run(.cle_etape_desserte(aoi, engine, dp$buffer_km, params))
+      # Efface au LANCEMENT : un echec ou une annulation ne laisse pas l'ancienne
+      # cle (donc l'etape « a jour ») sur un resultat a moitie ecrase.
+      .etape_effacer_cle(cache_dir, "desserte")
       tryCatch(
         dess_task$invoke(aoi_path, engine, cache_dir, buffer_m, skidding_m,
                          params$methode_pente, params$largeur_m,
@@ -685,6 +752,22 @@ mod_desserte_server <- function(id, app_state) {
       }
       if (isTRUE(rv$running)) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
+        return()
+      }
+      # Etape a jour : memes entrees que le dernier calcul reussi. Le bouton
+      # de l'onglet, lui, relance toujours.
+      cache_dir <- .desserte_cache_dir(app_state$current_project$path)
+      engine <- intersect(input$engine %||% character(0), DESSERTE_ENGINES)[1]
+      dp <- dess_params_r()
+      date_ok <- if (is.na(engine)) NULL else .etape_a_jour(
+        cache_dir, "desserte",
+        .cle_etape_desserte(units_sf(), engine, dp$buffer_km,
+                            .desserte_params_projet(dp)),
+        resultat_present = file.exists(.desserte_gpkg_path(cache_dir, engine)),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
         return()
       }
       pipeline_req(req)
@@ -749,6 +832,17 @@ mod_desserte_server <- function(id, app_state) {
              detail = conditionMessage(e))
       })
       ok_moteur <- is.list(res) && identical(res$status, "success")
+      # Cle posee APRES un succes seulement : un echec ou une annulation n'en
+      # pose pas. Posee aussi par le bouton, pour que le typage (aval) voie
+      # que la desserte a change.
+      if (ok_moteur && !.etape_resultat_degrade(res)) {
+        pp <- tryCatch(shiny::isolate(app_state$current_project$path),
+                       error = function(e) NULL)
+        if (!is.null(pp)) {
+          .etape_ecrire_cle(.desserte_cache_dir(pp), "desserte",
+                            shiny::isolate(cle_desserte_run()))
+        }
+      }
       req_pipeline <- shiny::isolate(pipeline_req())
       # Un seul calcul du message, pour le rapport du pipeline ET la notification.
       issue <- pipeline_engine_outcome(
@@ -1462,6 +1556,13 @@ mod_desserte_server <- function(id, app_state) {
       }
       cache_dir <- .desserte_cache_dir(project_path)
       rv_typage(list(status = "running"))
+      voie_typage <- input$typage_voie %||% "saisi"
+      parts_typage <- .parts_typage_projet(dess_params_r())
+      cle_typage <- .cle_etape_typage(cache_dir, parcelles, input$typage_taux,
+                                      input$typage_horizon, voie_typage,
+                                      project_path = project_path,
+                                      parts = parts_typage)
+      .etape_effacer_cle(cache_dir, "desserte_typage")
       nid <- shiny::showNotification(i18n$t("dess_typage_running"), duration = NULL,
                                      type = "message")
       on.exit(shiny::removeNotification(nid), add = TRUE)
@@ -1470,10 +1571,15 @@ mod_desserte_server <- function(id, app_state) {
                             taux_prelevement = input$typage_taux,
                             horizon_ans = input$typage_horizon,
                             voie = input$typage_voie %||% "saisi",
+                            parts_typage = parts_typage,
                             project_path = project_path),
         error = function(e) list(status = "error", reason = "desserte_typage_failed",
                                  detail = conditionMessage(e)))
       rv_typage(res)
+      # Cle posee APRES un succes seulement (bouton compris : l'aval la lit).
+      if (identical(res$status, "success") && !.etape_resultat_degrade(res)) {
+        .etape_ecrire_cle(cache_dir, "desserte_typage", cle_typage)
+      }
       # " empty " = rien a typer parce que rien a creer : information, pas
       # erreur. Un toast rouge sur le meilleur resultat possible (reseau
       # existant suffisant) envoie chercher une panne qui n'existe pas.
@@ -1502,6 +1608,22 @@ mod_desserte_server <- function(id, app_state) {
       # Cascade : la desserte du MEME run a echoue, le typage n'a rien a typer.
       if (!is.null(req$run_id) && identical(dess_ko_run(), req$run_id)) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_desserte_ko"))
+        return()
+      }
+      # Etape a jour : memes entrees ET meme desserte amont que le dernier
+      # typage reussi. Le bouton de l'onglet, lui, relance toujours.
+      cache_dir <- .desserte_cache_dir(app_state$current_project$path)
+      date_ok <- .etape_a_jour(
+        cache_dir, "desserte_typage",
+        .cle_etape_typage(cache_dir, units_sf(), input$typage_taux,
+                          input$typage_horizon, input$typage_voie %||% "saisi",
+                          project_path = app_state$current_project$path,
+                          parts = .parts_typage_projet(dess_params_r())),
+        resultat_present = !is.null(.load_cached_typage(cache_dir)),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
         return()
       }
       ok <- .lancer_typage()
@@ -1538,20 +1660,9 @@ mod_desserte_server <- function(id, app_state) {
       if (!identical(res$status, "success")) return(NULL)
       rec <- res$recap
       if (!is.data.frame(rec) || nrow(rec) == 0L) return(NULL)
-      # Table type -> longueur (km).
-      km <- round(suppressWarnings(as.numeric(rec$longueur)) / 1000, 2)
-      rows <- lapply(seq_len(nrow(rec)), function(i) {
-        htmltools::tags$tr(
-          htmltools::tags$td(class = "small", as.character(rec$type[i])),
-          htmltools::tags$td(class = "small text-end", sprintf("%.2f km", km[i])))
-      })
       htmltools::tagList(
-        htmltools::tags$table(
-          class = "table table-sm table-striped small mb-0",
-          htmltools::tags$thead(htmltools::tags$tr(
-            htmltools::tags$th(i18n$t("dess_typage_col_type")),
-            htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_long")))),
-          htmltools::tags$tbody(rows)),
+        .typage_recap_ui(rec, i18n),
+        .typage_seuils_ui(res, i18n),
         .typage_provenance_ui(res, i18n))
     })
 

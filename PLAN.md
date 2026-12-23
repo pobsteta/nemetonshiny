@@ -76,3 +76,11 @@ aujourd'hui en échec faute de CHM / d'inventaire fournis aux fonctions
   P2, échec explicite i18n quand le CHM est absent. Cycle dev 0.38.1.
 </content>
 </invoke>
+
+**Journal** — *2026-12-12* (release nemetonshiny 2026.12.5, ajout seul) : textes de l onglet « Valeur & risque » (mission 231), avec le cœur nemeton 2026.12.10 (correctifs du lot 1), à la demande de Pascal.
+
+**Journal** — *2026-12-13* (release 2026.12.6, ajout seul) : release de la vue « Production de valeur » du lot 2 de « Valeur & risque », avec le cœur nemeton 2026.12.11, sous la délégation de Pascal.
+
+**Journal** — *2026-12-15* (nemetonshiny, cycle 2026.12.6.9000, ajout seul) : mission 269, onglet UGF : colonnes « Type de gestion » et « Perte saisie » et « i » d information sur les quatre titres ; branche `mission/269`.
+
+**Journal** — *2026-12-16* (release 2026.12.7, ajout seul) : release des missions 256, 257, 263, 265, 269, 270 et 271 (vues « Risque » et « Scénarios » de « Valeur & risque », onglet UGF, desserte au taux du domaine et typage par parts de longueur), avec le cœur nemeton 2026.12.18, sous la délégation de Pascal.

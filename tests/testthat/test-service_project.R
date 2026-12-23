@@ -2004,6 +2004,60 @@ test_that("project_desserte_params defaut terrassement + valeurs relues", {
     "terrassement")
 })
 
+test_that("parts du typage : assainies a la lecture, refusees a l'enregistrement", {
+  lire <- function(pri, sec) nemetonshiny:::project_desserte_params(
+    list(desserte_params = list(part_primaire_pct = pri, part_secondaire_pct = sec)))
+  # Absent, negatif, non numerique -> defaut.
+  expect_equal(lire(NULL, NULL)$part_primaire_pct, 10)
+  expect_equal(lire(-5, 20)$part_primaire_pct, 10)
+  expect_equal(lire("abc", NULL)$part_primaire_pct, 10)
+  expect_equal(lire(5, -1)$part_secondaire_pct, 30)
+  # Somme > 100 relue du disque -> les DEUX defauts, jamais un seul.
+  r <- lire(80, 50)
+  expect_equal(c(r$part_primaire_pct, r$part_secondaire_pct), c(10, 30))
+  r <- lire(0, 100)
+  expect_equal(c(r$part_primaire_pct, r$part_secondaire_pct), c(0, 100))
+
+  withr::with_tempdir({
+    with_mocked_bindings(
+      get_app_options = function() list(project_dir = getwd()),
+      {
+        pid <- nemetonshiny:::create_project(name = "Parts", parcels = NULL)$id
+        set <- function(...) suppressMessages(
+          nemetonshiny:::set_project_desserte_params(pid, ...))
+        expect_error(set(part_primaire_pct = 60, part_secondaire_pct = 50),
+                     "100")
+        # Une seule part saisie : l'autre vaut son defaut, la somme reste verifiee.
+        expect_error(set(part_primaire_pct = 80), "100")
+        expect_error(set(part_primaire_pct = -1, part_secondaire_pct = 30),
+                     "invalide")
+        expect_error(set(part_primaire_pct = 10, part_secondaire_pct = -5),
+                     "invalide")
+        expect_error(set(part_primaire_pct = NA_real_, part_secondaire_pct = 30),
+                     "invalide")
+        expect_error(set(part_primaire_pct = "x", part_secondaire_pct = 30),
+                     "invalide")
+        expect_error(set(part_primaire_pct = 10, part_secondaire_pct = 150),
+                     "invalide")
+        # Refus = rien d'ecrit.
+        expect_null(nemetonshiny:::load_project_metadata(pid)$desserte_params)
+
+        set(part_primaire_pct = 5, part_secondaire_pct = 20)
+        d <- nemetonshiny:::project_desserte_params(
+          nemetonshiny:::load_project_metadata(pid))
+        expect_equal(d$part_primaire_pct, 5)
+        expect_equal(d$part_secondaire_pct, 20)
+        # Somme = 100 acceptee ; 0 accepte.
+        set(part_primaire_pct = 0, part_secondaire_pct = 100)
+        # Sans parts transmises : retour aux defauts (comme les autres champs).
+        set(buffer_km = 2)
+        d <- nemetonshiny:::project_desserte_params(
+          nemetonshiny:::load_project_metadata(pid))
+        expect_equal(c(d$part_primaire_pct, d$part_secondaire_pct), c(10, 30))
+      })
+  })
+})
+
 test_that("project_regen_params garde la semantique NA = derive", {
   r <- nemetonshiny:::project_regen_params(NULL)
   expect_equal(r$budburst, 105)

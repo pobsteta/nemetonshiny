@@ -47,6 +47,21 @@ _(vide)_
   - Moyens : app 2026.11.1 ; retours au journal en lignes « écart »
 ## Terminé
 
+- 285-onglet-rendement-plan (fiche de l'orchestrateur nemetonplateforme) · Synthèse : 4e onglet « Rendement et plan d'actions » (blocs P4 déplacés) + message de prix P4 corrigé · PR #416
+- 287-effet-gestion-station-homogene (fiche de l'orchestrateur nemetonplateforme) · Synthèse : effet de la gestion lisible quand la station est homogène (covariables sans variation écartées, erreurs traduites, chemin Sélection › Tableau UGF) · PR #418
+- 294-nemetonshiny-prix-p4-genres-alignement (fiche de l'orchestrateur nemetonplateforme) · P4 : essences génériques nommées, bandeau ONF aligné · PR #419
+- 295-nemetonshiny-plan-p4-capital (fiche de l'orchestrateur nemetonplateforme) · Plan IA P4 avec capital issu des prix, erreurs précises, avertissements par N UGF · PR #420
+- 297-nemetonshiny-famille-p4-bandeau (fiche de l'orchestrateur nemetonplateforme) · P4 dans la famille Production, avertissement au-dessus des cartes · PR #421
+- 290-nemetonshiny-s3-filosofi (fiche de l'orchestrateur nemetonplateforme) · grille INSEE Filosofi jusqu'à S3 (accès `layers$vectors`, emprise numérique, avertissement visible) · PR #423 (fusionnée)
+- 292-nemetonshiny-forcer-une-etape (fiche de l'orchestrateur nemetonplateforme) · « Forcer » des étapes cochées, raccourci « Indicateurs seulement », chemin court dans les messages · PR #424
+- 296-prix-p4-categorie-par-ugf (fiche de l'orchestrateur nemetonplateforme) · prix ONF par UGF selon son diamètre, pré-remplissage remplaçant · PR #422
+- 298-nemetonshiny-un-seul-bouton-calcul (fiche de l'orchestrateur nemetonplateforme) · « Tout calculer » seul point d'entrée du calcul, carte d'erreur renvoyée vers lui · PR #425
+- 302-nemetonshiny-messages-sans-chevauchement (fiche de l'orchestrateur nemetonplateforme) · pile unique des messages bas droite · PR #431
+- 300-nemetonshiny-avertissement-tout-calculer (fiche de l'orchestrateur nemetonplateforme) · avertissement « sélection bloquée pendant les calculs » dans la fenêtre de « Tout calculer » · PR #429
+- 293b-nemetonshiny-n5-sondes-messages (fiche de l'orchestrateur nemetonplateforme) · statut N5 reference_unusable + erreurs des sondes en français · PR #427
+- 291b-nemetonshiny-effet-gestion-non-ajuste (fiche de l'orchestrateur nemetonplateforme) · station homogène = comparaison non ajustée du cœur avec mention visible · PR #426
+- 299b-nemetonshiny-n5-reference-affichee (fiche de l'orchestrateur nemetonplateforme) · N5 dit sa référence relative à l'écran, colonne `n5_reference` conservée, plancher cœur 2026.12.21 · PR #428
+- 305-nemetonshiny-effet-gestion-aide (fiche de l'orchestrateur nemetonplateforme) · « i » explicatif sur le titre « Ce que la gestion a produit sur ce massif » · PR #432
 - [046-era5-attente-file-cds](missions/046-era5-attente-file-cds.md) · cycle 3 · PR #321 (`1fbda17c`), `.9002`
 - [045-era5-textes-justes](missions/045-era5-textes-justes.md) · cycle 3 · PR #320 (`ac460fc3`), `.9001`
 - [044-eobs-nouveau-format-cds](missions/044-eobs-nouveau-format-cds.md) · cycle 3 · PR #318 (`b2d9117f`), `.9003`
@@ -179,6 +194,7 @@ _(vide)_
   - Homme : `dev` (opus)
   - Mission : #261 fusionnée (348ff3df)
   - Moyens : —
+- 301-nemetonshiny-dg-par-essence-hectare (fiche de l'orchestrateur nemetonplateforme) · prix ONF par essence selon son Dg pondéré à l'hectare, seuil 10 tiges · PR #430
 
 ## Abandonné
 
@@ -204,3 +220,4 @@ l'inscrit avec ce qu'elle nous apprend._
 - cycle 2 · pilotage vocal sûr : noms dictés de travers retrouvés, aucune écriture sans « oui » (jeton qui survit entre deux tâches VICTOR), resume_projet = écran Synthèse, outils longs en tâche de fond, 4 briefs vers nemetonmcp/aigora/victor (PR #256-#264) · pour Pascal et les utilisateurs de VICTOR/AIGORA · le cycle 1 livrait un contrat ; celui-ci livre des comportements essayables à la voix (essai terrain encore à faire)
 - bilan du 2026-11-13 · mauvaise nouvelle : 16 missions et 12 PR fusionnées, rien de publié ni consommé par nemetonmcp, le critère « moins se répéter dans AIGORA » n'a pas bougé · pour Pascal et les utilisateurs de VICTOR/AIGORA · ce qu'elle nous apprend : un chantier qui traverse plusieurs dépôts ne livre qu'au bout de la chaîne ; le prochain cycle se mesure à l'essai de Couchey, pas au nombre de PR
 - bilan du 2026-11-15 · release v2026.11.1 consommée par nemetonmcp v2026.11.2 (erreurs reconnues comme erreurs, noms dictés retrouvés, confirmation avant écriture, outils longs en tâche de fond, contrat à 33 objets) · pour Pascal et les utilisateurs d'AIGORA · ce qu'elle apporte de plus que le bilan du 2026-11-13 : la chaîne livre pour la première fois jusqu'au bout (publié ET consommé) ; VICTOR pas encore (relais du jeton à faire)
+- 306-nemetonshiny-plan-ia-rendement-visible (fiche de l'orchestrateur nemetonplateforme) · rendement visible + plan IA : diagnostic conserve · PR #433

@@ -12,8 +12,9 @@ test_that("list_available_indicators includes spectral diversity B4/L3 (spec 028
   expect_true("indicateur_t3_coupes_rases" %in% inds)  # SUFOSAT, spec 030
   expect_true("indicateur_a5_rafraichissement" %in% inds)  # LST, spec 032
   expect_true("indicateur_t4_vitalite" %in% inds)  # FORMS-T, spec 068
-  # 31 legacy indicators + B4 + L3 + T3 + A5 (source LST active par défaut) + T4
-  expect_equal(length(inds), 36L)
+  expect_true("indicateur_b5_stratification" %in% inds)  # nuage LiDAR, spec 067
+  # 31 legacy indicators + B4 + L3 + T3 + A5 (source LST active par défaut) + T4 + B5
+  expect_equal(length(inds), 37L)
 })
 
 test_that("B4/L3 are wired into the B and L family config (display)", {
@@ -440,7 +441,7 @@ test_that("start_computation calls progress_callback", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       if (!is.null(progress_callback)) {
         progress_callback(list(completed = 5, current = "test_download"))
       }
@@ -452,7 +453,7 @@ test_that("start_computation calls progress_callback", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       if (!is.null(progress_callback)) {
         progress_callback(list(completed = 1, failed = 0, current = "test_compute",
                                status = c(indicateur_c1_biomasse = "completed"), errors = list()))
@@ -2141,7 +2142,7 @@ test_that("start_computation handles cancellation during download phase", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       structure(
         list(rasters = list(), vectors = list(), point_clouds = list(),
              bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
@@ -4385,7 +4386,7 @@ test_that("start_computation succeeds with all mocked functions", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       structure(
         list(rasters = list(), vectors = list(), point_clouds = list(),
              bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
@@ -4394,7 +4395,7 @@ test_that("start_computation succeeds with all mocked functions", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 75.5
       parcels
     },
@@ -4443,7 +4444,7 @@ test_that("start_computation uses provided project_path", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       structure(
         list(rasters = list(), vectors = list(), point_clouds = list(),
              bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
@@ -4452,7 +4453,7 @@ test_that("start_computation uses provided project_path", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 80
       parcels
     },
@@ -4500,7 +4501,7 @@ test_that("start_computation propagates download warnings", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       structure(
         list(rasters = list(), vectors = list(), point_clouds = list(),
              bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
@@ -4512,7 +4513,7 @@ test_that("start_computation propagates download warnings", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 60
       parcels
     },
@@ -4559,7 +4560,7 @@ test_that("start_computation handles cancellation after compute phase", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       structure(
         list(rasters = list(), vectors = list(), point_clouds = list(),
              bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
@@ -4572,7 +4573,7 @@ test_that("start_computation handles cancellation after compute phase", {
       # Allow download phase, cancel after compute phase
       cancel_count > 1
     },
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 60
       parcels
     },
@@ -4614,7 +4615,7 @@ test_that("start_computation with use_file_progress writes progress file", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
       structure(
         list(rasters = list(), vectors = list(), point_clouds = list(),
              bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
@@ -4623,7 +4624,7 @@ test_that("start_computation with use_file_progress writes progress file", {
       )
     },
     is_cancelled = function(id) FALSE,
-    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id) {
+    compute_all_indicators = function(parcels, layers, indicators, progress_callback, project_id, ...) {
       parcels$indicateur_c1_biomasse <- 55
       parcels
     },

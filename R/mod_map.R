@@ -40,6 +40,14 @@ mod_map_ui <- function(id) {
       htmltools::div(
         class = "d-flex gap-2 align-items-center",
 
+        # Couches d'affichage station (mission 326) : CarHab, mis en cache
+        shiny::actionButton(
+          ns("charger_carhab"),
+          label = i18n$t("station_aff_charger_carhab"),
+          icon = bsicons::bs_icon("layers"),
+          class = "btn btn-outline-secondary btn-sm"
+        ),
+
         # Clear selection button
         shiny::actionButton(
           ns("clear_selection"),
@@ -93,7 +101,9 @@ mod_map_ui <- function(id) {
         class = "text-muted",
         htmltools::span(id = ns("selection_text"), i18n$t("click_to_select")),
         htmltools::span(id = ns("selection_area"), class = "text-muted ms-2")
-      )
+      ),
+      # Mentions des couches d'affichage station (mission 326)
+      shiny::uiOutput(ns("station_mentions"))
     )
   )
 }
@@ -130,6 +140,12 @@ mod_map_ui <- function(id) {
   tryCatch(sf::st_bbox(geom), error = function(e) NULL)
 }
 
+
+# Selection bloquee pendant un calcul d'indicateurs OU pendant « Tout calculer »
+# (drapeau `pipeline_running`, pose par mod_pipeline, mission 300).
+.selection_bloquee <- function(app_state) {
+  isTRUE(app_state$computation_running) || isTRUE(app_state$pipeline_running)
+}
 
 mod_map_server <- function(id, app_state, commune_geometry, parcels,
                            active_tab = NULL) {
@@ -490,7 +506,7 @@ mod_map_server <- function(id, app_state, commune_geometry, parcels,
       i18n <- get_i18n(app_state$language)
 
       # Block parcel modification during computation (T089)
-      if (isTRUE(app_state$computation_running)) {
+      if (.selection_bloquee(app_state)) {
         shiny::showNotification(
           i18n$t("selection_blocked_during_computation"),
           type = "warning"
@@ -549,11 +565,79 @@ mod_map_server <- function(id, app_state, commune_geometry, parcels,
     # Clear Selection
     # ========================================
 
+    # ---- Couches d'affichage station (mission 326) : lecture seule -------
+    # Cache seul a l'ouverture (jamais de reseau) ; CarHab se telecharge au
+    # clic, une fois, puis vit dans le projet.
+    aff_tic <- shiny::reactiveVal(0L)
+    chemin_projet <- function() {
+      pid <- app_state$project_id
+      if (is.null(pid)) NULL else tryCatch(get_project_path(pid), error = function(e) NULL)
+    }
+    afficher_station <- function() {
+      i18n <- get_i18n(get_app_options()$language)
+      pp <- chemin_projet()
+      prox <- leaflet::leafletProxy(ns("map")) |>
+        leaflet::clearGroup("station_types") |>
+        leaflet::clearGroup("station_carhab") |>
+        leaflet::removeControl("station_types_legende") |>
+        leaflet::removeControl("station_carhab_legende")
+      aff_tic(shiny::isolate(aff_tic()) + 1L)
+      if (is.null(pp)) return(invisible(NULL))
+      a <- station_affichage_ajoute(prox, pp, i18n)
+      a$proxy |>
+        leaflet::addLayersControl(
+          baseGroups = c("OSM", "Satellite"),
+          overlayGroups = a$groupes,
+          options = leaflet::layersControlOptions(collapsed = TRUE)
+        ) |>
+        leaflet::hideGroup(a$groupes)
+      invisible(a)
+    }
+    # Changement de projet ET nouvel import de livrable (app_state$station_maj)
+    shiny::observeEvent(list(app_state$project_id, app_state$station_maj),
+                        afficher_station(), ignoreNULL = FALSE)
+
+    output$station_mentions <- shiny::renderUI({
+      aff_tic()
+      pp <- chemin_projet()
+      if (is.null(pp)) return(NULL)
+      i18n <- get_i18n(get_app_options()$language)
+      ms <- station_affichage_etat(pp, i18n)$mentions
+      if (!length(ms)) return(NULL)
+      htmltools::tags$ul(class = "small text-muted mb-0 mt-1 ps-3",
+                         lapply(ms, htmltools::tags$li))
+    })
+
+    shiny::observeEvent(input$charger_carhab, {
+      i18n <- get_i18n(get_app_options()$language)
+      pid <- app_state$project_id
+      pp <- chemin_projet()
+      # Emprise = UGF du projet (jamais les parcelles de la commune)
+      ugf <- if (is.null(pid)) NULL else tryCatch(.station_ugf_projet(pid), error = function(e) NULL)
+      emp <- if (is.null(ugf)) NULL else tryCatch(.emprise_2154(ugf), error = function(e) NULL)
+      if (is.null(pp)) {
+        shiny::showNotification(i18n$t("station_aff_pas_livrable"), type = "warning")
+        return(invisible(NULL))
+      }
+      if (is.null(emp)) {
+        shiny::showNotification(station_affichage_raison("pas_d_ugf", i18n), type = "warning")
+        return(invisible(NULL))
+      }
+      shiny::showNotification(i18n$t("station_aff_charger_carhab"), type = "message")
+      r <- carhab_couche(pp, emp)
+      if (isTRUE(r$ok)) {
+        shiny::showNotification(i18n$t("station_aff_carhab_charge"), type = "message")
+      } else {
+        shiny::showNotification(station_affichage_raison(r$raison, i18n), type = "warning")
+      }
+      afficher_station()
+    })
+
     shiny::observeEvent(input$clear_selection, {
       if (length(rv$selected_ids) == 0) return()
 
       # Block during computation (T089)
-      if (isTRUE(app_state$computation_running)) {
+      if (.selection_bloquee(app_state)) {
         shiny::showNotification(
           get_i18n(app_state$language)$t("selection_blocked_during_computation"),
           type = "warning"

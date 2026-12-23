@@ -13,6 +13,13 @@
 mod_synthesis_server <- function(id, app_state) {
   shiny::moduleServer(id, function(input, output, session) {
 
+    # Effet de la gestion declaree par UGF (mission 067) : sous-module, calcul
+    # a la demande seulement.
+    mod_effet_gestion_server("effet_gestion", app_state)
+
+    # Ce que les modeles de fondation voient des indicateurs (mission 078).
+    mod_sondes_embedding_server("sondes_embedding", app_state)
+
     # v0.56.0 - RAG context du dernier `ai_generate` (perspective
     # sourcee). Stocke en reactiveVal pour que `output$ai_sources`
     # puisse l'afficher en aval de la generation. NULL tant qu'aucune
@@ -137,6 +144,20 @@ mod_synthesis_server <- function(id, app_state) {
       # Corps extrait dans `project_family_scores()` (service_synthesis.R) :
       # le serveur MCP calcule ainsi les memes chiffres que cet onglet.
       project_family_scores(app_state$current_project)
+    })
+
+    # Plan d'actions P4 : redaction par IA, validation par l'utilisateur
+    # (mission 105). Le calcul reste dans le service et dans le coeur.
+    mod_p4_plan_server("p4_plan", app_state, family_scores)
+
+    # ================================================================
+    # OUTPUT: P4 a l'echelle de la foret + risque de ruine (spec 072). Vide
+    # sans vocation declaree : rien ne change pour les projets existants.
+    # ================================================================
+    output$p4_synthese <- shiny::renderUI({
+      p4_synthese_panel(
+        p4_calculer(app_state$current_project, family_scores()),
+        get_i18n(app_state$language))
     })
 
     # ================================================================
@@ -406,6 +427,12 @@ mod_synthesis_server <- function(id, app_state) {
                   ))
                 }
               }
+              # Embedding de modele de fondation (spec 064) : le drapeau est celui
+              # du coeur (`detect_ndp()$augmented`), pas une deduction locale.
+              if ("embedding_ml" %in%
+                  project_augmented_flags(app_state$current_project)) {
+                badges <- c(badges, list(ndp_embedding_badge(i18n)))
+              }
               do.call(htmltools::tagList, badges)
             },
             bslib::popover(
@@ -574,7 +601,8 @@ mod_synthesis_server <- function(id, app_state) {
     # lancement enchaine annonce pourtant " synthese + 12 familles " : il doit
     # donc l'imposer, sinon l'etape ne fait pas ce que son libelle promet.
     # NULL = on suit la case, comportement inchange pour le bouton.
-    .generer_ia_synthese <- function(profil = NULL, remplir_familles = NULL) {
+    .generer_ia_synthese <- function(profil = NULL, remplir_familles = NULL,
+                                     pipeline_req = NULL) {
       i18n <- get_i18n(app_state$language)
       if (deny_if_readonly(app_state, i18n)) return(i18n$t("lock_readonly_action"))
 
@@ -696,6 +724,32 @@ mod_synthesis_server <- function(id, app_state) {
             fam_names[[fc]] <- fam_name
           }
         }
+      }
+      # Mission 165 : cle = empreinte des invites REELLEMENT envoyees (scores,
+      # contexte RAG, profil, langue), fournisseur et modele ; jamais de cle d'API.
+      # Lancement enchaine : memes invites que la derniere generation complete =
+      # a jour, aucun appel payant. Le bouton, lui, regenere toujours.
+      pp_ia <- app_state$current_project$path
+      ia_ctx$cle <- NULL
+      if (!is.null(pp_ia)) {
+        llm <- .etape_llm_identite()
+        cle_ia <- .cle_etape_ia("ia_synthese", system_prompt, prompts,
+                                llm$provider, llm$modele)
+        date_ok <- if (!is.null(pipeline_req)) {
+          com <- tryCatch(load_comments(app_state$project_id), error = function(e) NULL)
+          .etape_a_jour(.etape_cache_dir(pp_ia), "ia_synthese", cle_ia,
+                        resultat_present = nzchar(com$synthesis %||% ""),
+                        forcer = pipeline_req$forcer)
+        }
+        if (!is.null(date_ok)) {
+          shiny::removeNotification(notif_id)
+          shiny::updateActionButton(session, "ai_generate",
+                                    label = i18n$t("ai_generate"),
+                                    icon = bsicons::bs_icon("stars"))
+          return(paste0("a_jour|", date_ok))
+        }
+        .etape_effacer_cle(.etape_cache_dir(pp_ia), "ia_synthese")
+        ia_ctx$cle <- list(cle = cle_ia, pp = pp_ia)
       }
       ia_ctx$notif <- notif_id
       # Progression (i/n) : le worker l'ecrit dans ce fichier avant chaque
@@ -820,6 +874,15 @@ mod_synthesis_server <- function(id, app_state) {
                       ))
         # v0.52.9 - signal aux autres modules (mod_action_plan).
         app_state$comments_refresh <- (app_state$comments_refresh %||% 0L) + 1L
+        # Mission 165 : cle ecrite seulement si TOUT est passe (aucune famille en
+        # echec ni sautee) : un resultat partiel recalcule au prochain passage.
+        # Une famille SANS colonne d'indicateur (absence structurelle de donnees,
+        # `ia_ctx$skipped`) n'est pas un echec : elle n'empeche pas la cle.
+        incomplet <- length(setdiff(names(res$errors), ".synthese")) > 0L
+        if (!incomplet && !is.null(ia_ctx$cle)) {
+          .etape_ecrire_cle(.etape_cache_dir(ia_ctx$cle$pp), "ia_synthese",
+                            ia_ctx$cle$cle)
+        }
       } else {
         cli::cli_warn("Cannot save comments: project_id is NULL")
       }
@@ -857,12 +920,19 @@ mod_synthesis_server <- function(id, app_state) {
       # renvoie donc la raison PAR LA VALEUR.
       ok <- tryCatch({
         res <- .generer_ia_synthese(profil = pipeline_profil(req),
-                                    remplir_familles = TRUE)
+                                    remplir_familles = TRUE,
+                                    pipeline_req = req)
         if (isTRUE(res)) TRUE else as.character(res)[1]
       }, error = function(e) {
         cli::cli_warn("pipeline ia_synthese: {conditionMessage(e)}")
         conditionMessage(e)
       })
+      if (is.character(ok) && startsWith(ok, "a_jour|")) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"),
+                                sub("^a_jour\\|", "", ok)))
+        return()
+      }
       # Generation lancee en worker : l'etape repondra a son arrivee
       # (observateur de `ia_task`), pas maintenant.
       if (identical(ok, "en_cours")) {
@@ -980,6 +1050,12 @@ mod_synthesis_server <- function(id, app_state) {
           return()
         }
 
+        # Colonnes P4 du coeur quand une vocation est declaree (spec 072).
+        # L'export ne depend jamais de P4 : sans P4, il est fait sans ses colonnes.
+        sf_data <- p4_colonnes_export(
+          sf_data, app_state$current_project,
+          on_echec = function() shiny::showNotification(
+            get_i18n(app_state$language)$t("p4_export_sans"), type = "warning"))
         sf::st_write(sf_data, file, driver = "GPKG", delete_dsn = TRUE, quiet = TRUE)
       }
     )

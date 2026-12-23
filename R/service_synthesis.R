@@ -37,6 +37,12 @@ project_family_scores <- function(project) {
   # sans cache reGeneration, base_sf est inchange.
   base_sf <- add_regen_r_indicators(base_sf, project)
 
+  # P4 (rendement net du risque, spec 072) : present seulement sur les UGF
+  # qui declarent une vocation et ont un P4 calcule ; il entre alors dans
+  # `famille_production` par `create_family_index()`, comme P1 a P3. Sans
+  # vocation, base_sf est inchange.
+  base_sf <- add_p4_to_indicators(base_sf, project)
+
   # R5-R7, injectes ici, recoivent leur `_norm` comme les indicateurs lus du
   # parquet : `projet_lire()$familles` porte les notes de tous.
   base_sf <- .add_normalized_indicators(base_sf, quiet = TRUE)
@@ -80,6 +86,28 @@ project_family_means <- function(family_sf, weights = "surface") {
 #' @noRd
 project_ndp_level <- function(project) {
   as.integer(project$metadata$ndp_level %||% 0L)
+}
+
+#' Augmented-NDP flags of a project (`detect_ndp()$augmented`)
+#'
+#' @description
+#' The flag `embedding_ml` (spec 064) is the core's call: `detect_ndp()` raises
+#' it when the data carries an `embedding_source` (`aef`, `maestro`, `forpt`).
+#' The app keeps that source in the project metadata, as it does `chm_source`,
+#' and hands it to the core on a probe - it never decides the flag itself.
+#'
+#' @param project A project list.
+#' @return Character vector of flags (possibly empty).
+#' @noRd
+project_augmented_flags <- function(project) {
+  src <- project$metadata$embedding_source
+  if (!is.character(src) || length(src) != 1L || is.na(src) || !nzchar(src)) {
+    return(character(0))
+  }
+  probe <- data.frame(x = 1)
+  attr(probe, "embedding_source") <- src
+  as.character(tryCatch(nemeton::detect_ndp(probe)$augmented,
+                        error = function(e) character(0)))
 }
 
 #' Global score of a project (Fibonacci-weighted via the NDP system)
@@ -225,4 +253,22 @@ project_synthesis_summary <- function(project, language = "fr", family_sf = NULL
     updated_at = meta$updated_at %||% NA_character_,
     families = families
   )
+}
+
+
+#' Can two B4 / L3 values be compared?
+#'
+#' @description
+#' The two methods are on different scales (spec 064; gap no. 6 of the core's
+#' `PLAN.md`): a biodivMapR value and an embedding value never compare. The
+#' ban lifts only when **both** sides are `embedding` - the embedding mode has
+#' fixed bounds that make two projects comparable. No screen compares projects
+#' today; this is the rule such a screen must call.
+#'
+#' @param a,b Method codes (`"biodivmapr"`, `"embedding"` or `NA`).
+#' @return `TRUE` only for `embedding` on both sides.
+#' @noRd
+methodes_comparables <- function(a, b) {
+  identical(as.character(a), "embedding") &&
+    identical(as.character(b), "embedding")
 }

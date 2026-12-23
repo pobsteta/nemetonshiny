@@ -88,6 +88,10 @@ test_that("mod_home_ui returns valid Shiny UI with correct structure", {
       expect_true(grepl("test-progress", ui_html))
       expect_true(grepl("recent_projects", ui_html))
       expect_true(grepl("compute_button_ui", ui_html))
+      # Mission 298 : « Tout calculer » est le seul point d'entree du calcul.
+      expect_true(grepl("test-pipeline-open", ui_html))
+      expect_false(grepl("start_compute", ui_html))
+      expect_false(grepl("recompute", ui_html))
     }
   )
 })
@@ -475,7 +479,7 @@ test_that("compute_button_ui returns NULL when no project", {
   )
 })
 
-test_that("compute_button_ui shows compute button for draft project", {
+test_that("compute_button_ui n'affiche plus de bouton de calcul pour un brouillon (mission 298)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("leaflet")
@@ -503,15 +507,15 @@ test_that("compute_button_ui shows compute button for draft project", {
         {
           html <- output$compute_button_ui
           html_str <- collapse_html(html)
-          expect_true(grepl("start_compute", html_str))
-          expect_true(grepl("btn-primary", html_str))
+          expect_false(grepl("start_compute", html_str))
+          expect_false(grepl("<button", html_str))
         }
       )
     }
   )
 })
 
-test_that("compute_button_ui stays visible when ANOTHER project is computing", {
+test_that("compute_button_ui reste vide, que ce projet ou un autre calcule", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("leaflet")
@@ -541,9 +545,9 @@ test_that("compute_button_ui stays visible when ANOTHER project is computing", {
           # (chargé, draft) doit RESTER visible.
           computing_project_id("proj_B")
           session$flushReact()
-          expect_true(grepl("start_compute", collapse_html(output$compute_button_ui)))
+          expect_false(grepl("start_compute", collapse_html(output$compute_button_ui)))
 
-          # Quand c'est CE projet qui calcule → bouton masqué.
+          # Quand c'est CE projet qui calcule → rien non plus.
           computing_project_id("proj_A")
           session$flushReact()
           expect_equal(collapse_html(output$compute_button_ui), "")
@@ -553,7 +557,7 @@ test_that("compute_button_ui stays visible when ANOTHER project is computing", {
   )
 })
 
-test_that("compute_button_ui shows compute button for a STALE computing project", {
+test_that("compute_button_ui n'affiche rien pour un projet reste en statut transitoire perime", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("leaflet")
@@ -587,15 +591,15 @@ test_that("compute_button_ui shows compute button for a STALE computing project"
           # Aucun calcul vivant pour ce projet dans la session.
           expect_null(computing_project_id())
           html_str <- collapse_html(output$compute_button_ui)
-          expect_true(grepl("start_compute", html_str))
-          expect_true(grepl("btn-primary", html_str))
+          expect_false(grepl("start_compute", html_str))
+          expect_false(grepl("<button", html_str))
         }
       )
     }
   )
 })
 
-test_that("compute_button_ui shows compute button for error project", {
+test_that("compute_button_ui n'affiche rien pour un projet en erreur", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("leaflet")
@@ -623,8 +627,8 @@ test_that("compute_button_ui shows compute button for error project", {
         {
           html <- output$compute_button_ui
           html_str <- collapse_html(html)
-          # error status is in c("draft", "error") -> shows compute button
-          expect_true(grepl("start_compute", html_str))
+          expect_false(grepl("start_compute", html_str))
+          expect_false(grepl("<button", html_str))
         }
       )
     }
@@ -660,10 +664,10 @@ test_that("compute_button_ui shows view results for completed project", {
         {
           html <- output$compute_button_ui
           html_str <- collapse_html(html)
-          # completed -> shows view_results + recompute buttons
+          # completed -> « Voir les resultats » seul, plus de « Reessayer »
           expect_true(grepl("view_results", html_str))
           expect_true(grepl("btn-success", html_str))
-          expect_true(grepl("recompute", html_str))
+          expect_false(grepl("recompute", html_str))
         }
       )
     }
@@ -1053,15 +1057,12 @@ test_that("confirm_delete deletes project and refreshes list", {
 # Server: recompute handler
 # =============================================================================
 
-test_that("recompute handler clears cache and resets status", {
+test_that("l'entree recompute n'existe plus : rien n'est vide ni reinitialise (mission 298)", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   skip_if_not_installed("leaflet")
 
-  cache_cleared <- FALSE
-  status_updated <- NULL
-  reloaded_project <- NULL
-
+  appels <- character(0)
   mock_project <- list(
     id = "proj_recompute",
     metadata = list(name = "Recompute", status = "completed"),
@@ -1072,16 +1073,12 @@ test_that("recompute handler clears cache and resets status", {
     get_app_options = function() list(language = "fr"),
     list_recent_projects = mock_empty_projects,
     clear_computation_cache = function(project_id) {
-      cache_cleared <<- TRUE
+      appels <<- c(appels, "clear")
       TRUE
     },
     update_project_status = function(project_id, status) {
-      status_updated <<- status
+      appels <<- c(appels, "status")
       TRUE
-    },
-    load_project = function(project_id, ...) {
-      reloaded_project <<- project_id
-      mock_project
     },
     mod_search_server = mock_search_server,
     mod_map_server = mock_map_server,
@@ -1095,20 +1092,12 @@ test_that("recompute handler clears cache and resets status", {
           project_id = "proj_recompute"
         ))),
         {
-          session$setInputs(recompute = 1L)
+          session$setInputs(recompute = 1L, start_compute = 1L)
           session$flushReact()
-
-          # The heavy work (cache clear + reload) is now DEFERRED via
-          # later::later(delay) so the "resetting" toast is transmitted to
-          # the client BEFORE the synchronous blocking work. Drain the event
-          # loop to run it.
           Sys.sleep(0.3)
-          expect_no_error(later::run_now())
+          later::run_now()
           session$flushReact()
-
-          expect_true(cache_cleared)
-          expect_equal(status_updated, "draft")
-          expect_equal(reloaded_project, "proj_recompute")
+          expect_length(appels, 0L)
         }
       )
     }
@@ -1147,44 +1136,93 @@ test_that("view_results navigates to synthesis tab", {
 })
 
 # =============================================================================
-# Server: start_compute confirmation modal
+# « Tout calculer » reste lancable pour un statut transitoire perime (298)
 # =============================================================================
 
-test_that("start_compute shows confirmation modal", {
-  skip_if_not_installed("shiny")
-  skip_if_not_installed("bslib")
-  skip_if_not_installed("leaflet")
+for (.statut in c("computing", "downloading", "pending")) {
+  local({
+    statut <- .statut
+    test_that(sprintf("une requete pipeline `indicateurs` lance le calcul d'un projet reste en `%s`", statut), {
+      skip_if_not_installed("shiny")
+      skip_if_not_installed("bslib")
+      skip_if_not_installed("leaflet")
+      skip_if_not_installed("future")
 
-  mock_project <- list(
-    id = "proj_compute",
-    metadata = list(name = "Compute", status = "draft"),
-    parcels = data.frame(id = c("p1", "p2"))
-  )
+      old_plan <- future::plan()
+      future::plan(future::sequential)
+      withr::defer(future::plan(old_plan))
 
-  with_mocked_bindings(
-    get_app_options = function() list(language = "fr"),
-    list_recent_projects = mock_empty_projects,
-    mod_search_server = mock_search_server,
-    mod_map_server = mock_map_server,
-    mod_project_server = mock_project_server,
-    mod_progress_server = mock_progress_server,
-    {
-      shiny::testServer(
-        nemetonshiny:::mod_home_server,
-        args = list(app_state = make_app_state(list(
-          current_project = mock_project,
-          project_id = "proj_compute"
-        ))),
+      lance <- new.env()
+      lance$n <- 0L
+      lance$recalculer <- NA
+      # Aucun processus enfant, telechargement ni connexion : le corps de la
+      # tache (`promises::future_promise({...})`, qui recharge le paquet puis
+      # lance le vrai calcul) n'est JAMAIS evalue ; on compte seulement l'appel.
+      testthat::local_mocked_bindings(
+        future_promise = function(expr, ...) {
+          lance$n <- lance$n + 1L
+          promises::promise_resolve(list(success = TRUE))
+        },
+        .package = "promises"
+      )
+
+      mock_project <- list(
+        id = "proj_perime",
+        metadata = list(name = "Perime", status = statut),
+        parcels = data.frame(id = "p1")
+      )
+
+      with_mocked_bindings(
+        get_app_options = function() list(language = "fr"),
+        list_recent_projects = mock_empty_projects,
+        get_project_path = function(project_id) NULL,
+        init_compute_state = function(project_id, ...) {
+          list(project_id = project_id, status = "pending",
+               progress = 0, progress_max = 12)
+        },
+        save_progress_state = function(project_id, state, ...) invisible(NULL),
+        # Etat terminal : la boucle de suivi s'arrete d'elle-meme.
+        read_progress_state = function(project_id) {
+          list(project_id = project_id, status = "cancelled")
+        },
+        .ensure_async_plan = function(...) invisible(NULL),
+        mod_search_server = mock_search_server,
+        mod_map_server = mock_map_server,
+        mod_project_server = mock_project_server,
+        mod_progress_server = mock_progress_server,
         {
-          session$setInputs(start_compute = 1L)
-          session$flushReact()
-          # Modal shown without error
-          expect_true(TRUE)
+          as <- make_app_state(list(
+            current_project = mock_project,
+            project_id = "proj_perime",
+            pipeline_request = NULL,
+            pipeline_answer = NULL
+          ))
+          suppressWarnings(shiny::testServer(
+            nemetonshiny:::mod_home_server,
+            args = list(app_state = as),
+            {
+              # computing_project_id() est NULL : aucun calcul vivant.
+              expect_null(computing_project_id())
+              expect_false(isTRUE(as$computation_running))
+
+              as$pipeline_request <- list(
+                run_id = "r1", step_id = "indicateurs", ts = Sys.time())
+              suppressWarnings(session$flushReact())
+              Sys.sleep(0.3)
+              suppressWarnings(later::run_now())
+              suppressWarnings(session$flushReact())
+
+              # Le lancement a bien eu lieu, sans " Forcer " : reprise.
+              expect_true(isTRUE(as$computation_running))
+              expect_identical(computing_project_id(), "proj_perime")
+              expect_identical(lance$n, 1L)
+            }
+          ))
         }
       )
-    }
-  )
-})
+    })
+  })
+}
 
 # =============================================================================
 # Server: cancel computation
@@ -1244,92 +1282,6 @@ test_that("cancel computation updates state correctly", {
           expect_true(TRUE)
         }
       )
-    }
-  )
-})
-
-# =============================================================================
-# Server: retry computation
-# =============================================================================
-
-test_that("retry computation re-initializes and invokes task", {
-  skip_if_not_installed("shiny")
-  skip_if_not_installed("bslib")
-  skip_if_not_installed("leaflet")
-
-  # Prevent the ExtendedTask from spawning real multisession workers.
-  # compute_task$invoke() calls future::plan("multisession") and
-  # promises::future_promise(), which pollute global state and block
-  # subsequent shiny::testServer() calls in other test files.
-  local_mocked_bindings(
-    future_promise = function(...) promises::promise_resolve(NULL),
-    .package = "promises"
-  )
-
-  # Restore original future plan on exit (compute_task sets multisession)
-  if (requireNamespace("future", quietly = TRUE)) {
-    old_plan <- future::plan()
-    withr::defer(future::plan(old_plan))
-  }
-
-  cache_cleared <- FALSE
-  status_updated <- NULL
-
-  mock_project <- list(
-    id = "proj_retry",
-    metadata = list(name = "Retry", status = "error"),
-    parcels = data.frame(id = "p1")
-  )
-
-  with_mocked_bindings(
-    get_app_options = function() list(language = "fr"),
-    list_recent_projects = mock_empty_projects,
-    clear_computation_cache = function(project_id) {
-      cache_cleared <<- TRUE
-      TRUE
-    },
-    update_project_status = function(project_id, status) {
-      status_updated <<- status
-      TRUE
-    },
-    get_project_path = function(project_id) "/tmp/fake_path",
-    init_compute_state = function(project_id, ...) {
-      list(
-        project_id = project_id,
-        status = "pending",
-        progress = 0, progress_max = 12
-      )
-    },
-    save_progress_state = function(project_id, state, ...) invisible(NULL),
-    # Return a terminal state so the later::later polling loop in
-    # start_progress_polling exits cleanly (NULL keeps it alive forever)
-    read_progress_state = function(project_id) {
-      list(project_id = project_id, status = "cancelled")
-    },
-    mod_search_server = mock_search_server,
-    mod_map_server = mock_map_server,
-    mod_project_server = mock_project_server,
-    mod_progress_server = mock_progress_server,
-    {
-      as <- make_app_state(list(
-        current_project = mock_project,
-        project_id = "proj_retry"
-      ))
-
-      suppressWarnings(shiny::testServer(
-        nemetonshiny:::mod_home_server,
-        args = list(app_state = as),
-        {
-          # ignoreInit = TRUE — set twice to trigger
-          as$retry_computation <- Sys.time() - 1
-          suppressWarnings(session$flushReact())
-          as$retry_computation <- Sys.time()
-          suppressWarnings(session$flushReact())
-
-          expect_true(cache_cleared)
-          expect_equal(status_updated, "draft")
-        }
-      ))
     }
   )
 })

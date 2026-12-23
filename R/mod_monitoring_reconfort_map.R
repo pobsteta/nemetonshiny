@@ -74,15 +74,17 @@ mod_monitoring_reconfort_map_ui <- function(id) {
       ),
       # Carte STATIQUE + overlay empty-state. Le bandeau " hors domaine de
       # calibration " est desormais rendu au niveau PARENT (mod_monitoring,
-      # output$reconfort_validity_banner), juste sous " Base de suivi
-      # connectee " et au-dessus des sous-onglets - parite de placement et de
+      # output$reconfort_validity_banner), dans la barre laterale (conteneur
+      # `monitoring-bandeaux-sidebar`) - parite de placement et de
       # style avec le bandeau FORDEAD. Le module expose `validity` (voir le
       # `invisible(list(...))` de retour) que le parent consomme.
       htmltools::div(
         style = "position: relative;",
         leaflet::leafletOutput(ns("map"), height = "55vh"),
         shiny::uiOutput(ns("overlay"))
-      )
+      ),
+      # Mission 113 : la ligne Source passe sous la carte.
+      htmltools::div(class = "mt-2", shiny::uiOutput(ns("source_s2")))
     )
   )
 }
@@ -105,22 +107,56 @@ mod_monitoring_reconfort_map_ui <- function(id) {
 #'   cache are keyed on (the `_tot` zone, parity FORDEAD). `zone_id_r` (the
 #'   stratum picked in the dropdown) only clips the display. Defaults to
 #'   `zone_id_r` for back-compat.
+#' @param run_id_r Reactive returning the run to display (mission 109, "show the
+#'   existing result"), or `NULL` for the latest run of the cache. Optional.
 #' @return invisible list with a `validity` reactive.
 #' @noRd
 mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
                                                 refresh_r = shiny::reactive(0L),
                                                 result_r = shiny::reactive(NULL),
-                                                run_zone_id_r = zone_id_r) {
+                                                run_zone_id_r = zone_id_r,
+                                                run_id_r = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
 
     i18n_r <- shiny::reactive({
       get_i18n(app_state$language %||% "fr")
     })
 
+    # Missions 099 et 109 : source Sentinel-2 du run affiche, "indicatif" hors
+    # calage, et source LUE quand le coeur a servi l'autre source (repli).
+    output$source_s2 <- shiny::renderUI({
+      refresh_r(); result_r()
+      proj <- app_state$current_project
+      if (is.null(proj) || is.null(proj$path)) return(NULL)
+      z <- suppressWarnings(as.integer(run_zone_id_r()))
+      .source_s2_ligne_ui(
+        .source_s2_info_projet("reconfort", proj,
+                               if (length(z) == 1L && !is.na(z)) z else NULL,
+                               lecture = .source_s2_lecture(manifest_r()),
+                               run_id = run_effectif_r()),
+        i18n_r())
+    })
+
+    # Mission 187 : run dont la carte montre les rasters : le run affiche
+    # (" Afficher l'existant "), sinon celui du resultat en memoire. Source, repli
+    # et serie suivent CE run, jamais un ancien run d'une autre source.
+    run_effectif_r <- shiny::reactive({
+      rid <- run_id_r()
+      if (!is.null(rid)) return(rid)
+      res <- result_r()
+      r <- if (is.list(res)) res$run_id else NULL
+      if (length(r) == 1L && !is.na(r) && nzchar(as.character(r))) as.character(r)
+      else NULL
+    })
+
     # ----- cache_dir resolver -------------------------------------------
+    # Mission 109 : racine RECONFORT sans suffixe ; le coeur en tire
+    # `reconfort_<source>` et lit la source declaree, puis l'autre. Rien n'est
+    # teste ici (`dir.exists`) : le coeur rend NULL quand rien n'existe, et un
+    # test ici couperait le repli.
     .reconfort_cache_dir <- function(proj) {
       if (is.null(proj) || is.null(proj$path)) return(NA_character_)
-      file.path(proj$path, "cache", "layers", "reconfort")
+      .reconfort_cache_dir_coeur(proj$path)
     }
 
     # ----- Layer manifest (coeur) ----------------------------------------
@@ -155,10 +191,13 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       if (is.null(zone) || !isTRUE(nzchar(zone)) ||
           is.null(proj) || is.null(proj$path)) return(NULL)
       cd <- .reconfort_cache_dir(proj)
-      if (is.na(cd) || !dir.exists(cd)) return(NULL)
+      if (is.na(cd)) return(NULL)
+      rid <- run_id_r()
       m <- tryCatch(
-        nemeton::reconfort_cache_manifest(cd, zone_id = as.integer(zone),
-                                          include_range = TRUE),
+        .s2_avec_dossiers(nemeton::reconfort_cache_manifest(
+          cd, zone_id = as.integer(zone), run_id = rid, include_range = TRUE,
+          source_s2 = .source_s2_declaree(
+            "reconfort", project_source_s2(proj$metadata)))),
         error = function(e) {
           cli::cli_alert_warning("reconfort_cache_manifest failed: {e$message}")
           NULL
@@ -295,7 +334,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
     # ----- Validity banner (G3 advisory) --------------------------------
     # v0.94.x - Le rendu du bandeau " hors domaine de calibration " a ete
     # deplace au niveau PARENT (mod_monitoring::output$reconfort_validity_banner)
-    # pour etre affiche sous " Base de suivi connectee ", au meme emplacement
+    # pour etre affiche dans la barre laterale (`monitoring-bandeaux-sidebar`), au meme emplacement
     # et dans le meme style (`.monitoring_validity_banner`) que le bandeau
     # FORDEAD. Le module se contente d'exposer `validity_r` dans son retour.
 
@@ -656,16 +695,22 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       proj <- app_state$current_project
       if (is.null(proj) || is.null(proj$path)) return()
       cd <- .reconfort_cache_dir(proj)
-      if (is.na(cd) || !dir.exists(cd)) {
-        shiny::showNotification(
-          i18n$t("monitoring_reconfort_pixel_no_data"),
-          type = "warning", duration = 8
-        )
-        return()
-      }
+      if (is.na(cd)) return()
+      # Run affiche (" Afficher l'existant "), NULL = le dernier : la serie doit
+      # etre celle de la carte.
+      rid <- run_effectif_r()
       lat <- input$map_click$lat
       lng <- input$map_click$lng
       if (is.null(lat) || is.null(lng)) return()
+      # Mission 187 : la serie est lue dans la source LUE par la carte (apres
+      # repli eventuel), jamais dans un choix propre au graphique.
+      # Le manifeste en memoire (run frais) ne dit pas sa source : on prend alors
+      # celle que la ligne de la carte affiche (`$lue`, metadonnees du run), pas
+      # la source declaree (un run replie THEIA -> Sen2Cor serait refuse a tort).
+      info_carte <- .source_s2_info_projet(
+        "reconfort", proj, as.integer(zone),
+        lecture = .source_s2_lecture(manifest_r()), run_id = rid)
+      src_carte <- info_carte$lue
 
       # Message " calcul en cours " affiche TOUT DE SUITE (parite Cartes
       # FAST / FORDEAD). La lecture de la serie CRSWIR/CRre + le trace plotly
@@ -687,20 +732,30 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       # capturees plus haut en contexte reactif.
       shiny::isolate({
       s <- tryCatch(
-        nemeton::read_reconfort_pixel_series(
+        .s2_avec_dossiers(nemeton::read_reconfort_pixel_series(
           con       = NULL,   # spec : con reserve, NULL accepte
           zone_id   = as.integer(zone),
           xy        = c(lng, lat),
           crs       = 4326,
-          run_id    = NULL,   # dernier run
-          cache_dir = cd
-        ),
+          run_id    = rid,    # run affiche, NULL = dernier run
+          cache_dir = cd,
+          source_s2 = src_carte
+        )),
         error = function(e) {
           cli::cli_alert_warning(sprintf(
             "read_reconfort_pixel_series failed: %s", conditionMessage(e)))
           NULL
         }
       )
+      # Mission 187 : serie d'une autre source que la carte -> refusee, message.
+      if (!is.null(s) && nrow(s) &&
+          !.source_s2_serie_conforme(.source_s2_lecture(s), src_carte)) {
+        shiny::showNotification(
+          .source_s2_message_pas_de_serie(src_carte, i18n),
+          type = "warning", duration = 8
+        )
+        return()
+      }
       if (is.null(s) || !nrow(s)) {
         shiny::showNotification(
           i18n$t("monitoring_reconfort_pixel_no_data"),
@@ -818,6 +873,10 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
           style = "height: 760px;",
           plotly::plotlyOutput(session$ns("pixel_ts_plot"), height = "100%")
         ),
+        # Mission 109 : source de la serie (et repli, si le coeur a servi l'autre
+        # source) ; sous la serie, comme sous chaque carte.
+        # Meme info (donc meme mention de repli) que sous la carte.
+        .source_s2_ligne_ui(info_carte, i18n),
         htmltools::tags$details(
           class = "mt-2",
           htmltools::tags$summary(i18n$t("pixel_table_label")),
@@ -829,7 +888,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
     })
 
     # `validity` : expose pour que le PARENT (mod_monitoring) rende le bandeau
-    # " hors domaine de calibration " sous " Base de suivi connectee ", au meme
+    # " hors domaine de calibration " dans la barre laterale, au meme
     # emplacement/style que FORDEAD (parite). NULL si l'AOI est irresolue.
     invisible(list(validity = validity_r))
   })

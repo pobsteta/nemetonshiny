@@ -21,7 +21,8 @@
 # Lit engine_status.json ; NULL si absent/illisible. Un fichier vieux n'est PLUS
 # jete : il l'etait, et la notif retombait alors sur " Moteur en cours... ", un
 # libelle qui ne dit rien de ce qui tourne. Or le coeur n'emet qu'UN evenement
-# par annee ERA5 (`.rsen_moyenne_categorie()`), et les douze telechargements
+# par annee ERA5 (`.rsen_moyenne_categorie()`), et, sur le chemin
+# classique (option `nemeton.era5_source = "classique"`), les douze telechargements
 # mensuels qui suivent durent plus d'une heure sans un mot : la phase reelle
 # etait effacee precisement pendant le plus long moment du run, celui ou
 # l'utilisateur se demande si ca tourne encore. On garde la derniere phase
@@ -79,10 +80,11 @@
   else base
 }
 
-# " base {year} ({i}/{n}) - mois {mois_i}/{mois_n} ", chaque morceau n'apparaissant
+# " base {year} ({i}/{n}) - requetes {mois_i}/{mois_n} ", chaque morceau n'apparaissant
 # que si l'evenement l'a fourni. L'annee vient de `regen_expo:era5` ; le mois de
 # `regen_expo:era5_mois`, qu'un coeur assez recent emet pendant les douze
-# telechargements CDS d'une annee - cf. specs/BRIEF-nemeton-era5-progression-
+# telechargements CDS mensuels d'une annee du chemin classique (le jeu `timeseries`,
+# par defaut, n'en fait pas : voir `regen_phase_micro_requetes`) - cf. specs/BRIEF-nemeton-era5-progression-
 # mensuelle.md. Sans lui, une annee entiere tient en "(1/1)" pendant plus d'une
 # heure : le compteur est exact et n'apprend rien.
 .regen_micro_lbl <- function(i18n, key, st) {
@@ -91,7 +93,7 @@
   if (!is.null(st$i) && !is.null(st$n))
     base <- sprintf("%s (%d/%d)", base, as.integer(st$i), as.integer(st$n))
   if (!is.null(st$mois_i) && !is.null(st$mois_n))
-    base <- paste0(base, sprintf(i18n$t("regen_phase_micro_mois"),
+    base <- paste0(base, sprintf(i18n$t("regen_phase_micro_requetes"),
                                  as.integer(st$mois_i), as.integer(st$mois_n)))
   base <- paste0(base, .regen_cds_suffix(i18n, st))
   base
@@ -197,28 +199,20 @@
 }
 
 # Resout une fonction exportee du coeur si elle existe, sinon NULL (coeur
-# anterieur : comportement actuel, sans erreur).
-.regen_core_fn <- function(nom) {
-  if (!requireNamespace("nemeton", quietly = TRUE)) return(NULL)
-  ns <- asNamespace("nemeton")
-  if (!exists(nom, envir = ns, inherits = FALSE)) return(NULL)
-  get(nom, envir = ns, inherits = FALSE)
-}
+# anterieur : comportement actuel, sans erreur). Logique commune aux trois
+# moteurs : `.capped_core_fn()` (service_monitoring.R).
+.regen_core_fn <- function(nom) .capped_core_fn(nom)
 
 # Le moteur du marqueur vit-il encore ? Liste du marqueur, ou NULL (absent,
 # perime, ou coeur sans la fonction). Ne leve jamais. Enveloppe mockable.
 .regen_marker_alive <- function(marker) {
-  f <- .regen_core_fn("capped_run_alive")
-  if (is.null(f) || is.null(marker) || !nzchar(marker)) return(NULL)
-  tryCatch(f(marker), error = function(e) NULL)
+  .capped_marker_alive(marker, core_fn = .regen_core_fn)
 }
 
 # Arrete le moteur du marqueur. TRUE si quelque chose a ete arrete, sinon FALSE
 # (coeur sans la fonction compris). Ne leve jamais. Enveloppe mockable.
 .regen_marker_stop <- function(marker) {
-  f <- .regen_core_fn("stop_memory_capped")
-  if (is.null(f) || is.null(marker) || !nzchar(marker)) return(FALSE)
-  isTRUE(tryCatch(f(marker), error = function(e) FALSE))
+  .capped_marker_stop(marker, core_fn = .regen_core_fn)
 }
 
 # Arrete le moteur precedent d'un projet s'il vit. TRUE si un moteur vivant a
@@ -1118,6 +1112,12 @@ mod_regeneration_server <- function(id, app_state) {
     # ORCHESTRATION - corps extrait (detection E-OBS des annees moyenne /
     # canicule). Premiere etape reGeneration de la chaine : c'est elle qui
     # fixe les annees que le gel et le moteur consommeront ensuite.
+    # Cles d'etape des lancements en cours (list(cle, pp)) : calculees au
+    # lancement, ecrites au succes seulement (cf. utils_etape_a_jour_regen.R).
+    cle_annees_run <- shiny::reactiveVal(NULL)
+    cle_gel_run <- shiny::reactiveVal(NULL)
+    cle_moteur_run <- shiny::reactiveVal(NULL)
+
     .lancer_eobs_annees <- function() {
       if (deny_if_busy()) return()
       units <- units_sf()
@@ -1132,6 +1132,17 @@ mod_regeneration_server <- function(id, app_state) {
       # Etape d'un run precedent : sans ce menage, elle s'afficherait au depart.
       if (!is.null(project_path)) {
         unlink(file.path(project_path, "cache", "regeneration", "eobs", "eobs_status.json"))
+      }
+      # Cle de l'etape (cf. utils_etape_a_jour_regen.R), posee au succes
+      # seulement ; effacee ICI, au lancement, pour qu'un echec ou une annulation
+      # ne laisse pas l'etape " a jour " sur un resultat partiel. Posee aussi par
+      # le bouton : l'aval voit ainsi que les annees ont ete recalculees.
+      if (!is.null(project_path)) {
+        .etape_effacer_cle(.regen_etape_cache_dir(project_path), "regen_annees")
+        # La cle est calculee APRES le run (le fichier E-OBS `tx` a pu etre
+        # telecharge pendant : une cle d'avant le run ne le verrait pas et
+        # relancerait l'etape une fois de trop).
+        cle_annees_run(list(aoi = units, pp = project_path))
       }
       rv$eobs_running <- TRUE
       rv$eobs_start <- Sys.time()
@@ -1155,6 +1166,15 @@ mod_regeneration_server <- function(id, app_state) {
         rv$eobs_start <- NULL
         shiny::removeNotification(session$ns("eobs_notif"))
         yrs <- tryCatch(eobs_task$result(), error = function(e) NULL)
+        run <- shiny::isolate(cle_annees_run())
+        if (!is.null(run) && !is.null(yrs) && !is.null(yrs$year_moyenne)) {
+          # Les annees vont avec la cle : l'etape sautee doit les rendre a l'aval.
+          .etape_ecrire_cle(.regen_etape_cache_dir(run$pp), "regen_annees",
+                            .cle_etape_regen_annees(run$aoi, run$pp),
+                            extra = list(moyenne = yrs$year_moyenne,
+                                         canicule = yrs$year_canicule))
+        }
+        cle_annees_run(NULL)
         if (!is.null(yrs) && !is.null(yrs$year_moyenne)) {
           shiny::updateNumericInput(session, "year_moyenne", value = yrs$year_moyenne)
           shiny::updateNumericInput(session, "year_canicule", value = yrs$year_canicule)
@@ -1166,6 +1186,7 @@ mod_regeneration_server <- function(id, app_state) {
           shiny::showNotification(i18n$t("regen_auto_none"), type = "warning", duration = 6)
         }
       } else if (identical(st, "error")) {
+        cle_annees_run(NULL)
         rv$eobs_running <- FALSE
         rv$eobs_start <- NULL
         shiny::removeNotification(session$ns("eobs_notif"))
@@ -1798,6 +1819,12 @@ mod_regeneration_server <- function(id, app_state) {
         year_canicule = annees$canicule %||% na_null(input$year_canicule),
         # Rayon de contexte de l'onglet Contexte climatique (ex-`buffer_km`).
         buffer_m = (input$climat_rayon_km %||% 25) * 1000)
+      .etape_effacer_cle(.regen_etape_cache_dir(project_path), "regen_gel")
+      cle_gel_run(list(pp = project_path,
+                       cle = .cle_etape_regen_gel(
+                         units, project_path,
+                         list(moyenne = cfg$year_moyenne, canicule = cfg$year_canicule),
+                         cfg$buffer_m)))
       rv$frost_running <- TRUE
       rv$frost_start <- Sys.time()
       shiny::showNotification(
@@ -1826,6 +1853,14 @@ mod_regeneration_server <- function(id, app_state) {
         rv$frost_running <- FALSE
         rv$frost_start <- NULL
         shiny::removeNotification(session$ns("frost_notif"))
+        # Cle posee seulement apres un succes NON degrade (R7 calcule) ; le
+        # resultat est sur le disque du projet du run, pas forcement l'ouvert.
+        run <- shiny::isolate(cle_gel_run())
+        if (!is.null(run) && identical(st, "success") &&
+            !.etape_regen_gel_degrade(tryCatch(frost_task$result(), error = function(e) NULL))) {
+          .etape_ecrire_cle(.regen_etape_cache_dir(run$pp), "regen_gel", run$cle)
+        }
+        cle_gel_run(NULL)
       }
       if (identical(st, "success") && !.est_projet_courant(app_state, rv$frost_pid)) {
         # Lance sur un autre projet : le resultat est sur SON disque, il sera
@@ -1913,6 +1948,31 @@ mod_regeneration_server <- function(id, app_state) {
     # serveur qu'apres un aller-retour CLIENT - `input$year_moyenne` porterait
     # encore la valeur precedente (2018 / 2022 par defaut) si on la lisait dans
     # la foulee. NULL = on lit les champs, comportement inchange pour le bouton.
+    # Configuration du moteur : UNE seule construction, pour le lancement ET pour
+    # la cle de l'etape " a jour " (sinon la cle pourrait ne plus decrire ce que
+    # le moteur lit reellement).
+    .cfg_moteur_regen <- function(annees = NULL) {
+      rp <- regen_params_r()
+      na_null <- function(x) if (is.null(x) || (length(x) == 1 && is.na(x))) NULL else x
+      list(
+        year_moyenne = annees$moyenne %||% na_null(input$year_moyenne),
+        year_canicule = annees$canicule %||% na_null(input$year_canicule),
+        forest_type = input$forest_type %||% "feuillu",
+        forcing = rp$forcing,
+        # ewm NULL => SoilGrids par UGF ; valeur saisie => sol uniforme force.
+        ewm = na_null(rp$ewm),
+        rooting_depth_cm = na_null(rp$rooting_depth_cm),
+        lai_max = na_null(rp$lai_max),
+        budburst = na_null(rp$budburst),
+        leaf_fall = na_null(rp$leaf_fall),
+        # Resolution de la grille microclimf. Le radio existait depuis longtemps
+        # mais n'entrait dans AUCUNE cfg : le moteur tournait donc toujours au
+        # defaut coeur (2 m), quel que soit le choix affiche. Le service la
+        # coerce en numerique avant de la passer a `regen_sensibilite(res=)`.
+        resolution = rp$resolution
+      )
+    }
+
     .lancer_moteur_regen <- function(annees = NULL) {
       if (deny_if_busy()) return()
       if (deny_if_readonly(app_state, i18n)) {
@@ -1926,32 +1986,18 @@ mod_regeneration_server <- function(id, app_state) {
         shiny::showNotification(i18n$t("regen_need_project"), type = "warning")
         return()
       }
-      rp <- regen_params_r()
-      forcing <- rp$forcing
+      forcing <- regen_params_r()$forcing
       pre <- regen_engine_prereqs(project_path, forcing)
       if (!isTRUE(pre$ok)) {
         bslib::update_task_button("run_engine", state = "ready")
         shiny::showNotification(i18n$t(pre$reason), type = "warning", duration = 8)
         return()
       }
-      na_null <- function(x) if (is.null(x) || (length(x) == 1 && is.na(x))) NULL else x
-      cfg <- list(
-        year_moyenne = annees$moyenne %||% na_null(input$year_moyenne),
-        year_canicule = annees$canicule %||% na_null(input$year_canicule),
-        forest_type = input$forest_type %||% "feuillu",
-        forcing = forcing,
-        # ewm NULL => SoilGrids par UGF ; valeur saisie => sol uniforme force.
-        ewm = na_null(rp$ewm),
-        rooting_depth_cm = na_null(rp$rooting_depth_cm),
-        lai_max = na_null(rp$lai_max),
-        budburst = na_null(rp$budburst),
-        leaf_fall = na_null(rp$leaf_fall),
-        # Resolution de la grille microclimf. Le radio existait depuis longtemps
-        # mais n'entrait dans AUCUNE cfg : le moteur tournait donc toujours au
-        # defaut coeur (2 m), quel que soit le choix affiche. Le service la
-        # coerce en numerique avant de la passer a `regen_sensibilite(res=)`.
-        resolution = rp$resolution
-      )
+      cfg <- .cfg_moteur_regen(annees)
+      # Cle de l'etape : calculee sur la MEME cfg que celle qui part au moteur.
+      .etape_effacer_cle(.regen_etape_cache_dir(project_path), "regeneration")
+      cle_moteur_run(list(pp = project_path,
+                          cle = .cle_etape_regeneration(units, project_path, cfg)))
       # Supprimer un engine_status.json perime d'un run precedent : sans ca, le
       # poll afficherait une phase fantome du run anterieur au demarrage.
       # Un moteur encore vivant sur ce projet (autre session, onglet recharge) est
@@ -2052,6 +2098,24 @@ mod_regeneration_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
+      # Etape a jour : memes entrees que la derniere detection reussie. On
+      # rend alors les annees GARDEES a l'aval (champs + `annees_pipeline`),
+      # comme si la detection venait de tourner. Le bouton, lui, relance toujours.
+      pp <- app_state$current_project$path
+      cache_dir <- .regen_etape_cache_dir(pp)
+      gardees <- .etape_regen_annees_gardees(cache_dir)
+      date_ok <- .etape_a_jour(
+        cache_dir, "regen_annees", .cle_etape_regen_annees(units_sf(), pp),
+        resultat_present = !is.null(gardees), forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        annees_pipeline(gardees)
+        shiny::updateNumericInput(session, "year_moyenne", value = gardees$moyenne)
+        shiny::updateNumericInput(session, "year_canicule", value = gardees$canicule)
+        rv$eobs <- list(year_moyenne = gardees$moyenne, year_canicule = gardees$canicule)
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
+        return()
+      }
       annees_pipeline(NULL)
       eobs_pipeline_req(req)
       if (!isTRUE(.lancer_eobs_annees())) {
@@ -2121,8 +2185,31 @@ mod_regeneration_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
-      gel_pipeline_req(req)
       annees_rapport(.annees_du_run(annees_pipeline()))
+      # Etape a jour : memes entrees + meme calcul d'annees en amont. Le moteur
+      # ne lit pas R7 : on reporte la couche gel gardee sur le resultat courant
+      # (`.regen_attach_r7`), comme le fait la restauration a l'ouverture.
+      pp <- app_state$current_project$path
+      cache_dir <- .regen_etape_cache_dir(pp)
+      r7_gpkg <- file.path(cache_dir, "r7.gpkg")
+      a <- annees_rapport()
+      date_ok <- .etape_a_jour(
+        cache_dir, "regen_gel",
+        .cle_etape_regen_gel(units_sf(), pp,
+                             list(moyenne = a$moyenne, canicule = a$canicule),
+                             (input$climat_rayon_km %||% 25) * 1000),
+        resultat_present = file.exists(r7_gpkg), forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        r7 <- tryCatch(sf::st_read(r7_gpkg, quiet = TRUE), error = function(e) NULL)
+        if (!is.null(r7)) {
+          rv$result <- .regen_attach_r7(rv$result %||% units_sf(), r7)
+          app_state$regeneration_result <- rv$result
+          pipeline_answer(app_state, req, "skipped",
+                          sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
+          return()
+        }
+      }
+      gel_pipeline_req(req)
       if (!isTRUE(.lancer_gel(annees = annees_pipeline()))) {
         gel_pipeline_req(NULL)
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
@@ -2138,8 +2225,24 @@ mod_regeneration_server <- function(id, app_state) {
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_busy"))
         return()
       }
-      pipeline_req(req)
       annees_rapport(.annees_du_run(annees_pipeline()))
+      # Etape a jour : memes entrees (cfg lue par le moteur, LiDAR, emprise) et
+      # meme calcul d'annees en amont. Sinon le moteur est lance comme avant.
+      pp <- app_state$current_project$path
+      cache_dir <- .regen_etape_cache_dir(pp)
+      date_ok <- .etape_a_jour(
+        cache_dir, "regeneration",
+        .cle_etape_regeneration(units_sf(), pp,
+                                .cfg_moteur_regen(annees_pipeline())),
+        resultat_present = any(file.exists(file.path(cache_dir,
+                                 c("sensibilite.gpkg", "biljou.gpkg")))),
+        forcer = req$forcer)
+      if (!is.null(date_ok)) {
+        pipeline_answer(app_state, req, "skipped",
+                        sprintf(i18n$t("pipeline_skip_etape_a_jour"), date_ok))
+        return()
+      }
+      pipeline_req(req)
       if (!isTRUE(.lancer_moteur_regen(annees = annees_pipeline()))) {
         pipeline_req(NULL)
         pipeline_answer(app_state, req, "skipped", i18n$t("pipeline_skip_not_started"))
@@ -2229,6 +2332,16 @@ mod_regeneration_server <- function(id, app_state) {
       # le rechargement qui suit : celui-ci peut echouer sans que le MOTEUR ait
       # echoue, et la chaine doit rapporter le moteur, pas le rafraichissement
       # de la carte.
+      # Cle d'etape : succes SANS avertissement du moteur seulement (un run
+      # degrade - microclimf saute, ERA5 sans cle - se refait au prochain passage).
+      if (st %in% c("success", "error")) {
+        run <- shiny::isolate(cle_moteur_run())
+        if (!is.null(run) && identical(st, "success") &&
+            !.etape_regen_moteur_degrade(tryCatch(engine_task$result(), error = function(e) NULL))) {
+          .etape_ecrire_cle(.regen_etape_cache_dir(run$pp), "regeneration", run$cle)
+        }
+        cle_moteur_run(NULL)
+      }
       req_pipeline <- shiny::isolate(pipeline_req())
       if (st %in% c("success", "error") && !is.null(req_pipeline)) {
         pipeline_answer(app_state, req_pipeline,

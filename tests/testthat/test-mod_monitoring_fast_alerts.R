@@ -100,11 +100,13 @@ test_that(".compute_fast_mask forwards index/threshold/mode to the core fn", {
                                        date_from, date_to, mode, window_days,
                                        months, min_years, alpha, cache_dir,
                                        mask_cache_dir, cache_result,
-                                       result_cache_dir, parallel) {
+                                       result_cache_dir, parallel, source_s2) {
       captured <<- list(
         zone_id = zone_id, index = index, threshold = threshold,
         mode = mode, months = months, min_years = min_years, alpha = alpha,
-        cache_result = cache_result, parallel = parallel
+        cache_result = cache_result, parallel = parallel,
+        source_s2 = source_s2, option = getOption("nemeton.dossiers_par_source"),
+        dirs = c(cache_dir, mask_cache_dir, result_cache_dir)
       )
       "/tmp/mask_NDRE.tif"
     },
@@ -115,10 +117,15 @@ test_that(".compute_fast_mask forwards index/threshold/mode to the core fn", {
     con = NULL, zone = "42", index = "NDRE", threshold = 0.2,
     dr = c("2020-06-01", "2024-09-30"), mode = "trend",
     window_days = 30L, months = 6:9, min_years = 4L, alpha = 0.05,
-    cache_dir = "/cd", mask_cache = "/mc", result_cache = "/rc"
+    cache_dir = "/cd", mask_cache = "/mc", result_cache = "/rc",
+    source_s2 = "theia"
   )
 
   expect_equal(out, "/tmp/mask_NDRE.tif")
+  # Mission 109 : la source est passee, l'option du coeur est allumee pendant l'appel.
+  expect_identical(captured$source_s2, "theia")
+  expect_true(captured$option)
+  expect_identical(captured$dirs, c("/cd", "/mc", "/rc"))
   expect_equal(captured$zone_id, 42L)        # coerced to integer
   expect_equal(captured$index, "NDRE")
   expect_equal(captured$threshold, 0.2)
@@ -133,7 +140,7 @@ test_that(".compute_fast_mask forwards index/threshold/mode to the core fn", {
 
 .fast_trend_test_project <- function() {
   proj <- list(path = withr::local_tempdir(.local_envir = parent.frame()))
-  cd <- file.path(proj$path, "cache", "layers", "sentinel2")
+  cd <- file.path(proj$path, "cache", "layers", "sentinel2_sen2cor")
   dir.create(cd, recursive = TRUE)
   sid <- "S2A_MSIL2A_20250610T103021_T31TGM"
   dir.create(file.path(cd, sid))

@@ -340,6 +340,10 @@ list_available_indicators <- function(metadata = NULL) {
     # Biodiversity (B)
     "indicateur_b1_protection", "indicateur_b2_structure", "indicateur_b3_connectivite",
     "indicateur_b4_div_spectrale",
+    # B5 stratification verticale (spec 067) : lit le nuage de points du projet
+    # (`cache/layers/lidar_nuage`). Sans nuage : NA et `.b5_status`, famille B
+    # inchangee.
+    "indicateur_b5_stratification",
     # Water (W)
     "indicateur_w1_reseau", "indicateur_w2_zones_humides", "indicateur_w3_humidite",
     # Air (A)
@@ -375,6 +379,12 @@ list_available_indicators <- function(metadata = NULL) {
   # oriente arbre en ville, hors-sujet/NA en rural - aucune requete Theia).
   if (project_lst_enabled(metadata)) {
     base <- c(base, "indicateur_a5_rafraichissement")
+  }
+  # N5 distance a la reference (embedding AlphaEarth, spec 064) : source
+  # FACULTATIVE, eteinte par defaut et sans effet sans le paquet. En DERNIER :
+  # sa reference par defaut lit N1 / N2 deja calcules.
+  if (project_aef_active(metadata)) {
+    base <- c(base, "indicateur_n5_distance_reference")
   }
   base
 }
@@ -578,7 +588,12 @@ build_reflectance_stack <- function(cache_dir, scene_id, aoi = NULL,
 build_spectral_diversity <- function(parcels, project_path,
                                      nb_cpu = getOption("nemeton.biodivmapr_cpu", 1L)) {
   if (is.null(project_path) || !nzchar(project_path)) return(NULL)
-  cache_dir <- file.path(project_path, "cache", "layers", "sentinel2")
+  # Mission 109 : bandes de la source du projet (sinon defaut de FAST), ou de
+  # l'autre source a defaut de scenes. Lecture seule.
+  cache_dir <- .source_s2_fast_bandes(
+    project_path, .source_s2_choix_projet(project_path))$dossier %||%
+    .source_s2_dossier_methode("fast", project_path,
+                               .source_s2_choix_projet(project_path))
   if (!dir.exists(cache_dir)) {
     cli::cli_alert_info(
       "Spectral diversity (B4/L3): no Sentinel-2 cache at {.path {cache_dir}} \\
@@ -762,7 +777,8 @@ start_computation <- function(project_id,
                               indicators = "all",
                               progress_callback = NULL,
                               use_file_progress = FALSE,
-                              project_path = NULL) {
+                              project_path = NULL,
+                              recalculer = FALSE) {
 
   # Get project path (use provided or look up)
   if (is.null(project_path)) {
@@ -771,6 +787,9 @@ start_computation <- function(project_id,
   if (is.null(project_path) || !dir.exists(project_path)) {
     stop("Project not found: ", project_id)
   }
+  # Mission 165 : temoin " une couche n'a pas pu etre telechargee " de CE run
+  # (lu par l'etape " a jour " : pas de cle sur un calcul degrade).
+  unlink(.indicateurs_temoin_couches(project_path))
 
   # Clear any previous cancellation signal
   clear_cancel(project_id)
@@ -916,13 +935,38 @@ start_computation <- function(project_id,
         }
         state$current_task <<- layer_progress$current
         report_progress(state)
-      }
+      },
+      # L'arret de l'utilisateur tue aussi le moteur Python en arriere-plan
+      # (Open-Canopy), au lieu de le laisser telecharger jusqu'au bout.
+      annule = function() is_cancelled(project_id)
     )
 
     # Propagate download warnings to state errors (for UI display)
     if (length(layers$warnings) > 0) {
+      .indicateurs_ecrire_temoin_couches(project_path)
       state$errors <- c(state$errors, layers$warnings)
       report_progress(state)
+    }
+
+    # Embedding AlphaEarth (spec 064, mission 080) : source facultative, eteinte
+    # par defaut. Pose `layers$rasters$aef_embedding` et
+    # `layers$embedding_source = "aef"` ; un echec ne bloque pas le calcul
+    # (N5 sort alors `skipped_no_embedding`), il est remonte a l'interface.
+    if (project_aef_active(projet_for_ug$metadata) && !is_cancelled(project_id)) {
+      state$current_task <- "aef_embedding"
+      report_progress(state)
+      # Emprise > AEF_SEUIL_KM2 : l'avertissement part AVANT le telechargement.
+      aef_out <- .aef_etape(
+        layers, compute_unit, project_path, projet_for_ug$metadata,
+        prevenir = function(w) {
+          state$errors <<- c(state$errors, list(w))
+          report_progress(state)
+        })
+      layers <- aef_out$layers
+      if (length(aef_out$warnings) > 0) {
+        state$errors <- c(state$errors, aef_out$warnings)
+        report_progress(state)
+      }
     }
 
     # Tag compute_unit with the CHM provenance so nemeton::detect_ndp()
@@ -934,6 +978,14 @@ start_computation <- function(project_id,
         !is.null(layers$chm_source) &&
         !identical(layers$chm_source, "none")) {
       attr(compute_unit, "chm_source") <- layers$chm_source
+    }
+    # Embedding de modele de fondation (spec 064) : sa provenance (`aef`,
+    # `maestro`, `forpt`) fait lever `embedding_ml` a detect_ndp(). Rien n'est
+    # pose sans source nommee : pas d'embedding, pas de drapeau.
+    emb_src <- layers$embedding_source
+    if (is.character(emb_src) && length(emb_src) == 1L && !is.na(emb_src) &&
+        nzchar(emb_src) && !identical(emb_src, "none")) {
+      attr(compute_unit, "embedding_source") <- emb_src
     }
     # NDP lifts to 1 ("Observation") as soon as ANY LiDAR HD product
     # is available for the AOI (MNH canopy, MNT terrain, or both).
@@ -950,7 +1002,11 @@ start_computation <- function(project_id,
     tryCatch(
       update_project_metadata(
         project_id,
-        list(chm_source = layers$chm_source %||% "none")
+        # `embedding_source` n'est ecrit que si une source est donnee ; sans
+        # source, NULL retire la cle d'un calcul precedent (jamais "none"), pour
+        # qu'un recalcul sans embedding n'allume pas un badge perime.
+        list(chm_source = layers$chm_source %||% "none",
+             embedding_source = attr(compute_unit, "embedding_source"))
       ),
       error = function(e) {
         cli::cli_warn("Failed to persist chm_source outcome: {e$message}")
@@ -1110,6 +1166,13 @@ start_computation <- function(project_id,
       compute_unit <- ensure_ugf_ser(compute_unit, project_path)
     }
 
+    # B5 (spec 067) : dossier du nuage de points du projet, passe tel quel au
+    # coeur par compute_single_indicator(). NULL sans dalle : B5 sera NA avec
+    # le statut `skipped_no_lidar`, sans erreur.
+    if ("indicateur_b5_stratification" %in% effective_indicators) {
+      layers$lidar_nuage_dir <- .b5_dossier_nuage(project_path)
+    }
+
     # Spectral diversity (B4 alpha / L3 beta) - biodivMapR, spec 028.
     # Assemble the Sentinel-2 reflectance cube and run
     # compute_spectral_diversity ONCE here (in the compute worker), then
@@ -1145,7 +1208,8 @@ start_computation <- function(project_id,
         }
         report_progress(state)
       },
-      project_id = project_id  # Enable incremental saving
+      project_id = project_id,  # Enable incremental saving
+      reprendre = !isTRUE(recalculer)
     )
 
     # Check cancellation after compute phase
@@ -1626,13 +1690,15 @@ build_lst_layer <- function(cfg, project_path, aoi, crs = 2154) {
 #' @param parcels sf object. Parcels to compute indicators for.
 #' @param project_path Character. Path to project directory.
 #' @param progress_callback Function. Progress callback.
+#' @param annule Optional function; `TRUE` once the user stopped the run.
 #'
 #' @return nemeton_layers object with downloaded data.
 #'
 #' @noRd
 download_layers_for_parcels <- function(parcels,
                                         project_path,
-                                        progress_callback = NULL) {
+                                        progress_callback = NULL,
+                                        annule = NULL) {
 
   cache_dir <- file.path(project_path, "cache", "layers")
   if (!dir.exists(cache_dir)) {
@@ -2115,7 +2181,8 @@ download_layers_for_parcels <- function(parcels,
 
     chm_out <- tryCatch(
       download_chm_opencanopy(parcels, cache_dir, rasters, vectors,
-                              progress_callback = chm_progress),
+                              progress_callback = chm_progress,
+                              annule = annule),
       error = function(e) {
         cli::cli_warn("Open-Canopy CHM fetch failed: {e$message}")
         download_warnings <<- c(download_warnings, list(list(
@@ -2685,7 +2752,8 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
 # opencanopy's progress events as tagged JSON lines, which the parent replays
 # through `progress_callback` (the app bottom-right messages). Falls back to
 # in-process when callr or the env Python is unavailable.
-.run_opencanopy_chm <- function(aoi_path, oc_dir, chm_path, progress_callback) {
+.run_opencanopy_chm <- function(aoi_path, oc_dir, chm_path, progress_callback,
+                                annule = NULL) {
   # Le corps de l'enfant DOIT etre auto-suffisant : il traverse une frontiere
   # de processus et ne capture rien d'ici. Les evenements de progression
   # repartent en lignes JSON taguees, que `.chm_forward_line()` rejoue cote
@@ -2714,7 +2782,8 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
     run_with_python(
       "opencanopy", enfant,
       args    = list(aoi_path = aoi_path, output_dir = oc_dir, chm_path = chm_path),
-      on_line = function(ln) .chm_forward_line(ln, progress_callback)
+      on_line = function(ln) .chm_forward_line(ln, progress_callback),
+      annule  = annule
     ),
     error = function(e) e
   )
@@ -2725,7 +2794,8 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
   # que si l'isolation n'a pas pu avoir lieu du tout (env introuvable, callr
   # absent) - pas si le pipeline lui-meme a echoue, auquel cas le rejouer ici
   # echouerait pareil en abimant la session au passage.
-  if (!grepl("not found|is required", conditionMessage(res))) stop(res)
+  if (inherits(res, "nemeton_arret_utilisateur") ||
+      !grepl("not found|is required", conditionMessage(res))) stop(res)
 
   cli::cli_alert_warning(
     "Isolation impossible ({conditionMessage(res)}) ; execution EN PROCESSUS. \\
@@ -2749,7 +2819,7 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
 
 
 download_chm_opencanopy <- function(parcels, cache_dir, rasters, vectors,
-                                    progress_callback = NULL) {
+                                    progress_callback = NULL, annule = NULL) {
   if (!requireNamespace(.OPENCANOPY_PKG, quietly = TRUE)) {
     stop("Package 'opencanopy' is not installed")
   }
@@ -2804,7 +2874,8 @@ download_chm_opencanopy <- function(parcels, cache_dir, rasters, vectors,
     )
     # Isolated subprocess (pinned RETICULATE_PYTHON) so Open-Canopy and
     # FORDEAD reticulate envs can coexist in the same app session.
-    .run_opencanopy_chm(aoi_path, oc_dir, chm_path, progress_callback)
+    .run_opencanopy_chm(aoi_path, oc_dir, chm_path, progress_callback,
+                        annule = annule)
   }
 
   chm <- terra::rast(chm_path)
@@ -3425,9 +3496,25 @@ download_insee_population <- function(bbox, cache_file) {
     return(NULL)
   }
 
+  # `download_layers_for_parcels()` passe l'emprise en vecteur numerique WGS84
+  # (xmin, ymin, xmax, ymax) : `st_as_sfc()` ne sait pas le lire, et l'ancien
+  # `error = function(e) NULL` rendait NULL sans un mot (mission 290).
   aoi <- tryCatch({
-    if (inherits(bbox, c("sf", "sfc"))) bbox else sf::st_as_sfc(bbox)
-  }, error = function(e) NULL)
+    if (inherits(bbox, c("sf", "sfc"))) {
+      bbox
+    } else if (inherits(bbox, "bbox")) {
+      sf::st_as_sfc(bbox)
+    } else if (is.numeric(bbox) && length(bbox) == 4L && all(is.finite(bbox))) {
+      sf::st_as_sfc(sf::st_bbox(
+        c(xmin = bbox[[1]], ymin = bbox[[2]], xmax = bbox[[3]], ymax = bbox[[4]]),
+        crs = sf::st_crs(4326)))
+    } else {
+      stop("emprise inexploitable", call. = FALSE)
+    }
+  }, error = function(e) {
+    cli::cli_warn("Carroyage INSEE : {conditionMessage(e)} ; S3 restera NA.")
+    NULL
+  })
   if (is.null(aoi)) return(NULL)
 
   grille <- tryCatch(
@@ -3436,7 +3523,10 @@ download_insee_population <- function(bbox, cache_file) {
       cli::cli_warn("Carroyage INSEE : {conditionMessage(e)}")
       NULL
     })
-  if (!inherits(grille, "sf") || nrow(grille) == 0L) return(NULL)
+  if (!inherits(grille, "sf") || nrow(grille) == 0L) {
+    cli::cli_warn("Carroyage INSEE : aucune cellule rendue pour l'emprise ; S3 restera NA.")
+    return(NULL)
+  }
 
   tryCatch(
     sf::st_write(grille, cache_file, quiet = TRUE, delete_dsn = TRUE),
@@ -4057,7 +4147,12 @@ ndvi_from_irc <- function(irc) {
 build_s2_ndvi_layer <- function(cache_dir, aoi = NULL, max_scenes = 12L) {
   if (is.null(cache_dir) || !nzchar(cache_dir)) return(NULL)
 
-  s2_dir <- file.path(cache_dir, "sentinel2")
+  # Mission 109 : `cache_dir` est `<projet>/cache/layers` ; les bandes sont dans
+  # le dossier de la source du projet.
+  s2_dir <- .source_s2_fast_bandes(
+    dirname(dirname(cache_dir)), .source_s2_choix_projet(dirname(dirname(cache_dir))))$dossier %||%
+    .source_s2_dossier_methode("fast", dirname(dirname(cache_dir)),
+                               .source_s2_choix_projet(dirname(dirname(cache_dir))))
   scenes <- .scan_s2_cache_scenes(s2_dir)
   if (is.null(scenes) || nrow(scenes) == 0L) return(NULL)
 
@@ -4947,13 +5042,17 @@ compute_all_indicators <- function(parcels,
                                    layers,
                                    indicators,
                                    progress_callback = NULL,
-                                   project_id = NULL) {
+                                   project_id = NULL,
+                                   reprendre = TRUE) {
 
   # Load existing results if available (for resume)
   existing_results <- NULL
   computed_indicators <- character(0)
 
-  if (!is.null(project_id)) {
+  # `reprendre = FALSE` (mission 165, " Forcer " ou entrees changees) : tous
+  # les indicateurs sont recalcules, y compris ceux deja remplis ; la reprise
+  # ne sert qu'a une relance sans changement d'entrees (apres un echec).
+  if (!is.null(project_id) && isTRUE(reprendre)) {
     existing_results <- load_indicators(project_id)
     if (!is.null(existing_results)) {
       # Find which indicators are already computed
@@ -5015,6 +5114,19 @@ compute_all_indicators <- function(parcels,
     }
   }
 
+  # Un B4 / L3 / N5 calcule sous un autre etat AlphaEarth (source activee ou
+  # coupee, autre annee) ne se reprend pas : sans cela, activer la source sur un
+  # projet deja calcule laisserait B4 / L3 sur leur ancienne methode (mission 080).
+  aef_etat <- .aef_etat_courant(layers)
+  if (!is.null(project_id) && length(computed_indicators) > 0) {
+    perimes <- .aef_stale(project_id, computed_indicators, aef_etat)
+    if (length(perimes) > 0) {
+      cli::cli_alert_info(
+        "AlphaEarth state changed, recomputing: {paste(perimes, collapse = ', ')}")
+      computed_indicators <- setdiff(computed_indicators, perimes)
+    }
+  }
+
   # Filter out already computed indicators
   indicators_to_compute <- setdiff(indicators, computed_indicators)
   n_indicators <- length(indicators)
@@ -5056,6 +5168,12 @@ compute_all_indicators <- function(parcels,
       cli::cli_alert_info("Skipping BD For\u00eat enrichment: layer not available")
     }
   }
+
+  # L'essence / l'age BD Foret poses sur `parcels` par l'enrichissement
+  # ci-dessus doivent suivre dans `results` (pris AVANT l'enrichissement, ou
+  # repris du parquet sans ces colonnes) : sinon ils sont perdus a
+  # l'enregistrement et P4 / la fenetre des prix ne trouvent aucune essence.
+  results <- .reporter_enrichissement_bdforet(results, parcels)
 
   # Initialize counters (include already completed)
   completed <- length(computed_indicators)
@@ -5175,6 +5293,13 @@ compute_all_indicators <- function(parcels,
     for (err in errors) {
       cli::cli_alert_danger("{err$indicator} : {err$message}")
     }
+  }
+
+  # L'etat AlphaEarth du calcul n'est note qu'une fois B4 / L3 / N5 refaits :
+  # un calcul arrete ou interrompu laisse l'ancien etat, et le suivant les
+  # recalcule encore.
+  if (!is.null(project_id) && !is_cancelled(project_id)) {
+    .aef_etat_ecrire(project_id, aef_etat)
   }
 
   # Marquer les sources de donnees disponibles pour detect_ndp()
@@ -5339,6 +5464,17 @@ compute_single_indicator <- function(indicator, parcels, layers) {
       ft <- resolve_raster_layer(layers, "forms_t")
       if (!is.null(ft)) args$forms_t <- ft
     }
+    # Embedding de modele de fondation (spec 064) -> N5, B4, L3 : couche
+    # `aef_embedding` posee par .aef_etape(). Absente -> rien n'est passe et le
+    # coeur garde son comportement (N5 `skipped_no_embedding`, B4/L3 sans
+    # embedding).
+    # Ceinture : cet argument est REDONDANT avec `layers$rasters$aef_embedding`,
+    # que le coeur lit lui-meme quand `embedding = NULL` (il recoit `layers`).
+    # On le passe explicitement pour ne pas dependre de cette lecture implicite.
+    if ("embedding" %in% func_args) {
+      emb <- resolve_raster_layer(layers, "aef_embedding")
+      if (!is.null(emb)) args$embedding <- emb
+    }
     if ("buffer_m" %in% func_args && !is.null(layers$lst_buffer_m)) {
       args$buffer_m <- layers$lst_buffer_m
     }
@@ -5433,8 +5569,12 @@ compute_single_indicator <- function(indicator, parcels, layers) {
     # `indicateur_s3_population()` declares `population_grid` but neither
     # `layers` nor `...`: without this line the grid never reaches it and S3 is
     # NA everywhere, silently (nemeton >= 0.189.0, brief du 2026-08-26).
-    if ("population_grid" %in% func_args && !is.null(layers$population)) {
-      args$population_grid <- layers$population
+    # La grille vit dans `layers$vectors$population` (comme les autres couches
+    # vectorielles) : `layers$population` n'existe pas et valait toujours NULL
+    # (mission 290) - d'ou un S3 NA sur tous les projets.
+    if ("population_grid" %in% func_args) {
+      pop <- resolve_vector_layer(layers, "population")
+      if (!is.null(pop)) args$population_grid <- pop
     }
 
     # F1 soil fertility: opt into the absolute SoilGrids CEC path
@@ -5445,6 +5585,15 @@ compute_single_indicator <- function(indicator, parcels, layers) {
     if (identical(indicator, "indicateur_f1_fertilite") &&
         "source" %in% func_args) {
       args$source <- "soilgrids"
+    }
+
+    # B5 stratification verticale (spec 067) -> `nuage` : le DOSSIER des dalles
+    # du projet, lu dalle par dalle par le coeur (lidR). Les dalles brutes de
+    # l'IGN portent des altitudes, d'ou `normaliser = TRUE`. Sans dossier, rien
+    # n'est passe : le coeur rend NA et `skipped_no_lidar`.
+    if ("nuage" %in% func_args && !is.null(layers$lidar_nuage_dir)) {
+      args$nuage <- layers$lidar_nuage_dir
+      if ("normaliser" %in% func_args) args$normaliser <- TRUE
     }
 
     # Call function with appropriate arguments
@@ -5487,6 +5636,31 @@ compute_single_indicator <- function(indicator, parcels, layers) {
   # renvoyait `runif(0, 100)`, sauvegarde et affiche comme une valeur reelle.
   stop(sprintf("Indicator %s is unknown to the installed nemeton core.", indicator),
        call. = FALSE)
+}
+
+
+#' Folder of the project's LiDAR point cloud, when it holds tiles
+#'
+#' @description
+#' `<project>/cache/layers/lidar_nuage` is where the LiDAR HD COPC tiles are
+#' cached. B5 reads the folder itself; this only says whether it is worth
+#' passing (at least one non-trivial `.laz` / `.las`). A tile of a few bytes is
+#' a failed download, not a cloud.
+#'
+#' @param project_path Character. Project directory.
+#'
+#' @return The folder path, or `NULL` (no folder, no tile).
+#'
+#' @noRd
+.b5_dossier_nuage <- function(project_path) {
+  if (is.null(project_path) || !nzchar(project_path)) return(NULL)
+  dossier <- file.path(project_path, "cache", "layers", "lidar_nuage")
+  if (!dir.exists(dossier)) return(NULL)
+  dalles <- list.files(dossier, pattern = "\\.la[sz]$", full.names = TRUE,
+                       ignore.case = TRUE)
+  dalles <- dalles[file.info(dalles)$size > 1024]
+  if (length(dalles) == 0L) return(NULL)
+  dossier
 }
 
 
@@ -5657,8 +5831,11 @@ save_indicators_incremental <- function(project_id, results, indicator) {
         vapply(names(results), function(col) {
           # A5 LST reconnu inconditionnellement ici (le garde !all(is.na) suffit :
           # un A5 rural est tout-NA -> non compte), evite un load metadata par save.
+          # Meme motif pour N5 (source AlphaEarth, mission 080) : la liste sans
+          # metadonnees ne le contient jamais.
           (col %in% list_available_indicators() ||
-             col == "indicateur_a5_rafraichissement") &&
+             col == "indicateur_a5_rafraichissement" ||
+             col == "indicateur_n5_distance_reference") &&
             !all(is.na(results[[col]]))
         }, logical(1))
       ]
@@ -6079,10 +6256,11 @@ get_computation_progress <- function(project_id) {
 #' @param app_opts App options to restore in the child.
 #' @return Whatever `start_computation()` returns.
 #' @noRd
-.compute_run_capped <- function(project_id, app_opts) {
+.compute_run_capped <- function(project_id, app_opts, recalculer = FALSE) {
   options(nemeton.app_options = app_opts)
   args <- list(project_id = project_id, indicators = "all",
-               progress_callback = NULL, use_file_progress = TRUE)
+               progress_callback = NULL, use_file_progress = TRUE,
+               recalculer = isTRUE(recalculer))
   rmc <- if (requireNamespace("nemeton", quietly = TRUE)) {
     nemeton::run_memory_capped
   } else NULL
@@ -6116,4 +6294,28 @@ get_computation_progress <- function(project_id) {
   do.call(rmc, c(list(fun = "start_computation", package = "nemetonshiny",
                       args = args, options = list(nemeton.app_options = app_opts),
                       quiet = FALSE), extra))
+}
+
+
+#' Carry the BD Foret enrichment (species, age) over to the results table
+#'
+#' `results` resumed from `indicators.parquet` lacks the `species` / `age`
+#' columns set on the parcels by the BD Foret enrichment; without them they are
+#' lost at save time and P4 (and the wood price window) sees no species. Columns
+#' already present in `results` are never overwritten.
+#'
+#' @param results Table being filled with indicators (same row order as parcels).
+#' @param parcels Parcels, possibly carrying `species` / `age`.
+#' @return `results`, with `species` / `age` added when missing.
+#' @noRd
+.reporter_enrichissement_bdforet <- function(results, parcels) {
+  if (is.null(results) || is.null(parcels) || nrow(results) != nrow(parcels)) {
+    return(results)
+  }
+  for (col in c("species", "age")) {
+    if (col %in% names(parcels) && !col %in% names(results)) {
+      results[[col]] <- parcels[[col]]
+    }
+  }
+  results
 }

@@ -1588,3 +1588,25 @@ test_that("mod_project_server namespace isolation works correctly", {
 
 # Drain async callbacks to prevent testServer session accumulation
 later::run_now(0)
+
+test_that("bloc d'import de station : remplace par sa raison sans projet, import avec projet (mission 315)", {
+  with_mocked_bindings(
+    get_app_options = function() list(language = "fr"),
+    get_project_path = function(id) NULL,
+    {
+      st <- shiny::reactiveValues(current_project = NULL, project_id = NULL,
+                                  refresh_projects = NULL, restore_in_progress = FALSE)
+      shiny::testServer(nemetonshiny:::mod_project_server,
+                        args = list(app_state = st, selected_parcels = shiny::reactiveVal(NULL)), {
+        h <- output$station_bloc$html
+        expect_match(h, "Chargez ou cr\u00e9ez un projet", fixed = TRUE)
+        expect_false(grepl("station_importer", h, fixed = TRUE))
+        st$project_id <- "p"
+        session$flushReact()
+        h2 <- output$station_bloc$html
+        expect_match(h2, "station_importer", fixed = TRUE)
+        expect_false(grepl("Chargez ou cr\u00e9ez", h2, fixed = TRUE))
+      })
+    }
+  )
+})

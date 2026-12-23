@@ -20,7 +20,7 @@ NULL
 #' @param id Module namespace ID.
 #' @param actions_ui Optional UI rendered INSIDE the collapsible body, above the
 #'   chain button. `mod_home` y place ses actions de projet (" Voir les
-#'   resultats ", " Reessayer ", " Lancer le calcul ") : elles flottaient
+#'   resultats ") : elles flottaient
 #'   au-dessus du bloc alors qu'elles relevent de la meme famille de geste.
 #'   Le bloc porte le chrome (entete, repli, chevron), l'appelant garde SON
 #'   namespace - d'ou le passage par argument plutot qu'un `uiOutput` cable ici.
@@ -99,6 +99,34 @@ mod_pipeline_ui <- function(id, actions_ui = NULL) {
 }
 
 
+# Liste des etapes + profil de la boite « Lancer tous les calculs ».
+# width = "100%" : sans cela Shiny borne le champ a ~300 px et les libelles
+# longs passent a la ligne alors que la boite est en size = "l".
+.pipeline_scope_inputs <- function(ns, i18n, choix) {
+  htmltools::tagList(
+    shiny::checkboxGroupInput(
+      ns("scope"),
+      label = i18n$t("pipeline_scope"),
+      choices = choix,
+      selected = unname(choix),
+      width = "100%"
+    ),
+    htmltools::div(
+      class = "small text-muted mb-3",
+      i18n$t("pipeline_scope_aide"), " ",
+      shiny::actionLink(ns("indicateurs_seuls"),
+                        i18n$t("pipeline_indicateurs_seuls"))
+    ),
+    shiny::selectInput(
+      ns("profil"),
+      label = i18n$t("pipeline_profil"),
+      choices = get_expert_choices(i18n$language),
+      selected = "generalist",
+      width = "100%"
+    )
+  )
+}
+
 #' Chained-run server
 #'
 #' @param id Module namespace ID.
@@ -138,9 +166,12 @@ mod_pipeline_server <- function(id, app_state) {
         return()
       }
 
+      compte <- .pipeline_compte_projet(app_state$current_project)
       choix <- stats::setNames(
         pipeline_all_step_ids(),
-        vapply(PIPELINE_STEPS, function(s) i18n$t(s$label), character(1))
+        vapply(PIPELINE_STEPS,
+               function(s) pipeline_step_label(i18n, s$label, compte),
+               character(1))
       )
 
       shiny::showModal(shiny::modalDialog(
@@ -155,17 +186,14 @@ mod_pipeline_server <- function(id, app_state) {
           bsicons::bs_icon("hourglass-split", class = "me-1"),
           i18n$t("pipeline_duration_warning")
         ),
-        shiny::checkboxGroupInput(
-          ns("scope"),
-          label = i18n$t("pipeline_scope"),
-          choices = choix,
-          selected = unname(choix)
+        htmltools::div(
+          class = "alert alert-warning py-2 small pipeline-selection-warning",
+          bsicons::bs_icon("lock", class = "me-1"),
+          i18n$t("pipeline_selection_warning")
         ),
-        shiny::selectInput(
-          ns("profil"),
-          label = i18n$t("pipeline_profil"),
-          choices = get_expert_choices(i18n$language),
-          selected = "generalist"
+        .pipeline_scope_inputs(ns, i18n, choix),
+        shiny::checkboxInput(
+          ns("forcer"), i18n$t("pipeline_forcer"), value = FALSE
         ),
         footer = htmltools::tagList(
           shiny::modalButton(i18n$t("cancel")),
@@ -174,6 +202,13 @@ mod_pipeline_server <- function(id, app_state) {
                               icon = bsicons::bs_icon("play-fill"))
         )
       ))
+    })
+
+    # ------------------------------------------------------------------
+    # Raccourci : ne cocher que l'etape des indicateurs (defaut inchange).
+    # ------------------------------------------------------------------
+    shiny::observeEvent(input$indicateurs_seuls, {
+      shiny::updateCheckboxGroupInput(session, "scope", selected = "indicateurs")
     })
 
     # ------------------------------------------------------------------
@@ -189,7 +224,8 @@ mod_pipeline_server <- function(id, app_state) {
       }
       shiny::removeModal()
       .poser_etat(pipeline_new_run(etapes, profil = input$profil,
-                                    project = app_state$current_project))
+                                    project = app_state$current_project,
+                                    forcer = isTRUE(input$forcer)))
       # Retour immediat (regle stricte #9) : bouton grise + toast, le temps de
       # l'operation. Les deux sont pilotes par l'ETAT DU RUN et non par le clic
       # sur "Tout calculer" : ce clic-la n'ouvre que la modale, et l'annuler
@@ -210,6 +246,13 @@ mod_pipeline_server <- function(id, app_state) {
     # aucune trace : le setter rend la persistance non-optionnelle.
     .poser_etat <- function(nouvel_etat) {
       rv$state <- nouvel_etat
+      # Verrou de selection (mission 300) : pose des le lancement, leve des que
+      # le run est fini quelle qu'en soit la cause (succes, erreur, annulation,
+      # projet change). Derive de l'etat du run, donc jamais colle : `rv$state`
+      # est propre a la session et repart de NULL a un rechargement. Drapeau
+      # DISTINCT de `computation_running` (qui pilote aussi la progression et
+      # le bouton d'indicateurs de mod_home).
+      app_state$pipeline_running <- !pipeline_is_done(nouvel_etat)
       # L'etat s'ecrit dans le dossier du projet DU RUN, pas dans celui du
       # projet ouvert a cet instant.
       projet <- if (!is.null(nouvel_etat$project_path)) {
@@ -257,6 +300,7 @@ mod_pipeline_server <- function(id, app_state) {
         run_id  = etat$run_id,
         step_id = cur,
         profil  = etat$profil,
+        forcer  = isTRUE(etat$forcer),
         ts      = Sys.time()
       )
       invisible(NULL)
@@ -358,6 +402,11 @@ mod_pipeline_server <- function(id, app_state) {
       i18n <- i18n_r()
       rep <- pipeline_report(etat)
       en_cours <- !pipeline_is_done(etat)
+      projet <- shiny::isolate(app_state$current_project)
+      compte <- .pipeline_compte_projet(projet)
+      note_b5 <- if (any(rep$step_id == "indicateurs" & rep$status == "ok")) {
+        .pipeline_note_b5(.pipeline_donnees_projet(projet))
+      }
 
       lignes <- lapply(seq_len(nrow(rep)), function(i) {
         st <- rep$status[i]
@@ -365,9 +414,12 @@ mod_pipeline_server <- function(id, app_state) {
           class = "d-flex justify-content-between align-items-start smaller py-1",
           htmltools::div(
             htmltools::span(class = "me-1", .pipeline_icone(st)),
-            i18n$t(rep$label[i]),
+            pipeline_step_label(i18n, rep$label[i], compte),
             if (!is.na(rep$message[i])) {
               htmltools::div(class = "text-muted fst-italic", rep$message[i])
+            },
+            if (!is.null(note_b5) && identical(rep$step_id[i], "indicateurs")) {
+              htmltools::div(class = "text-muted fst-italic", i18n$t(note_b5))
             }
           ),
           htmltools::span(
@@ -390,7 +442,8 @@ mod_pipeline_server <- function(id, app_state) {
             if (en_cours) {
               sprintf(i18n$t("pipeline_running_fmt"),
                       etat$index, length(etat$steps),
-                      i18n$t(pipeline_step_def(pipeline_current_step(etat))$label))
+                      pipeline_step_label(i18n, pipeline_step_def(pipeline_current_step(etat))$label,
+                                          compte))
             } else {
               i18n$t("pipeline_report_title")
             }

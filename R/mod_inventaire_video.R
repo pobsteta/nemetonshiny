@@ -27,28 +27,51 @@ mod_inventaire_video_ui <- function(id) {
       bslib::layout_columns(
         col_widths = c(5, 7),
         htmltools::div(
-          shiny::numericInput(ns("rayon"), i18n$t("video_rayon"),
-                              value = 15, min = 5, max = 50, step = 1),
-          shiny::numericInput(ns("seuil"), i18n$t("video_seuil_diam"),
-                              value = 7.5, min = 0, max = 100, step = 0.5),
-          shiny::radioButtons(ns("unite"), i18n$t("video_unite_azimut"),
-                              inline = TRUE,
-                              choices = stats::setNames(
-                                c("deg", "gr"),
-                                c(i18n$t("video_degres"), i18n$t("video_grades")))),
-          shiny::numericInput(ns("declinaison"), i18n$t("video_declinaison"),
-                              value = NA, min = -30, max = 30, step = 0.1),
-          htmltools::tags$p(class = "small text-muted mb-3",
-                            i18n$t("video_declinaison_aide")),
+          # Rayon, diametre minimal, unite d'azimut et declinaison : regles
+          # une fois par massif dans Parametres > Sources & parametres ; la
+          # vue n'en garde qu'un rappel.
+          shiny::uiOutput(ns("params_rappel")),
           shiny::checkboxInput(ns("lidar"), i18n$t("video_avec_lidar"), value = TRUE),
           shiny::uiOutput(ns("lidar_info")),
-          shiny::actionButton(ns("generer"), i18n$t("video_generer"),
-                              icon = bsicons::bs_icon("phone"),
-                              class = "btn-primary w-100 mb-2"),
-          shiny::uiOutput(ns("telechargement"))
+          shiny::uiOutput(ns("cvat_info")),
+          shiny::checkboxInput(ns("calibration"), i18n$t("video_cal_case"),
+                               value = FALSE),
+          # Campagne de calibration du LiDAR : le plan est tire par le coeur
+          # (mission 141). Cochee, elle porte l'action principale de la vue.
+          shiny::conditionalPanel(
+            condition = "input.calibration", ns = ns,
+            shiny::fileInput(ns("cal_type"), i18n$t("video_cal_type"),
+                             accept = c(".tif", ".tiff", "image/tiff"),
+                             buttonLabel = i18n$t("field_ingest_browse"),
+                             placeholder = i18n$t("field_ingest_placeholder")),
+            shiny::fileInput(ns("cal_hauteur"), i18n$t("video_cal_hauteur"),
+                             accept = c(".tif", ".tiff", "image/tiff"),
+                             buttonLabel = i18n$t("field_ingest_browse"),
+                             placeholder = i18n$t("field_ingest_placeholder")),
+            shiny::uiOutput(ns("cal_hauteur_info")),
+            shiny::fileInput(ns("cal_h_pot"), i18n$t("video_cal_h_pot"),
+                             accept = c(".tif", ".tiff", "image/tiff"),
+                             buttonLabel = i18n$t("field_ingest_browse"),
+                             placeholder = i18n$t("field_ingest_placeholder")),
+            shiny::uiOutput(ns("calibration_champs")),
+            shiny::actionButton(ns("calibration_generer"), i18n$t("video_cal_generer"),
+                                icon = bsicons::bs_icon("phone"),
+                                class = "btn-primary w-100 mb-2")
+          ),
+          shiny::conditionalPanel(
+            condition = "!input.calibration", ns = ns,
+            shiny::actionButton(ns("generer"), i18n$t("video_generer"),
+                                icon = bsicons::bs_icon("phone"),
+                                class = "btn-primary w-100 mb-2")
+          ),
+          shiny::uiOutput(ns("progression_info")),
+          shiny::uiOutput(ns("telechargement")),
+          # Liste des placettes sous le bouton (Pascal, 2026-11-25) : la
+          # colonne de droite garde la carte seule.
+          shiny::uiOutput(ns("placettes_ui"))
         ),
         htmltools::div(
-          shiny::uiOutput(ns("placettes_ui"))
+          shiny::uiOutput(ns("carte_ui"))
         )
       )
     ),
@@ -96,6 +119,26 @@ mod_inventaire_video_ui <- function(id) {
   ))
 }
 
+#' Paint the plots on a map or a map proxy
+#'
+#' Solid green dot = selected, hollow grey-ish dot = deselected; the label is
+#' the plot identifier.
+#' @param m A leaflet map or proxy.
+#' @param d Result of [video_carte_donnees()], or `NULL`.
+#' @noRd
+.peindre_placettes <- function(m, d) {
+  if (is.null(d)) return(m)
+  xy <- sf::st_coordinates(d)
+  leaflet::addCircleMarkers(
+    m, lng = xy[, 1], lat = xy[, 2], layerId = d$plot_id, group = "placettes",
+    label = d$plot_id, radius = 8, weight = 2, color = "#1B6B1B",
+    fillColor = ifelse(d$selectionnee, "#1B6B1B", "#FFFFFF"),
+    fillOpacity = ifelse(d$selectionnee, 0.9, 0.05),
+    opacity = ifelse(d$selectionnee, 1, 0.7),
+    # Taille de l'infobulle : `.leaflet-tooltip` de custom.css, pas ici.
+    labelOptions = leaflet::labelOptions(noHide = TRUE, direction = "top"))
+}
+
 #' Video inventory sub-tab - server
 #'
 #' @param id Module namespace ID.
@@ -131,7 +174,18 @@ mod_inventaire_video_server <- function(id, app_state) {
       rv$envoi <- NULL; rv$srv <- NULL
     }, ignoreNULL = FALSE)
 
-    plan <- shiny::reactive(video_placettes_plan(project_path()))
+    # Relu a chaque enregistrement signale par `samples_refresh` (le plan est
+    # ecrit par mod_sampling ; le plan d'actions et la reGeneration
+    # incrementent aussi ce compteur pour d'autres couches). La valeur ne
+    # change que si le plan relu differe : une simple incrementation ne
+    # remet ni la selection a " tout " ni la carte a zero.
+    plan <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(list(project_path(), app_state$samples_refresh), {
+      p <- video_placettes_plan(project_path())
+      if (!identical(p, shiny::isolate(plan()))) plan(p)
+    }, ignoreNULL = FALSE)
+    params <- shiny::reactive(
+      project_video_params(app_state$current_project$metadata))
     chm <- shiny::reactive({
       p <- app_state$current_project
       if (is.null(p) || is.null(p$id)) return(NULL)
@@ -146,6 +200,39 @@ mod_inventaire_video_server <- function(id, app_state) {
     })
 
     # --- Preparer ------------------------------------------------------
+    # Selection des placettes : la liste a cocher et la carte en sont deux
+    # vues. `selection` suit la liste ; un clic sur la carte met la liste a
+    # jour, qui renvoie la meme valeur (aller-retour sans effet).
+    selection <- shiny::reactiveVal(character(0))
+    liste_vue <- FALSE   # la liste a deja envoye une valeur (sinon NULL = pas encore rendue)
+    shiny::observeEvent(plan(), {
+      p <- plan()
+      liste_vue <<- FALSE
+      selection(if (is.null(p)) character(0) else as.character(p$plot_id))
+    }, ignoreNULL = FALSE)
+    shiny::observeEvent(input$placettes, {
+      # NULL avant le premier rendu de la liste n'est pas " tout decoche " ;
+      # apres, c'est bien une liste vide.
+      if (is.null(input$placettes) && !liste_vue) return()
+      liste_vue <<- TRUE
+      sel <- as.character(input$placettes)
+      if (!identical(sel, selection())) selection(sel)
+    }, ignoreNULL = FALSE)
+
+    output$params_rappel <- shiny::renderUI({
+      tr <- i18n()
+      pr <- params()
+      decl <- if (is.na(pr$declinaison_deg)) tr$t("video_decl_auto")
+              else format(pr$declinaison_deg)
+      unite <- tr$t(if (identical(pr$unite_azimut, "gr")) "video_grades" else "video_degres")
+      htmltools::div(
+        class = "small text-muted mb-3",
+        htmltools::p(class = "mb-1",
+                     sprintf(tr$t("video_params_rappel"), format(pr$rayon_m),
+                             format(pr$seuil_diam_cm), tolower(unite), decl)),
+        htmltools::p(class = "mb-0 fst-italic", tr$t("video_params_modifier")))
+    })
+
     output$placettes_ui <- shiny::renderUI({
       tr <- i18n()
       p <- plan()
@@ -156,6 +243,81 @@ mod_inventaire_video_server <- function(id, app_state) {
       ids <- as.character(p$plot_id)
       shiny::checkboxGroupInput(ns("placettes"), tr$t("video_placettes"),
                                 choices = ids, selected = ids, inline = TRUE)
+    })
+
+    # Carte des placettes : point vert plein = selectionnee, gris creux = non.
+    carte_donnees <- shiny::reactive(video_carte_donnees(plan(), selection()))
+
+    # La presence de la carte ne depend que du plan : lire `carte_donnees()`
+    # ici detruirait et recreerait la carte (zoom perdu, clignotement) a chaque
+    # case cochee ou clic.
+    carte_presente <- shiny::reactive(
+      !is.null(video_carte_donnees(plan(), character(0))))
+
+    output$carte_ui <- shiny::renderUI({
+      if (!carte_presente()) return(NULL)
+      htmltools::tagList(
+        htmltools::tags$label(class = "form-label fw-semibold",
+                              i18n()$t("video_carte_titre")),
+        leaflet::leafletOutput(ns("carte"), height = "70vh"),  # carte agrandie (Pascal, 2026-11-25)
+        htmltools::tags$small(class = "text-muted d-block mb-2",
+                              i18n()$t("video_carte_aide")))
+    })
+
+    output$carte <- leaflet::renderLeaflet({
+      # Recree (cadrage, fond CVAT) quand le PROJET ou le PLAN change, jamais
+      # quand seule la selection change : `plan()` et `project_path()` sont lus
+      # ici sans isolate, la selection avec.
+      p <- plan()
+      pp <- project_path()
+      ids <- if (is.null(p)) character(0) else as.character(p$plot_id)
+      sel <- intersect(shiny::isolate(selection()), ids)
+      # Selection d'un autre plan (observateur pas encore passe) : tout.
+      if (!length(sel)) sel <- ids
+      d <- video_carte_donnees(p, sel)
+      m <- leaflet::leaflet() |>
+        leaflet::addProviderTiles("OpenStreetMap", group = "OSM") |>
+        leaflet::addProviderTiles("Esri.WorldImagery", group = "Satellite") |>
+        leaflet::addMapPane("nemetonCvatBase", zIndex = 230)
+      # Relief CVAT en fond s'il existe deja (jamais calcule ici).
+      cvat_bg <- tryCatch(.acc_cvat_overlay_raster(pp),
+                          error = function(e) NULL)
+      if (!is.null(cvat_bg)) {
+        grey <- leaflet::colorNumeric(grDevices::grey.colors(64, 0, 1),
+                                      domain = c(0, 1), na.color = "transparent")
+        m <- leaflet::addRasterImage(m, cvat_bg, colors = grey, opacity = 0.6,
+          group = "Relief CVAT", maxBytes = 16 * 1024^2,
+          options = leaflet::gridOptions(pane = "nemetonCvatBase"))
+      }
+      m <- leaflet::addLayersControl(
+        m, baseGroups = c("OSM", "Satellite"),
+        overlayGroups = if (!is.null(cvat_bg)) "Relief CVAT" else NULL,
+        options = leaflet::layersControlOptions(collapsed = TRUE))
+      if (!is.null(d)) {
+        bb <- as.numeric(sf::st_bbox(d))
+        m <- leaflet::fitBounds(m, bb[1], bb[2], bb[3], bb[4])
+      }
+      # Marqueurs de la selection initiale peints ici : le proxy part dans le
+      # meme flush que le rendu de la carte, avant que le widget existe.
+      .peindre_placettes(m, d)
+    })
+
+    # Marqueurs repeints par proxy : la carte ne se recree pas a chaque clic.
+    shiny::observe({
+      d <- carte_donnees()
+      if (is.null(d)) return()
+      prox <- leaflet::leafletProxy("carte", session) |>
+        leaflet::clearGroup("placettes")
+      .peindre_placettes(prox, d)
+    })
+
+    shiny::observeEvent(input$carte_marker_click, {
+      p <- plan()
+      if (is.null(p)) return()
+      nouvelle <- video_basculer_selection(selection(), input$carte_marker_click$id,
+                                           as.character(p$plot_id))
+      selection(nouvelle)
+      shiny::updateCheckboxGroupInput(session, "placettes", selected = nouvelle)
     })
 
     shiny::observeEvent(chm(), {
@@ -176,24 +338,154 @@ mod_inventaire_video_server <- function(id, app_state) {
         find.package("nemetonshiny") else NULL,
       error = function(e) NULL)
 
-    tache <- shiny::ExtendedTask$new(function(args, dev, app_opts) {
-      if (requireNamespace("future", quietly = TRUE)) {
-        plan_classes <- class(future::plan())
-        if (!any(c("multisession", "multicore", "cluster") %in% plan_classes)) {
-          .ensure_async_plan()
+    # --- Relief CVAT : dit s'il sera joint, et le calcule s'il manque ---------
+    # Calcul en tache de fond, sur le seul MNT LiDAR HD natif, au meme patron
+    # que l'onglet Accessibilite. Il part a l'arrivee sur cette vue (jamais au
+    # simple chargement d'un projet depuis un autre onglet). Le bouton
+    # " Generer " reste utilisable : un projet genere pendant le calcul part sans
+    # relief, et la ligne d'etat le dit (le bloquer ferait attendre quelques
+    # minutes un forestier qui n'en a pas besoin).
+    cvat_en_cours <- shiny::reactiveVal(FALSE)
+    cvat_echec <- shiny::reactiveVal(FALSE)
+    # Le coeur a refuse le CVAT du projet (codage inconnu) : le projet genere
+    # est parti sans relief, alors que le fichier existe toujours.
+    cvat_refuse <- shiny::reactiveVal(FALSE)
+    cvat_maj <- shiny::reactiveVal(0L)
+
+    cvat_task <- shiny::ExtendedTask$new(
+      function(mnt_path, aoi, buffer_m, dev, app_opts) {
+        if (requireNamespace("future", quietly = TRUE)) {
+          plan_classes <- class(future::plan())
+          if (!any(c("multisession", "multicore", "cluster") %in% plan_classes)) {
+            .ensure_async_plan()
+          }
         }
+        promises::future_promise({
+          on.exit(utils::getFromNamespace(".release_worker_memory", "nemetonshiny")(), add = TRUE)
+          if (!is.null(dev) && requireNamespace("pkgload", quietly = TRUE)) {
+            pkgload::load_all(dev, quiet = TRUE)
+          } else {
+            loadNamespace("nemetonshiny")
+          }
+          options(nemeton.app_options = app_opts)
+          asNamespace("nemetonshiny")$video_cvat_calculer(
+            mnt_path, aoi = aoi, buffer_m = buffer_m)
+        }, seed = TRUE)
+      })
+
+    cvat_aoi <- function() {
+      tryCatch(.resolve_project_aoi_2154(app_state$current_project),
+               error = function(e) NULL)
+    }
+    cvat_buffer <- function() {
+      .acc_buffer_m(project_accessibility_params(
+        app_state$current_project$metadata)$buffer_m)
+    }
+    cvat_plan <- function() {
+      video_cvat_plan(project_path(), cvat_aoi(), cvat_buffer())
+    }
+
+    # Changement de projet : l'etat du calcul de l'ancien ne vaut plus.
+    # Projet du calcul lance : sa fin ne vaut que pour lui. Un changement de
+    # projet remet l'etat a zero (la fin du calcul de A ne doit pas etre
+    # attribuee a B).
+    cvat_projet <- NULL
+    shiny::observeEvent(project_path(), {
+      if (!identical(project_path(), cvat_projet) && shiny::isolate(cvat_en_cours())) {
+        shiny::removeNotification(ns("cvat_calcul"), session = session)
       }
-      promises::future_promise({
-        on.exit(utils::getFromNamespace(".release_worker_memory", "nemetonshiny")(), add = TRUE)
-        if (!is.null(dev) && requireNamespace("pkgload", quietly = TRUE)) {
-          pkgload::load_all(dev, quiet = TRUE)
-        } else {
-          loadNamespace("nemetonshiny")
-        }
-        options(nemeton.app_options = app_opts)
-        do.call(asNamespace("nemetonshiny")$video_creer_projet, args)
-      }, seed = TRUE)
+      cvat_en_cours(FALSE)
+      cvat_echec(FALSE)
+      cvat_refuse(FALSE)
+    }, ignoreNULL = FALSE)
+
+    shiny::observeEvent(
+      list(app_state$active_main_tab, app_state$active_terrain_tab, project_path()), {
+        on_tab <- identical(app_state$active_main_tab, "terrain") &&
+          identical(app_state$active_terrain_tab, "inventaire_video")
+        if (!on_tab || is.null(project_path())) return()
+        if (shiny::isolate(cvat_en_cours()) || shiny::isolate(cvat_echec())) return()
+        if (identical(cvat_task$status(), "running")) return()
+        pl <- cvat_plan()
+        if (!identical(pl$etat, "a_calculer")) return()
+        cvat_en_cours(TRUE)
+        cvat_projet <<- project_path()
+        shiny::showNotification(i18n()$t("video_cvat_toast"), type = "message",
+                                duration = NULL, closeButton = FALSE,
+                                id = ns("cvat_calcul"), session = session)
+        tryCatch(video_lancer_cvat(cvat_task, pl, cvat_aoi(), dev_path),
+                 error = function(e) .cvat_terminer(echec = TRUE))
+      }, ignoreNULL = TRUE)
+
+    .cvat_terminer <- function(echec = FALSE) {
+      # Fin d'un calcul lance pour un autre projet : ignoree.
+      if (is.null(cvat_projet) || !identical(cvat_projet, project_path())) return()
+      shiny::removeNotification(ns("cvat_calcul"), session = session)
+      cvat_en_cours(FALSE)
+      pret <- !echec && identical(cvat_plan()$etat, "joint")
+      cvat_echec(!pret)
+      # Un nouveau CVAT calcule avec succes remplace celui que le coeur a refuse.
+      if (pret) cvat_refuse(FALSE)
+      cvat_maj(cvat_maj() + 1L)
+      shiny::showNotification(
+        i18n()$t(if (pret) "video_cvat_pret" else "video_cvat_echec"),
+        type = if (pret) "message" else "warning", duration = 6)
+    }
+
+    shiny::observeEvent(cvat_task$status(), {
+      st <- cvat_task$status()
+      if (st %in% c("success", "error")) .cvat_terminer(echec = identical(st, "error"))
     })
+
+    output$cvat_info <- shiny::renderUI({
+      cvat_maj()
+      tr <- i18n()
+      if (is.null(project_path())) return(NULL)
+      # Relue de temps en temps : un CVAT calcule dans Accessibilite pendant
+      # que cette vue est ouverte doit apparaitre (sortie suspendue masquee).
+      shiny::invalidateLater(10000, session)
+      pl <- cvat_plan()
+      texte <- if (cvat_refuse()) {
+        sprintf(tr$t("video_cvat_absent"), tr$t("video_cvat_codage"))
+      } else if (identical(pl$etat, "joint")) {
+        tr$t("video_cvat_joint")
+      } else if (cvat_en_cours()) {
+        tr$t("video_cvat_encours")
+      } else {
+        raison <- if (cvat_echec()) "video_cvat_echec" else
+          pl$raison %||% "video_cvat_attente"
+        sprintf(tr$t("video_cvat_absent"), tr$t(raison))
+      }
+      classe <- if (identical(pl$etat, "joint") && !cvat_refuse()) "text-success" else "text-muted"
+      htmltools::p(class = paste("small", classe), texte)
+    })
+
+    # Tache de fond : le worker execute `video_creer_projet` (generation
+    # ordinaire) ou, si `calibration`, `video_calibration_creer`.
+    nouvelle_tache <- function(calibration = FALSE) {
+      shiny::ExtendedTask$new(function(args, dev, app_opts) {
+        if (requireNamespace("future", quietly = TRUE)) {
+          plan_classes <- class(future::plan())
+          if (!any(c("multisession", "multicore", "cluster") %in% plan_classes)) {
+            .ensure_async_plan()
+          }
+        }
+        promises::future_promise({
+          on.exit(utils::getFromNamespace(".release_worker_memory", "nemetonshiny")(), add = TRUE)
+          if (!is.null(dev) && requireNamespace("pkgload", quietly = TRUE)) {
+            pkgload::load_all(dev, quiet = TRUE)
+          } else {
+            loadNamespace("nemetonshiny")
+          }
+          options(nemeton.app_options = app_opts)
+          ns_app <- asNamespace("nemetonshiny")
+          f <- if (calibration) ns_app$video_calibration_creer else ns_app$video_creer_projet
+          do.call(f, args)
+        }, seed = TRUE)
+      })
+    }
+    tache <- nouvelle_tache()
+    tache_cal <- nouvelle_tache(calibration = TRUE)
 
     # Arguments of `creer_projet_inventaire_video()` from the inputs
     # (NULL with a notification when something is missing).
@@ -201,11 +493,10 @@ mod_inventaire_video_server <- function(id, app_state) {
       pp <- project_path()
       # Le MNT est resolu par le coeur depuis `project_path`.
       res <- video_args_generation(
-        project_path = pp, placettes = plan(), plot_ids = input$placettes,
-        rayon_m = input$rayon, seuil_diam_cm = input$seuil,
-        unite_azimut = input$unite, declinaison_deg = input$declinaison,
+        project_path = pp, placettes = plan(), plot_ids = selection(),
         avec_lidar = isTRUE(input$lidar), chm = chm(),
-        lang = app_state$language %||% "fr")
+        lang = app_state$language %||% "fr",
+        metadata = app_state$current_project$metadata)
       if (is.character(res)) {
         shiny::showNotification(i18n()$t(res), type = "warning")
         return(NULL)
@@ -230,13 +521,36 @@ mod_inventaire_video_server <- function(id, app_state) {
         id = "video_en_cours", session = session)
       session$sendCustomMessage("nemetonSetDisabled",
                                 list(id = ns("generer"), disabled = TRUE))
+      # Progression relayee depuis le worker par un petit fichier (patron de
+      # mod_action_plan) ; l'argument n'a d'effet qu'avec un coeur qui la rapporte.
+      args$progression_fichier <- tempfile("progression_generation_", fileext = ".txt")
+      gen_fichier(args$progression_fichier)
+      gen_debut(Sys.time())
       video_lancer_generation(tache, args, dev_path)
+    })
+
+    # Fichier de progression et instant du clic : NULL hors generation.
+    gen_fichier <- shiny::reactiveVal(NULL)
+    gen_debut <- shiny::reactiveVal(NULL)
+
+    output$progression_info <- shiny::renderUI({
+      debut <- gen_debut()
+      if (is.null(debut) || !video_coeur_accepte_progression()) return(NULL)
+      # Minuteur actif SEULEMENT pendant la generation.
+      shiny::invalidateLater(500, session)
+      prog <- video_progression_lire(gen_fichier())
+      ecoule <- max(0, as.numeric(difftime(Sys.time(), debut, units = "secs")))
+      htmltools::p(class = "small text-muted",
+                   video_progression_ligne(prog, ecoule, i18n()))
     })
 
     shiny::observeEvent(tache$status(), {
       st <- tache$status()
       if (!st %in% c("success", "error")) return()
       tr <- i18n()
+      if (!is.null(gen_fichier())) unlink(c(gen_fichier(), paste0(gen_fichier(), ".tmp")))
+      gen_fichier(NULL)
+      gen_debut(NULL)
       shiny::removeNotification("video_en_cours", session = session)
       session$sendCustomMessage("nemetonSetDisabled",
                                 list(id = ns("generer"), disabled = FALSE))
@@ -249,7 +563,113 @@ mod_inventaire_video_server <- function(id, app_state) {
       }
       rv$qgz <- qgz[1]
       shiny::showNotification(tr$t("qfield_ready"), type = "message", duration = 6)
+      .noter_cvat_refuse(qgz)
     })
+
+    # --- Campagne de calibration du LiDAR (mission 141) -----------------
+    # Champs pre-remplis avec les defauts du coeur (lus dans `formals()`),
+    # marques provisoires : l'utilisateur les regle.
+    output$calibration_champs <- shiny::renderUI({
+      tr <- i18n()
+      d <- video_calibration_defauts()
+      htmltools::tagList(
+        shiny::numericInput(session$ns("cal_n"), tr$t("video_cal_n_strate"),
+                            value = d$n_par_strate %||% NA, min = 1, step = 1),
+        shiny::textInput(session$ns("cal_bornes"), tr$t("video_cal_bornes"),
+                         value = if (is.null(d)) "" else
+                           video_calibration_bornes_texte(d$bornes_hauteur_m)),
+        htmltools::p(class = "small text-warning",
+                     bsicons::bs_icon("exclamation-triangle"), " ",
+                     tr$t("video_cal_provisoire")))
+    })
+
+    output$cal_hauteur_info <- shiny::renderUI({
+      if (is.null(chm())) return(NULL)
+      htmltools::p(class = "small text-muted", i18n()$t("video_cal_hauteur_projet"))
+    })
+
+    shiny::observeEvent(input$calibration_generer, {
+      if (identical(tache_cal$status(), "running")) return()
+      tr <- i18n()
+      avertir <- function(cle) {
+        shiny::showNotification(tr$t(cle), type = "warning")
+        NULL
+      }
+      if (!video_calibration_disponible()) {
+        shiny::showNotification(tr$t("video_cal_coeur_absent"), type = "error")
+        return()
+      }
+      pp <- project_path()
+      if (is.null(pp)) return(avertir("field_ingest_no_project"))
+      zone <- video_calibration_zone(app_state$current_project$id)
+      if (is.null(zone)) return(avertir("video_cal_sans_zone"))
+      chemin_type <- input$cal_type$datapath
+      chemin_hauteur <- video_calibration_chemin_hauteur(input$cal_hauteur$datapath, chm())
+      if (is.null(chemin_type) || is.null(chemin_hauteur)) {
+        return(avertir("video_cal_sans_raster"))
+      }
+      bornes <- video_calibration_bornes(input$cal_bornes)
+      if (is.null(bornes)) return(avertir("video_cal_bornes_inv"))
+      n <- suppressWarnings(as.integer(input$cal_n))
+      if (length(n) != 1L || is.na(n) || n < 1L) return(avertir("video_cal_n_inv"))
+      rv$qgz <- NULL
+      shiny::showNotification(
+        htmltools::tagList(shiny::icon("spinner", class = "fa-spin me-2"),
+                           tr$t("video_cal_en_cours")),
+        type = "message", duration = NULL, closeButton = FALSE,
+        id = "video_cal_en_cours", session = session)
+      session$sendCustomMessage("nemetonSetDisabled",
+                                list(id = ns("calibration_generer"), disabled = TRUE))
+      video_lancer_calibration(tache_cal, list(
+        zone = zone, chemin_type = chemin_type, chemin_hauteur = chemin_hauteur,
+        chemin_h_pot = input$cal_h_pot$datapath,
+        bornes_hauteur_m = bornes, n_par_strate = n,
+        project_path = pp, lang = app_state$language %||% "fr",
+        metadata = app_state$current_project$metadata), dev_path)
+    })
+
+    shiny::observeEvent(tache_cal$status(), {
+      st <- tache_cal$status()
+      if (!st %in% c("success", "error")) return()
+      tr <- i18n()
+      shiny::removeNotification("video_cal_en_cours", session = session)
+      session$sendCustomMessage("nemetonSetDisabled",
+                                list(id = ns("calibration_generer"), disabled = FALSE))
+      res <- tryCatch(tache_cal$result(), error = function(e) e)
+      if (inherits(res, "error") || !is.list(res) || is.null(res$qgz) ||
+          !file.exists(res$qgz)) {
+        msg <- if (inherits(res, "error")) conditionMessage(res) else ""
+        shiny::showNotification(paste(tr$t("error"), msg), type = "error",
+                                duration = 15)
+        return()
+      }
+      rv$qgz <- res$qgz
+      # Les avertissements du coeur (strate trop petite...) sont montres tels quels.
+      for (a in res$avertissements) {
+        shiny::showNotification(a, type = "warning", duration = NULL)
+      }
+      if (length(res$defauts_provisoires)) {
+        shiny::showNotification(
+          sprintf(tr$t("video_cal_defauts_rappel"),
+                  paste(res$defauts_provisoires, collapse = ", ")),
+          type = "warning", duration = 15)
+      }
+      shiny::showNotification(tr$t("qfield_ready"), type = "message", duration = 6)
+    })
+
+    # Le coeur a refuse le CVAT et le projet est reparti sans relief : la ligne
+    # d'etat passe a " absent " et un avertissement le dit.
+    .noter_cvat_refuse <- function(qgz) {
+      # Chaque generation reussie dit l'etat : une reprise ulterieure avec un
+      # CVAT joint remet la ligne a " joint ".
+      refuse <- isTRUE(attr(qgz, "cvat_refuse"))
+      cvat_refuse(refuse)
+      cvat_maj(cvat_maj() + 1L)
+      if (!refuse) return(invisible(FALSE))
+      shiny::showNotification(i18n()$t("video_cvat_codage_avert"),
+                              type = "warning", duration = 15)
+      invisible(TRUE)
+    }
 
     output$telechargement <- shiny::renderUI({
       if (is.null(rv$qgz)) return(NULL)

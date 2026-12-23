@@ -148,7 +148,12 @@ mod_project_ui <- function(id) {
           ),
 
           # Storage directory (visible only when a project is loaded)
-          shiny::uiOutput(ns("path_display"))
+          shiny::uiOutput(ns("path_display")),
+
+          # Livrable de station (mission 313) : place dans les donnees du
+          # projet, a cote du dossier de stockage, car c'est une donnee
+          # copiee dans ce dossier (station/<producteur>/).
+          shiny::uiOutput(ns("station_bloc"))
         ),
         # Footer
         htmltools::tags$div(
@@ -613,6 +618,218 @@ mod_project_server <- function(id, app_state, selected_parcels,
       })
     })
 
+
+    # ========================================
+    # Livrable de station (mission 313)
+    # ========================================
+
+    station_res <- shiny::reactiveVal(NULL)
+
+    shiny::observeEvent(app_state$project_id, {
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      station_res(if (is.null(pp)) NULL else tryCatch(lire_livrable_station(pp), error = function(e) NULL))
+    }, ignoreNULL = FALSE)
+
+    shiny::observeEvent(input$station_importer, {
+      if (deny_if_readonly(app_state)) return()
+      f <- input$station_fichiers
+      pid <- app_state$project_id
+      if (is.null(f) || !any(f$name == "station-gradients.json")) {
+        shiny::showNotification(i18n$t("station_pas_de_contrat"), type = "warning")
+        return()
+      }
+      shiny::showNotification(i18n$t("station_importer"), type = "message", duration = 3)
+      tryCatch({
+        ugf <- .station_ugf_projet(pid)
+        if (is.null(ugf)) {
+          shiny::showNotification(i18n$t("station_pas_d_ugf"), type = "warning")
+          return()
+        }
+        # Les fichiers televerses sont renommes par Shiny : on les range sous
+        # leur nom d'origine dans un dossier temporaire.
+        tmp <- tempfile("station_")
+        dir.create(tmp)
+        on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+        file.copy(f$datapath, file.path(tmp, f$name))
+        res <- importer_livrable_station(file.path(tmp, "station-gradients.json"),
+                                         ugf, get_project_path(pid))
+        station_res(res)
+        shiny::showNotification(i18n$t("station_import_ok"), type = "message")
+        if (!is.null(res$ancien)) {
+          shiny::showNotification(i18n$t("station_import_ancien"), type = "message")
+        }
+      }, error = function(e) {
+        shiny::showNotification(station_message_erreur(e, i18n), type = "error", duration = 15)
+      })
+    })
+
+    # Sans projet charge : bloc d'import remplace par la raison.
+    output$station_bloc <- shiny::renderUI({
+      if (is.null(app_state$project_id)) {
+        return(htmltools::div(
+          class = "mb-3 border-top pt-3 small text-muted",
+          i18n$t("station_pas_de_projet")
+        ))
+      }
+      htmltools::div(
+        class = "mb-3 border-top pt-3",
+        htmltools::tags$label(class = "form-label fw-semibold", i18n$t("station_titre")),
+        htmltools::tags$small(class = "d-block text-muted mb-2", i18n$t("station_aide")),
+        shiny::fileInput(ns("station_fichiers"), label = i18n$t("station_fichiers"),
+                         multiple = TRUE, accept = c(".json", ".tif", ".tiff")),
+        shiny::actionButton(ns("station_importer"), i18n$t("station_importer"),
+                            class = "btn-outline-primary btn-sm"),
+        shiny::uiOutput(ns("station_relance")),
+        shiny::uiOutput(ns("station_mentions"))
+      )
+    })
+
+    # Relance du calcul de station (mission 317) : jamais automatique, bouton
+    # + confirmation ; sans sylvostation / sans depot, bouton grise avec la raison.
+    station_tic <- shiny::reactiveVal(0L)
+
+    output$station_relance <- shiny::renderUI({
+      station_tic()
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      if (is.null(pp)) return(NULL)
+      if (.station_actif(pid)) {
+        shiny::invalidateLater(3000)
+        pg <- station_relance_progression(pid)
+        return(htmltools::div(
+          class = "mt-2 small",
+          htmltools::tags$div(sprintf(i18n$t("station_rel_progres"), pg$terminees, pg$total)),
+          if (pg$total > 0L) htmltools::tags$div(
+            class = "progress mb-1", style = "height: 6px;",
+            htmltools::tags$div(class = "progress-bar", role = "progressbar",
+                                style = sprintf("width: %d%%;", round(100 * pg$terminees / pg$total)))),
+          shiny::actionButton(ns("station_arreter"), i18n$t("station_rel_arreter"),
+                              class = "btn-outline-danger btn-sm"),
+          htmltools::tags$details(
+            class = "mt-1",
+            htmltools::tags$summary(i18n$t("station_rel_journal")),
+            htmltools::tags$pre(class = "small mb-0", paste(pg$journal, collapse = "\n")))
+        ))
+      }
+      pre <- station_relance_prerequis(i18n, pp, pid)
+      btn <- shiny::actionButton(ns("station_recalculer"), i18n$t("station_recalculer"),
+                                 class = "btn-outline-primary btn-sm mt-2")
+      if (!pre$ok) {
+        btn <- htmltools::tagAppendAttributes(btn, disabled = "disabled")
+      }
+      htmltools::tagList(
+        btn,
+        if (!pre$ok) htmltools::tags$ul(
+          class = "small text-muted mb-0 mt-1",
+          lapply(pre$raisons, htmltools::tags$li)))
+    })
+
+    shiny::observeEvent(input$station_recalculer, {
+      if (deny_if_readonly(app_state)) return()
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      if (is.null(pp)) return()
+      pre <- station_relance_prerequis(i18n, pp, pid)
+      if (!pre$ok && !length(pre$configs)) {
+        shiny::showNotification(paste(pre$raisons, collapse = " "), type = "warning", duration = 15)
+        return()
+      }
+      shiny::showModal(shiny::modalDialog(
+        title = i18n$t("station_rel_titre"),
+        shiny::selectInput(ns("station_config"), i18n$t("station_rel_config"),
+                           choices = pre$configs, selected = pre$config),
+        shiny::uiOutput(ns("station_apercu")),
+        footer = htmltools::tagList(
+          shiny::modalButton(i18n$t("cancel")),
+          shiny::actionButton(ns("station_lancer"), i18n$t("station_rel_lancer"),
+                              class = "btn-primary")),
+        easyClose = TRUE))
+    })
+
+    # Ce que le calcul va faire, pour la configuration choisie : jamais en silence.
+    output$station_apercu <- shiny::renderUI({
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      cfg <- input$station_config
+      if (is.null(pp) || is.null(cfg)) return(NULL)
+      pre <- station_relance_prerequis(i18n, pp, pid, cfg)
+      htmltools::tagList(
+        htmltools::tags$ul(
+          class = "small",
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_depot"), pre$depot %||% "?")),
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_config"), pre$config %||% cfg)),
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_ser"), if (is.na(pre$ser %||% NA)) "?" else pre$ser)),
+          htmltools::tags$li(sprintf(i18n$t("station_rel_l_store"), pre$store %||% "_targets"))),
+        htmltools::tags$p(i18n$t("station_rel_confirm")),
+        htmltools::tags$p(class = "small text-muted", i18n$t("station_rel_fermer")),
+        if (length(pre$avertissements)) htmltools::tags$ul(
+          class = "small text-muted", lapply(pre$avertissements, htmltools::tags$li)),
+        if (!pre$ok) htmltools::tags$ul(
+          class = "small text-danger", lapply(pre$raisons, htmltools::tags$li)))
+    })
+
+    shiny::observeEvent(input$station_lancer, {
+      shiny::removeModal()
+      if (deny_if_readonly(app_state)) return()
+      pid <- app_state$project_id
+      tryCatch({
+        station_relance_lancer(pid, i18n, config = input$station_config)
+        shiny::showNotification(i18n$t("station_rel_lance"), type = "message")
+      }, error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error", duration = 15)
+      })
+      station_tic(station_tic() + 1L)
+      app_state$station_maj <- (app_state$station_maj %||% 0L) + 1L
+    })
+
+    shiny::observeEvent(input$station_arreter, {
+      pid <- app_state$project_id
+      if (is.null(pid)) return()
+      station_relance_annuler(pid)
+      shiny::showNotification(i18n$t("station_rel_annule"), type = "message")
+      station_tic(station_tic() + 1L)
+      app_state$station_maj <- (app_state$station_maj %||% 0L) + 1L
+    })
+
+    # Suivi de la fin du calcul : import du livrable produit (ou message d'echec).
+    shiny::observe({
+      station_tic()
+      pid <- app_state$project_id
+      if (is.null(pid)) return()
+      # Ne tourne (toutes les 3 s) que pendant un calcul de station de ce projet.
+      if (.station_suivi(pid)) shiny::invalidateLater(3000)
+      fin <- station_relance_finaliser(pid, i18n)
+      if (is.null(fin)) return()
+      if (identical(fin$statut, "termine")) {
+        station_res(fin$res)
+        shiny::showNotification(i18n$t("station_rel_fini"), type = "message")
+        if (!is.null(fin$res$ancien)) {
+          shiny::showNotification(i18n$t("station_import_ancien"), type = "message")
+        }
+      } else {
+        shiny::showNotification(sprintf(i18n$t("station_rel_echec"), fin$message),
+                                type = "error", duration = 20)
+      }
+      station_tic(station_tic() + 1L)
+      app_state$station_maj <- (app_state$station_maj %||% 0L) + 1L
+    })
+
+    output$station_mentions <- shiny::renderUI({
+      res <- station_res()
+      if (is.null(res)) return(NULL)
+      pid <- app_state$project_id
+      pp <- if (is.null(pid)) NULL else get_project_path(pid)
+      cmp <- if (is.null(pp)) NULL else tryCatch(comparer_livrables_station(pp), error = function(e) NULL)
+      htmltools::tagList(
+        station_bandeau_projet(pid, i18n),
+        htmltools::tags$ul(
+          class = "small mt-2 mb-0",
+          lapply(station_mentions(res, i18n), htmltools::tags$li)
+        ),
+        if (!is.null(cmp)) station_comparaison_ui(cmp, i18n)
+      )
+    })
 
     # ========================================
     # Return Values

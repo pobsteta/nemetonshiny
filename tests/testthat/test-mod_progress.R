@@ -79,8 +79,11 @@ test_that("mod_progress_ui contains error card", {
       expect_true(grepl("test-error_card_wrapper", ui_html))
       # Error message content
       expect_true(grepl("test-error_message_content", ui_html))
-      # Retry button
-      expect_true(grepl("test-retry", ui_html))
+      # Mission 298 : plus de bouton « Reessayer », une phrase renvoie vers
+      # « Tout calculer » (le seul point d'entree du calcul).
+      expect_false(grepl("test-retry", ui_html))
+      expect_false(grepl("<button[^>]*retry", ui_html))
+      expect_true(grepl("Tout calculer", ui_html))
     }
   )
 })
@@ -327,48 +330,6 @@ test_that("mod_progress_server cancel button sets app_state", {
   )
 })
 
-test_that("mod_progress_server retry button sets app_state", {
-  skip_if_not_installed("shiny")
-  skip_if_not_installed("bslib")
-
-  with_mocked_bindings(
-    get_app_options = function() list(language = "fr"),
-    {
-      mock_compute_state <- shiny::reactiveVal(list(
-        status = "error",
-        phase = "computing",
-        progress = 5,
-        progress_max = 10,
-        indicators_completed = 5,
-        indicators_failed = 1,
-        indicators_total = 10,
-        current_task = NULL,
-        errors = list(list(message = "Test error"))
-      ))
-
-      mock_app_state <- shiny::reactiveValues(
-        cancel_computation = NULL,
-        retry_computation = NULL
-      )
-
-      shiny::testServer(
-        nemetonshiny:::mod_progress_server,
-        args = list(
-          compute_state = mock_compute_state,
-          app_state = mock_app_state
-        ),
-        {
-          # Simulate retry button click
-          session$setInputs(retry = 1)
-
-          # Check that retry_computation was set
-          expect_false(is.null(mock_app_state$retry_computation))
-        }
-      )
-    }
-  )
-})
-
 # ==============================================================================
 # i18n Keys Tests
 # ==============================================================================
@@ -387,7 +348,7 @@ test_that("i18n keys for progress module exist in both languages", {
     "cancel",
     "computation_complete",
     "computation_error",
-    "retry",
+    "computation_error_relancer",
     "elapsed_time",
     "unknown_error"
   )
@@ -546,12 +507,14 @@ test_that("init_compute_state handles resume with existing progress", {
 # Additional progress and compute state tests (full indicator list)
 # ==============================================================================
 
-test_that("list_available_indicators returns 36 indicators", {
+test_that("list_available_indicators returns 37 indicators", {
   indicators <- nemetonshiny:::list_available_indicators()
   # 31 base + B4 + L3 (diversité spectrale, spec 028) + T3 (coupes rases, spec
   # 030) + T4 (vitalité dynamique, spec 068) + A5 (rafraîchissement urbain,
-  # spec 032 — source active par défaut)
-  expect_length(indicators, 36)
+  # spec 032 — source active par défaut) + B5 (stratification verticale du
+  # nuage LiDAR, spec 067)
+  expect_length(indicators, 37)
+  expect_true("indicateur_b5_stratification" %in% indicators)
   expect_true("indicateur_c1_biomasse" %in% indicators)
   expect_true("indicateur_n3_naturalite" %in% indicators)
   expect_true("indicateur_b4_div_spectrale" %in% indicators)
@@ -560,7 +523,7 @@ test_that("list_available_indicators returns 36 indicators", {
   expect_true("indicateur_a5_rafraichissement" %in% indicators)
 })
 
-test_that("init_compute_state returns correct structure with all 36 indicators", {
+test_that("init_compute_state returns correct structure with all 37 indicators", {
   with_mocked_bindings(
     get_computation_progress = function(project_id) list(computed_indicators = character(0), last_saved_at = NULL),
     {
@@ -569,11 +532,11 @@ test_that("init_compute_state returns correct structure with all 36 indicators",
       expect_equal(state$status, "pending")
       expect_equal(state$phase, "init")
       expect_equal(state$progress, 0)
-      expect_equal(state$indicators_total, 36)
+      expect_equal(state$indicators_total, 37)
       expect_equal(state$indicators_completed, 0)
       expect_equal(state$indicators_failed, 0L)
       expect_type(state$indicators_status, "character")
-      expect_equal(length(state$indicators_status), 36)
+      expect_equal(length(state$indicators_status), 37)
       expect_true(all(state$indicators_status == "pending"))
     }
   )

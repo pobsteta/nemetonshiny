@@ -40,3 +40,25 @@ prompt:
     using the rankings and site conditions, without inventing missing data.
     You answer in clear, concise prose (Markdown allowed: short headings, lists),
     in English, with no JSON block and no needless jargon.
+
+# Plan d'actions P4 (spec 072 du coeur, mission 105). `poids_p4` : importance que le profil
+# accorde à l'argument économique entre options non dominées (fort, moyen, faible).
+# Valeurs PROVISOIRES, à relire par Pascal : fort si P est une famille prioritaire du profil,
+# faible pour le naturaliste, moyen sinon.
+p4:
+  regles:
+    fr:
+      - "Cite les valeurs P4 telles qu'elles sont fournies ; ne recalcule rien."
+      - "Choisis une seule option par UGF parmi celles proposées ; n'en invente pas."
+      - "Ne modifie pas l'ordre de priorité ; tu peux le commenter."
+      - "Si signal_seulement est vrai, dis que la précision ne permet pas de décider et propose de mesurer."
+      - "Explique l'arbitrage : ce que l'option retenue gagne et ce qu'elle coûte sur les autres axes."
+      - "Respecte la vocation de l'UGF et les seuils d'alerte de ton profil avant tout argument économique."
+    en:
+      - "Quote the P4 values as provided; do not recompute anything."
+      - "Choose a single option per UGF among those offered; do not invent any."
+      - "Do not change the priority order; you may comment on it."
+      - "If signal_seulement is true, say that the precision does not allow a decision and propose to measure."
+      - "Explain the trade-off: what the chosen option gains and what it costs on the other axes."
+      - "Respect the UGF's vocation and your profile's alert thresholds before any economic argument."
+  poids_p4: moyen

@@ -2,7 +2,7 @@
 
 ## Identité du projet
 
-`nemetonshiny` est l'**application Shiny/golem** de la plateforme Nemeton (analyse forestière systémique, 31 indicateurs / 12 familles / radar / perspectives IA par profil). Le repo cœur métier est `nemeton` (paquet R séparé) ; ici on **n'écrit pas de logique métier**, on appelle les fonctions exportées de `nemeton` (>= 0.20.1.9004) et on présente les résultats à l'utilisateur.
+`nemetonshiny` est l'**application Shiny/golem** de la plateforme Nemeton (analyse forestière systémique, indicateurs (31 de base, davantage selon les sources) / 12 familles / radar / perspectives IA par profil). Le repo cœur métier est `nemeton` (paquet R séparé) ; ici on **n'écrit pas de logique métier**, on appelle les fonctions exportées de `nemeton` (>= 0.20.1.9004) et on présente les résultats à l'utilisateur.
 
 L'extraction `nemeton` ↔ `nemetonshiny` a eu lieu en v0.15.0 (ADR-009). Depuis, l'i18n, les profils experts, les modules Shiny, l'OAuth2, le LLM et les services applicatifs (cadastre, communes, projet, monitoring, sampling, export) vivent ici.
 
@@ -88,7 +88,7 @@ Le profil `generalist.yml` est le fallback générique. Le YAML `_example.yml.te
 ## 7 Bounded Contexts (DDD)
 
 1. **Inventaire** (`contexte_inventaire`) — collecte/validation données terrain et satellite (`mod_home`, `mod_search`, `mod_field_ingest`)
-2. **Analyse systémique** (`contexte_analyse`) — calcul des 31 indicateurs via `nemeton`, agrégation 12 familles, radar, Fibonacci (`mod_synthesis`, `mod_family`, `service_compute`)
+2. **Analyse systémique** (`contexte_analyse`) — calcul des indicateurs (31 de base + conditionnels) via `nemeton`, agrégation 12 familles, radar, Fibonacci (`mod_synthesis`, `mod_family`, `service_compute`)
 3. **Cartographie** (`contexte_cartographie`) — Leaflet, parcelles, UGF, LiDAR, satellite (`mod_map`, `mod_ug`)
 4. **Santé** (`contexte_sante`) — surveillance rapide (NDVI/NBR rolling-window) + diagnostic FORDEAD (CRSWIR + harmonique via reticulate), R5, workflow QGIS/QField de validation. Voir spec 008 et ADR-013. (`mod_monitoring`, `service_monitoring`, `service_monitoring_db`)
 5. **Aide à la décision** (`contexte_aide_decision`) — perspectives IA, profils experts (`R/llm_prompts.R`, `inst/experts/`)
@@ -246,6 +246,7 @@ pour des raisons esthétiques :
 - `R/service_compute.R` : `ExtendedTask` + `future_promise` pour les calculs longs (calcul indicateurs, ingestion, export).
 - `R/service_monitoring.R` / `service_monitoring_db.R` : adaptateurs pour le contexte santé (E6).
 - `R/service_db.R` : connexion PostGIS, résolution `NEMETON_DB_URL > POSTGRESQL_ADDON_* > NEMETON_DB_HOST/...`.
+- **Pipeline « Tout calculer » — étapes « à jour »** (`R/utils_etape_a_jour*.R`) : une étape est sautée si sa clé (entrées + identité du calcul amont) est inchangée ; toute correction qui change un RÉSULTAT d'étape doit incrémenter sa constante dans `ETAPE_VERSION_LOGIQUE` (la version de l'app, figée en `.9000`, ne le fait plus).
 
 ### Fonctions R
 
@@ -333,7 +334,7 @@ dans DESCRIPTION et, pour une version stable `X.Y.Z` dont le tag n'existe
 pas, crée le tag annoté + la release (`--generate-notes`). **Ne plus faire
 `git tag` / `git push origin vX.Y.Z` / `gh release create` à la main.** Le
 job CI `version-consistency` (r.yml) garantit en amont
-`DESCRIPTION = NEWS = CITATION` (sauté en cycle dev `.9000+`).
+`DESCRIPTION = NEWS = CITATION` (sauté en cycle dev `.9000`).
 
 À chaque push qui modifie le code fonctionnel (hors doc pure, hors CI),
 Claude doit :
@@ -342,8 +343,8 @@ Claude doit :
 > Pascal, alignée sur le cœur, spec 057 § 8 de `nemeton`). La version stable
 > est `AAAA.M.N` : année et mois de la release, **mois sans zéro en tête**
 > (`2026.1.1`, jamais `2026.01.1`), `N` = numéro de la release dans le mois,
-> qui repart à 1 chaque mois. Le cycle dev reste en `.900x`
-> (`2026.10.1.9001`). Le numéro ne dit plus la nature du changement : la
+> qui repart à 1 chaque mois. Le cycle dev reste en `.9000`
+> (`2026.10.1.9000`), jamais `.9001`. Le numéro ne dit plus la nature du changement : la
 > table PATCH/MINOR/MAJOR ci-dessous ne sert plus qu'à **qualifier** le
 > changement dans NEWS ; toute rupture (retrait ou changement de signature
 > d'une fonction exportée, format de projet) va dans une section
@@ -414,12 +415,12 @@ Claude doit :
 
 ## Cycle dev vs release stable
 
-Le repo suit un cycle dev `AAAA.M.N.9000+` (`X.Y.Z.9000+` avant 2026-10) qui s'accumule entre les
-releases stables. Chaque commit fonctionnel pousse le quatrième
-segment (`.9001`, `.9002`, …) sans tag ; quand un chantier est complet
-(épaississement clos, hardening fini, etc.), on bumpe en `vX.Y.Z`
-stable et on crée le tag + release GitHub. Le PLAN.md indique pour
-chaque entrée le cycle dev concerné (ex. `0.21.0.9000` → `0.21.0.9001`).
+Le repo suit un cycle dev `AAAA.M.N.9000` entre les releases stables. **Le suffixe `.9000` est réservé au développement et ne bouge pas** : entre deux releases, `DESCRIPTION` porte `….9000` et y reste ; jamais `.9001`, `.9002`, etc. (règle de Pascal du 2026-12-05, commune à tous les projets). Quand un chantier est complet
+(épaississement clos, hardening fini, etc.), on bumpe en `vAAAA.M.N`
+stable et on crée le tag + release GitHub ; le cycle suivant repart à
+`.9000`. (Jusqu'au 2026-12-05, chaque commit fonctionnel poussait le
+quatrième segment, `.9001`, `.9002`… : c'est abandonné ; la version
+`.9003` en cours reste jusqu'à la prochaine release.)
 
 ## Règles de cohérence
 
@@ -488,10 +489,10 @@ développement imposée par la session (ex.
 pas** de confirmation supplémentaire — c'est le fonctionnement
 nominal.
 
-Lors d'un commit fonctionnel sur la branche dev, Claude bumpe
-le **cycle dev** (`X.Y.Z.9000+` → `X.Y.Z.9001+`) conformément à
+Lors d'un commit fonctionnel sur la branche dev, Claude laisse
+la version en `.9000` (jamais `.9001`, `.9002`, etc.) conformément à
 la section *Cycle dev vs release stable*, met à jour `NEWS.md`
-et `DESCRIPTION` localement, commit, puis `git push -u origin
+localement, commit, puis `git push -u origin
 <branche-dev>`. Pas de tag, pas de release GitHub à cette étape.
 
 ### Temps 2 — Merge vers `main` + release (sur autorisation)

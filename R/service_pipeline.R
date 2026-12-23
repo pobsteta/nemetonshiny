@@ -81,6 +81,9 @@ PIPELINE_STEPS <- list(
   list(id = "sante_fast",      module = "monitoring",    label = "pipeline_step_sante_fast"),
   list(id = "sante_fordead",   module = "monitoring",    label = "pipeline_step_sante_fordead"),
   list(id = "sante_reconfort", module = "monitoring",    label = "pipeline_step_sante_reconfort"),
+  # ICD (indicateur composite de decoloration) : lit le cache Sentinel-2 que
+  # l'ingest FAST remplit, d'ou sa place apres lui ; independant des deux autres.
+  list(id = "sante_icd",       module = "monitoring",    label = "pipeline_step_sante_icd"),
   list(id = "ia_synthese",     module = "synthesis",     label = "pipeline_step_ia_synthese"),
   list(id = "ia_plan",         module = "action_plan",   label = "pipeline_step_ia_plan")
 )
@@ -109,6 +112,122 @@ pipeline_step_def <- function(step_id) {
 }
 
 
+#' Count the indicators and families computed on a project
+#'
+#' The count is read from the project data, never hard-coded: it varies with
+#' the sources (conditional indicators of the core). `_norm` twins are not
+#' indicators of their own; a family counts when at least one of its columns
+#' (long name or short code) is present.
+#'
+#' @param data A data.frame / sf of indicators, or `NULL`.
+#' @param familles Family table (defaults to `INDICATOR_FAMILIES`).
+#' @param attendus Character vector of indicator function names the
+#'   computation runs (`list_available_indicators()`), or `NULL`. When given,
+#'   the count IS this list (what the step will compute, same source as the
+#'   progress panel) whatever columns the data already holds; when `NULL`,
+#'   the count is read from the data columns.
+#' @return `list(n, familles)`; `n` is `NA_integer_` when nothing is computed.
+#' @noRd
+.pipeline_compte_indicateurs <- function(data, familles = INDICATOR_FAMILIES,
+                                         attendus = NULL) {
+  vide <- list(n = NA_integer_, familles = length(familles))
+  if (!is.null(attendus)) {
+    # Mission 220 : on annonce ce que l'etape CALCULE (meme liste que le
+    # panneau « Calcul en cours »), pas ce que les donnees contiennent deja.
+    attendus <- unique(as.character(unlist(attendus)))
+    if (length(attendus) == 0L) return(vide)
+    nb_fam <- sum(vapply(familles, function(f) {
+      any(attendus %in% c(f$column_names, f$indicators))
+    }, logical(1)))
+    return(list(n = length(attendus), familles = as.integer(nb_fam)))
+  }
+  if (is.null(data) || !is.data.frame(data)) return(vide)
+  cols <- tryCatch({
+    d <- if (inherits(data, "sf")) sf::st_drop_geometry(data) else data
+    get_indicator_cols(d)
+  }, error = function(e) character(0))
+  cols <- unique(sub("_norm$", "", cols))
+  if (length(cols) == 0L) return(vide)
+  nb_fam <- sum(vapply(familles, function(f) {
+    any(c(f$indicators, f$column_names) %in% cols)
+  }, logical(1)))
+  list(n = length(cols), familles = as.integer(nb_fam))
+}
+
+#' Indicator count of the current project (data frame read from the project)
+#' @noRd
+.pipeline_compte_projet <- function(project) {
+  data <- .pipeline_donnees_projet(project)
+  attendus <-tryCatch(list_available_indicators(project$metadata),
+                       error = function(e) NULL)
+  .pipeline_compte_indicateurs(data, attendus = attendus)
+}
+
+#' Note du rapport : B5 non calculable faute de nuage de points
+#'
+#' B5 reste annonce par `list_available_indicators()` (decision de Pascal du
+#' 2026-12-10, mission 222) : le nuage est telecharge PENDANT le calcul, la
+#' liste ne peut pas savoir avant. Le rapport dit apres coup pourquoi B5 est
+#' vide, quand le coeur l'a marque `skipped_no_lidar` (`.b5_status`).
+#'
+#' @param data data.frame / sf des indicateurs du projet, ou `NULL`.
+#' @return La cle i18n `pipeline_b5_sans_nuage`, ou `NULL`.
+#' @noRd
+.pipeline_note_b5 <- function(data) {
+  if (is.null(data) || !is.data.frame(data) || !".b5_status" %in% names(data)) {
+    return(NULL)
+  }
+  if (any(as.character(data[[".b5_status"]]) %in% "skipped_no_lidar")) {
+    "pipeline_b5_sans_nuage"
+  } else NULL
+}
+
+#' Indicators data of the current project (in memory, else from disk)
+#' @noRd
+.pipeline_donnees_projet <- function(project) {
+  data <- project$indicators
+  if (!is.data.frame(data) && !is.null(project$id)) {
+    data <- tryCatch(load_indicators(project$id), error = function(e) NULL)
+  }
+  data
+}
+
+#' Short path to force recomputing the indicators only
+#'
+#' Built from the i18n labels of the box, so the message cannot drift from
+#' the screen: "Run everything" > tick only "Indicators" > "Force ...".
+#'
+#' @param i18n i18n object.
+#' @noRd
+.pipeline_chemin_recalcul <- function(i18n) {
+  sprintf(i18n$t("pipeline_chemin_recalcul"),
+          i18n$t("pipeline_button"), i18n$t("pipeline_step_indicateurs"),
+          i18n$t("pipeline_forcer"), i18n$t("pipeline_indicateurs_seuls"))
+}
+
+#' Display label of a pipeline step
+#'
+#' Only the `indicateurs` step carries a count; every other label is the plain
+#' translated key.
+#'
+#' @param i18n i18n object.
+#' @param label i18n key of the step.
+#' @param compte Result of `.pipeline_compte_indicateurs()` (or `NULL`).
+#' @noRd
+pipeline_step_label <- function(i18n, label, compte = NULL) {
+  base <- i18n$t(label)
+  if (!identical(label, "pipeline_step_indicateurs") || is.null(compte)) {
+    return(base)
+  }
+  fam <- sprintf(i18n$t(if (identical(as.integer(compte$familles), 1L))
+    "pipeline_ind_famille_un" else "pipeline_ind_famille_n"), compte$familles)
+  if (is.na(compte$n)) return(sprintf("%s (%s)", base, fam))
+  ind <- sprintf(i18n$t(if (identical(as.integer(compte$n), 1L))
+    "pipeline_ind_indicateur_un" else "pipeline_ind_indicateur_n"), compte$n)
+  sprintf("%s (%s, %s)", base, ind, fam)
+}
+
+
 # =============================================================================
 # Etat d'un run
 # =============================================================================
@@ -123,7 +242,7 @@ pipeline_step_def <- function(step_id) {
 #' @return A run state (plain list).
 #' @noRd
 pipeline_new_run <- function(step_ids = pipeline_all_step_ids(), profil = NULL,
-                             project = NULL) {
+                             project = NULL, forcer = FALSE) {
   connus <- pipeline_all_step_ids()
   step_ids <- intersect(connus, step_ids)   # intersect() impose l'ordre du registre
   list(
@@ -135,6 +254,8 @@ pipeline_new_run <- function(step_ids = pipeline_all_step_ids(), profil = NULL,
     project_id   = project$id %||% NULL,
     project_path = project$path %||% NULL,
     profil  = profil,
+    # Case " Forcer le recalcul " : les etapes ignorent leur cle " a jour ".
+    forcer  = isTRUE(forcer),
     steps   = step_ids,
     index   = 1L,
     results = stats::setNames(vector("list", length(step_ids)), step_ids),

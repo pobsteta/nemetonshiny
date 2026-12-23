@@ -1,7 +1,7 @@
 Package: nemetonshiny
 Type: Package
 Title: Nemeton Shiny Application for Systemic Forest Analysis
-Version: 2026.11.5.9001
+Version: 2026.12.7.9000
 Authors@R: c(
     person("Pascal", "Obstetar", email = "pascal.obstetar@gmail.com", role = c("aut", "cre"))
   )
@@ -12,8 +12,8 @@ URL: https://pobsteta.github.io/nemetonshiny/, https://github.com/pobsteta/nemet
 BugReports: https://github.com/pobsteta/nemetonshiny/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: nemeton (>= 2026.11.41), foretaccess (>= 2.6.3), shiny (>= 1.8.0),
-    bslib (>= 0.6.0),
+Imports: nemeton (>= 2026.12.26), foretaccess (>= 2.6.3), shiny (>= 1.8.1),
+    bslib (>= 0.7.0),
     htmltools, leaflet, plotly, sf, lwgeom, terra, cli, rlang, glue,
     jsonlite, httr2, yaml, DT, promises, later, htmlwidgets, bsicons,
     ellmer, ggplot2, future, parallelly, arrow, geoarrow, methods
@@ -22,8 +22,9 @@ Suggests: shinyOAuth, knitr, rmarkdown, RPostgres, RSQLite, DBI, uuid,
     golem, cicerone, quarto, rappdirs,
     happign, lasR, lidR, leaflet.extras, curl, jpeg, maptiles, pkgload,
     png, viridisLite, reticulate, callr, shinytest2 (>= 0.3.0), webshot2,
-    meteoland, ecmwfr, mcptools
-Remotes: pobsteta/nemeton@*release, pobsteta/foretaccess@*release, r-lidar/lasR
+    meteoland, ecmwfr, mcptools, alphaearthnemeton, chromote, httpuv, sylvostation
+Remotes: pobsteta/nemeton@*release, pobsteta/foretaccess@*release, r-lidar/lasR,
+    pobsteta/alphaearthnemeton@*release, pobsteta/sylvostation@*release
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1

@@ -1,0 +1,9 @@
+{
+"type": "FeatureCollection",
+"name": "carhab_wfs",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::2154" } },
+"features": [
+{ "type": "Feature", "properties": { "id_polygone_carhab": "A1", "occupation": "foret" }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 845900.0, 6686900.0 ], [ 846100.0, 6686900.0 ], [ 846100.0, 6687100.0 ], [ 845900.0, 6687100.0 ], [ 845900.0, 6686900.0 ] ] ] } },
+{ "type": "Feature", "properties": { "id_polygone_carhab": "A2", "occupation": "foret" }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 846200.0, 6686900.0 ], [ 846400.0, 6686900.0 ], [ 846400.0, 6687100.0 ], [ 846200.0, 6687100.0 ], [ 846200.0, 6686900.0 ] ] ] } }
+]
+}

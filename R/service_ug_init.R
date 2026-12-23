@@ -117,6 +117,10 @@ ensure_project_ug <- function(project_id, projet = NULL) {
     # est sauve).
     file.copy(fichiers[!ok], dest, overwrite = TRUE)
   }
+  # Cause connue (schema plus recent que l'app) : memorisee pour que l'onglet
+  # UGF la dise a l'utilisateur au lieu d'un decoupage par defaut silencieux.
+  motif <- .ug_motif_env[[project_id]]
+  if (!is.null(motif)) .ug_motif_env[[paste0(project_id, "#notif")]] <- motif
   cli::cli_warn(c(
     "Projet {project_id} : donnees UGF illisibles, mises de cote.",
     i = "Sauvegarde : {dest}"))
@@ -126,4 +130,19 @@ ensure_project_ug <- function(project_id, projet = NULL) {
   # calcules sur l'ancien ne correspondent plus.
   tryCatch(invalidate_indicators(project_id, motif = "ugf"), error = function(e) NULL)
   invisible(dest)
+}
+
+
+#' Cause of an unreadable `ugs.json`, by project (session memory)
+#' @noRd
+.ug_motif_env <- new.env(parent = emptyenv())
+
+#' Take (and forget) the cause to tell the user about, or `NULL`
+#' @noRd
+.ug_motif_prendre <- function(project_id) {
+  cle <- paste0(project_id, "#notif")
+  m <- .ug_motif_env[[cle]]
+  if (!is.null(m)) rm(list = cle, envir = .ug_motif_env)
+  rm(list = intersect(project_id, ls(.ug_motif_env)), envir = .ug_motif_env)
+  m
 }

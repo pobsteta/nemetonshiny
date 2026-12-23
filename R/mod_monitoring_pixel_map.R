@@ -93,15 +93,18 @@ mod_monitoring_pixel_map_ui <- function(id) {
         # v0.52.11 - bandeau titre inline (remplace le card_header).
         # Style `alert-info` leger, padding minimal, symetrique avec
         # la barre verte " Aucune alerte FAST " d'Alertes FAST.
-        htmltools::div(
-          class = "alert alert-info d-flex align-items-center gap-2 py-1 px-2 mb-2 small",
-          bsicons::bs_icon("map", class = "fs-5 flex-shrink-0"),
-          htmltools::tags$span(i18n$t("monitoring_pixel_map_title"))
-        ),
+        # Mission 113 : le bandeau bleu passe SOUS la carte.
         htmltools::div(
           style = "position: relative;",
           leaflet::leafletOutput(ns("map"), height = "55vh"),
           shiny::uiOutput(ns("loading_overlay"))
+        ),
+        # Mission 187 : source Sentinel-2 lue par la carte et par les graphiques.
+        htmltools::div(class = "mt-2", shiny::uiOutput(ns("source_s2"))),
+        htmltools::div(
+          class = "alert alert-info d-flex align-items-center gap-2 py-1 px-2 mt-2 mb-0 small",
+          bsicons::bs_icon("map", class = "fs-5 flex-shrink-0"),
+          htmltools::tags$span(i18n$t("monitoring_pixel_map_title"))
         )
       )
     )
@@ -172,16 +175,30 @@ mod_monitoring_pixel_map_server <- function(id, app_state,
     # just created the cache directory. Otherwise `dir.exists()`
     # is a plain filesystem check, not a Shiny dep, and the
     # reactive value stays stuck on its pre-ingest NULL.
-    cache_dir_r <- shiny::reactive({
+    # Mission 187 : `bandes_r` dit quelle source Sentinel-2 la carte ET la serie
+    # d'un pixel lisent (une seule lecture, un seul dossier).
+    bandes_r <- shiny::reactive({
       refresh_r()  # invalidate on post-ingestion bump
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
       ppath <- proj$path %||% proj$project_path
       if (is.null(ppath) || !nzchar(ppath)) return(NULL)
-      cd <- file.path(ppath, "cache", "layers", "sentinel2")
-      if (!dir.exists(cd)) return(NULL)
-      cd
+      # Mission 109 : cache de bandes de la source declaree s'il porte des
+      # scenes, sinon celui de l'autre source (run replie). NULL sans bandes.
+      .source_s2_fast_bandes(ppath, project_source_s2(proj$metadata))
     })
+    cache_dir_r <- shiny::reactive(bandes_r()$dossier)
+
+    # Ligne "Source : ..." commune a la carte et a la fenetre d'un pixel.
+    ligne_source_ui <- function() {
+      proj <- app_state$current_project
+      if (is.null(proj) || is.null(proj$path)) return(NULL)
+      .source_s2_ligne_ui(
+        .source_s2_info_projet("fast", proj,
+                               lecture = .source_s2_lecture_bandes(bandes_r())),
+        i18n_r())
+    }
+    output$source_s2 <- shiny::renderUI(ligne_source_ui())
 
     # v0.52.16 - `scenes_df_r` est desormais purement disk-driven : on
     # liste les sous-dossiers du cache COG, on filtre ceux qui ont au
@@ -941,8 +958,11 @@ mod_monitoring_pixel_map_server <- function(id, app_state,
           class = "pixel-ts-wrap",
           style = "height: 55vh;",
           plotly::plotlyOutput(session$ns("pixel_ts_plot"), height = "100%")
-        )
+        ),
+        # Mission 187 : meme ligne "Source" que sous la carte.
+        shiny::uiOutput(session$ns("source_s2_pixel"))
       ))
+      output$source_s2_pixel <- shiny::renderUI(ligne_source_ui())
       invisible(NULL)
     }
 

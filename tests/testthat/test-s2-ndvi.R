@@ -2,13 +2,13 @@
 # R/service_compute.R - build_s2_ndvi_layer()
 
 .mk_s2_cache <- function(dates) {
-  dir.create("cache/layers/sentinel2", recursive = TRUE, showWarnings = FALSE)
+  dir.create("cache/layers/sentinel2_sen2cor", recursive = TRUE, showWarnings = FALSE)
   for (d in dates) {
     # Nom de scene au format lu par .pixel_scene_date_from_id()
     id <- sprintf("SENTINEL2A_%sT105031_L2A_T31UFQ_C_V1-0",
                   format(as.Date(d), "%Y%m%d"))
-    dir.create(file.path("cache/layers/sentinel2", id), showWarnings = FALSE)
-    writeLines("x", file.path("cache/layers/sentinel2", id, "B04.tif"))
+    dir.create(file.path("cache/layers/sentinel2_sen2cor", id), showWarnings = FALSE)
+    writeLines("x", file.path("cache/layers/sentinel2_sen2cor", id, "B04.tif"))
   }
   "cache/layers"
 }
@@ -22,7 +22,7 @@ test_that("build_s2_ndvi_layer returns NULL without a Sentinel-2 cache", {
 
     # Repertoire present mais vide : meme conclusion, le projet retombe sur
     # l'ortho WMS.
-    dir.create("cache/layers/sentinel2", recursive = TRUE)
+    dir.create("cache/layers/sentinel2_sen2cor", recursive = TRUE)
     expect_null(build_s2_ndvi_layer("cache/layers"))
   })
 })
