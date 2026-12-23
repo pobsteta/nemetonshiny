@@ -650,3 +650,7 @@ Choix pris par délégation (les plus prudents et réversibles) :
 - l'encart suit le bilan calculé (bouton « Calculer ») ; avant calcul, une phrase ;
 - « Effet de la gestion » renvoie à l'encart dès qu'une ligne est en `trop_peu_unites`.
 - CI `coverage` déjà en échec sur `main` (test de la mission 326 lisant des sources `R/` absentes sous `covr`) : le test est désormais sauté quand aucune source `.R` n'est présente.
+
+## 2026-12-23 - mission 340h : badge « méthode : Impératrice » dans le README
+
+Badge ajouté à la fin de la ligne de badges (pas de `README.Rmd`). Choix (délégation de Pascal du 2026-11-18) : pas d'entrée NEWS ni de changement de version (documentation pure) ; `.claude/test-command` non lancée (fiche de mission : aucun code touché).
