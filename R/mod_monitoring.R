@@ -352,6 +352,7 @@ mod_monitoring_ui <- function(id) {
             shiny::conditionalPanel(
               condition = sprintf("input['%s'] == 'icd'", ns("mode")),
               shiny::uiOutput(ns("icd_params_recap")),
+              shiny::uiOutput(ns("icd_repli_ui")),
               bslib::input_task_button(
                 ns("run_icd"), i18n$t("icd_lancer_btn"),
                 icon  = bsicons::bs_icon("activity"),
@@ -4464,6 +4465,42 @@ mod_monitoring_server <- function(id, app_state) {
         htmltools::tags$div(class = "fst-italic", i18n$t("icd_poids_ou")))
     })
 
+    # Normale de repli par les voisins : case eteinte par defaut, enregistree sur
+    # le projet (" Tout calculer " la lit aussi). Rien si le coeur ne la connait pas.
+    output$icd_repli_ui <- shiny::renderUI({
+      if (!.icd_repli_possible()) return(NULL)
+      i18n <- i18n_r()
+      htmltools::div(
+        class = "mb-3",
+        shiny::checkboxInput(
+          session$ns("icd_repli"), i18n$t("icd_repli_lbl"),
+          value = project_icd_repli(app_state$current_project$metadata),
+          width = "100%"),
+        htmltools::p(class = "small text-muted mb-0", i18n$t("icd_repli_aide")))
+    })
+    # La sidebar est masquee hors mode ICD : la case doit suivre le projet meme la.
+    shiny::outputOptions(output, "icd_repli_ui", suspendWhenHidden = FALSE)
+
+    shiny::observeEvent(input$icd_repli, {
+      proj <- app_state$current_project
+      if (is.null(proj) || is.null(proj$id)) return()
+      actif <- isTRUE(input$icd_repli)
+      ancien <- project_icd_repli(proj$metadata)
+      if (identical(actif, ancien)) return()
+      .remettre <- function() shiny::updateCheckboxInput(session, "icd_repli", value = ancien)
+      if (deny_if_readonly(app_state)) return(.remettre())
+      tryCatch({
+        set_project_icd_repli(proj$id, actif)
+        proj$metadata$icd_repli_voisins <- actif
+        app_state$current_project <- proj
+      }, error = function(e) {
+        .remettre()
+        shiny::showNotification(
+          paste(i18n_r()$t("error"), cli::ansi_strip(conditionMessage(e))),
+          type = "error")
+      })
+    }, ignoreInit = TRUE)
+
     icd_progress <- shiny::reactivePoll(
       intervalMillis = 500L, session,
       checkFunc = function() {
@@ -4619,7 +4656,8 @@ mod_monitoring_server <- function(id, app_state) {
           proj$path, "icd",
           .source_s2_declaree("icd", project_source_s2(proj$metadata)),
           creer = TRUE),
-        source_s2 = project_source_s2(proj$metadata))
+        source_s2 = project_source_s2(proj$metadata),
+        repli_voisins = project_icd_repli(proj$metadata))
       invisible(TRUE)
     }
 
@@ -4662,7 +4700,8 @@ mod_monitoring_server <- function(id, app_state) {
           .icd_bdforet_path(proj_cle$path),
           .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
           .etape_derniere_scene(proj_cle$parcels, source_s2 = src_cle,
-                                methode = "icd"), src_cle),
+                                methode = "icd"), src_cle,
+          repli_voisins = project_icd_repli(proj_cle$metadata)),
         .etape_dossier_non_vide(.icd_result_dir(
           proj_cle$path, .source_s2_declaree("icd", src_cle))))) {
         return()

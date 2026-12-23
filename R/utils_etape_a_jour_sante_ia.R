@@ -231,10 +231,11 @@
 
 #' @noRd
 .cle_etape_sante_icd <- function(cache_dir, aoi, zone_id, poids, bdforet_path,
-                                 sufosat, derniere, source_s2) {
+                                 sufosat, derniere, source_s2,
+                                 repli_voisins = FALSE) {
   # Pas de periode a borner : derniere scene inconnue = cle non calculable.
   if (is.null(derniere)) return(NULL)
-  .etape_cle(list(emprise = .etape_empreinte_emprise(aoi), zone = zone_id,
+  .etape_cle(c(list(emprise = .etape_empreinte_emprise(aoi), zone = zone_id,
                   poids = poids,
                   bdforet = .etape_identite_fichier(bdforet_path) %||% "absent",
                   sufosat = if (length(sufosat)) lapply(sufosat, function(p)
@@ -244,6 +245,8 @@
                   source_s2 = source_s2 %||% "defaut",
                   versions = .etape_versions_moteurs(),
                   logique = .etape_version_logique("sante_icd")),
+               # Seulement si l'option est allumee : les cles deja ecrites valent.
+               if (isTRUE(repli_voisins)) list(repli_voisins = TRUE)),
              amont = list(fast = .etape_cle_amont(cache_dir, "sante_fast")))
 }
 

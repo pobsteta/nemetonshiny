@@ -9302,6 +9302,34 @@ TRANSLATIONS <- list(
     fr = "Coupes rases non retir\u00e9es : aucune couche SUFOSAT n'a servi \u00e0 ce calcul.",
     en = "Clear-cuts not removed: no SUFOSAT layer was used for this computation."
   ),
+  icd_repli_lbl = list(
+    fr = "Compl\u00e9ter la normale avec les pixels voisins",
+    en = "Complete the normal with neighbouring pixels"
+  ),
+  icd_repli_aide = list(
+    fr = "Pour les pixels qui ont moins de 4 ann\u00e9es de r\u00e9f\u00e9rence : normale tir\u00e9e d'au moins 20 pixels de la m\u00eame essence \u00e0 moins de 300 m. Cette r\u00e8gle n'est pas dans la note de m\u00e9thode.",
+    en = "For pixels with fewer than 4 reference years: normal drawn from at least 20 pixels of the same species within 300 m. This rule is not in the method note."
+  ),
+  icd_repli_modifie = list(
+    fr = "Option \u00ab normale des voisins \u00bb modifi\u00e9e depuis ce calcul : la carte est celle du dernier calcul, relancez le calcul de l'ICD.",
+    en = "\u201cNeighbour normal\u201d option changed since this computation: the map is that of the last run, run the ICD again."
+  ),
+  icd_normale_voisins = list(
+    fr = "Normale tir\u00e9e des pixels voisins (r\u00e8gle hors note de m\u00e9thode)",
+    en = "Normal drawn from neighbouring pixels (rule not in the method note)"
+  ),
+  icd_voisins_legende = list(
+    fr = "Normale tir\u00e9e des voisins",
+    en = "Normal drawn from neighbours"
+  ),
+  icd_voisins_compte = list(
+    fr = "Normale tir\u00e9e des voisins pour %s pixels (contour violet).",
+    en = "Normal drawn from neighbours for %s pixels (purple outline)."
+  ),
+  icd_mois_incomplet = list(
+    fr = "Mois %02d/%d incomplet : %d sc\u00e8nes sur %d n'ont pas pu \u00eatre lues. Il sera refait au prochain calcul.",
+    en = "Month %02d/%d incomplete: %d of %d scenes could not be read. It will be redone at the next run."
+  ),
   monitoring_icd_verrou = list(
     fr = "Un calcul de l'ICD tourne d\u00e9j\u00e0 sur ce projet (processus actif).",
     en = "An ICD computation is already running on this project (active process)."

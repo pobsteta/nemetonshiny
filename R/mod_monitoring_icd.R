@@ -55,6 +55,23 @@ mod_monitoring_icd_ui <- function(id) {
   })
 }
 
+# Contour (WGS84) des pixels dont la normale vient des voisins (origine 2) et leur
+# nombre. `NULL` sans couche `origine` ou sans pixel concerne.
+.ICD_COULEUR_VOISINS <- "#6a3d9a"
+.icd_contour_voisins <- function(r) {
+  if (is.null(r)) return(NULL)
+  tryCatch({
+    v <- terra::ifel(r == 2, 1, NA)
+    n <- as.integer(terra::global(!is.na(v), "sum", na.rm = TRUE)[[1]])
+    if (is.na(n) || n == 0L) return(NULL)
+    p <- sf::st_as_sf(terra::as.polygons(v, dissolve = TRUE))
+    list(contour = sf::st_transform(sf::st_geometry(p), 4326), n = n)
+  }, error = function(e) {
+    cli::cli_alert_warning("ICD origin outline failed: {conditionMessage(e)}")
+    NULL
+  })
+}
+
 # Mission 190 - vrai si la strate affichee ne contient aucun pixel ICD (carte
 # decoupee dont tous les pixels sont NA). Sans decoupe (`aoi` NULL) : jamais.
 .icd_strate_sans_pixel <- function(r, aoi) {
@@ -207,6 +224,14 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       icd_annees_disponibles(rd, z)
     })
 
+    # L'option de repli a-t-elle change depuis le dernier calcul ?
+    repli_obsolete_r <- shiny::reactive({
+      refresh_r()
+      rd <- result_dir_r(); z <- zone_r()
+      if (is.null(rd) || is.na(z)) return(FALSE)
+      icd_repli_obsolete(rd, z, project_icd_repli(app_state$current_project$metadata))
+    })
+
     # Les poids du projet ont-ils change depuis le dernier calcul ?
     obsolete_r <- shiny::reactive({
       refresh_r()
@@ -245,6 +270,7 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
     # le travail long ; `loading` le porte, comme `loading_overlay` des
     # cartes pixel.
     raster_rv <- shiny::reactiveVal(NULL)
+    origine_rv <- shiny::reactiveVal(NULL)
     loading <- shiny::reactiveVal(FALSE)
     # Mission 186 : `raster_rv` garde la carte `_tot` NON decoupee ; `raster_r`
     # en est la vue decoupee a la strate du menu (parite FAST), comptes compris.
@@ -261,6 +287,8 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       .fast_stratum_aoi(con, strate, run)
     })
     raster_r <- shiny::reactive(.icd_clip_strate(raster_rv(), aoi_r()))
+    voisins_r <- shiny::reactive(
+      .icd_contour_voisins(.icd_clip_strate(origine_rv(), aoi_r())))
 
     shiny::observeEvent(
       list(refresh_r(), result_dir_r(), zone_r(), input$annee), {
@@ -268,12 +296,16 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         if (is.null(rd) || is.na(z) || is.null(an) || !nzchar(an)) {
           loading(FALSE)
           raster_rv(NULL)
+          origine_rv(NULL)
           return()
         }
         loading(TRUE)
         session$onFlushed(function() {
           on.exit(loading(FALSE), add = TRUE)
-          shiny::isolate(raster_rv(icd_lire_carte(z, an, rd)))
+          shiny::isolate({
+            origine_rv(icd_lire_origine(z, an, rd))
+            raster_rv(icd_lire_carte(z, an, rd))
+          })
         }, once = TRUE)
       }, ignoreNULL = FALSE)
 
@@ -311,10 +343,13 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
     # Poids modifies depuis le calcul : la carte reste visible (c'est celle du
     # dernier calcul), un bandeau dit de relancer.
     bandeau_r <- shiny::reactive({
-      if (!isTRUE(obsolete_r())) return(NULL)
-      htmltools::div(class = "alert alert-warning py-2 mb-2",
-                     bsicons::bs_icon("exclamation-triangle", class = "me-1"),
-                     i18n_r()$t("icd_poids_modifies"))
+      cles <- c(if (isTRUE(obsolete_r())) "icd_poids_modifies",
+                if (isTRUE(repli_obsolete_r())) "icd_repli_modifie")
+      if (!length(cles)) return(NULL)
+      htmltools::tagList(lapply(cles, function(k) htmltools::div(
+        class = "alert alert-warning py-2 mb-2",
+        bsicons::bs_icon("exclamation-triangle", class = "me-1"),
+        i18n_r()$t(k))))
     })
 
     # Coupes rases : retirees ou non au dernier calcul (dit par le temoin).
@@ -337,6 +372,10 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
                      sprintf(i18n_r()$t("icd_sans_icd"),
                              format(as.integer(n), big.mark = " "),
                              format(as.integer(tot), big.mark = " "))),
+        if (!is.null(voisins_r())) htmltools::p(
+          class = "small text-muted mb-0",
+          sprintf(i18n_r()$t("icd_voisins_compte"),
+                  format(voisins_r()$n, big.mark = " "))),
         .note_coupes())
     })
 
@@ -393,6 +432,24 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         proxy, position = "bottomright", colors = unname(cols),
         labels = vapply(0:4, function(k) i18n$t(paste0("icd_niv_", k)), character(1)),
         title = i18n$t("icd_legende_titre"), opacity = op, layerId = "legend_icd")
+    })
+
+    # Contour des pixels dont la normale est tiree des voisins : la couleur du
+    # niveau reste lisible dessous.
+    shiny::observe({
+      v <- voisins_r(); i18n <- i18n_r()
+      proxy <- leaflet::leafletProxy("map") |>
+        leaflet::clearGroup("icd_voisins") |>
+        leaflet::removeControl("legend_icd_voisins")
+      if (is.null(v)) return(proxy)
+      proxy |>
+        leaflet::addPolygons(data = v$contour, group = "icd_voisins", fill = FALSE,
+                             color = .ICD_COULEUR_VOISINS, weight = 2.5,
+                             opacity = 0.9,
+                             options = leaflet::pathOptions(interactive = FALSE)) |>
+        leaflet::addLegend(position = "bottomright", colors = .ICD_COULEUR_VOISINS,
+                           labels = i18n$t("icd_voisins_legende"), opacity = 1,
+                           layerId = "legend_icd_voisins")
     })
 
     shiny::outputOptions(output, "controls", suspendWhenHidden = FALSE)
@@ -530,8 +587,19 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
                                        on_msg = NULL, est_actif = NULL) {
   current <- as.character(ev$current %||% "")
   persistants <- c("s2:scene", "s2:scene_cached", "icd:composite",
-                   "icd:anomalies", "icd:annuel", "icd:alertes")
+                   "icd:anomalies", "icd:annuel", "icd:alertes",
+                   "icd:composite_incomplet")
   if (.evenement_tardif(est_actif, current, persistants)) {
+    return(invisible(NULL))
+  }
+  # Mois incomplet (trop de scenes en echec) : avertissement a part, le toast de
+  # progression continue. Le coeur refera ce mois au prochain lancement.
+  if (identical(current, "icd:composite_incomplet")) {
+    shiny::showNotification(
+      sprintf(i18n$t("icd_mois_incomplet"), as.integer(ev$mois %||% 0L),
+              as.integer(ev$annee %||% 0L), as.integer(ev$n_echecs %||% 0L),
+              as.integer(ev$n_scenes %||% 0L)),
+      id = session$ns("icd_incomplet"), type = "warning", duration = 15)
     return(invisible(NULL))
   }
   msg <- switch(
