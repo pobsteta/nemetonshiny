@@ -659,3 +659,6 @@ Choix tranchés sous la délégation de Pascal du 2026-11-18 (tous réversibles)
 - la tige refusée (`motif`) sort du décompte de son lot ; la tige sans hauteur y reste comptée, sans volume (règle du téléphone) ;
 - seul `NEMETON` est traduit dans la colonne `Cubage` ; les méthodes connues restent brutes, comme avant ;
 - les colonnes du format 11 (menu bois, biomasse, carbone), hors brief, sont ignorées sans décalage.
+## 2026-12-23 - mission 340h : badge « méthode : Impératrice » dans le README
+
+Badge ajouté à la fin de la ligne de badges (pas de `README.Rmd`). Choix (délégation de Pascal du 2026-11-18) : pas d'entrée NEWS ni de changement de version (documentation pure) ; `.claude/test-command` non lancée (fiche de mission : aucun code touché).
