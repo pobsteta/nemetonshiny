@@ -1,5 +1,7 @@
 # Changelog
 
+## nemetonshiny 2026.12.8.9000 (développement)
+
 ## nemetonshiny 2026.12.8 (2026-12-24)
 
 Résumé : « Tout calculer » devient le seul point d’entrée du calcul ; la
