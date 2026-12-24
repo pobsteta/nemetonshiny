@@ -9307,8 +9307,8 @@ TRANSLATIONS <- list(
     en = "Complete the normal with neighbouring pixels"
   ),
   icd_repli_aide = list(
-    fr = "Pour les pixels qui ont moins de 4 ann\u00e9es de r\u00e9f\u00e9rence : normale tir\u00e9e d'au moins 20 pixels de la m\u00eame essence \u00e0 moins de 300 m. Cette r\u00e8gle n'est pas dans la note de m\u00e9thode.",
-    en = "For pixels with fewer than 4 reference years: normal drawn from at least 20 pixels of the same species within 300 m. This rule is not in the method note."
+    fr = "Pour les pixels qui ont moins de 4 ann\u00e9es de r\u00e9f\u00e9rence : normale tir\u00e9e d'au moins 20 pixels de la m\u00eame essence \u00e0 moins de 300 m. Le plus souvent sans effet si le projet a au moins 4 ann\u00e9es d'images. Cette r\u00e8gle n'est pas dans la note de m\u00e9thode.",
+    en = "For pixels with fewer than 4 reference years: normal drawn from at least 20 pixels of the same species within 300 m. Usually no effect if the project has at least 4 years of images. This rule is not in the method note."
   ),
   icd_repli_modifie = list(
     fr = "Option \u00ab normale des voisins \u00bb modifi\u00e9e depuis ce calcul : la carte est celle du dernier calcul, relancez le calcul de l'ICD.",
