@@ -147,7 +147,7 @@ plot_icd_composite <- function(s, i18n) {
 }
 
 # Resume d'en-tete de la modale : essence, poids utilises, classe et niveau de
-# l'annee choisie, date d'alerte. Renvoie des lignes de texte deja traduites.
+# l'annee choisie, date d'alerte, normale tiree des voisins s'il y a lieu. Renvoie des lignes de texte deja traduites.
 icd_entete_pixel <- function(s, annee, i18n) {
   ess <- sprintf("%s : %s", i18n$t("icd_entete_essence"),
                  i18n$t(paste0("icd_ess_", s$essence)))
@@ -172,5 +172,8 @@ icd_entete_pixel <- function(s, annee, i18n) {
                         format(ligne$date_alerte, "%Y-%m"))
     }
   }
-  c(ess, poids, classe, alerte)
+  # Normale de repli : dite pour l'annee choisie, sinon silence (cas general).
+  origine <- if (!is.null(ligne) && nrow(ligne) && "origine" %in% names(ligne) &&
+                 identical(as.integer(ligne$origine), 2L)) i18n$t("icd_normale_voisins")
+  c(ess, poids, classe, alerte, origine)
 }
