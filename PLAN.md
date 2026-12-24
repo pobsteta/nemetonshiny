@@ -115,3 +115,9 @@ missions 256, 257, 263, 265, 269, 270 et 271 (vues « Risque » et «
 Scénarios » de « Valeur & risque », onglet UGF, desserte au taux du
 domaine et typage par parts de longueur), avec le cœur nemeton
 2026.12.18, sous la délégation de Pascal.
+
+**Journal** — *2026-12-24* (release 2026.12.8, ajout seul) : release des
+36 changements du cycle 2026.12.7.9000 (voir NEWS), dont l’ICD (#449 :
+option « normale des voisins », éteinte par défaut, et avertissement «
+mois incomplet »), avec le cœur nemeton 2026.12.27 déjà publié ;
+autorisée par Pascal le 2026-12-24.
