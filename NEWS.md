@@ -1,3 +1,5 @@
+# nemetonshiny 2026.12.8.9000 (développement)
+
 # nemetonshiny 2026.12.8 (2026-12-24)
 
 Résumé : « Tout calculer » devient le seul point d'entrée du calcul ; la Synthèse gagne l'onglet « Rendement et plan d'actions » et le prix ONF suit le diamètre de chaque UGF ; import d'un livrable de station, avec péremption et relance ; « Valeur & risque » : temps de rotation par bloc, aléas enchaînés, croissance libre ; retour de martelage Marculus au format 10 ; ICD : option « normale des voisins » (éteinte par défaut) et avertissement « mois incomplet ». Aucun changement cassant signalé. Plancher : `nemeton (>= 2026.12.26)` ; les deux nouveautés de l'ICD demandent `nemeton` 2026.12.27.
