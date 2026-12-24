@@ -10,6 +10,24 @@ leading zero, rank of the release in the month).
 For a narrative, per-feature description of each release, see
 [NEWS.md](NEWS.md). This file is the concise, categorised trail.
 
+## [2026.12.8] - 2026-12-24
+
+This release groups the dev cycle `2026.12.7.9000` (see NEWS.md for details, and for 2026.12.5 to 2026.12.7). It requires `nemeton (>= 2026.12.26)`; the ICD additions need `nemeton` 2026.12.27.
+
+### Added
+- "Yield and action plan" tab in the synthesis; the ONF price of each management unit follows its mean diameter.
+- Station deliverable: import, staleness banner, rerun button; `hydric` and `bioclim` as adjustment covariates.
+- "Valeur & risque": rotation time per block, chained hazards, comparison with free growth.
+- Marculus marking return, format 10.
+- ICD: "neighbour normal" option (off by default) and incomplete-month warning.
+
+### Changed
+- "Run all computations" is the only entry point of the computation; it locks the parcel selection while it runs.
+
+### Fixed
+- S3 (population): the INSEE grid now reaches the indicator.
+- P4: the BD Foret species is saved with the project.
+
 ## [2026.12.4] - 2026-12-10
 
 This release groups the dev cycle `2026.12.3.9000` (see NEWS.md for details). It requires `nemeton (>= 2026.12.8)`.
