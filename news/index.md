@@ -2,6 +2,23 @@
 
 ## nemetonshiny 2026.12.7.9000 (développement)
 
+- **Suivi sanitaire, ICD : compléter la normale avec les pixels
+  voisins** (brief du cœur, spec 071, complément du 2026-12-23). Une
+  case à cocher sous « Calculer l’ICD », **éteinte par défaut** et
+  enregistrée sur le projet : un pixel qui a moins de 4 années de
+  référence prend alors la normale d’au moins 20 pixels de la même
+  essence à moins de 300 m (règle hors note de méthode, l’écran le dit,
+  et précise que l’option est le plus souvent sans effet dès 4 années
+  d’images). Sur la carte, un contour violet et un compte montrent ces
+  pixels ; au clic, l’en-tête dit « normale tirée des pixels voisins ».
+  Un bandeau demande de relancer le calcul si l’option a changé depuis ;
+  « Tout calculer » lit la même option (la clé d’étape ne change que si
+  elle est allumée). Nouvel avertissement pour un mois incomplet
+  (`icd:composite_incomplet`), refait au prochain calcul. La case
+  n’apparaît qu’avec un cœur qui connaît `repli_voisins` (release après
+  2026.12.26) ; sinon rien ne change. Non branché : l’argument `coupes`
+  du cœur, l’app n’ayant pas de couche de coupes datées.
+
 - **Retour de martelage Marculus au format 10 et tarif NEMETON**
   (mission 336, brief marculus du 2026-12-19). (1) Le CSV `FormatCsv;10`
   et le `.marsync` sont lus avec `VersionNemeton`, `EssenceNemeton`,
