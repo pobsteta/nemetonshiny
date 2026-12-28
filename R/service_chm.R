@@ -514,5 +514,5 @@ chm_report_note <- function(metadata, language = "fr") {
                           "dl_spot_version", "dl_spot_python")
 
 .chm_avis_degradants <- function(avis) {
-  Filter(function(w) !isTRUE(w$permanent), avis)
+  Filter(function(w) !(is.list(w) && isTRUE(w$permanent)), avis)
 }
