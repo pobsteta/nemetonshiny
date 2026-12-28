@@ -943,7 +943,9 @@ start_computation <- function(project_id,
 
     # Propagate download warnings to state errors (for UI display)
     if (length(layers$warnings) > 0) {
-      .indicateurs_ecrire_temoin_couches(project_path)
+      if (length(.chm_avis_degradants(layers$warnings)) > 0) {
+        .indicateurs_ecrire_temoin_couches(project_path)
+      }
       state$errors <- c(state$errors, layers$warnings)
       report_progress(state)
     }
@@ -4807,9 +4809,18 @@ compute_all_indicators <- function(parcels,
   # Load existing results if available (for resume)
   existing_results <- NULL
   computed_indicators <- character(0)
+  hauteurs_gardees <- NULL
 
   if (!is.null(project_id) && !is.null(layers$chm_source)) {
-    .chm_basculer(project_id, layers$chm_source, layers$chm_info)
+    bascule <- .chm_basculer(
+      project_id, layers$chm_source, layers$chm_info, demandes = indicators,
+      reseau = any(vapply(layers$warnings, function(w) {
+        identical(w$key, "dl_chm_absent_reseau")
+      }, logical(1))))
+    hauteurs_gardees <- attr(bascule, "garde")
+    if (!is.null(hauteurs_gardees)) {
+      indicators <- setdiff(indicators, .CHM_INDICATEURS)
+    }
   }
 
   # `reprendre = FALSE` (mission 165, " Forcer " ou entrees changees) : tous
@@ -4888,6 +4899,11 @@ compute_all_indicators <- function(parcels,
         "AlphaEarth state changed, recomputing: {paste(perimes, collapse = ', ')}")
       computed_indicators <- setdiff(computed_indicators, perimes)
     }
+  }
+
+  # Hauteurs d'une autre carte conservees telles quelles (`.chm_basculer()`).
+  if (!is.null(hauteurs_gardees) && nrow(hauteurs_gardees) == nrow(results)) {
+    for (col in names(hauteurs_gardees)) results[[col]] <- hauteurs_gardees[[col]]
   }
 
   # Filter out already computed indicators

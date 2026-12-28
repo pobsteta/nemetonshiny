@@ -291,7 +291,7 @@
 #' @noRd
 .indicateurs_run_degrade <- function(project_path, etat, resultats) {
   file.exists(.indicateurs_temoin_couches(project_path)) ||
-    length(etat$errors) > 0L ||
+    length(.chm_avis_degradants(etat$errors)) > 0L ||
     as.integer(etat$indicators_failed %||% 0L) > 0L ||
     .indicateurs_colonne_vide(resultats)
 }

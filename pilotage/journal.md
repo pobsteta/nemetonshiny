@@ -683,3 +683,10 @@ Essai réel (carré des Landes de la fiche) : SPOT du 05/07/2025 retenu, 176 s a
 - Les indicateurs de hauteur sont vidés sur le disque quand la carte change (source, année, image, modèle, version), avant d'écrire `chm_source`. Si la nouvelle carte est absente, ils restent vides plutôt que de garder une hauteur sans source.
 - Carte SPOT en cache : recalculée aussi quand la version d'opencanopy change ; réutilisée et signalée quand le catalogue ne répond pas.
 - M5 (`height_ml` dans nemeton) : hors reprise, traité par l'orchestrateur.
+
+### Mission 364, reprise 2
+
+- Houppiers antérieurs aux `.source` : acceptés si la fiche dit `lidar_hd` ou `lasr` et `houppiers$statut` = `ok`.
+- Calcul partiel, ou réseau coupé sans aucune source : anciennes hauteurs et ancienne source gardées ensemble (les indicateurs de hauteur demandés ne sont alors pas recalculés) ; l'ortho n'est pas gardée sur une panne.
+- Avis permanents (deux scènes, opencanopy trop ancien, Python absent) : ne dégradent plus un calcul qui a obtenu une hauteur.
+- Carte SPOT refaite à part ; l'ancienne et sa fiche restent tant que la nouvelle n'est pas écrite.

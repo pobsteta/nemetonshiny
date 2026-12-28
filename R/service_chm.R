@@ -144,7 +144,7 @@ spot_fetch_image <- function(parcels, cache_dir, progress_callback = NULL,
 
 # Panne de reseau (et non de cle) ?
 .chm_est_reseau <- function(msg) {
-  grepl("resolve host|Could not connect|Failed to (connect|perform)|[Tt]imeout|timed out|Network is unreachable|Connection (refused|reset)",
+  grepl("resolve host|Could not connect|Failed to (connect|perform)|[Tt]imeout|timed out|Network is unreachable|Connection (refused|reset)|ne r.pond pas|a r.pondu HTTP 5",
         msg)
 }
 
@@ -171,14 +171,23 @@ download_chm_spot <- function(parcels, cache_dir, images, rasters = list(),
   fiche <- if (file.exists(fiche_path)) {
     tryCatch(jsonlite::fromJSON(fiche_path), error = function(e) NULL)
   }
-  if (is.null(fiche) || !identical(fiche$image_id, as.character(images$id)) ||
-      !identical(fiche$version_opencanopy, .opencanopy_version()) ||
-      !.chm_spot_couvre(chm_path, parcels)) {
-    # La fiche d'abord : une prediction interrompue ne doit pas passer
-    # pour une carte valide.
-    unlink(fiche_path)
-    avert <- .run_spot_chm(.chm_spot_aoi(parcels, dir), dir, images,
+  # Sans `pan` / `xs` (catalogue muet), la carte en cache sert quelle que soit
+  # la version : rien ne permet de la refaire.
+  valide <- !is.null(fiche) &&
+    identical(fiche$image_id, as.character(images$id)) &&
+    .chm_spot_couvre(chm_path, parcels) &&
+    (is.null(images$pan) ||
+       identical(fiche$version_opencanopy, .opencanopy_version()))
+  if (!valide) {
+    # Calcul a part : l'ancienne carte et sa fiche restent tant que la
+    # nouvelle n'est pas ecrite.
+    neuf <- file.path(dir, "nouveau")
+    dir.create(neuf, showWarnings = FALSE)
+    on.exit(unlink(neuf, recursive = TRUE), add = TRUE)
+    avert <- .run_spot_chm(.chm_spot_aoi(parcels, dir), neuf, images,
                            progress_callback, annule = annule)
+    if (!file.copy(file.path(neuf, "chm_spot_1_5m.tif"), chm_path,
+                   overwrite = TRUE)) stop("chm_spot_1_5m.tif non ecrit")
     fiche <- list(
       source = "spot",
       image_id = as.character(images$id),
@@ -268,6 +277,14 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
             return(NULL)
           }
           cli::cli_warn("SPOT : {msg}")
+          if (grepl("TLD_ACCESS_KEY|Cl. THEIA refus|HTTP 40[13]", msg)) {
+            noter("dl_spot_cle", list(), "Cl\u00e9 THEIA absente ou refus\u00e9e.")
+            return(NULL)
+          }
+          if (grepl("not found|is required", msg) && grepl("[Pp]ython|conda|env", msg)) {
+            noter("dl_spot_python", list(), "SPOT : environnement Python absent.")
+            return(NULL)
+          }
           reseau <<- reseau || .chm_est_reseau(msg)
           # Catalogue muet : la carte deja calculee reste valable.
           fiche <- .chm_spot_cache(cache_dir, parcels)
@@ -319,6 +336,11 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
     }
     if (!is.null(sortie) && !is.null(sortie$chm) &&
         .raster_utilisable(sortie$chm, parcels, paste("chm", source))) {
+      # Une hauteur est la : les avis permanents ne degradent pas le calcul.
+      avert <- lapply(avert, function(w) {
+        if (w$key %in% .CHM_AVIS_PERMANENTS) w$permanent <- TRUE
+        w
+      })
       return(list(chm = sortie$chm, pct_masked = sortie$pct_masked,
                   source = sortie$source, info = sortie$info, warnings = avert))
     }
@@ -432,7 +454,8 @@ chm_report_note <- function(metadata, language = "fr") {
 #'
 #' @return TRUE when the map changed.
 #' @noRd
-.chm_basculer <- function(project_id, source, info) {
+.chm_basculer <- function(project_id, source, info, demandes = NULL,
+                          reseau = FALSE) {
   meta <- load_project_metadata(project_id)
   if (is.null(meta)) return(FALSE)  # projet sans fiche : rien a perimer
   change <- !identical(.chm_identite(meta$chm_source, meta$chm_info),
@@ -442,6 +465,16 @@ chm_report_note <- function(metadata, language = "fr") {
     motif <- paste0("^(", paste(.CHM_INDICATEURS, collapse = "|"),
                     ")(_norm|_status)?$")
     cols <- grep(motif, names(valeurs), value = TRUE)
+    # Calcul partiel, ou reseau coupe : on garde les valeurs ET leur source.
+    # L'ortho, elle, ne se garde pas sur une panne.
+    pleines <- cols[vapply(cols, function(x) !all(is.na(valeurs[[x]])), logical(1))]
+    partiel <- !is.null(demandes) &&
+      !all(sub("_(norm|status)$", "", pleines) %in% demandes)
+    panne <- reseau && identical(source, "none") &&
+      !identical(meta$chm_source, "opencanopy")
+    if (length(pleines) > 0L && (partiel || panne)) {
+      return(structure(FALSE, garde = valeurs[cols]))
+    }
     if (length(cols) > 0L) {
       for (col in cols) valeurs[[col]][] <- NA
       save_indicators(project_id, valeurs)
@@ -466,7 +499,20 @@ chm_report_note <- function(metadata, language = "fr") {
   if (!is.null(p)) writeLines(libelle %||% "", .houppiers_fichier_source(p))
   invisible()
 }
-.houppiers_source_sure <- function(gpkg) {
+.houppiers_source_sure <- function(gpkg, meta = NULL) {
   f <- .houppiers_fichier_source(gpkg)
-  file.exists(f) && .chm_libelle_mesure(readLines(f, n = 1L, warn = FALSE))
+  if (file.exists(f)) {
+    return(.chm_libelle_mesure(readLines(f, n = 1L, warn = FALSE)))
+  }
+  # Fichier anterieur aux `.source` : la fiche du projet fait foi.
+  isTRUE(meta$chm_source %in% c("lidar_hd", "lasr")) &&
+    identical(meta$houppiers$statut, "ok")
+}
+
+# Avis qui reviendront a chaque calcul tant que le poste ou la zone ne change pas.
+.CHM_AVIS_PERMANENTS <- c("dl_spot_deux_scenes", "dl_spot_deux_scenes_formspot",
+                          "dl_spot_version", "dl_spot_python")
+
+.chm_avis_degradants <- function(avis) {
+  Filter(function(w) !isTRUE(w$permanent), avis)
 }

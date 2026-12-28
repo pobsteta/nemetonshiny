@@ -765,7 +765,8 @@ precompute_houppiers <- function(project_id) {
 #' @noRd
 .marculus_houppiers <- function(project_id) {
   p <- .houppiers_cache_path(project_id)
-  if (is.null(p) || !file.exists(p) || !.houppiers_source_sure(p)) return(NULL)
+  if (is.null(p) || !file.exists(p) || 
+      !.houppiers_source_sure(p, load_project_metadata(project_id))) return(NULL)
   out <- tryCatch(sf::st_read(p, layer = "houppier", quiet = TRUE),
                   error = function(e) NULL)
   if (!inherits(out, "sf") || nrow(out) == 0L) return(NULL)

@@ -225,3 +225,123 @@ test_that("M4 et M6 : licence du modele a confirmer, plus d'ortho dans les texte
     expect_false(grepl("ortho", i18n$t(cle), ignore.case = TRUE), info = cle)
   }
 })
+
+# ---- reprise 2 ------------------------------------------------------------
+
+# Projet reel sur disque : anciennes hauteurs de `source`, C1 = 111.
+projet_calcule <- function(source, env = parent.frame()) {
+  d <- withr::local_tempdir(.local_envir = env)
+  dir.create(file.path(d, "data"))
+  jsonlite::write_json(list(id = "p", chm_source = source),
+                       file.path(d, "metadata.json"), auto_unbox = TRUE)
+  arrow::write_parquet(data.frame(indicateur_c1_biomasse = 111,
+                                  indicateur_w1_reseau = 7),
+                       file.path(d, "data", "indicators.parquet"))
+  testthat::local_mocked_bindings(
+    get_project_path = function(...) d,
+    compute_single_indicator = function(...) 222, .env = env)
+  d
+}
+relire <- function(d) {
+  list(v = as.data.frame(arrow::read_parquet(file.path(d, "data", "indicators.parquet"))),
+       source = jsonlite::fromJSON(file.path(d, "metadata.json"))$chm_source)
+}
+tout <- function(d, layers, indicators = nemetonshiny:::.CHM_INDICATEURS[4],
+                 reprendre = TRUE) {
+  suppressMessages(nemetonshiny:::compute_all_indicators(
+    zone(), layers, indicators, progress_callback = NULL, project_id = "p",
+    reprendre = reprendre))
+  relire(d)
+}
+
+test_that("N4 ortho puis SPOT : la valeur relue sur disque est la nouvelle", {
+  d <- projet_calcule("opencanopy")
+  r <- tout(d, couches(chm_source = "spot", chm_info = list(annee = 2025L)))
+  expect_equal(r$v$indicateur_c1_biomasse, 222)
+  expect_identical(r$source, "spot")
+  expect_gte(nemetonshiny:::ETAPE_VERSION_LOGIQUE$indicateurs, 3L)
+})
+
+test_that("N2 calcul partiel : anciennes valeurs et ancienne source", {
+  d <- projet_calcule("theia_formspot")
+  r <- tout(d, couches(chm_source = "spot"), "indicateur_w1_reseau",
+            reprendre = FALSE)
+  expect_equal(r$v$indicateur_c1_biomasse, 111)
+  expect_identical(r$source, "theia_formspot")
+})
+
+test_that("N5 reseau coupe : on garde, sauf l'ortho", {
+  panne <- function() couches(chm_source = "none")
+  l <- panne()
+  l$warnings <- list(list(key = "dl_chm_absent_reseau"))
+  d <- projet_calcule("spot")
+  r <- tout(d, l, reprendre = FALSE)
+  expect_equal(r$v$indicateur_c1_biomasse, 111)
+  expect_identical(r$source, "spot")
+  d <- projet_calcule("opencanopy")
+  r <- tout(d, l)
+  expect_false(isTRUE(r$v$indicateur_c1_biomasse == 111))
+  expect_identical(r$source, "none")
+})
+
+test_that("N1 houppiers sans .source : la fiche du projet fait foi", {
+  f <- tempfile()
+  ok <- function(src, statut) nemetonshiny:::.houppiers_source_sure(
+    f, list(chm_source = src, houppiers = list(statut = statut)))
+  expect_true(ok("lidar_hd", "ok"))
+  expect_true(ok("lasr", "ok"))
+  expect_false(ok("spot", "ok"))
+  expect_false(ok("lidar_hd", "vide"))
+  expect_false(nemetonshiny:::.houppiers_source_sure(f))
+})
+
+test_that("N4 houppiers calcules puis relus", {
+  gpkg <- file.path(withr::local_tempdir(), "houppiers.gpkg")
+  chm <- structure(list(), nemeton_chm_layer = "LiDAR HD MNH")
+  h <- zone()
+  h$h_max <- 20
+  testthat::local_mocked_bindings(
+    .persist_houppiers_statut = function(...) invisible(),
+    .persist_chm_verdict = function(...) invisible(),
+    .houppiers_cache_path = function(...) gpkg,
+    .project_chm_detail = function(...) list(chemin = "p", chm = chm, erreur = NULL),
+    .marculus_segment_houppiers = function(...) h,
+    load_project = function(...) NULL,
+    load_project_metadata = function(...) list())
+  suppressMessages(nemetonshiny:::precompute_houppiers("p"))
+  expect_s3_class(nemetonshiny:::.marculus_houppiers("p"), "sf")
+})
+
+test_that("N3 autre version : la carte sert hors ligne et survit a un echec", {
+  cache <- withr::local_tempdir()
+  dir.create(file.path(cache, "chm_spot"))
+  tif <- file.path(cache, "chm_spot", "chm_spot_1_5m.tif")
+  fiche <- file.path(cache, "chm_spot", "fiche.json")
+  carte(tif, 100)
+  writeLines('{"image_id":"A","version_opencanopy":"1.1.0"}', fiche)
+  testthat::local_mocked_bindings(
+    .opencanopy_version = function() "1.2.0",
+    .run_spot_chm = function(...) stop("hors ligne"))
+  testthat::local_mocked_bindings(
+    sanitize_chm = function(chm, ...) list(chm_clean = chm, pct_masked = 0),
+    .package = "nemeton")
+  sans_images <- list(id = "A", date = "2025-07-05")
+  expect_identical(nemetonshiny:::download_chm_spot(zone(), cache, sans_images)$source,
+                   "spot")
+  expect_error(nemetonshiny:::download_chm_spot(zone(), cache, image), "hors ligne")
+  expect_true(file.exists(fiche) && file.exists(tif))
+})
+
+test_that("N6 N7 N8 : avis permanent, passerelle muette, cle refusee", {
+  r <- choisir("Aucune image SPOT ne couvre toute la zone",
+               fs = function() list(chm = "fs", source = "theia_formspot"))
+  etat <- list(errors = r$warnings, indicators_failed = 0L)
+  testthat::local_mocked_bindings(
+    .indicateurs_temoin_couches = function(...) tempfile(),
+    .indicateurs_colonne_vide = function(...) FALSE)
+  expect_false(nemetonshiny:::.indicateurs_run_degrade("p", etat, NULL))
+  expect_true(nemetonshiny:::.chm_est_reseau(
+    "La passerelle de signature THEIA ne r\u00e9pond pas (x)"))
+  r <- choisir("Cl\u00e9 THEIA refus\u00e9e (HTTP 401).", fs = function() stop("x"))
+  expect_true("dl_spot_cle" %in% r$cles)
+})

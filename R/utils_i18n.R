@@ -2064,6 +2064,12 @@ TRANSLATIONS <- list(
   dl_spot_cache = list(
     fr = "SPOT : recherche impossible, la carte d\u00e9j\u00e0 calcul\u00e9e est r\u00e9utilis\u00e9e.",
     en = "SPOT: search failed, the map already computed is reused."),
+  dl_spot_cle = list(
+    fr = "Cl\u00e9 THEIA absente ou refus\u00e9e : enregistrez une cl\u00e9 valide (menu de configuration), puis relancez le calcul.",
+    en = "THEIA key missing or refused: save a valid key (settings menu), then recompute."),
+  dl_spot_python = list(
+    fr = "SPOT : l'environnement Python d'opencanopy est absent sur ce poste.",
+    en = "SPOT: the opencanopy Python environment is missing on this computer."),
   dl_spot_vide = list(
     fr = "SPOT : aucune carte exploitable sur la zone.",
     en = "SPOT: no usable map over the area."),
@@ -2071,8 +2077,8 @@ TRANSLATIONS <- list(
     fr = "FORMSpoT : aucune carte exploitable sur la zone.",
     en = "FORMSpoT: no usable map over the area."),
   dl_chm_absent_reseau = list(
-    fr = "Aucune hauteur d'arbres : le r\u00e9seau ne r\u00e9pond pas. V\u00e9rifiez la connexion, puis relancez le calcul.",
-    en = "No tree height: the network is not responding. Check your connection, then recompute."),
+    fr = "Aucune hauteur d'arbres : le r\u00e9seau ne r\u00e9pond pas. V\u00e9rifiez la connexion, puis relancez le calcul. Les hauteurs du calcul pr\u00e9c\u00e9dent sont conserv\u00e9es, sauf celles de l'ancienne m\u00e9thode.",
+    en = "No tree height: the network is not responding. Check your connection, then recompute. Heights from the previous run are kept, except those from the old method."),
   chm_ancienne_methode = list(
     fr = "Hauteur calcul\u00e9e avec une ancienne m\u00e9thode, \u00e0 recalculer",
     en = "Height computed with an old method, to be recomputed"),
