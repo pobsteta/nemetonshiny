@@ -36,17 +36,21 @@ test_that("date du vol : la fin la plus ancienne des dalles, NA si absente", {
 })
 
 # Telechargement double : seul l'ordre des sources de hauteur est observe.
-telecharger <- function(date_vol, spot_ok = TRUE) {
+telecharger <- function(date_vol, spot_ok = TRUE, connue = NULL, lasr = FALSE) {
   d <- withr::local_tempdir()
   vu <- new.env()
   vu$ordre <- character(0)
   testthat::local_mocked_bindings(
     lidar_date_vol = function(...) date_vol,
     chm_lidar_enabled = function() TRUE,
-    chm_lasr_fallback_enabled = function() FALSE,
+    chm_lasr_fallback_enabled = function() lasr,
     theia_chm_enabled = function() FALSE,
+    .raster_utilisable = function(...) TRUE,
     download_raster_source = function(source_name, ...) {
-      if (source_name == "lidar_mnh") vu$dalle_mnh <- TRUE
+      if (source_name == "lidar_mnh") {
+        vu$dalle_mnh <- TRUE
+        return(mnh())
+      }
       NULL
     },
     build_s2_ndvi_layer = function(...) NULL,
@@ -54,7 +58,12 @@ telecharger <- function(date_vol, spot_ok = TRUE) {
     download_ign_lidar_hd = function(...) NULL,
     download_chm_lidar_hd = function(...) {
       vu$ordre <- c(vu$ordre, "lidar")
+      if (lasr) return(NULL)
       list(chm = mnh(), pct_masked = 0)
+    },
+    download_chm_lasr_from_copc = function(...) {
+      vu$ordre <- c(vu$ordre, "lasr")
+      list(chm = mnh(), mnt = mnh(), source = "lasr")
     },
     choose_chm_without_lidar = function(...) {
       vu$ordre <- c(vu$ordre, "autres")
@@ -65,10 +74,14 @@ telecharger <- function(date_vol, spot_ok = TRUE) {
       list(chm = mnh(), pct_masked = 0, source = "spot",
            info = list(annee = 2025L, date = "2025-07-01"), warnings = list())
     })
+  args <- list(parc(), d)
+  if (!is.null(connue)) args$date_vol_connue <- connue
   res <- suppressMessages(suppressWarnings(
-    download_layers_for_parcels(parc(), d)))
-  list(res = res, ordre = vu$ordre, dalle_mnh = isTRUE(vu$dalle_mnh))
+    do.call(download_layers_for_parcels, args)))
+  list(res = res, ordre = vu$ordre, dalle_mnh = isTRUE(vu$dalle_mnh),
+       cles = vapply(res$warnings, function(w) w$key %||% "", character(1)))
 }
+panne <- function() structure(as.Date(NA), panne = TRUE)
 
 test_that("vol recent ou sans date : le LiDAR d'abord", {
   for (date in list(Sys.Date() - 365, as.Date(NA))) {
@@ -78,22 +91,108 @@ test_that("vol recent ou sans date : le LiDAR d'abord", {
   }
 })
 
-test_that("vol de plus de 5 ans : les autres d'abord, sans dalle MNH", {
+test_that("vol ancien : mesures acquises, seule la carte passe a SPOT", {
   r <- telecharger(Sys.Date() - 3000)
-  expect_identical(r$ordre, "autres")
+  expect_identical(r$ordre, c("lidar", "autres"))
   expect_identical(r$res$chm_source, "spot")
-  expect_false(r$dalle_mnh)
+  expect_true(r$dalle_mnh)
+  expect_null(r$res$rasters$lidar_mnh)
+  l <- telecharger(Sys.Date() - 3000, lasr = TRUE)
+  expect_identical(l$ordre, c("lidar", "lasr", "autres"))
+  expect_identical(l$res$chm_source, "spot")
+  expect_false(is.null(l$res$rasters$lidar_mnt))
+})
+
+test_that("IGN muet : la panne se distingue d'une date absente", {
+  testthat::local_mocked_bindings(
+    query_lidar_wfs = function(..., panne = function() NULL) panne())
+  expect_true(isTRUE(attr(lidar_date_vol(parc()), "panne")))
+})
+
+test_that("IGN muet : la derniere date connue sert", {
+  r <- telecharger(panne(), connue = "2018-07-20")
+  expect_identical(r$res$chm_source, "spot")
+  expect_identical(r$res$date_vol, "2018-07-20")
+  expect_false("dl_lidar_age_non_verifie" %in% r$cles)
+})
+
+test_that("IGN muet sans date connue : LiDAR premier, avis qui degrade", {
+  r <- telecharger(panne())
+  expect_identical(r$res$chm_source, "lidar_hd")
+  expect_true("dl_lidar_age_non_verifie" %in% r$cles)
+  cles <- vapply(.chm_avis_degradants(r$res$warnings), function(w) w$key, "")
+  expect_true("dl_lidar_age_non_verifie" %in% cles)
+})
+
+test_that("la date du vol reste dans la fiche, meme quand SPOT est retenu", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "data"))
+  p <- parc()
+  p$id <- seq_len(nrow(p))
+  sf::st_write(p, file.path(d, "data", "parcels.gpkg"), quiet = TRUE)
+  maj <- list()
+  recu <- NULL
+  fini <- FALSE
+  testthat::local_mocked_bindings(
+    get_project_path = function(...) d,
+    clear_cancel = function(...) invisible(NULL),
+    get_computation_progress = function(...) list(computed_indicators = character(0)),
+    update_project_status = function(...) invisible(NULL),
+    update_project_metadata = function(project_id, updates, ...) {
+      maj <<- c(maj, updates)
+    },
+    load_project = function(...) list(
+      id = "p", path = d, parcels = p,
+      metadata = list(lidar_date_vol = "2018-07-20")),
+    download_layers_for_parcels = function(..., date_vol_connue = NULL) {
+      recu <<- date_vol_connue
+      fini <<- TRUE
+      structure(list(rasters = list(), warnings = list(), chm_source = "spot",
+                     date_vol = "2019-01-02"), class = "nemeton_layers")
+    },
+    is_cancelled = function(...) fini)
+  suppressMessages(suppressWarnings(
+    start_computation("p", indicators = "indicateur_c1_biomasse")))
+  expect_identical(recu, "2018-07-20")
+  expect_identical(maj$lidar_date_vol, "2019-01-02")
+})
+
+test_that("age des houppiers : dans l'application et au lot Marculus", {
+  i18n <- get_i18n("fr")
+  meta <- list(lidar_date_vol = "2018-07-20", houppiers = list(statut = "ok"))
+  txt <- sprintf(i18n$t("chm_houppiers_vol"), "07/2018")
+  expect_identical(chm_age_houppiers(meta, i18n), txt)
+  expect_identical(chm_age_houppiers(list(), i18n), "")
+  res <- list(n_contexts = 1L, n_gpkg = 1L, n_houppiers = 5L,
+              has_desserte = TRUE, lidar_date_vol = "2018-07-20")
+  expect_true(any(grepl(txt, unlist(.marculus_export_notice(res, i18n)),
+                        fixed = TRUE)))
+})
+
+test_that("'il faut le LiDAR HD' seulement s'il n'existe pas", {
+  statut <- NULL
+  meta <- list(chm_source = "spot", lidar_date_vol = "2018-07-20")
+  testthat::local_mocked_bindings(
+    .houppiers_cache_path = function(...) tempfile(),
+    .project_chm_detail = function(...) list(chm = NULL, erreur = NULL),
+    load_project_metadata = function(...) meta,
+    .persist_houppiers_statut = function(project_id, s, ...) statut <<- s)
+  precompute_houppiers("p")
+  expect_identical(statut, "lidar_a_relancer")
+  expect_true(get_i18n("fr")$has("houppier_lidar_a_relancer"))
+  meta$lidar_date_vol <- NULL
+  precompute_houppiers("p")
+  expect_identical(statut, "chm_predit")
 })
 
 test_that("repli sur le LiDAR ancien, avec son age et sans 'aucune hauteur'", {
   date <- Sys.Date() - 3000
   r <- telecharger(date, spot_ok = FALSE)
-  expect_identical(r$ordre, c("autres", "lidar"))
+  expect_identical(r$ordre, c("lidar", "autres"))
   expect_identical(r$res$chm_source, "lidar_hd")
   expect_identical(r$res$chm_info$date_vol, format(date))
-  cles <- vapply(r$res$warnings, function(w) w$key %||% "", character(1))
-  expect_true("dl_lidar_ancien" %in% cles)
-  expect_false(any(grepl("^dl_chm_absent", cles)))
+  expect_true("dl_lidar_ancien" %in% r$cles)
+  expect_false(any(grepl("^dl_chm_absent", r$cles)))
 })
 
 test_that("coupe apres le vol signalee, avant le vol non", {
@@ -157,6 +256,69 @@ test_that("projet existant : la date relue complete la fiche, rien d'autre", {
                    list(date_vol = "2021-07-20"))
   expect_null(.chm_info_date_relue(meta, as.Date(NA)))
   expect_null(.chm_info_date_relue(list(chm_source = "spot"), Sys.Date()))
+})
+
+test_that("petites parcelles : 25 % suffisent", {
+  petite <- function(cote) sf::st_sf(ug_id = "p", geometry = sf::st_sfc(
+    sf::st_polygon(list(rbind(c(399000, 6345000), c(399000 + cote, 6345000),
+      c(399000 + cote, 6345000 + cote), c(399000, 6345000 + cote),
+      c(399000, 6345000)))), crs = 2154))
+  for (cote in c(20, 30)) {
+    lu <- parcelles_coupes(petite(cote), sufosat(23060, cote))
+    expect_identical(lu$date_coupe, as.Date("2023-03-01"))
+  }
+})
+
+test_that("raster vide ou parcelle hors emprise : non verifiees", {
+  meta <- list(chm_source = "lidar_hd", chm_info = list(date_vol = "2021-07-20"))
+  i18n <- get_i18n("fr")
+  vide <- sufosat()
+  terra::values(vide$dates) <- NA
+  expect_identical(chm_coupes_depuis(parc(), meta, vide)$statut, "hors_donnees")
+  loin <- parc(8L)  # u4 a u8 sortent du raster
+  meta$chm_coupes <- chm_coupes_depuis(loin, meta, sufosat())
+  expect_identical(meta$chm_coupes$statut, "ok")
+  libelles <- chm_coupes_libelles(meta, loin$ug_id, i18n)
+  expect_identical(libelles[c(2, 8)], c("", i18n$t("chm_coupes_hors_donnees")))
+  expect_true(nzchar(chm_coupes_resume(meta, i18n)))
+})
+
+test_that("seuil de probabilite des coupes", {
+  s <- sufosat(23060)
+  s$proba <- s$dates * 0 + 80
+  expect_identical(parcelles_coupes(parc(), s)$date_coupe[1], as.Date(NA))
+  expect_false(is.na(parcelles_coupes(parc(), s, 0.7)$date_coupe[1]))
+})
+
+test_that("accord : une UGF coupee", {
+  meta <- list(chm_source = "spot",
+               chm_coupes = list(statut = "ok", ids = list("u1")))
+  expect_match(chm_coupes_resume(meta, get_i18n("fr")), "^1 UGF coup\u00e9e ")
+})
+
+test_that("relecture en echec hors ligne : on reessaie dans la session", {
+  essais <- 0L
+  withr::local_options(nemetonshiny.vol_retry_s = 0.05)
+  testthat::local_mocked_bindings(
+    .lidar_date_vol_async = function(...) {
+      essais <<- essais + 1L
+      promises::promise_resolve(
+        if (essais == 1L) panne() else as.Date("2021-07-20"))
+    },
+    update_project_metadata = function(...) invisible(NULL))
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL)
+  suppressWarnings(shiny::testServer(
+    mod_synthesis_server, args = list(app_state = app_state), {
+      app_state$current_project <- list(
+        id = "p", parcels = parc(), metadata = list(chm_source = "lidar_hd"))
+      for (i in 1:60) {
+        session$flushReact()
+        later::run_now(0.02)
+      }
+      expect_identical(app_state$current_project$metadata$lidar_date_vol,
+                       "2021-07-20")
+    }))
+  expect_identical(essais, 2L)
 })
 
 # Suites de la mission 364.

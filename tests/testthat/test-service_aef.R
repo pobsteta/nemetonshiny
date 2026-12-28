@@ -271,7 +271,7 @@ test_that("les cles i18n AlphaEarth existent en FR et EN et tiennent en 30 carac
     project_aef_active = function(metadata) actif,
     aef_disponible = function() TRUE,
     .aef_fetch_fn = function() fetch,
-    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL, ...) {
       structure(list(rasters = list(), vectors = list(), point_clouds = list(),
                      bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
                      cache_dir = tempdir(), warnings = list()),
@@ -377,7 +377,7 @@ test_that("arret demande apres les telechargements : AlphaEarth n'est pas appele
     project_aef_active = function(metadata) TRUE,
     aef_disponible = function() TRUE,
     .aef_fetch_fn = function() function(...) { appels <<- appels + 1L; NULL },
-    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL, ...) {
       vu$telecharge <- TRUE   # l'arret est demande pendant le telechargement
       structure(list(rasters = list(), vectors = list(), point_clouds = list(),
                      bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),

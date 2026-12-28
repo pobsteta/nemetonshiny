@@ -700,3 +700,13 @@ Choix tranchés sans question (délégation du 2026-11-18), tous réversibles :
 - vol ancien : ni dalle MNH ni lasR avant SPOT / FORMSpoT (le MNT LiDAR reste téléchargé) ;
 - `ETAPE_VERSION_LOGIQUE$indicateurs` passe à 4 : « Tout calculer » refera l'étape, à la demande seulement ;
 - la hauteur `lasr` s'affiche désormais « LiDAR » (mesure), plus « ML ».
+
+## 2026-12-28 — Mission 365, reprise 1 après relecture (agent dev)
+
+Décisions prises par l'orchestrateur, par délégation, réversibles :
+- une mesure ancienne reste une mesure : vol de plus de 5 ans, les produits LiDAR (MNH, MNT, dalles puis lasR) restent acquis ; seule la carte de hauteur des indicateurs passe à SPOT / FORMSpoT (remplace « ni dalle MNH ni lasR avant SPOT ») ;
+- l'âge s'affiche partout où ces mesures servent ; format CSV et GeoPackage inchangés ;
+- coupe signalée dès le plus petit de 1 000 m² et 25 % de la parcelle (remplace le seuil fixe) ;
+- coupes hors de l'emprise ou raster vide : « non vérifiées ».
+
+Et : IGN muet distingué d'une date absente (`lidar_date_vol` gardée dans la fiche) ; trois réessais de relecture, à 60 s.
