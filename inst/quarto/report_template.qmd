@@ -263,6 +263,8 @@ cat("\\end{center}\n")
 
 \vspace{1cm}
 
+`r if (!is.null(report_data$hauteur)) escape_latex(report_data$hauteur) else ""`
+
 ## `r if (params$language == "fr") "Interpr\u00e9tation des scores" else "Score interpretation"`
 
 | Score | `r if (params$language == "fr") "Interpr\u00e9tation" else "Interpretation"` |

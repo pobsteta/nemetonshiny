@@ -335,6 +335,7 @@ generate_pdf_report <- function(project,
                                      regen_units = regen_units)
 
   # Save data as RDS for the template to load
+  report_data$hauteur <- chm_report_note(project$metadata, language)
   data_file <- file.path(temp_dir, "report_data.rds")
   saveRDS(report_data, data_file)
 

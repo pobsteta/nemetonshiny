@@ -2046,11 +2046,45 @@ TRANSLATIONS <- list(
   ),
   dl_lasr_echec = list(fr = "D\u00e9rivation CHM via lasR \u00e9chou\u00e9e : %s", en = "CHM derivation with lasR failed: %s"),
   dl_formspot_echec = list(fr = "CHM Theia FORMSpoT non disponible : %s", en = "Theia FORMSpoT CHM unavailable: %s"),
-  dl_opencanopy_echec = list(fr = "CHM Open-Canopy non disponible : %s", en = "Open-Canopy CHM unavailable: %s"),
+  dl_spot_echec = list(
+    fr = "Hauteur SPOT non disponible : %s",
+    en = "SPOT canopy height unavailable: %s"),
+  dl_spot_version = list(
+    fr = "SPOT saut\u00e9 : opencanopy %s est install\u00e9, la version %s ou plus est requise.",
+    en = "SPOT skipped: opencanopy %s is installed, version %s or later is required."),
+  dl_spot_deux_scenes = list(
+    fr = "SPOT : aucune image ne couvre toute la zone (for\u00eat \u00e0 cheval sur deux sc\u00e8nes ?). Passage \u00e0 FORMSpoT.",
+    en = "SPOT: no single image covers the whole area (forest straddling two scenes?). Falling back to FORMSpoT."),
+  chm_ancienne_methode = list(
+    fr = "Hauteur calcul\u00e9e avec une ancienne m\u00e9thode, \u00e0 recalculer",
+    en = "Height computed with an old method, to be recomputed"),
+  chm_ancienne_methode_aide = list(
+    fr = "Cette hauteur vient de l'ortho IGN, peu fiable. Rien n'est relanc\u00e9 sans votre accord : relancez le calcul quand vous le souhaitez.",
+    en = "This height comes from the IGN orthophoto, which is unreliable. Nothing is rerun without your consent: recompute when you wish."),
+  chm_spot_date = list(
+    fr = "Image SPOT 6-7 du %s.",
+    en = "SPOT 6-7 image of %s."),
+  chm_spot_aide = list(
+    fr = "Hauteur pr\u00e9dite par Open-Canopy. Erreur typique d'environ 2,3 m (\u00e0 10 m, six for\u00eats) ; les arbres de plus de 20 m sont sous-estim\u00e9s.",
+    en = "Height predicted by Open-Canopy. Typical error about 2.3 m (at 10 m, six forests); trees over 20 m are underestimated."),
+  chm_spot_couleurs = list(
+    fr = "Attention : la v\u00e9g\u00e9tation de cette image est bien plus claire que celle de l'apprentissage, les hauteurs ne sont pas fiables en valeur absolue.",
+    en = "Warning: vegetation in this image is much brighter than in the training data; absolute heights are not reliable."),
+  chm_formspot_aide = list(
+    fr = "Hauteur FORMSpoT (THEIA), tir\u00e9e d'images SPOT. Erreur typique d'environ 2,3 m (\u00e0 10 m) ; les arbres de plus de 20 m sont sous-estim\u00e9s.",
+    en = "FORMSpoT height (THEIA), derived from SPOT images. Typical error about 2.3 m (at 10 m); trees over 20 m are underestimated."),
+  chm_phase_spot_search = list(
+    fr = "Recherche d'une image SPOT...",
+    en = "Searching for a SPOT image..."),
+  chm_attribution_spot = list(
+    fr = "Hauteur : images SPOT 6-7 du catalogue ouvert DINAMIS (Etalab 2.0) ; mod\u00e8le Open-Canopy, Fogel et al. 2024 (Etalab 2.0) ; calcul opencanopy.",
+    en = "Height: SPOT 6-7 images from the DINAMIS open catalogue (Etalab 2.0); Open-Canopy model, Fogel et al. 2024 (Etalab 2.0); computed with opencanopy."),
+  chm_attribution_formspot = list(
+    fr = "Hauteur : FORMSpoT, THEIA (CC BY-NC 4.0).",
+    en = "Height: FORMSpoT, THEIA (CC BY-NC 4.0)."),
   dl_chm_absent = list(
-    fr = "Aucun CHM disponible (LiDAR HD absent, Theia non configur\u00e9). Les indicateurs Production (P1/P2/P3) et E1 ne pourront pas \u00eatre calcul\u00e9s. Configurez la cl\u00e9 API Theia via le menu de configuration.",
-    en = "No CHM available (no LiDAR HD, Theia not configured). The Production indicators (P1/P2/P3) and E1 cannot be computed. Set the Theia API key in the configuration menu."
-  ),
+    fr = "Aucune hauteur d'arbres disponible : les indicateurs de production (P1 \u00e0 P3) et E1 ne seront pas calcul\u00e9s. Enregistrez votre cl\u00e9 THEIA (menu de configuration), installez opencanopy 1.1.0 ou plus avec son environnement Python, puis relancez le calcul.",
+    en = "No tree height available: production indicators (P1 to P3) and E1 will not be computed. Save your THEIA key (settings menu), install opencanopy 1.1.0 or later with its Python environment, then recompute."),
   rapport_titre = list(fr = "Diagnostic Forestier N\u00e9meton", en = "N\u00e9meton Forest Diagnostic"),
   rapport_sous_titre = list(fr = "Rapport de synth\u00e8se", en = "Synthesis Report"),
   rapport_nom_projet = list(fr = "Nom du projet", en = "Project name"),

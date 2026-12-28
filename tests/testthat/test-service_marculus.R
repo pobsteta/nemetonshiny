@@ -643,8 +643,13 @@ test_that(".project_chm passe le garde de contenu au cœur, et ne sonde plus rie
   testthat::local_mocked_bindings(get_project_path = function(...) "/tmp/projet")
 
   expect_null(nemetonshiny:::.project_chm("projet"))
-  # C'est bien NOTRE predicat qui part au cœur, pas un autre ni `NULL`.
-  expect_identical(vu$validate, nemetonshiny:::.chm_exploitable)
+  # C'est bien NOTRE predicat qui part au coeur : le garde de contenu, plus
+  # le refus des cartes tirees de l'ortho (mission 364).
+  testthat::local_mocked_bindings(.chm_est_ortho = function(r) identical(r, "ortho"),
+                                  .chm_exploitable = function(r) r != "plat")
+  expect_true(vu$validate("lidar"))
+  expect_false(vu$validate("ortho"))
+  expect_false(vu$validate("plat"))
 })
 
 test_that(".project_chm ne rattrape plus un Open-Canopy que le cœur a ecarte", {

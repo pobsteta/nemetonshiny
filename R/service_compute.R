@@ -1006,6 +1006,7 @@ start_computation <- function(project_id,
         # source, NULL retire la cle d'un calcul precedent (jamais "none"), pour
         # qu'un recalcul sans embedding n'allume pas un badge perime.
         list(chm_source = layers$chm_source %||% "none",
+             chm_info = layers$chm_info,
              embedding_source = attr(compute_unit, "embedding_source"))
       ),
       error = function(e) {
@@ -2071,40 +2072,50 @@ download_layers_for_parcels <- function(parcels,
     }
   }
 
-  # Step 1.5: Theia FORMSpoT - public canopy height (NDP 0), used when
-  # LiDAR HD is not available for the AOI. This is the primary path
-  # that unblocks the Production family (P1/P2/P3) and E1 from public
-  # Theia data. Only attempted when Theia is fully ready (Python SDK +
-  # API key); otherwise skipped silently and the pipeline degrades to
-  # Open-Canopy.
-  if (chm_source == "none" && theia_chm_enabled()) {
-    if (!is.null(progress_callback)) {
-      progress_callback(list(
-        completed = total_sources + length(pc_sources),
-        total     = total_sources + length(pc_sources),
-        current   = "chm_phase:theia_formspot",
-        source_key = NULL
-      ))
-    }
-    theia_out <- tryCatch(
-      download_chm_theia(parcels, rasters = rasters, vectors = vectors),
-      error = function(e) {
-        cli::cli_warn("Theia FORMSpoT CHM fetch failed: {e$message}")
-        download_warnings <<- c(download_warnings, list(list(
-          type = "warning", source = "Theia FORMSpoT",
-          key = "dl_formspot_echec", args = list(e$message),
-          message = paste0("CHM Theia FORMSpoT non disponible: ", e$message),
-          time = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-        )))
-        NULL
+  # Step 1.5: sans LiDAR, SPOT ou FORMSpoT, le plus recent des deux
+  # (mission 364, `R/service_chm.R`). L'ortho IGN n'est plus utilisee.
+  chm_info <- NULL
+  phase <- function(current) {
+    if (is.null(progress_callback)) return(invisible())
+    progress_callback(list(
+      completed = total_sources + length(pc_sources),
+      total     = total_sources + length(pc_sources),
+      current   = current,
+      source_key = NULL
+    ))
+  }
+  if (chm_source == "none") {
+    # Relaie la progression tuile par tuile d'opencanopy.
+    chm_progress <- if (is.null(progress_callback)) NULL else
+      function(ev) {
+        if (!is.list(ev) || is.null(ev$type)) return(invisible())
+        current <- switch(ev$type,
+          phase = {
+            step <- ev$step %||% "?"
+            if (!is.null(ev$model) && nzchar(ev$model))
+              sprintf("chm_phase:%s:%s", step, ev$model)
+            else
+              sprintf("chm_phase:%s", step)
+          },
+          inference_phase_start = sprintf("chm_inference_start:%d",
+                                          ev$n_tiles %||% 0L),
+          inference_tile = sprintf("chm_inference_tile:%d:%d",
+                                   ev$idx %||% 0L,
+                                   ev$n_tiles %||% 0L),
+          NULL
+        )
+        if (!is.null(current)) phase(current)
       }
-    )
-    if (!is.null(theia_out) && !is.null(theia_out$chm) &&
-        .raster_utilisable(theia_out$chm, parcels, "chm theia")) {
-      rasters$chm <- theia_out$chm
-      chm_pct_masked <- theia_out$pct_masked
-      chm_source <- theia_out$source
-      cli::cli_alert_success("Using Theia FORMSpoT as CHM source")
+    choix <- choose_chm_without_lidar(
+      parcels, cache_dir, rasters = rasters, vectors = vectors,
+      progress_callback = chm_progress, on_phase = phase, annule = annule)
+    download_warnings <- c(download_warnings, choix$warnings)
+    if (!is.null(choix$chm)) {
+      rasters$chm <- choix$chm
+      chm_pct_masked <- choix$pct_masked
+      chm_source <- choix$source
+      chm_info <- choix$info
+      cli::cli_alert_success("Using {chm_source} as CHM source")
     }
   }
 
@@ -2123,101 +2134,6 @@ download_layers_for_parcels <- function(parcels,
     for (slot in names(theia_layers)) {
       if (is.null(rasters[[slot]])) rasters[[slot]] <- theia_layers[[slot]]
     }
-  }
-
-  # Step 2: Open-Canopy ML - only if LiDAR HD / Theia was skipped or failed.
-  if (chm_source == "none" && chm_auto_enabled()) {
-    if (!is.null(progress_callback)) {
-      # Not "download:" - the pipeline fetches the IGN ortho once
-      # (cheap) but the bulk of the time is the PVTv2/UNet ML
-      # inference. Use a dedicated task key so the UI shows
-      # "Inference CHM Open-Canopy" instead of a misleading
-      # "Telechargement ..." status.
-      progress_callback(list(
-        completed = total_sources + length(pc_sources),
-        total     = total_sources + length(pc_sources),
-        current   = "chm_inference_opencanopy",
-        source_key = NULL
-      ))
-    }
-    # Relay per-tile progress from opencanopy's WMS download loop
-    # into the outer progress_callback so the Shiny status line
-    # reads e.g. "Telechargement tuile RVB 5/28 (Open-Canopy)..."
-    # rather than staying frozen on the generic "Inference CHM"
-    # label while 2 minutes of tiles go by.
-    chm_progress <- if (is.null(progress_callback)) NULL else
-      function(ev) {
-        if (!is.list(ev) || is.null(ev$type)) return(invisible())
-        current <- switch(ev$type,
-          phase = {
-            step <- ev$step %||% "?"
-            if (!is.null(ev$model) && nzchar(ev$model))
-              sprintf("chm_phase:%s:%s", step, ev$model)
-            else
-              sprintf("chm_phase:%s", step)
-          },
-          tile_phase_start = sprintf("chm_tile_start:%s:%d",
-                                     ev$prefix %||% "ortho",
-                                     ev$n_tiles %||% 0L),
-          tile = sprintf("chm_tile:%s:%d:%d",
-                         ev$prefix %||% "ortho",
-                         ev$idx %||% 0L,
-                         ev$n_tiles %||% 0L),
-          inference_phase_start = sprintf("chm_inference_start:%d",
-                                          ev$n_tiles %||% 0L),
-          inference_tile = sprintf("chm_inference_tile:%d:%d",
-                                   ev$idx %||% 0L,
-                                   ev$n_tiles %||% 0L),
-          NULL
-        )
-        if (is.null(current)) return(invisible())
-        progress_callback(list(
-          completed = total_sources + length(pc_sources),
-          total     = total_sources + length(pc_sources),
-          current   = current,
-          source_key = NULL
-        ))
-      }
-
-    chm_out <- tryCatch(
-      download_chm_opencanopy(parcels, cache_dir, rasters, vectors,
-                              progress_callback = chm_progress,
-                              annule = annule),
-      error = function(e) {
-        cli::cli_warn("Open-Canopy CHM fetch failed: {e$message}")
-        download_warnings <<- c(download_warnings, list(list(
-          type = "warning", source = "Open-Canopy",
-          key = "dl_opencanopy_echec", args = list(e$message),
-          message = paste0("Open-Canopy CHM non disponible: ", e$message),
-          time = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-        )))
-        NULL
-      }
-    )
-    if (!is.null(chm_out) && !is.null(chm_out$chm) &&
-        .raster_utilisable(chm_out$chm, parcels, "chm opencanopy")) {
-      rasters$chm <- chm_out$chm
-      chm_pct_masked <- chm_out$pct_masked
-      chm_source <- "opencanopy"
-    }
-  }
-
-  # No CHM at all and Theia is not ready: surface an explicit warning
-  # so the user understands why the Production family (P1/P2/P3) and
-  # E1 cannot be computed and how to fix it (configure the Theia API
-  # key / Python prerequisite via the gear menu).
-  if (chm_source == "none" && !isTRUE(theia_status()$ready)) {
-    download_warnings <- c(download_warnings, list(list(
-      type = "info",
-      source = "Theia FORMSpoT",
-      key = "dl_chm_absent",
-      message = paste0(
-        "Aucun CHM disponible (LiDAR HD absent, Theia non configur\u00e9). ",
-        "Les indicateurs Production (P1/P2/P3) et E1 ne pourront pas \u00eatre ",
-        "calcul\u00e9s. Configurez la cl\u00e9 API Theia via le menu de configuration."
-      ),
-      time = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-    )))
   }
 
   if (!is.null(progress_callback)) {
@@ -2239,6 +2155,7 @@ download_layers_for_parcels <- function(parcels,
       crs = sf::st_crs(parcels),
       cache_dir = cache_dir,
       chm_source = chm_source,
+      chm_info = chm_info,
       chm_pct_masked = chm_pct_masked,
       ndvi_provenance = ndvi_provenance,
       warnings = download_warnings  # Include download warnings for UI display
@@ -2743,173 +2660,11 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
   invisible()
 }
 
-# Run opencanopy::pipeline_aoi_to_chm() in an isolated R subprocess with
-# RETICULATE_PYTHON pinned to the Open-Canopy env, writing the CHM to
-# `chm_path`. The subprocess gets a fresh, unbound reticulate, so it always
-# binds to open_canopy regardless of what the parent session already bound
-# (uv ephemeral env, FORDEAD virtualenv, Theia, ...). R_ENVIRON_USER="" so a
-# RETICULATE_PYTHON in ~/.Renviron cannot override the pin. The child streams
-# opencanopy's progress events as tagged JSON lines, which the parent replays
-# through `progress_callback` (the app bottom-right messages). Falls back to
-# in-process when callr or the env Python is unavailable.
-.run_opencanopy_chm <- function(aoi_path, oc_dir, chm_path, progress_callback,
-                                annule = NULL) {
-  # Le corps de l'enfant DOIT etre auto-suffisant : il traverse une frontiere
-  # de processus et ne capture rien d'ici. Les evenements de progression
-  # repartent en lignes JSON taguees, que `.chm_forward_line()` rejoue cote
-  # parent dans `progress_callback`.
-  enfant <- function(aoi_path, output_dir, chm_path) {
-    # `opencanopy` est un moteur FACULTATIF, hors CRAN et non declare dans
-    # DESCRIPTION (le declarer imposait son installation en CI) : resolu a
-    # l'execution, apres le `requireNamespace()` de l'appelant.
-    # (litteral, pas la constante : ce corps tourne dans un processus enfant
-    # qui ne voit pas l'espace de noms de nemetonshiny)
-    pipeline <- getExportedValue("opencanopy", "pipeline_aoi_to_chm")
-    pa <- list(aoi_path = aoi_path, output_dir = output_dir)
-    if ("progress_callback" %in% names(formals(pipeline))) {
-      pa$progress_callback <- function(ev) {
-        cat("__CHM_EV__",
-            jsonlite::toJSON(ev, auto_unbox = TRUE, null = "null"),
-            "\n", sep = "")
-      }
-    }
-    pipe <- do.call(pipeline, pa)
-    terra::writeRaster(pipe$chm_1_5m, chm_path, overwrite = TRUE)
-    invisible(TRUE)
-  }
-
-  res <- tryCatch(
-    run_with_python(
-      "opencanopy", enfant,
-      args    = list(aoi_path = aoi_path, output_dir = oc_dir, chm_path = chm_path),
-      on_line = function(ln) .chm_forward_line(ln, progress_callback),
-      annule  = annule
-    ),
-    error = function(e) e
-  )
-  if (!inherits(res, "error")) return(invisible(TRUE))
-
-  # Repli EN PROCESSUS, et il est risque : il lie cette session a
-  # l'interpreteur que `reticulate` trouvera, DEFINITIVEMENT. On ne l'emprunte
-  # que si l'isolation n'a pas pu avoir lieu du tout (env introuvable, callr
-  # absent) - pas si le pipeline lui-meme a echoue, auquel cas le rejouer ici
-  # echouerait pareil en abimant la session au passage.
-  if (inherits(res, "nemeton_arret_utilisateur") ||
-      !grepl("not found|is required", conditionMessage(res))) stop(res)
-
-  cli::cli_alert_warning(
-    "Isolation impossible ({conditionMessage(res)}) ; execution EN PROCESSUS. \\
-     Cette session sera liee a l'interpreteur que reticulate choisira.")
-  pipeline <- getExportedValue(.OPENCANOPY_PKG, "pipeline_aoi_to_chm")
-  pipe_args <- list(aoi_path = aoi_path, output_dir = oc_dir)
-  if ("progress_callback" %in% names(formals(pipeline))) {
-    pipe_args$progress_callback <- progress_callback
-  }
-  pipe <- do.call(pipeline, pipe_args)
-  terra::writeRaster(pipe$chm_1_5m, chm_path, overwrite = TRUE)
-  invisible(TRUE)
-}
-
-
 # Moteur CHM facultatif, hors CRAN : volontairement NON declare dans
 # DESCRIPTION (le declarer imposait son installation en CI). Son nom passe par
 # cette constante pour que R CMD check ne le prenne pas pour une dependance
 # oubliee ; il n'est appele qu'apres `requireNamespace()`.
 .OPENCANOPY_PKG <- "opencanopy"
-
-
-download_chm_opencanopy <- function(parcels, cache_dir, rasters, vectors,
-                                    progress_callback = NULL, annule = NULL) {
-  if (!requireNamespace(.OPENCANOPY_PKG, quietly = TRUE)) {
-    stop("Package 'opencanopy' is not installed")
-  }
-  oc_dir <- file.path(cache_dir, "opencanopy")
-  if (!dir.exists(oc_dir)) dir.create(oc_dir, recursive = TRUE, showWarnings = FALSE)
-
-  chm_path <- file.path(oc_dir, "chm_1_5m.tif")
-
-  # `chm_1_5m.tif` est un TEMOIN, ecrit par l'app apres que le pipeline a
-  # RENDU (`.run_opencanopy_chm`, dernier statement). Le pipeline, lui, ecrit
-  # ses propres livrables au fil de l'eau : `chm_predicted_1_5m.tif`,
-  # `chm_predicted_0_2m.tif`, les quatre indices, les deux orthos.
-  #
-  # Consequence si l'on ne teste QUE le temoin : un pipeline interrompu -
-  # OOM, annulation, coupure - laisse 11 Go de produits valides que le prochain
-  # essai ignore, et tout recommence depuis le telechargement des orthos.
-  # Constate sur Couchey le 2026-08-22 : tue a sa derniere etape apres 3 h 20
-  # de CPU, cache complet sur le disque, et pourtant relance integrale.
-  #
-  # On adopte donc le livrable du pipeline quand il est la. Le temoin est
-  # ecrit dans la foulee, pour que le chemin nominal reste inchange ensuite.
-  # Un CHM predit pour une autre emprise (parcelles ajoutees) est mis de cote :
-  # il etait reutilise sur sa seule existence (brief 2026-10-07, point 5).
-  bbox_aoi <- as.numeric(sf::st_bbox(sf::st_transform(parcels, 4326)))
-  for (f in file.path(oc_dir, c("chm_1_5m.tif", "chm_predicted_1_5m.tif"))) {
-    if (file.exists(f) && !.raster_covers_bbox(f, bbox_aoi)) {
-      cli::cli_alert_info(
-        "CHM Open-Canopy {.file {basename(f)}} : l'emprise a chang\u00e9, pr\u00e9diction relanc\u00e9e.")
-      file.rename(f, paste0(f, ".perime"))
-    }
-  }
-
-  if (!file.exists(chm_path)) {
-    predit <- file.path(oc_dir, "chm_predicted_1_5m.tif")
-    if (file.exists(predit)) {
-      cli::cli_alert_info(
-        "CHM Open-Canopy repris du cache ({.file {basename(predit)}}) : \
-         le pipeline n'est pas relance.")
-      ok <- tryCatch(file.copy(predit, chm_path, overwrite = TRUE),
-                     error = function(e) FALSE)
-      if (!isTRUE(ok)) chm_path <- predit
-    }
-  }
-
-  if (!file.exists(chm_path)) {
-    aoi_path <- file.path(oc_dir, "aoi.gpkg")
-    parcels_l93 <- sf::st_transform(parcels, 2154)
-    aoi_bbox <- sf::st_as_sfc(sf::st_bbox(sf::st_buffer(parcels_l93, 50)))
-    sf::st_write(
-      sf::st_sf(id = 1L, geometry = aoi_bbox),
-      aoi_path, delete_dsn = TRUE, quiet = TRUE
-    )
-    # Isolated subprocess (pinned RETICULATE_PYTHON) so Open-Canopy and
-    # FORDEAD reticulate envs can coexist in the same app session.
-    .run_opencanopy_chm(aoi_path, oc_dir, chm_path, progress_callback,
-                        annule = annule)
-  }
-
-  chm <- terra::rast(chm_path)
-  cli::cli_alert_info("Sanitizing CHM with available mask layers...")
-
-  # download_{raster,vector}_source() return bare SpatRaster / sf
-  # objects, not list(object = ...) wrappers. Using $object on a
-  # SpatRaster dispatches to [[ and throws "[subset] invalid
-  # name(s)" when no layer of that name exists - which aborted the
-  # whole CHM pipeline and forced P2 back into legacy mode.
-  forest_mask <- vectors$bdforet
-  water       <- vectors$water_surfaces
-  buildings   <- .masque_ou_null(vectors$buildings)
-  water       <- .masque_ou_null(water)
-  ndvi        <- rasters$ndvi
-
-  cleaned <- nemeton::sanitize_chm(
-    chm,
-    forest_mask = forest_mask,
-    buildings   = buildings,
-    water       = water,
-    ndvi        = ndvi
-  )
-  cli::cli_alert_success(
-    "CHM ready: {round(cleaned$pct_masked * 100, 1)}% masked, \\
-    steps: {paste(cleaned$steps_applied, collapse = ', ')}"
-  )
-
-  list(
-    chm           = cleaned$chm_clean,
-    pct_masked    = cleaned$pct_masked,
-    steps_applied = cleaned$steps_applied
-  )
-}
 
 
 #' Download raster source

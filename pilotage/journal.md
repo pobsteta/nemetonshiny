@@ -662,3 +662,15 @@ Choix tranchés sous la délégation de Pascal du 2026-11-18 (tous réversibles)
 ## 2026-12-23 - mission 340h : badge « méthode : Impératrice » dans le README
 
 Badge ajouté à la fin de la ligne de badges (pas de `README.Rmd`). Choix (délégation de Pascal du 2026-11-18) : pas d'entrée NEWS ni de changement de version (documentation pure) ; `.claude/test-command` non lancée (fiche de mission : aucun code touché).
+
+## 2026-12-28 - mission 364 : hauteur des arbres par SPOT ou FORMSpoT
+
+L'ortho IGN ne sert plus. Choix (délégation de Pascal du 2026-11-18) :
+- l'image SPOT est cherchée et téléchargée (`download_spot_for_aoi`, export d'opencanopy) avant de décider, car sa date fixe l'ordre ; `predict_chm_from_spot` reçoit ensuite ces images et la zone ;
+- « à cheval sur deux scènes » est reconnu au message d'opencanopy « couvre toute la zone » (le même cas couvre « aucune image ») ;
+- le repli d'exécution dans le processus de l'app est retiré ;
+- carte SPOT reprise du cache si même image et emprise couverte ; les résolveurs essaient d'abord les sources du cœur, puis cette carte ;
+- anciennes cartes écartées par le garde `validate` de `resolve_project_chm()`, sans toucher au cœur ;
+- année FORMS-T (`theia_compute_year()`) inchangée ;
+- `NEMETONSHINY_DISABLE_CHM` coupe SPOT seul, comme il coupait Open-Canopy.
+Essai réel (carré des Landes de la fiche) : SPOT du 05/07/2025 retenu, 176 s avec téléchargement, médiane 6,7 m (mission 363, zone boisée : médiane LiDAR 2023 de 7 m, biais de SPOT 2023 de -0,67 m ; zones comptées différentes).

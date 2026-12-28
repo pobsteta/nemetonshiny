@@ -973,11 +973,15 @@ precompute_houppiers <- function(project_id) {
   path <- get_project_path(project_id)
   if (is.null(path)) return(list(chemin = NULL, chm = NULL, erreur = NULL))
   err <- NULL
+  # Les cartes tirees de l'ortho (`opencanopy/`) sont refusees ; la carte
+  # SPOT, inconnue du coeur, vient apres tout ce qu'il trouve.
   r <- tryCatch(
-    nemeton::resolve_project_chm(path, validate = .chm_exploitable,
-                                 verbose = FALSE),
+    nemeton::resolve_project_chm(
+      path, validate = function(x) !.chm_est_ortho(x) && .chm_exploitable(x),
+      verbose = FALSE),
     error = function(e) { err <<- e; NULL })
   if (!inherits(r, "SpatRaster")) r <- NULL
+  if (is.null(r) && is.null(err)) r <- .chm_spot_du_projet(path)
   list(chemin = path, chm = r, erreur = err)
 }
 

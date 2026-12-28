@@ -1,0 +1,359 @@
+# Hauteur des arbres sans LiDAR (mission 364) : SPOT ou FORMSpoT, le plus
+# recent des deux. L'ortho IGN n'est plus jamais utilisee.
+#
+# Ordre : LiDAR HD, lasR (dans `download_layers()`), puis ici :
+#   SPOT si l'annee de son image depasse la derniere annee de FORMSpoT ;
+#   sinon FORMSpoT ; si FORMSpoT echoue, SPOT quelle que soit son annee ;
+#   sinon aucune hauteur.
+
+#' First opencanopy version that downloads SPOT without a link to open
+#' @noRd
+CHM_SPOT_MIN_VERSION <- "1.1.0"
+
+# Dossier a part : le dossier `opencanopy/` (cartes tirees de l'ortho) reste
+# sur le disque mais n'est plus jamais lu.
+CHM_SPOT_DIR <- "chm_spot"
+
+# Derniere annee FORMSpoT quand le catalogue ne repond pas.
+FORMSPOT_YEAR_DEFAUT <- 2024L
+
+#' Latest FORMSpoT year published in the STAC catalogue
+#'
+#' `options(nemetonshiny.theia_year)` overrides. Falls back to 2024 when the
+#' catalogue does not answer. FORMS-T keeps `theia_compute_year()`.
+#'
+#' @return Integer year.
+#' @noRd
+formspot_latest_year <- function() {
+  opt <- suppressWarnings(as.integer(getOption("nemetonshiny.theia_year") %||% NA))
+  if (!is.na(opt)) return(opt)
+  annees <- tryCatch({
+    acces <- nemeton::get_data_source(THEIA_CHM_SOURCE, "FR")$access
+    ids <- .formspot_catalogue_ids(acces$stac_catalog, acces$stac_collection)
+    suppressWarnings(as.integer(sub("^.*-", "", ids)))
+  }, error = function(e) integer(0))
+  annees <- annees[!is.na(annees)]
+  if (length(annees) == 0L) FORMSPOT_YEAR_DEFAUT else max(annees)
+}
+
+# Identifiants des items d'une collection STAC (catalogue public, sans cle).
+.formspot_catalogue_ids <- function(api, collection) {
+  req <- httr2::request(paste0(sub("/+$", "", api), "/search"))
+  req <- httr2::req_url_query(req, collections = collection, limit = 100L)
+  req <- httr2::req_timeout(req, 20)
+  corps <- httr2::resp_body_json(httr2::req_perform(req))
+  vapply(corps$features, function(f) as.character(f$id), character(1))
+}
+
+# Version d'opencanopy installee, ou NA.
+.opencanopy_version <- function() {
+  tryCatch(as.character(utils::packageVersion(.OPENCANOPY_PKG)),
+           error = function(e) NA_character_)
+}
+
+#' Whether the SPOT engine can be used: "ok", "absent" or "ancien"
+#' @noRd
+spot_engine_status <- function(version = .opencanopy_version()) {
+  if (is.na(version)) return("absent")
+  if (utils::compareVersion(version, CHM_SPOT_MIN_VERSION) < 0) return("ancien")
+  "ok"
+}
+
+# Zone d'interet ecrite pour opencanopy : emprise des parcelles + 50 m.
+.chm_spot_aoi <- function(parcels, dir) {
+  if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  chemin <- file.path(dir, "aoi.gpkg")
+  l93 <- sf::st_transform(parcels, 2154)
+  zone <- sf::st_as_sfc(sf::st_bbox(sf::st_buffer(l93, 50)))
+  sf::st_write(sf::st_sf(id = 1L, geometry = zone), chemin,
+               delete_dsn = TRUE, quiet = TRUE)
+  chemin
+}
+
+#' Find and download the most recent summer SPOT image over the project
+#'
+#' Runs in the isolated Open-Canopy process. The THEIA key is read by the
+#' child from its environment; it never goes through arguments or logs.
+#'
+#' @return list(pan, xs, date, nuages, id).
+#' @noRd
+spot_fetch_image <- function(parcels, cache_dir, progress_callback = NULL,
+                             annule = NULL) {
+  dir <- file.path(cache_dir, CHM_SPOT_DIR)
+  aoi <- .chm_spot_aoi(parcels, dir)
+  # Corps auto-suffisant : il traverse une frontiere de processus.
+  enfant <- function(aoi_path, output_dir) {
+    getExportedValue("opencanopy", "download_spot_for_aoi")(aoi_path, output_dir)
+  }
+  run_with_python("opencanopy", enfant,
+                  args = list(aoi_path = aoi, output_dir = dir),
+                  on_line = function(ln) .chm_forward_line(ln, progress_callback),
+                  annule = annule)
+}
+
+# Prediction dans le processus isole. Rend les avertissements d'opencanopy
+# (couleurs hors du domaine d'apprentissage), qui sinon mourraient avec lui.
+.run_spot_chm <- function(aoi_path, output_dir, images, progress_callback,
+                          annule = NULL) {
+  enfant <- function(aoi_path, output_dir, pan, xs) {
+    predire <- getExportedValue("opencanopy", "predict_chm_from_spot")
+    args <- list(pan = pan, xs = xs, aoi_path = aoi_path,
+                 output_dir = output_dir,
+                 progress_callback = function(ev) {
+                   cat("__CHM_EV__",
+                       jsonlite::toJSON(ev, auto_unbox = TRUE, null = "null"),
+                       "\n", sep = "")
+                 })
+    avert <- character(0)
+    withCallingHandlers(
+      do.call(predire, args),
+      warning = function(w) {
+        avert <<- c(avert, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    avert
+  }
+  run_with_python("opencanopy", enfant,
+                  args = list(aoi_path = aoi_path, output_dir = output_dir,
+                              pan = images$pan, xs = images$xs),
+                  on_line = function(ln) .chm_forward_line(ln, progress_callback),
+                  annule = annule)
+}
+
+# Avertissement d'opencanopy sur les couleurs de l'image, s'il y en a un.
+.chm_avert_couleurs <- function(avert) {
+  grep("plus claire|apprentissage", avert, value = TRUE)
+}
+
+#' Canopy height predicted from a SPOT image, cached with its record
+#'
+#' `chm_spot/fiche.json` records the source, image id and date, model and
+#' version. The cached map is reused only for the same image and a covered
+#' extent.
+#'
+#' @return list(chm, pct_masked, source = "spot", info).
+#' @noRd
+download_chm_spot <- function(parcels, cache_dir, images, rasters = list(),
+                              vectors = list(), progress_callback = NULL,
+                              annule = NULL) {
+  dir <- file.path(cache_dir, CHM_SPOT_DIR)
+  chm_path <- file.path(dir, "chm_spot_1_5m.tif")
+  fiche_path <- file.path(dir, "fiche.json")
+  if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  bbox <- as.numeric(sf::st_bbox(sf::st_transform(parcels, 4326)))
+
+  fiche <- if (file.exists(fiche_path)) {
+    tryCatch(jsonlite::fromJSON(fiche_path), error = function(e) NULL)
+  }
+  if (is.null(fiche) || !identical(fiche$image_id, as.character(images$id)) ||
+      !file.exists(chm_path) || !.raster_covers_bbox(chm_path, bbox)) {
+    # La fiche d'abord : une prediction interrompue ne doit pas passer
+    # pour une carte valide.
+    unlink(fiche_path)
+    avert <- .run_spot_chm(.chm_spot_aoi(parcels, dir), dir, images,
+                           progress_callback, annule = annule)
+    fiche <- list(
+      source = "spot",
+      image_id = as.character(images$id),
+      image_date = format(as.Date(images$date), "%Y-%m-%d"),
+      modele = "pvtv2",
+      version_opencanopy = .opencanopy_version(),
+      avertissements = as.list(as.character(avert))
+    )
+    jsonlite::write_json(fiche, fiche_path, auto_unbox = TRUE, pretty = TRUE)
+  }
+
+  cleaned <- nemeton::sanitize_chm(
+    terra::rast(chm_path),
+    forest_mask = vectors$bdforet,
+    buildings   = .masque_ou_null(vectors$buildings),
+    water       = .masque_ou_null(vectors$water_surfaces),
+    ndvi        = rasters$ndvi
+  )
+  list(
+    chm        = cleaned$chm_clean,
+    pct_masked = cleaned$pct_masked,
+    source     = "spot",
+    info       = list(
+      annee = as.integer(format(as.Date(images$date), "%Y")),
+      date = format(as.Date(images$date), "%Y-%m-%d"),
+      image_id = as.character(images$id),
+      avert_couleurs = length(.chm_avert_couleurs(unlist(fiche$avertissements))) > 0L
+    )
+  )
+}
+
+# Avertissement de telechargement, au format de `download_layers()`.
+.chm_avertissement <- function(key, args = list(), message, type = "warning",
+                               source = "SPOT") {
+  list(type = type, source = source, key = key, args = args, message = message,
+       time = format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
+}
+
+# L'arret demande par la personne n'est pas un echec de source.
+.chm_echec <- function(e) {
+  if (inherits(e, "nemeton_arret_utilisateur")) stop(e)
+  e
+}
+
+#' Choose the canopy height source when LiDAR HD and lasR gave nothing
+#'
+#' @return list(chm, pct_masked, source, info, warnings) - `chm` is NULL and
+#'   `source` "none" when no source worked.
+#' @noRd
+choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
+                                     vectors = list(), progress_callback = NULL,
+                                     on_phase = function(current) NULL,
+                                     annule = NULL) {
+  avert <- list()
+  noter <- function(...) avert[[length(avert) + 1L]] <<- .chm_avertissement(...)
+  rien <- function() list(chm = NULL, pct_masked = NULL, source = "none",
+                          info = NULL, warnings = avert)
+  if (identical(getOption("nemetonshiny.chm"), "none")) return(rien())
+
+  formspot_ok <- theia_chm_enabled()
+  annee_fs <- if (formspot_ok) formspot_latest_year() else NA_integer_
+
+  # SPOT : on cherche l'image d'abord, sa date decide de l'ordre.
+  images <- NULL
+  if (chm_auto_enabled()) {
+    moteur <- spot_engine_status()
+    if (identical(moteur, "ancien")) {
+      v <- .opencanopy_version()
+      noter("dl_spot_version", list(v, CHM_SPOT_MIN_VERSION),
+            paste0("SPOT saut\u00e9 : opencanopy ", v, " (", CHM_SPOT_MIN_VERSION,
+                   " requis)."))
+    } else if (identical(moteur, "ok")) {
+      on_phase("chm_phase:spot_search")
+      images <- tryCatch(
+        spot_fetch_image(parcels, cache_dir, progress_callback, annule = annule),
+        error = function(e) {
+          e <- .chm_echec(e)
+          msg <- conditionMessage(e)
+          if (grepl("couvre toute la zone", msg)) {
+            noter("dl_spot_deux_scenes", list(), paste0(
+              "SPOT : aucune image ne couvre toute la zone (\u00e0 cheval sur ",
+              "deux sc\u00e8nes ?)."))
+          } else {
+            noter("dl_spot_echec", list(msg), paste0("SPOT non disponible : ", msg))
+          }
+          NULL
+        })
+    }
+  }
+
+  annee_spot <- if (is.null(images)) NA_integer_ else
+    as.integer(format(as.Date(images$date), "%Y"))
+  ordre <- c(if (formspot_ok) "formspot", if (!is.null(images)) "spot")
+  if (!is.null(images) && formspot_ok && annee_spot > annee_fs) ordre <- rev(ordre)
+
+  for (source in ordre) {
+    sortie <- if (source == "formspot") {
+      on_phase("chm_phase:theia_formspot")
+      tryCatch({
+        out <- download_chm_theia(parcels, year = annee_fs,
+                                  rasters = rasters, vectors = vectors)
+        if (!is.null(out)) out$info <- list(annee = annee_fs)
+        out
+      }, error = function(e) {
+        e <- .chm_echec(e)
+        noter("dl_formspot_echec", list(conditionMessage(e)),
+              paste0("CHM Theia FORMSpoT non disponible: ", conditionMessage(e)),
+              source = "Theia FORMSpoT")
+        NULL
+      })
+    } else {
+      on_phase("chm_inference_opencanopy")
+      tryCatch(
+        download_chm_spot(parcels, cache_dir, images, rasters, vectors,
+                          progress_callback, annule = annule),
+        error = function(e) {
+          e <- .chm_echec(e)
+          noter("dl_spot_echec", list(conditionMessage(e)),
+                paste0("SPOT non disponible : ", conditionMessage(e)))
+          NULL
+        })
+    }
+    if (!is.null(sortie) && !is.null(sortie$chm) &&
+        .raster_utilisable(sortie$chm, parcels, paste("chm", source))) {
+      return(list(chm = sortie$chm, pct_masked = sortie$pct_masked,
+                  source = sortie$source, info = sortie$info, warnings = avert))
+    }
+  }
+
+  noter("dl_chm_absent", list(), paste0(
+    "Aucune hauteur d'arbres disponible. Enregistrez votre cl\u00e9 THEIA et ",
+    "installez opencanopy ", CHM_SPOT_MIN_VERSION, " ou plus, puis relancez."),
+    type = "info", source = "CHM")
+  rien()
+}
+
+#' Badge, tooltip and alert describing the height used by a project
+#'
+#' @param metadata Project metadata.
+#' @return NULL when there is no height, else list(type = "lidar", "spot",
+#'   "formspot", "autre" or "ancienne", label, tooltip).
+#' @noRd
+chm_badge_info <- function(metadata, i18n) {
+  src <- metadata$chm_source %||% "none"
+  if (identical(src, "none")) return(NULL)
+  if (identical(src, "opencanopy")) {
+    return(list(type = "ancienne", label = i18n$t("chm_ancienne_methode"),
+                tooltip = i18n$t("chm_ancienne_methode_aide")))
+  }
+  if (identical(src, "lidar_hd")) {
+    return(list(type = "lidar", label = i18n$t("augmented_height_lidar_badge"),
+                tooltip = i18n$t("augmented_height_lidar_tooltip")))
+  }
+  info <- metadata$chm_info
+  annee <- if (!is.null(info$annee)) paste0(" ", info$annee) else ""
+  base <- i18n$t("augmented_height_ml_badge")
+  if (identical(src, "spot")) {
+    aide <- i18n$t("chm_spot_aide")
+    if (isTRUE(info$avert_couleurs)) {
+      aide <- paste(aide, i18n$t("chm_spot_couleurs"))
+    }
+    if (!is.null(info$date)) {
+      aide <- paste(sprintf(i18n$t("chm_spot_date"), info$date), aide)
+    }
+    return(list(type = "spot", label = paste0(base, " : SPOT", annee),
+                tooltip = aide))
+  }
+  if (identical(src, "theia_formspot")) {
+    return(list(type = "formspot", label = paste0(base, " : FORMSpoT", annee),
+                tooltip = i18n$t("chm_formspot_aide")))
+  }
+  list(type = "autre", label = base,
+       tooltip = i18n$t("augmented_height_ml_tooltip"))
+}
+
+# Carte de hauteur tiree de l'ortho (dossier `opencanopy/`) : ecartee.
+.chm_est_ortho <- function(r) {
+  any(grepl("/opencanopy/", terra::sources(r), fixed = TRUE))
+}
+
+# Carte SPOT du projet, que le coeur ne connait pas.
+.chm_spot_du_projet <- function(project_path) {
+  f <- file.path(project_path, "cache", "layers", CHM_SPOT_DIR, "chm_spot_1_5m.tif")
+  if (!file.exists(f) ||
+      !file.exists(file.path(dirname(f), "fiche.json"))) return(NULL)
+  r <- tryCatch(terra::rast(f), error = function(e) NULL)
+  if (is.null(r) || !isTRUE(.chm_exploitable(r))) return(NULL)
+  r
+}
+
+# Mention des sources de la hauteur utilisee ("" hors SPOT / FORMSpoT).
+chm_attribution <- function(metadata, i18n) {
+  switch(metadata$chm_source %||% "none",
+         spot = i18n$t("chm_attribution_spot"),
+         theia_formspot = i18n$t("chm_attribution_formspot"),
+         "")
+}
+
+# Ligne du rapport PDF : source, annee et attribution de la hauteur.
+chm_report_note <- function(metadata, language = "fr") {
+  i18n <- get_i18n(language)
+  hauteur <- chm_badge_info(metadata, i18n)
+  if (is.null(hauteur)) return(NULL)
+  trimws(paste0(hauteur$label, ". ", chm_attribution(metadata, i18n)))
+}
