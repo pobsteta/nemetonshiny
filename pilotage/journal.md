@@ -674,3 +674,4 @@ L'ortho IGN ne sert plus. Choix (délégation de Pascal du 2026-11-18) :
 - année FORMS-T (`theia_compute_year()`) inchangée ;
 - `NEMETONSHINY_DISABLE_CHM` coupe SPOT seul, comme il coupait Open-Canopy.
 Essai réel (carré des Landes de la fiche) : SPOT du 05/07/2025 retenu, 176 s avec téléchargement, médiane 6,7 m (mission 363, zone boisée : médiane LiDAR 2023 de 7 m, biais de SPOT 2023 de -0,67 m ; zones comptées différentes).
+- Ajout : `ETAPE_VERSION_LOGIQUE$indicateurs` passe à 3 (tout projet déjà calculé n'est plus « à jour » au prochain « Tout calculer », lancé par la personne) ; un projet dont le dernier calcul lisait l'ortho recalcule tous ses indicateurs au lieu de les reprendre.
