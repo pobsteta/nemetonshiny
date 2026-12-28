@@ -434,6 +434,7 @@ chm_report_note <- function(metadata, language = "fr") {
 #' @noRd
 .chm_basculer <- function(project_id, source, info) {
   meta <- load_project_metadata(project_id)
+  if (is.null(meta)) return(FALSE)  # projet sans fiche : rien a perimer
   change <- !identical(.chm_identite(meta$chm_source, meta$chm_info),
                        .chm_identite(source, info))
   if (change) {
