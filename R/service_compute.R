@@ -989,16 +989,12 @@ start_computation <- function(project_id,
     }
     # NDP lifts to 1 ("Observation") as soon as ANY LiDAR HD product
     # is available for the AOI (MNH canopy, MNT terrain, or both).
-    # Open-Canopy ML predictions leave the NDP at 0 and are only
+    # Predicted heights (SPOT, FORMSpoT) leave the NDP at 0 and are only
     # reported as an augmented flag.
     if (!is.null(layers$rasters$lidar_mnh) ||
         !is.null(layers$rasters$lidar_mnt)) {
       attr(compute_unit, "has_lidar_hd") <- TRUE
     }
-
-    # Valeurs tirees de l'ortho : elles ne se reprennent pas (mission 364).
-    # A lire AVANT que la nouvelle source soit enregistree.
-    if (.chm_resultats_de_l_ortho(project_id)) recalculer <- TRUE
 
     # Persist the actual CHM outcome so the synthesis badge reflects
     # what really happened during this run (auto-detection result),
@@ -1009,9 +1005,9 @@ start_computation <- function(project_id,
         # `embedding_source` n'est ecrit que si une source est donnee ; sans
         # source, NULL retire la cle d'un calcul precedent (jamais "none"), pour
         # qu'un recalcul sans embedding n'allume pas un badge perime.
-        list(chm_source = layers$chm_source %||% "none",
-             chm_info = layers$chm_info,
-             embedding_source = attr(compute_unit, "embedding_source"))
+        # `chm_source` est ecrit par `compute_all_indicators()`, apres avoir
+        # vide les valeurs d'une autre carte (`.chm_basculer()`).
+        list(embedding_source = attr(compute_unit, "embedding_source"))
       ),
       error = function(e) {
         cli::cli_warn("Failed to persist chm_source outcome: {e$message}")
@@ -1279,6 +1275,14 @@ start_computation <- function(project_id,
     )
 
   }, error = function(e) {
+    # L'arret demande par la personne n'est pas une erreur.
+    if (inherits(e, "nemeton_arret_utilisateur")) {
+      state$status <- COMPUTE_STATUS$CANCELLED
+      state$current_task <- "cancelled"
+      report_progress(state)
+      clear_cancel(project_id)
+      return(list(success = FALSE, state = state, cancelled = TRUE))
+    }
     state$status <- COMPUTE_STATUS$ERROR
     state$current_task <- "error"
     state$errors <- c(state$errors, list(
@@ -1986,13 +1990,9 @@ download_layers_for_parcels <- function(parcels,
     rasters$dem <- rasters$lidar_mnt
   }
 
-  # Optional Canopy Height Model (spec 005 phase 6). Auto-enabled
-  # whenever the `opencanopy` package is installed, unless the user
-  # opted out via option `nemetonshiny.chm = "none"` or environment
-  # variable `NEMETONSHINY_DISABLE_CHM`. The effective provenance is
-  # reported back as `chm_source` (either "opencanopy" on success or
-  # "none" on skip/failure) so downstream code (badge in mod_synthesis,
-  # detect_ndp augmented flag) reflects what actually happened.
+  # Optional Canopy Height Model: LiDAR HD, lasR, then SPOT or FORMSpoT
+  # (`R/service_chm.R`). `chm_source` records what was actually used, "none"
+  # when nothing worked.
   chm_pct_masked <- NULL
   chm_source <- "none"
 
@@ -4807,6 +4807,10 @@ compute_all_indicators <- function(parcels,
   # Load existing results if available (for resume)
   existing_results <- NULL
   computed_indicators <- character(0)
+
+  if (!is.null(project_id) && !is.null(layers$chm_source)) {
+    .chm_basculer(project_id, layers$chm_source, layers$chm_info)
+  }
 
   # `reprendre = FALSE` (mission 165, " Forcer " ou entrees changees) : tous
   # les indicateurs sont recalcules, y compris ceux deja remplis ; la reprise

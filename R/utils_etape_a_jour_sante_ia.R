@@ -162,7 +162,8 @@
   data_dir <- file.path(project_path, "data")
   chm <- tryCatch(suppressMessages(list(auto = chm_auto_enabled(), lidar = chm_lidar_enabled(),
                        lasr = chm_lasr_fallback_enabled(),
-                       theia = theia_chm_enabled())),
+                       theia = theia_chm_enabled(),
+                       spot = c(spot_engine_status(), .opencanopy_version()))),
                   error = function(e) NULL)
   # Liste BLANCHE des entrees de `data/` : les autres fichiers (comments.json,
   # plan, progress...) sont ecrits par d'autres etapes et ne sont pas lus par le

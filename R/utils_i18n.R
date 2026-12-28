@@ -729,6 +729,9 @@ TRANSLATIONS <- list(
     fr = "aucun mod\u00e8le de hauteur exploitable",
     en = "no usable canopy height model"
   ),
+  houppier_chm_predit = list(
+    fr = "la carte de hauteur pr\u00e9dite ne permet pas de d\u00e9couper les houppiers : il faut le LiDAR HD",
+    en = "a predicted height map cannot delineate tree crowns: LiDAR HD is required"),
   houppier_erreur_chm = list(
     fr = "la recherche du mod\u00e8le de hauteur a \u00e9chou\u00e9 au dernier calcul",
     en = "the canopy height model lookup failed at the last computation"
@@ -2047,20 +2050,35 @@ TRANSLATIONS <- list(
   dl_lasr_echec = list(fr = "D\u00e9rivation CHM via lasR \u00e9chou\u00e9e : %s", en = "CHM derivation with lasR failed: %s"),
   dl_formspot_echec = list(fr = "CHM Theia FORMSpoT non disponible : %s", en = "Theia FORMSpoT CHM unavailable: %s"),
   dl_spot_echec = list(
-    fr = "Hauteur SPOT non disponible : %s",
-    en = "SPOT canopy height unavailable: %s"),
+    fr = "Hauteur SPOT non disponible (d\u00e9tail dans le journal).",
+    en = "SPOT canopy height unavailable (details in the log)."),
   dl_spot_version = list(
     fr = "SPOT saut\u00e9 : opencanopy %s est install\u00e9, la version %s ou plus est requise.",
     en = "SPOT skipped: opencanopy %s is installed, version %s or later is required."),
   dl_spot_deux_scenes = list(
-    fr = "SPOT : aucune image ne couvre toute la zone (for\u00eat \u00e0 cheval sur deux sc\u00e8nes ?). Passage \u00e0 FORMSpoT.",
-    en = "SPOT: no single image covers the whole area (forest straddling two scenes?). Falling back to FORMSpoT."),
+    fr = "SPOT : aucune image ne couvre toute la zone (for\u00eat \u00e0 cheval sur deux sc\u00e8nes ?).",
+    en = "SPOT: no single image covers the whole area (forest straddling two scenes?)."),
+  dl_spot_deux_scenes_formspot = list(
+    fr = "Passage \u00e0 FORMSpoT.",
+    en = "Falling back to FORMSpoT."),
+  dl_spot_cache = list(
+    fr = "SPOT : recherche impossible, la carte d\u00e9j\u00e0 calcul\u00e9e est r\u00e9utilis\u00e9e.",
+    en = "SPOT: search failed, the map already computed is reused."),
+  dl_spot_vide = list(
+    fr = "SPOT : aucune carte exploitable sur la zone.",
+    en = "SPOT: no usable map over the area."),
+  dl_formspot_vide = list(
+    fr = "FORMSpoT : aucune carte exploitable sur la zone.",
+    en = "FORMSpoT: no usable map over the area."),
+  dl_chm_absent_reseau = list(
+    fr = "Aucune hauteur d'arbres : le r\u00e9seau ne r\u00e9pond pas. V\u00e9rifiez la connexion, puis relancez le calcul.",
+    en = "No tree height: the network is not responding. Check your connection, then recompute."),
   chm_ancienne_methode = list(
     fr = "Hauteur calcul\u00e9e avec une ancienne m\u00e9thode, \u00e0 recalculer",
     en = "Height computed with an old method, to be recomputed"),
   chm_ancienne_methode_aide = list(
-    fr = "Cette hauteur vient de l'ortho IGN, peu fiable. Rien n'est relanc\u00e9 sans votre accord : relancez le calcul quand vous le souhaitez.",
-    en = "This height comes from the IGN orthophoto, which is unreliable. Nothing is rerun without your consent: recompute when you wish."),
+    fr = "Cette hauteur vient d'une ancienne m\u00e9thode, peu fiable. Rien n'est relanc\u00e9 sans votre accord : relancez le calcul quand vous le souhaitez.",
+    en = "This height comes from an old, unreliable method. Nothing is rerun without your consent: recompute when you wish."),
   chm_spot_date = list(
     fr = "Image SPOT 6-7 du %s.",
     en = "SPOT 6-7 image of %s."),
@@ -2077,8 +2095,8 @@ TRANSLATIONS <- list(
     fr = "Recherche d'une image SPOT...",
     en = "Searching for a SPOT image..."),
   chm_attribution_spot = list(
-    fr = "Hauteur : images SPOT 6-7 du catalogue ouvert DINAMIS (Etalab 2.0) ; mod\u00e8le Open-Canopy, Fogel et al. 2024 (Etalab 2.0) ; calcul opencanopy.",
-    en = "Height: SPOT 6-7 images from the DINAMIS open catalogue (Etalab 2.0); Open-Canopy model, Fogel et al. 2024 (Etalab 2.0); computed with opencanopy."),
+    fr = "Hauteur : images SPOT 6-7 du catalogue ouvert DINAMIS (Etalab 2.0) ; mod\u00e8le Open-Canopy, Fogel et al. 2024 (licence du mod\u00e8le \u00e0 confirmer) ; calcul opencanopy.",
+    en = "Height: SPOT 6-7 images from the DINAMIS open catalogue (Etalab 2.0); Open-Canopy model, Fogel et al. 2024 (model licence to be confirmed); computed with opencanopy."),
   chm_attribution_formspot = list(
     fr = "Hauteur : FORMSpoT, THEIA (CC BY-NC 4.0).",
     en = "Height: FORMSpoT, THEIA (CC BY-NC 4.0)."),
@@ -2884,8 +2902,8 @@ TRANSLATIONS <- list(
     en = "ML height"
   ),
   augmented_height_ml_tooltip = list(
-    fr = "ML = Machine Learning (apprentissage automatique). Les indicateurs de hauteur (P1, P2, C1, B2, R2) ont \u00e9t\u00e9 calcul\u00e9s \u00e0 partir d'un mod\u00e8le num\u00e9rique de hauteur de canop\u00e9e (CHM) pr\u00e9dit par apprentissage automatique (Open-Canopy sur ortho IGN). NDP augment\u00e9 par rapport aux donn\u00e9es publiques de base.",
-    en = "ML = Machine Learning. Height indicators (P1, P2, C1, B2, R2) were computed from a Canopy Height Model predicted by machine learning (Open-Canopy on IGN orthoimagery). Augmented NDP compared to baseline public data."
+    fr = "ML = Machine Learning (apprentissage automatique). Les indicateurs de hauteur (P1, P2, C1, B2, R2) ont \u00e9t\u00e9 calcul\u00e9s \u00e0 partir d'un mod\u00e8le num\u00e9rique de hauteur de canop\u00e9e (CHM) pr\u00e9dit par apprentissage automatique (Open-Canopy, sur image satellite). NDP augment\u00e9 par rapport aux donn\u00e9es publiques de base.",
+    en = "ML = Machine Learning. Height indicators (P1, P2, C1, B2, R2) were computed from a Canopy Height Model predicted by machine learning (Open-Canopy, from satellite imagery). Augmented NDP compared to baseline public data."
   ),
   augmented_inventory_ml_badge = list(
     fr = "Inventaire ML",
@@ -8298,7 +8316,7 @@ TRANSLATIONS <- list(
   regen_canopee_lidar = list(fr = "Canop\u00e9e : LiDAR HD", en = "Canopy: LiDAR HD"),
   regen_canopee_satellite = list(fr = "Canop\u00e9e : satellite (repli)", en = "Canopy: satellite (fallback)"),
   regen_canopee_chm = list(fr = "Canop\u00e9e : CHM ML (Open-Canopy)", en = "Canopy: ML CHM (Open-Canopy)"),
-  regen_canopee_chm_info = list(fr = "Hauteur de canop\u00e9e pr\u00e9dite par le mod\u00e8le Open-Canopy sur l'ortho IGN, en l'absence de LiDAR HD. Proxy de la structure ; pr\u00e9cision moindre que le LiDAR.", en = "Canopy height predicted by the Open-Canopy model from the IGN orthophoto, without LiDAR HD. Structure proxy; less accurate than LiDAR."),
+  regen_canopee_chm_info = list(fr = "Hauteur de canop\u00e9e pr\u00e9dite par le mod\u00e8le Open-Canopy sur image satellite, en l'absence de LiDAR HD. Proxy de la structure ; pr\u00e9cision moindre que le LiDAR.", en = "Canopy height predicted by the Open-Canopy model from satellite imagery, without LiDAR HD. Structure proxy; less accurate than LiDAR."),
   regen_canopee_satellite_info = list(fr = "Repli NDP 0 : LAI Sentinel-2 (inversion PROSAIL) en l'absence de LiDAR HD. Proxy d\u00e9grad\u00e9 de la structure de canop\u00e9e (LAI \u2260 PAI) ; pr\u00e9cision moindre.", en = "NDP-0 fallback: Sentinel-2 LAI (PROSAIL inversion) without LiDAR HD. Degraded proxy of canopy structure (LAI \u2260 PAI); lower accuracy."),
   regen_year_auto_tip = list(fr = "D\u00e9tecte l'ann\u00e9e moyenne et l'ann\u00e9e caniculaire repr\u00e9sentatives \u00e0 partir des donn\u00e9es climatiques E-OBS sur la zone du projet, et pr\u00e9-remplit les deux champs.", en = "Detects the representative average and heatwave years from E-OBS climate data over the project area, and fills both fields."),
   regen_auto_done = list(fr = "Ann\u00e9es E-OBS d\u00e9tect\u00e9es : moyenne %s / caniculaire %s.", en = "E-OBS years detected: average %s / heatwave %s."),

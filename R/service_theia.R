@@ -216,7 +216,7 @@ theia_compute_year <- function() {
 #' Opt-in by nature: it only runs when Theia is fully ready (Python
 #' prerequisites + API key). Honours the shared CHM opt-outs
 #' (`options(nemetonshiny.chm = "none")`,
-#' `options(nemetonshiny.chm_source = "opencanopy")`).
+#' `options(nemetonshiny.chm_source = "opencanopy")`, which keeps SPOT only).
 #'
 #' @return Logical.
 #' @noRd

@@ -246,7 +246,7 @@ test_that("start_computation pose embedding_source en attribut et dans les metad
   skip_if_not_installed("sf")
   vu <- .lance_calcul_embedding("aef")
   expect_identical(vu$attr, "aef")
-  maj <- Filter(function(u) "chm_source" %in% names(u), vu$maj)
+  maj <- Filter(function(u) "embedding_source" %in% names(u), vu$maj)
   expect_length(maj, 1L)
   expect_identical(maj[[1]]$embedding_source, "aef")
 })
@@ -256,7 +256,7 @@ test_that("sans source d'embedding, ni attribut ni valeur `none` ecrite", {
   for (src in list(NULL, "none", "", NA_character_)) {
     vu <- .lance_calcul_embedding(src)
     expect_null(vu$attr)
-    maj <- Filter(function(u) "chm_source" %in% names(u), vu$maj)
+    maj <- Filter(function(u) "embedding_source" %in% names(u), vu$maj)
     expect_null(maj[[1]]$embedding_source)
     expect_false(identical(maj[[1]]$embedding_source, "none"))
   }

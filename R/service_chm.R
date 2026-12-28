@@ -120,6 +120,34 @@ spot_fetch_image <- function(parcels, cache_dir, progress_callback = NULL,
                   annule = annule)
 }
 
+# La carte couvre-t-elle les parcelles ? Compare dans le CRS de la carte : un
+# aller-retour par le WGS84 elargit l'emprise de plus que la marge de 50 m.
+.chm_spot_couvre <- function(chm_path, parcels) {
+  tryCatch({
+    r <- terra::rast(chm_path)
+    e <- as.vector(terra::ext(r))
+    b <- sf::st_bbox(sf::st_transform(parcels, terra::crs(r)))
+    tol <- max(terra::res(r))
+    e[["xmin"]] <= b[["xmin"]] + tol && e[["xmax"]] >= b[["xmax"]] - tol &&
+      e[["ymin"]] <= b[["ymin"]] + tol && e[["ymax"]] >= b[["ymax"]] - tol
+  }, error = function(e) FALSE)
+}
+
+# Fiche de la carte en cache, si cette carte couvre les parcelles.
+.chm_spot_cache <- function(cache_dir, parcels) {
+  dir <- file.path(cache_dir, CHM_SPOT_DIR)
+  f <- file.path(dir, "fiche.json")
+  if (!file.exists(f) ||
+      !.chm_spot_couvre(file.path(dir, "chm_spot_1_5m.tif"), parcels)) return(NULL)
+  tryCatch(jsonlite::fromJSON(f), error = function(e) NULL)
+}
+
+# Panne de reseau (et non de cle) ?
+.chm_est_reseau <- function(msg) {
+  grepl("resolve host|Could not connect|Failed to (connect|perform)|[Tt]imeout|timed out|Network is unreachable|Connection (refused|reset)",
+        msg)
+}
+
 # Avertissement d'opencanopy sur les couleurs de l'image, s'il y en a un.
 .chm_avert_couleurs <- function(avert) {
   grep("plus claire|apprentissage", avert, value = TRUE)
@@ -140,13 +168,12 @@ download_chm_spot <- function(parcels, cache_dir, images, rasters = list(),
   chm_path <- file.path(dir, "chm_spot_1_5m.tif")
   fiche_path <- file.path(dir, "fiche.json")
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  bbox <- as.numeric(sf::st_bbox(sf::st_transform(parcels, 4326)))
-
   fiche <- if (file.exists(fiche_path)) {
     tryCatch(jsonlite::fromJSON(fiche_path), error = function(e) NULL)
   }
   if (is.null(fiche) || !identical(fiche$image_id, as.character(images$id)) ||
-      !file.exists(chm_path) || !.raster_covers_bbox(chm_path, bbox)) {
+      !identical(fiche$version_opencanopy, .opencanopy_version()) ||
+      !.chm_spot_couvre(chm_path, parcels)) {
     # La fiche d'abord : une prediction interrompue ne doit pas passer
     # pour une carte valide.
     unlink(fiche_path)
@@ -178,6 +205,7 @@ download_chm_spot <- function(parcels, cache_dir, images, rasters = list(),
       annee = as.integer(format(as.Date(images$date), "%Y")),
       date = format(as.Date(images$date), "%Y-%m-%d"),
       image_id = as.character(images$id),
+      methode = paste(fiche$modele, fiche$version_opencanopy),
       avert_couleurs = length(.chm_avert_couleurs(unlist(fiche$avertissements))) > 0L
     )
   )
@@ -213,6 +241,7 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
 
   formspot_ok <- theia_chm_enabled()
   annee_fs <- if (formspot_ok) formspot_latest_year() else NA_integer_
+  reseau <- FALSE
 
   # SPOT : on cherche l'image d'abord, sa date decide de l'ordre.
   images <- NULL
@@ -234,10 +263,20 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
             noter("dl_spot_deux_scenes", list(), paste0(
               "SPOT : aucune image ne couvre toute la zone (\u00e0 cheval sur ",
               "deux sc\u00e8nes ?)."))
-          } else {
-            noter("dl_spot_echec", list(msg), paste0("SPOT non disponible : ", msg))
+            if (formspot_ok) noter("dl_spot_deux_scenes_formspot", list(),
+                                   "Passage \u00e0 FORMSpoT.")
+            return(NULL)
           }
-          NULL
+          cli::cli_warn("SPOT : {msg}")
+          reseau <<- reseau || .chm_est_reseau(msg)
+          # Catalogue muet : la carte deja calculee reste valable.
+          fiche <- .chm_spot_cache(cache_dir, parcels)
+          if (is.null(fiche)) {
+            noter("dl_spot_echec", list(), "SPOT non disponible.")
+            return(NULL)
+          }
+          noter("dl_spot_cache", list(), "SPOT : carte en cache r\u00e9utilis\u00e9e.")
+          list(id = fiche$image_id, date = fiche$image_date)
         })
     }
   }
@@ -248,6 +287,7 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
   if (!is.null(images) && formspot_ok && annee_spot > annee_fs) ordre <- rev(ordre)
 
   for (source in ordre) {
+    en_echec <- FALSE
     sortie <- if (source == "formspot") {
       on_phase("chm_phase:theia_formspot")
       tryCatch({
@@ -257,6 +297,8 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
         out
       }, error = function(e) {
         e <- .chm_echec(e)
+        reseau <<- reseau || .chm_est_reseau(conditionMessage(e))
+        en_echec <<- TRUE
         noter("dl_formspot_echec", list(conditionMessage(e)),
               paste0("CHM Theia FORMSpoT non disponible: ", conditionMessage(e)),
               source = "Theia FORMSpoT")
@@ -269,8 +311,9 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
                           progress_callback, annule = annule),
         error = function(e) {
           e <- .chm_echec(e)
-          noter("dl_spot_echec", list(conditionMessage(e)),
-                paste0("SPOT non disponible : ", conditionMessage(e)))
+          cli::cli_warn("SPOT : {conditionMessage(e)}")
+          en_echec <<- TRUE
+          noter("dl_spot_echec", list(), "SPOT non disponible.")
           NULL
         })
     }
@@ -279,12 +322,20 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
       return(list(chm = sortie$chm, pct_masked = sortie$pct_masked,
                   source = sortie$source, info = sortie$info, warnings = avert))
     }
+    # Carte vide ou refusee sans erreur : on le dit aussi.
+    if (!en_echec) {
+      nom <- if (source == "formspot") "FORMSpoT" else "SPOT"
+      noter(paste0("dl_", source, "_vide"), list(),
+            paste0(nom, " : aucune carte exploitable sur la zone."), source = nom)
+    }
   }
 
-  noter("dl_chm_absent", list(), paste0(
-    "Aucune hauteur d'arbres disponible. Enregistrez votre cl\u00e9 THEIA et ",
-    "installez opencanopy ", CHM_SPOT_MIN_VERSION, " ou plus, puis relancez."),
-    type = "info", source = "CHM")
+  noter(if (reseau) "dl_chm_absent_reseau" else "dl_chm_absent", list(),
+        if (reseau) "Aucune hauteur : le r\u00e9seau ne r\u00e9pond pas. Relancez plus tard."
+        else paste0(
+          "Aucune hauteur d'arbres disponible. Enregistrez votre cl\u00e9 THEIA et ",
+          "installez opencanopy ", CHM_SPOT_MIN_VERSION, " ou plus, puis relancez."),
+        type = "info", source = "CHM")
   rien()
 }
 
@@ -329,7 +380,7 @@ chm_badge_info <- function(metadata, i18n) {
 
 # Carte de hauteur tiree de l'ortho (dossier `opencanopy/`) : ecartee.
 .chm_est_ortho <- function(r) {
-  any(grepl("/opencanopy/", terra::sources(r), fixed = TRUE))
+  any(grepl("/cache/layers/opencanopy/", terra::sources(r), fixed = TRUE))
 }
 
 # Carte SPOT du projet, que le coeur ne connait pas.
@@ -358,8 +409,63 @@ chm_report_note <- function(metadata, language = "fr") {
   trimws(paste0(hauteur$label, ". ", chm_attribution(metadata, i18n)))
 }
 
-# Le dernier calcul du projet a-t-il lu une carte tiree de l'ortho ?
-.chm_resultats_de_l_ortho <- function(project_id) {
-  identical(tryCatch(load_project_metadata(project_id)$chm_source,
-                     error = function(e) NULL), "opencanopy")
+# Indicateurs qui lisent la carte de hauteur (E2 derive de E1).
+.CHM_INDICATEURS <- c(
+  "indicateur_a3_microclimat", "indicateur_a4_tamponnement",
+  "indicateur_b2_structure", "indicateur_c1_biomasse",
+  "indicateur_e1_bois_energie", "indicateur_e2_evitement",
+  "indicateur_p1_volume", "indicateur_p2_station",
+  "indicateur_p3_qualite_bois", "indicateur_r2_tempete",
+  "indicateur_r4_abroutissement", "indicateur_w4_vpd")
+
+# Ce qui distingue une carte d'une autre.
+.chm_identite <- function(source, info) {
+  paste(c(source %||% "none", info$annee, info$image_id, info$methode),
+        collapse = "|")
+}
+
+#' Record the height source of a computation, dropping stale values first
+#'
+#' The height indicators saved from another map are emptied on disk BEFORE the
+#' new source is written: the badge never names a source the values do not
+#' come from, even if the computation is cancelled.
+#'
+#' @return TRUE when the map changed.
+#' @noRd
+.chm_basculer <- function(project_id, source, info) {
+  meta <- load_project_metadata(project_id)
+  change <- !identical(.chm_identite(meta$chm_source, meta$chm_info),
+                       .chm_identite(source, info))
+  if (change) {
+    valeurs <- load_indicators(project_id)
+    motif <- paste0("^(", paste(.CHM_INDICATEURS, collapse = "|"),
+                    ")(_norm|_status)?$")
+    cols <- grep(motif, names(valeurs), value = TRUE)
+    if (length(cols) > 0L) {
+      for (col in cols) valeurs[[col]][] <- NA
+      save_indicators(project_id, valeurs)
+    }
+  }
+  update_project_metadata(project_id,
+                          list(chm_source = source, chm_info = info))
+  change
+}
+
+# Hauteur MESUREE (LiDAR HD, lasR, drone), d'apres le libelle du coeur. Une
+# carte predite (SPOT, FORMSpoT, ortho) ne decoupe pas les houppiers.
+.chm_libelle_mesure <- function(libelle) {
+  isTRUE(grepl("^(LiDAR HD|drone)", libelle %||% ""))
+}
+.chm_mesure <- function(chm) .chm_libelle_mesure(attr(chm, "nemeton_chm_layer"))
+
+# Source du fichier de houppiers, ecrite a cote de lui.
+.houppiers_fichier_source <- function(gpkg) paste0(gpkg, ".source")
+.houppiers_noter_source <- function(project_id, libelle) {
+  p <- .houppiers_cache_path(project_id)
+  if (!is.null(p)) writeLines(libelle %||% "", .houppiers_fichier_source(p))
+  invisible()
+}
+.houppiers_source_sure <- function(gpkg) {
+  f <- .houppiers_fichier_source(gpkg)
+  file.exists(f) && .chm_libelle_mesure(readLines(f, n = 1L, warn = FALSE))
 }

@@ -305,7 +305,7 @@ test_that("start_computation : avec la source, couche, attribut, metadonnees et 
   })
   expect_s4_class(vu$emb, "SpatRaster")
   expect_identical(vu$attr, "aef")
-  maj <- Filter(function(u) "chm_source" %in% names(u), vu$maj)
+  maj <- Filter(function(u) "embedding_source" %in% names(u), vu$maj)
   expect_identical(maj[[1]]$embedding_source, "aef")
   expect_true("embedding_ml" %in% nemetonshiny:::project_augmented_flags(
     list(metadata = list(embedding_source = maj[[1]]$embedding_source))))
@@ -316,7 +316,7 @@ test_that("start_computation : fetch en erreur, calcul termine, message, pas de 
   vu <- suppressWarnings(.lance_calcul_aef(TRUE, function(...) stop("reseau coupe")))
   expect_null(vu$emb)
   expect_null(vu$attr)
-  maj <- Filter(function(u) "chm_source" %in% names(u), vu$maj)
+  maj <- Filter(function(u) "embedding_source" %in% names(u), vu$maj)
   expect_null(maj[[1]]$embedding_source)
   cles <- vapply(vu$erreurs, function(e) as.character(e$key %||% ""), "")
   expect_true("aef_fetch_echec" %in% cles)

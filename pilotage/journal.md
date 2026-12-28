@@ -675,3 +675,11 @@ L'ortho IGN ne sert plus. Choix (délégation de Pascal du 2026-11-18) :
 - `NEMETONSHINY_DISABLE_CHM` coupe SPOT seul, comme il coupait Open-Canopy.
 Essai réel (carré des Landes de la fiche) : SPOT du 05/07/2025 retenu, 176 s avec téléchargement, médiane 6,7 m (mission 363, zone boisée : médiane LiDAR 2023 de 7 m, biais de SPOT 2023 de -0,67 m ; zones comptées différentes).
 - Ajout : `ETAPE_VERSION_LOGIQUE$indicateurs` passe à 3 (tout projet déjà calculé n'est plus « à jour » au prochain « Tout calculer », lancé par la personne) ; un projet dont le dernier calcul lisait l'ortho recalcule tous ses indicateurs au lieu de les reprendre.
+
+### Mission 364, reprise 1 (après relecture)
+
+- **Décision de l'orchestrateur, par délégation** : la carte prédite (SPOT, FORMSpoT) ne permet pas de découper les houppiers ; elle n'alimente ni `precompute_houppiers()` ni les hauteurs de tiges de Marculus. FORMSpoT ne les alimentait pas avant (il n'est pas écrit sur le disque) ; la carte de l'ortho, si.
+- Choix (délégation de Pascal) : « hauteur mesurée » = LiDAR HD, lasR ou drone, d'après le libellé du cœur ; les MNH de dossiers génériques sont écartés pour les houppiers. Un fichier de houppiers sans fiche de source (tout fichier existant) est ignoré jusqu'au prochain calcul.
+- Les indicateurs de hauteur sont vidés sur le disque quand la carte change (source, année, image, modèle, version), avant d'écrire `chm_source`. Si la nouvelle carte est absente, ils restent vides plutôt que de garder une hauteur sans source.
+- Carte SPOT en cache : recalculée aussi quand la version d'opencanopy change ; réutilisée et signalée quand le catalogue ne répond pas.
+- M5 (`height_ml` dans nemeton) : hors reprise, traité par l'orchestrateur.

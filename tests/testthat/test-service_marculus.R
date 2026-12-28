@@ -444,6 +444,7 @@ test_that("un echec de segmentation ne fait pas echouer le precalcul", {
   # `st_crs(x) == st_crs(y) is not TRUE`.
   testthat::local_mocked_bindings(
     .project_chm_detail = function(...) list(chemin = "p", chm = "chm.tif", erreur = NULL),
+    .chm_mesure = function(...) TRUE,
     .marculus_segment_houppiers = function(...) NULL)
   withr::with_tempdir({
     with_mocked_bindings(
@@ -1010,6 +1011,7 @@ test_that("houppiers : sans CHM, la trace le dit", {
 test_that("houppiers : une segmentation vide n'est pas une erreur", {
   testthat::local_mocked_bindings(
     .project_chm_detail = function(...) list(chemin = "p", chm = "chm.tif", erreur = NULL),
+    .chm_mesure = function(...) TRUE,
     .marculus_segment_houppiers = function(...) NULL)
   expect_equal(.houppiers_trace()$trace$statut, "vide")
 })
@@ -1017,6 +1019,7 @@ test_that("houppiers : une segmentation vide n'est pas une erreur", {
 test_that("houppiers : une erreur de segmentation est consignee avec son message", {
   testthat::local_mocked_bindings(
     .project_chm_detail = function(...) list(chemin = "p", chm = "chm.tif", erreur = NULL),
+    .chm_mesure = function(...) TRUE,
     .marculus_segment_houppiers = function(...) {
       structure(list(), class = "houppiers_erreur",
                 message = "st_crs(x) == st_crs(y) is not TRUE")
@@ -1032,6 +1035,7 @@ test_that("houppiers : un succes consigne le nombre ecrit", {
     sf::st_point(c(1.9, 47.9)), sf::st_point(c(1.91, 47.9)), crs = 4326))
   testthat::local_mocked_bindings(
     .project_chm_detail = function(...) list(chemin = "p", chm = "chm.tif", erreur = NULL),
+    .chm_mesure = function(...) TRUE,
     .marculus_segment_houppiers = function(...) hp)
   out <- .houppiers_trace()
   expect_identical(out$n, 2L)

@@ -68,7 +68,8 @@ test_that("version trop ancienne et zone a cheval : SPOT saute, et c'est dit", {
   expect_identical(r$cles, "dl_spot_version")
   r <- lancer(recherche = "Aucune image SPOT ne couvre toute la zone")
   expect_identical(r$res$source, "theia_formspot")
-  expect_identical(r$cles, "dl_spot_deux_scenes")
+  expect_identical(r$cles, c("dl_spot_deux_scenes",
+                             "dl_spot_deux_scenes_formspot"))
 })
 
 test_that("sans aucune source : pas de hauteur et un message qui dit quoi faire", {
@@ -205,13 +206,4 @@ test_that("aucun chemin de l'application n'appelle le pipeline de l'ortho", {
   code <- unlist(lapply(sources, readLines, warn = FALSE))
   code <- code[!grepl("^\\s*#", code)]
   expect_false(any(grepl("pipeline_aoi_to_chm", code)))
-})
-
-test_that("un projet calcule avec l'ortho n'en reprend pas les valeurs", {
-  testthat::local_mocked_bindings(
-    load_project_metadata = function(id) list(chm_source = id))
-  expect_true(nemetonshiny:::.chm_resultats_de_l_ortho("opencanopy"))
-  expect_false(nemetonshiny:::.chm_resultats_de_l_ortho("spot"))
-  # L'etape « indicateurs » des projets deja calcules n'est plus « a jour ».
-  expect_gte(nemetonshiny:::ETAPE_VERSION_LOGIQUE$indicateurs, 3L)
 })
