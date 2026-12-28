@@ -996,6 +996,10 @@ start_computation <- function(project_id,
       attr(compute_unit, "has_lidar_hd") <- TRUE
     }
 
+    # Valeurs tirees de l'ortho : elles ne se reprennent pas (mission 364).
+    # A lire AVANT que la nouvelle source soit enregistree.
+    if (.chm_resultats_de_l_ortho(project_id)) recalculer <- TRUE
+
     # Persist the actual CHM outcome so the synthesis badge reflects
     # what really happened during this run (auto-detection result),
     # not a pre-selected preference.

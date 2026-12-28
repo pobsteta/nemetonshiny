@@ -357,3 +357,9 @@ chm_report_note <- function(metadata, language = "fr") {
   if (is.null(hauteur)) return(NULL)
   trimws(paste0(hauteur$label, ". ", chm_attribution(metadata, i18n)))
 }
+
+# Le dernier calcul du projet a-t-il lu une carte tiree de l'ortho ?
+.chm_resultats_de_l_ortho <- function(project_id) {
+  identical(tryCatch(load_project_metadata(project_id)$chm_source,
+                     error = function(e) NULL), "opencanopy")
+}
