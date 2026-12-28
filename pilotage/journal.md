@@ -690,3 +690,13 @@ Essai réel (carré des Landes de la fiche) : SPOT du 05/07/2025 retenu, 176 s a
 - Calcul partiel, ou réseau coupé sans aucune source : anciennes hauteurs et ancienne source gardées ensemble (les indicateurs de hauteur demandés ne sont alors pas recalculés) ; l'ortho n'est pas gardée sur une panne.
 - Avis permanents (deux scènes, opencanopy trop ancien, Python absent) : ne dégradent plus un calcul qui a obtenu une hauteur.
 - Carte SPOT refaite à part ; l'ancienne et sa fiche restent tant que la nouvelle n'est pas écrite.
+
+## 2026-12-28 — Mission 365, âge du LiDAR et coupes (agent dev)
+
+Choix tranchés sans question (délégation du 2026-11-18), tous réversibles :
+- date retenue : la plus ancienne date de fin connue parmi les dalles de l'emprise ; aucune date = inconnue ;
+- coupe signalée à partir de 1 000 m² coupés après la mesure (`CHM_COUPE_SURFACE_MIN_M2`), proba du réglage SUFOSAT ;
+- FORMSpoT ne donne qu'une année : coupes comptées à partir du 1er juin ;
+- vol ancien : ni dalle MNH ni lasR avant SPOT / FORMSpoT (le MNT LiDAR reste téléchargé) ;
+- `ETAPE_VERSION_LOGIQUE$indicateurs` passe à 4 : « Tout calculer » refera l'étape, à la demande seulement ;
+- la hauteur `lasr` s'affiche désormais « LiDAR » (mesure), plus « ML ».

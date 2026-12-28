@@ -1,5 +1,12 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Âge du LiDAR et coupes depuis la mesure (mission 365)
+
+- La date de fin du vol LiDAR (la plus ancienne des dalles) est lue avant tout téléchargement et gardée avec la carte. Vol de plus de 5 ans : SPOT ou FORMSpoT d'abord, le LiDAR (ou lasR) seulement s'ils échouent, avec son âge. Date absente : « date du vol inconnue », le LiDAR reste premier.
+- Une UGF coupée après la mesure (vol, image SPOT, ou 1er juin de l'année FORMSpoT) est signalée « coupée depuis la mesure, hauteur à revoir » sur la fiche et dans les tableaux, à partir d'environ 0,1 ha coupé. La hauteur n'est pas modifiée. Coupes désactivées, illisibles ou non vérifiées : c'est écrit.
+- Projet existant : rien n'est relancé ; la date du vol est relue à l'ouverture.
+- Suites de la mission 364 : carte SPOT en cache réutilisée si la clé THEIA est refusée ou Python absent ; avertissement « lancez le calcul complet » ; A3, A4 et W4 ne rendent plus un calcul « partiel » ; le message de panne ne promet des hauteurs conservées que s'il y en avait ; un recalcul forcé partiel garde les autres colonnes.
+
 ## Hauteur des arbres sans LiDAR HD : SPOT ou FORMSpoT (mission 364)
 
 ### Changements cassants

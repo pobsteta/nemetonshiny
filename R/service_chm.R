@@ -262,6 +262,13 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
             paste0("SPOT saut\u00e9 : opencanopy ", v, " (", CHM_SPOT_MIN_VERSION,
                    " requis)."))
     } else if (identical(moteur, "ok")) {
+      # Recherche impossible : la carte deja calculee reste valable.
+      depuis_cache <- function() {
+        fiche <- .chm_spot_cache(cache_dir, parcels)
+        if (is.null(fiche)) return(NULL)
+        noter("dl_spot_cache", list(), "SPOT : carte en cache r\u00e9utilis\u00e9e.")
+        list(id = fiche$image_id, date = fiche$image_date)
+      }
       on_phase("chm_phase:spot_search")
       images <- tryCatch(
         spot_fetch_image(parcels, cache_dir, progress_callback, annule = annule),
@@ -279,21 +286,17 @@ choose_chm_without_lidar <- function(parcels, cache_dir, rasters = list(),
           cli::cli_warn("SPOT : {msg}")
           if (grepl("TLD_ACCESS_KEY|Cl. THEIA refus|HTTP 40[13]", msg)) {
             noter("dl_spot_cle", list(), "Cl\u00e9 THEIA absente ou refus\u00e9e.")
-            return(NULL)
+            return(depuis_cache())
           }
           if (grepl("not found|is required", msg) && grepl("[Pp]ython|conda|env", msg)) {
             noter("dl_spot_python", list(), "SPOT : environnement Python absent.")
-            return(NULL)
+            return(depuis_cache())
           }
           reseau <<- reseau || .chm_est_reseau(msg)
-          # Catalogue muet : la carte deja calculee reste valable.
-          fiche <- .chm_spot_cache(cache_dir, parcels)
-          if (is.null(fiche)) {
-            noter("dl_spot_echec", list(), "SPOT non disponible.")
-            return(NULL)
-          }
-          noter("dl_spot_cache", list(), "SPOT : carte en cache r\u00e9utilis\u00e9e.")
-          list(id = fiche$image_id, date = fiche$image_date)
+          # Catalogue muet.
+          carte <- depuis_cache()
+          if (is.null(carte)) noter("dl_spot_echec", list(), "SPOT non disponible.")
+          carte
         })
     }
   }
@@ -374,9 +377,20 @@ chm_badge_info <- function(metadata, i18n) {
     return(list(type = "ancienne", label = i18n$t("chm_ancienne_methode"),
                 tooltip = i18n$t("chm_ancienne_methode_aide")))
   }
-  if (identical(src, "lidar_hd")) {
-    return(list(type = "lidar", label = i18n$t("augmented_height_lidar_badge"),
-                tooltip = i18n$t("augmented_height_lidar_tooltip")))
+  if (src %in% c("lidar_hd", "lasr")) {
+    label <- i18n$t("augmented_height_lidar_badge")
+    aide <- i18n$t("augmented_height_lidar_tooltip")
+    date <- metadata$chm_info$date_vol
+    if (is.null(date)) {
+      aide <- paste(i18n$t("chm_vol_inconnu"), aide)
+    } else {
+      date <- as.Date(date)
+      label <- sprintf(i18n$t("chm_vol_badge"), label, format(date, "%m/%Y"))
+      aide <- paste(sprintf(i18n$t("chm_vol_date"), format(date, "%d/%m/%Y")),
+                    aide)
+      if (.lidar_vol_ancien(date)) aide <- paste(aide, i18n$t("chm_vol_ancien"))
+    }
+    return(list(type = "lidar", label = label, tooltip = aide))
   }
   info <- metadata$chm_info
   annee <- if (!is.null(info$annee)) paste0(" ", info$annee) else ""
@@ -428,7 +442,8 @@ chm_report_note <- function(metadata, language = "fr") {
   i18n <- get_i18n(language)
   hauteur <- chm_badge_info(metadata, i18n)
   if (is.null(hauteur)) return(NULL)
-  trimws(paste0(hauteur$label, ". ", chm_attribution(metadata, i18n)))
+  trimws(paste(c(paste0(hauteur$label, "."), chm_attribution(metadata, i18n),
+                 chm_coupes_resume(metadata, i18n)), collapse = " "))
 }
 
 # Indicateurs qui lisent la carte de hauteur (E2 derive de E1).
@@ -468,8 +483,10 @@ chm_report_note <- function(metadata, language = "fr") {
     # Calcul partiel, ou reseau coupe : on garde les valeurs ET leur source.
     # L'ortho, elle, ne se garde pas sur une panne.
     pleines <- cols[vapply(cols, function(x) !all(is.na(valeurs[[x]])), logical(1))]
-    partiel <- !is.null(demandes) &&
-      !all(sub("_(norm|status)$", "", pleines) %in% demandes)
+    # A3, A4 et W4 ne se demandent pas : ils ne rendent pas un calcul partiel.
+    portees <- intersect(sub("_(norm|status)$", "", pleines),
+                         list_available_indicators(meta))
+    partiel <- !is.null(demandes) && !all(portees %in% demandes)
     panne <- reseau && identical(source, "none") &&
       !identical(meta$chm_source, "opencanopy")
     if (length(pleines) > 0L && (partiel || panne)) {
@@ -480,8 +497,10 @@ chm_report_note <- function(metadata, language = "fr") {
       save_indicators(project_id, valeurs)
     }
   }
-  update_project_metadata(project_id,
-                          list(chm_source = source, chm_info = info))
+  maj <- list(chm_source = source, chm_info = info)
+  # Les coupes notees se rapportaient a l'ancienne mesure.
+  if (change) maj <- c(maj, list(chm_coupes = NULL))
+  update_project_metadata(project_id, maj)
   change
 }
 
