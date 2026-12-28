@@ -663,6 +663,11 @@ precompute_houppiers <- function(project_id) {
                                conditionMessage(res_chm$erreur))))
   }
   chm <- res_chm$chm
+  predite <- if (is.null(chm)) {
+    isTRUE(load_project_metadata(project_id)$chm_source %in%
+             c("spot", "theia_formspot"))
+  } else !.chm_mesure(chm)
+  if (predite) return(fin("chm_predit"))
   if (is.null(chm)) {
     cli::cli_alert_info(
       "Houppiers : aucun mod\u00e8le de hauteur exploitable dans le cache du \
@@ -689,12 +694,14 @@ precompute_houppiers <- function(project_id) {
 
   ecrit <- tryCatch({
     dir.create(dirname(out_path), recursive = TRUE, showWarnings = FALSE)
-    if (file.exists(out_path)) unlink(out_path)
+    unlink(c(out_path, .houppiers_fichier_source(out_path)))
     sf::st_write(hp, out_path, layer = "houppier", quiet = TRUE,
                  driver = "GPKG")
     TRUE
   }, error = function(e) conditionMessage(e))
   if (!isTRUE(ecrit)) return(fin("echec_ecriture", detail = ecrit))
+  # Sans sa source, le fichier est ignore a la lecture.
+  .houppiers_noter_source(project_id, attr(chm, "nemeton_chm_layer"))
 
   cli::cli_alert_success("Houppiers : {nrow(hp)} segment\u00e9s et mis en cache.")
   fin("ok", nrow(hp))
@@ -758,7 +765,8 @@ precompute_houppiers <- function(project_id) {
 #' @noRd
 .marculus_houppiers <- function(project_id) {
   p <- .houppiers_cache_path(project_id)
-  if (is.null(p) || !file.exists(p)) return(NULL)
+  if (is.null(p) || !file.exists(p) || 
+      !.houppiers_source_sure(p, load_project_metadata(project_id))) return(NULL)
   out <- tryCatch(sf::st_read(p, layer = "houppier", quiet = TRUE),
                   error = function(e) NULL)
   if (!inherits(out, "sf") || nrow(out) == 0L) return(NULL)
@@ -973,11 +981,18 @@ precompute_houppiers <- function(project_id) {
   path <- get_project_path(project_id)
   if (is.null(path)) return(list(chemin = NULL, chm = NULL, erreur = NULL))
   err <- NULL
+  # Les cartes tirees de l'ortho (`opencanopy/`) sont refusees ; la carte
+  # SPOT, inconnue du coeur, vient apres tout ce qu'il trouve.
   r <- tryCatch(
-    nemeton::resolve_project_chm(path, validate = .chm_exploitable,
-                                 verbose = FALSE),
+    nemeton::resolve_project_chm(
+      path, validate = function(x) !.chm_est_ortho(x) && .chm_exploitable(x),
+      verbose = FALSE,
+      # Ortho ecartee : lire la hauteur ne lance pas lasR sans demande.
+      try_compute_from_laz = !dir.exists(
+        file.path(path, "cache", "layers", "opencanopy"))),
     error = function(e) { err <<- e; NULL })
   if (!inherits(r, "SpatRaster")) r <- NULL
+  if (is.null(r) && is.null(err)) r <- .chm_spot_du_projet(path)
   list(chemin = path, chm = r, erreur = err)
 }
 

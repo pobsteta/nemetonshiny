@@ -216,7 +216,7 @@ theia_compute_year <- function() {
 #' Opt-in by nature: it only runs when Theia is fully ready (Python
 #' prerequisites + API key). Honours the shared CHM opt-outs
 #' (`options(nemetonshiny.chm = "none")`,
-#' `options(nemetonshiny.chm_source = "opencanopy")`).
+#' `options(nemetonshiny.chm_source = "opencanopy")`, which keeps SPOT only).
 #'
 #' @return Logical.
 #' @noRd
@@ -257,7 +257,7 @@ theia_chm_enabled <- function() {
 #' (P1/P2/P3) and E1 in NDP 0 from public Theia data.
 #'
 #' @param parcels sf of project parcels (any CRS).
-#' @param year Integer. FORMSpoT product year (default: `theia_compute_year()`).
+#' @param year Integer. FORMSpoT product year (default: `formspot_latest_year()`).
 #' @param rasters List of already-downloaded raster layers (may include `ndvi`).
 #' @param vectors List of already-downloaded vector layers (may include
 #'   `bdforet`, `buildings`, `water_surfaces`).
@@ -278,7 +278,7 @@ download_chm_theia <- function(parcels, year = NULL,
     ))
   }
 
-  if (is.null(year)) year <- theia_compute_year()
+  if (is.null(year)) year <- formspot_latest_year()
   aoi <- .theia_aoi(parcels)
 
   cli::cli_alert_info(

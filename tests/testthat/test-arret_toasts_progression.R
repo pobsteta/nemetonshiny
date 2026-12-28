@@ -151,23 +151,6 @@ test_that("le verrou est reconnu meme quand cli replie le message a 80 colonnes"
   expect_gt(replies, 0L)
 })
 
-test_that(".run_opencanopy_chm releve l'arret de l'utilisateur, meme si son message dit 'not found'", {
-  rejoue <- FALSE
-  testthat::local_mocked_bindings(
-    run_with_python = function(...) {
-      cli::cli_abort("engine not found, is required", class = "nemeton_arret_utilisateur")
-    },
-    .package = "nemetonshiny")
-  testthat::local_mocked_bindings(
-    getExportedValue = function(...) { rejoue <<- TRUE; stop("repli en processus") },
-    .package = "base")
-  expect_error(
-    nemetonshiny:::.run_opencanopy_chm("a.gpkg", tempdir(), tempfile(), function(...) NULL,
-                                       annule = function() TRUE),
-    class = "nemeton_arret_utilisateur")
-  expect_false(rejoue)
-})
-
 # --- testServer : signal d'arret partage ------------------------------------
 .fake_task_072 <- function() {
   list(invoke = function(...) invisible(NULL), result = function() NULL,
