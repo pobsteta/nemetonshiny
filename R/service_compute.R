@@ -1760,7 +1760,8 @@ download_layers_for_parcels <- function(parcels,
   # IGN muet : la derniere date connue du projet sert.
   lu <- if (chm_lidar_enabled()) lidar_date_vol(parcels) else as.Date(NA)
   vol_non_verifie <- isTRUE(attr(lu, "panne")) && is.null(date_vol_connue)
-  date_vol <- if (isTRUE(attr(lu, "panne")) && !is.null(date_vol_connue)) {
+  # Date absente ou IGN muet : la derniere date connue vaut.
+  date_vol <- if (is.na(lu) && !is.null(date_vol_connue)) {
     as.Date(date_vol_connue)
   } else {
     structure(lu, panne = NULL)

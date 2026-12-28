@@ -361,7 +361,8 @@ mod_synthesis_server <- function(id, app_state) {
             class = "text-danger",
             chm_coupes_resume(app_state$current_project$metadata, i18n)),
           htmltools::div(
-            chm_age_houppiers(app_state$current_project$metadata, i18n))
+            chm_age_houppiers(app_state$current_project$metadata, i18n,
+                              app_state$current_project$id))
         ),
         # NDP badge + popover info + barre de confiance
         htmltools::div(

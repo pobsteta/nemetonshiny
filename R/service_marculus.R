@@ -1406,7 +1406,7 @@ marculus_export_bundle_choix <- function(project_id, file, essences = NULL,
                  n_essences = length(essences),
                  has_desserte = !is.null(desserte),
                  n_houppiers = if (is.null(houppiers)) 0L else nrow(houppiers),
-                 lidar_date_vol = project$metadata$lidar_date_vol,
+                 lidar_date_vol = .houppiers_date_vol(project_id, project$metadata),
                  houppiers_statut = project$metadata$houppiers$statut %||%
                    NA_character_,
                  n_date_annee = sum(vapply(actions, .marculus_date_depuis_annee,

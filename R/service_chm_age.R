@@ -50,7 +50,7 @@ lidar_date_vol <- function(parcels) {
 #' @param units sf parcels / UGFs.
 #' @param coupes list(dates, proba) of SUFOSAT rasters; dates coded YYDDD.
 #' @return data.frame(ligne, date_coupe, verifie): date NA when no cut;
-#'   `verifie` FALSE when the parcel leaves the raster or the raster is empty.
+#'   `verifie` FALSE when the parcel leaves the raster.
 #' @noRd
 parcelles_coupes <- function(units, coupes, min_proba = 0.9) {
   r <- coupes$dates[[1]]
@@ -63,13 +63,13 @@ parcelles_coupes <- function(units, coupes, min_proba = 0.9) {
   u <- sf::st_transform(sf::st_geometry(units), terra::crs(r))
   aire <- prod(terra::res(r))
   if (terra::is.lonlat(r)) aire <- 100  # pixel SUFOSAT de 10 m
-  # Hors de l'emprise du raster, ou raster vide : rien n'est verifie.
+  # Hors de l'emprise du raster : rien n'est verifie. Un raster tout NA dans
+  # l'emprise veut dire " aucune coupe " (0 SUFOSAT = sans donnee pour terra).
   emprise <- as.vector(terra::ext(r))
   tol <- max(terra::res(r))
-  vide <- all(is.na(terra::values(r[["dates"]])))
   verifie <- vapply(seq_along(u), function(i) {
     b <- sf::st_bbox(u[i])
-    !vide && b[["xmin"]] >= emprise[["xmin"]] - tol &&
+    b[["xmin"]] >= emprise[["xmin"]] - tol &&
       b[["xmax"]] <= emprise[["xmax"]] + tol &&
       b[["ymin"]] >= emprise[["ymin"]] - tol &&
       b[["ymax"]] <= emprise[["ymax"]] + tol
@@ -97,12 +97,17 @@ parcelles_coupes <- function(units, coupes, min_proba = 0.9) {
              date_coupe = as.Date(unname(dates)), verifie = verifie)
 }
 
+# Date du vol de la carte, sinon la derniere connue du projet.
+.chm_date_vol_connue <- function(metadata) {
+  metadata$chm_info$date_vol %||% metadata$lidar_date_vol
+}
+
 # Date de la mesure qui porte la hauteur, ou NA. FORMSpoT ne donne qu'une
 # annee : le debut de l'ete, par prudence (une coupe de l'ete est signalee).
 .chm_date_mesure <- function(metadata) {
   info <- metadata$chm_info
   date <- switch(metadata$chm_source %||% "none",
-                 lidar_hd = , lasr = info$date_vol,
+                 lidar_hd = , lasr = .chm_date_vol_connue(metadata),
                  spot = info$date,
                  theia_formspot = if (!is.null(info$annee)) {
                    paste0(info$annee, "-06-01")
@@ -192,9 +197,21 @@ chm_coupes_resume <- function(metadata, i18n) {
   if (is.null(date_vol)) return("")
   sprintf(i18n$t("chm_houppiers_vol"), format(as.Date(date_vol), "%m/%Y"))
 }
-chm_age_houppiers <- function(metadata, i18n) {
+# Date du vol, seulement si les houppiers enregistres viennent du LiDAR HD ou
+# de lasR (un MNH de drone n'a pas la date du vol IGN).
+.houppiers_date_vol <- function(project_id, metadata) {
+  gpkg <- .houppiers_cache_path(project_id)
+  if (is.null(gpkg)) return(NULL)
+  f <- .houppiers_fichier_source(gpkg)
+  if (!file.exists(f) ||
+      !isTRUE(grepl("^(LiDAR HD|lasR)", readLines(f, n = 1L, warn = FALSE)))) {
+    return(NULL)
+  }
+  metadata$lidar_date_vol
+}
+chm_age_houppiers <- function(metadata, i18n, project_id) {
   if (!identical(metadata$houppiers$statut, "ok")) return("")
-  .chm_texte_houppiers(metadata$lidar_date_vol, i18n)
+  .chm_texte_houppiers(.houppiers_date_vol(project_id, metadata), i18n)
 }
 
 # Projet existant : relire la date du vol sans rien recalculer. Rend le

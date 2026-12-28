@@ -710,3 +710,9 @@ Décisions prises par l'orchestrateur, par délégation, réversibles :
 - coupes hors de l'emprise ou raster vide : « non vérifiées ».
 
 Et : IGN muet distingué d'une date absente (`lidar_date_vol` gardée dans la fiche) ; trois réessais de relecture, à 60 s.
+
+## 2026-12-28 — Mission 365, reprise 2 (agent dev)
+
+- Correction d'une consigne fausse de la reprise 1 : dans SUFOSAT, 0 vaut « pas de coupe » et « sans donnée » ; un raster tout NA dans l'emprise = aucune coupe détectée, pas « non vérifiées ».
+- Âge des houppiers affiché seulement si leur source enregistrée est le LiDAR HD ou lasR.
+- Date de vol absente avec une ancienne connue : l'ancienne sert partout, y compris pour l'ordre des sources (choix prudent, réversible).

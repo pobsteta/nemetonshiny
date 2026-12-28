@@ -380,7 +380,7 @@ chm_badge_info <- function(metadata, i18n) {
   if (src %in% c("lidar_hd", "lasr")) {
     label <- i18n$t("augmented_height_lidar_badge")
     aide <- i18n$t("augmented_height_lidar_tooltip")
-    date <- metadata$chm_info$date_vol
+    date <- .chm_date_vol_connue(metadata)
     if (is.null(date)) {
       aide <- paste(i18n$t("chm_vol_inconnu"), aide)
     } else {

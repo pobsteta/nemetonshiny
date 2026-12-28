@@ -12,8 +12,9 @@ mnh <- function() terra::rast(
   resolution = 10, crs = "EPSG:2154", vals = 12)
 # Raster SUFOSAT : u1 coupee a la date `code` (YYDDD), u2 intacte.
 sufosat <- function(code = 23060, cote = 100) {
+  # Comme SUFOSAT (nodata 0) : " pas de coupe " se lit NA, jamais 0.
   d <- terra::rast(mnh())
-  terra::values(d) <- 0
+  terra::values(d) <- NA
   d[terra::cells(d, terra::ext(399000, 399000 + cote,
                                 6345000, 6345000 + cote))] <- code
   list(dates = d, proba = d * 0 + 100)
@@ -157,12 +158,21 @@ test_that("la date du vol reste dans la fiche, meme quand SPOT est retenu", {
   expect_identical(maj$lidar_date_vol, "2019-01-02")
 })
 
-test_that("age des houppiers : dans l'application et au lot Marculus", {
+test_that("age des houppiers : seulement s'ils viennent du LiDAR HD ou de lasR", {
   i18n <- get_i18n("fr")
+  gpkg <- withr::local_tempfile(fileext = ".gpkg")
+  testthat::local_mocked_bindings(.houppiers_cache_path = function(...) gpkg)
   meta <- list(lidar_date_vol = "2018-07-20", houppiers = list(statut = "ok"))
   txt <- sprintf(i18n$t("chm_houppiers_vol"), "07/2018")
-  expect_identical(chm_age_houppiers(meta, i18n), txt)
-  expect_identical(chm_age_houppiers(list(), i18n), "")
+  expect_identical(chm_age_houppiers(meta, i18n, "p"), "")  # source inconnue
+  for (source in c("LiDAR HD MNH", "lasR")) {
+    writeLines(source, .houppiers_fichier_source(gpkg))
+    expect_identical(chm_age_houppiers(meta, i18n, "p"), txt)
+    expect_identical(.houppiers_date_vol("p", meta), "2018-07-20")
+  }
+  writeLines("drone MNH", .houppiers_fichier_source(gpkg))
+  expect_identical(chm_age_houppiers(meta, i18n, "p"), "")
+  expect_null(.houppiers_date_vol("p", meta))
   res <- list(n_contexts = 1L, n_gpkg = 1L, n_houppiers = 5L,
               has_desserte = TRUE, lidar_date_vol = "2018-07-20")
   expect_true(any(grepl(txt, unlist(.marculus_export_notice(res, i18n)),
@@ -269,12 +279,16 @@ test_that("petites parcelles : 25 % suffisent", {
   }
 })
 
-test_that("raster vide ou parcelle hors emprise : non verifiees", {
+test_that("parcelle hors emprise : non verifiee ; raster sans coupe : rien", {
   meta <- list(chm_source = "lidar_hd", chm_info = list(date_vol = "2021-07-20"))
   i18n <- get_i18n("fr")
   vide <- sufosat()
   terra::values(vide$dates) <- NA
-  expect_identical(chm_coupes_depuis(parc(), meta, vide)$statut, "hors_donnees")
+  meta$chm_coupes <- chm_coupes_depuis(parc(), meta, vide)
+  expect_identical(meta$chm_coupes$statut, "ok")
+  expect_identical(chm_coupes_libelles(meta, c("u1", "u2"), i18n), c("", ""))
+  dehors <- parc(8L)[8L, ]
+  expect_identical(chm_coupes_depuis(dehors, meta, vide)$statut, "hors_donnees")
   loin <- parc(8L)  # u4 a u8 sortent du raster
   meta$chm_coupes <- chm_coupes_depuis(loin, meta, sufosat())
   expect_identical(meta$chm_coupes$statut, "ok")
@@ -319,6 +333,46 @@ test_that("relecture en echec hors ligne : on reessaie dans la session", {
                        "2021-07-20")
     }))
   expect_identical(essais, 2L)
+})
+
+test_that("part d'un quart : ni le moindre pixel, ni la parcelle entiere", {
+  p <- sf::st_sf(ug_id = "p", geometry = sf::st_sfc(sf::st_polygon(list(rbind(
+    c(399000, 6345000), c(399030, 6345000), c(399030, 6345030),
+    c(399000, 6345030), c(399000, 6345000)))), crs = 2154))
+  # 900 m2 : seuil a 225 m2.
+  expect_identical(parcelles_coupes(p, sufosat(23060, 10))$date_coupe,
+                   as.Date(NA))
+  expect_false(is.na(parcelles_coupes(p, sufosat(23060, 20))$date_coupe))
+})
+
+test_that("IGN toujours muet : trois reessais, pas plus", {
+  essais <- 0L
+  withr::local_options(nemetonshiny.vol_retry_s = 0.01)
+  testthat::local_mocked_bindings(.lidar_date_vol_async = function(...) {
+    essais <<- essais + 1L
+    promises::promise_resolve(panne())
+  })
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL)
+  suppressWarnings(shiny::testServer(
+    mod_synthesis_server, args = list(app_state = app_state), {
+      app_state$current_project <- list(
+        id = "p", parcels = parc(), metadata = list(chm_source = "lidar_hd"))
+      for (i in 1:120) {
+        session$flushReact()
+        later::run_now(0.02)
+      }
+    }))
+  expect_identical(essais, 4L)
+})
+
+test_that("date absente, ancienne connue : badge, coupes et ordre la gardent", {
+  i18n <- get_i18n("fr")
+  meta <- list(chm_source = "lidar_hd", lidar_date_vol = "2018-07-20")
+  expect_match(chm_badge_info(meta, i18n)$label, "07/2018")
+  expect_identical(.chm_date_mesure(meta), as.Date("2018-07-20"))
+  r <- telecharger(as.Date(NA), connue = "2018-07-20")
+  expect_identical(r$res$date_vol, "2018-07-20")
+  expect_identical(r$res$chm_source, "spot")
 })
 
 # Suites de la mission 364.
