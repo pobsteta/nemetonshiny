@@ -667,7 +667,12 @@ precompute_houppiers <- function(project_id) {
     isTRUE(load_project_metadata(project_id)$chm_source %in%
              c("spot", "theia_formspot"))
   } else !.chm_mesure(chm)
-  if (predite) return(fin("chm_predit"))
+  # Le LiDAR existe (l'IGN a date son vol) mais n'est pas dans le projet.
+  if (predite) {
+    existe <- is.null(chm) &&
+      !is.null(load_project_metadata(project_id)$lidar_date_vol)
+    return(fin(if (existe) "lidar_a_relancer" else "chm_predit"))
+  }
   if (is.null(chm)) {
     cli::cli_alert_info(
       "Houppiers : aucun mod\u00e8le de hauteur exploitable dans le cache du \
@@ -1401,6 +1406,7 @@ marculus_export_bundle_choix <- function(project_id, file, essences = NULL,
                  n_essences = length(essences),
                  has_desserte = !is.null(desserte),
                  n_houppiers = if (is.null(houppiers)) 0L else nrow(houppiers),
+                 lidar_date_vol = .houppiers_date_vol(project_id, project$metadata),
                  houppiers_statut = project$metadata$houppiers$statut %||%
                    NA_character_,
                  n_date_annee = sum(vapply(actions, .marculus_date_depuis_annee,
@@ -1473,6 +1479,9 @@ marculus_export_bundle_choix <- function(project_id, file, essences = NULL,
     raison <- if (isTRUE(i18n$has(cle))) i18n$t(cle) else st
     parts <- c(parts, sprintf(i18n$t("marculus_export_sans_houppiers"), raison))
     manque <- TRUE
+  }
+  if (as.integer(res$n_houppiers %||% 0L) > 0L && !is.null(res$lidar_date_vol)) {
+    parts <- c(parts, .chm_texte_houppiers(res$lidar_date_vol, i18n))
   }
   if (!isTRUE(res$has_desserte)) {
     parts <- c(parts, i18n$t("marculus_export_sans_desserte"))

@@ -2021,6 +2021,11 @@ mod_ug_server <- function(id, app_state) {
         paste(r$geo_parcelle, collapse = ", ")
       }, character(1))
       display_df <- .ug_table_affichage(listing, i18n(), groupe_col, refs)
+      coupes <- chm_coupes_libelles(app_state$current_project$metadata,
+                                    listing$ug_id, i18n())
+      if (!is.null(coupes) && any(nzchar(coupes))) {
+        display_df[[i18n()$t("chm_coupes_colonne")]] <- coupes
+      }
 
       infos <- stats::setNames(
         list("ug_info_groupe", "ug_info_gestion", "ug_info_vocation", "ug_info_perte"),

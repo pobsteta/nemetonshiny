@@ -219,7 +219,7 @@ test_that("les libelles de methode nomment AlphaEarth", {
     clear_cancel = function(id) invisible(NULL),
     get_computation_progress = function(id) list(computed_indicators = character(0)),
     update_project_status = function(id, status) invisible(NULL),
-    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL) {
+    download_layers_for_parcels = function(parcels, project_path, progress_callback, annule = NULL, ...) {
       l <- list(rasters = list(), vectors = list(), point_clouds = list(),
                 bbox = c(0, 0, 1, 1), crs = sf::st_crs(4326),
                 cache_dir = tempdir(), warnings = list())

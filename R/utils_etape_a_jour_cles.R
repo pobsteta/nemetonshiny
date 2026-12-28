@@ -33,7 +33,7 @@ ETAPE_VERSION_LOGIQUE <- list(
   regen_gel = 1L,
   regeneration = 1L,
   regen_climat = 1L,
-  indicateurs = 3L,  # mission 364 : source de hauteur
+  indicateurs = 4L,  # mission 365 : LiDAR de plus de 5 ans
   sante_fast = 1L,
   sante_fordead = 1L,
   sante_reconfort = 1L,

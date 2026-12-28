@@ -356,7 +356,13 @@ mod_synthesis_server <- function(id, app_state) {
         # Sources de la hauteur (attributions SPOT / FORMSpoT)
         htmltools::div(
           class = "small text-muted text-center mt-1",
-          chm_attribution(app_state$current_project$metadata, i18n)
+          chm_attribution(app_state$current_project$metadata, i18n),
+          htmltools::div(
+            class = "text-danger",
+            chm_coupes_resume(app_state$current_project$metadata, i18n)),
+          htmltools::div(
+            chm_age_houppiers(app_state$current_project$metadata, i18n,
+                              app_state$current_project$id))
         ),
         # NDP badge + popover info + barre de confiance
         htmltools::div(
@@ -969,6 +975,50 @@ mod_synthesis_server <- function(id, app_state) {
     # `rag_ctx_synthesis` a NULL et restaurait depuis la copie in-memory
     # (stale, sans `synthesis_sources` fraichement genere) -> le bloc
     # " Sources documentaires " pouvait disparaitre apres une generation.
+    # Projet existant (mission 365) : la date du vol LiDAR se relit sans rien
+    # recalculer, une fois par projet et par session.
+    dates_demandees <- character(0)
+    essais <- list()
+    relance <- shiny::reactiveVal(0L)
+    date_task <- shiny::ExtendedTask$new(function(pid, parcels) {
+      promises::then(.lidar_date_vol_async(parcels),
+                     function(d) list(id = pid, date = d))
+    })
+    shiny::observeEvent(list(app_state$current_project, relance()), {
+      p <- app_state$current_project
+      if (!isTRUE(p$metadata$chm_source %in% c("lidar_hd", "lasr")) ||
+          !is.null(p$metadata$chm_info$date_vol) || is.null(p$parcels) ||
+          is.null(p$id) || p$id %in% dates_demandees) return()
+      dates_demandees <<- c(dates_demandees, p$id)
+      date_task$invoke(p$id, p$parcels)
+    })
+    shiny::observeEvent(date_task$status(), {
+      if (!identical(date_task$status(), "success")) return()
+      lu <- date_task$result()
+      p <- app_state$current_project
+      if (isTRUE(attr(lu$date, "panne"))) {
+        # Hors ligne : trois reessais au plus, chacun apres un delai.
+        n <- (essais[[lu$id]] %||% 0L) + 1L
+        essais[[lu$id]] <<- n
+        if (n <= 3L) {
+          .later_sur(function() {
+            dates_demandees <<- setdiff(dates_demandees, lu$id)
+            relance(shiny::isolate(relance()) + 1L)
+          }, getOption("nemetonshiny.vol_retry_s", 60))
+        }
+        return()
+      }
+      if (!identical(p$id, lu$id)) return()
+      info <- .chm_info_date_relue(p$metadata, lu$date)
+      if (is.null(info)) return()
+      if (!project_is_readonly(app_state)) {
+        update_project_metadata(
+          lu$id, list(chm_info = info, lidar_date_vol = info$date_vol))
+      }
+      app_state$current_project$metadata$lidar_date_vol <- info$date_vol
+      app_state$current_project$metadata$chm_info <- info
+    })
+
     last_loaded_pid <- shiny::reactiveVal(NULL)
     shiny::observeEvent(app_state$current_project, {
       project <- app_state$current_project

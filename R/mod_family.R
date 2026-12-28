@@ -298,6 +298,11 @@ mod_family_server <- function(id, family_code, app_state) {
       # parcel metadata (same rule as get_indicator_cols()).
       ind_cols <- get_indicator_cols(ind_data)
       keep <- intersect(c("label", "groupe", ind_cols), names(ind_data))
+      coupes <- if (any(sub("_norm$", "", ind_cols) %in% .CHM_INDICATEURS)) {
+        chm_coupes_libelles(app_state$current_project$metadata,
+                            .chm_ids(ind_data),
+                            get_i18n(app_state$language))
+      }
       ind_data <- ind_data[, keep, drop = FALSE]
 
       # Round numeric columns
@@ -323,6 +328,9 @@ mod_family_server <- function(id, family_code, app_state) {
         base
       }, character(1))
       names(ind_data) <- clean_names
+      if (!is.null(coupes) && any(nzchar(coupes))) {
+        ind_data[[get_i18n(app_state$language)$t("chm_coupes_colonne")]] <- coupes
+      }
 
       DT::datatable(ind_data,
                      selection = "single",
@@ -419,6 +427,15 @@ mod_family_server <- function(id, family_code, app_state) {
       popup_html <- paste0("<strong>", htmltools::htmlEscape(ug_label),
                            "</strong><br/>",
                            paste(popup_lines, collapse = "<br/>"))
+      # Coupe posterieure a la mesure de hauteur (mission 365).
+      if (any(family_config$column_names %in% .CHM_INDICATEURS)) {
+        coupe <- chm_coupes_libelles(app_state$current_project$metadata,
+                                     .chm_ids(dropped)[1L], i18n)
+        if (length(coupe) == 1L && nzchar(coupe)) {
+          popup_html <- paste0(popup_html, "<br/><em>",
+                               htmltools::htmlEscape(coupe), "</em>")
+        }
+      }
       # B5 (spec 067) : profil vertical et densite dans la fiche de l'UGF, dans
       # la famille qui porte B5 seulement. Les colonnes `.b5_*` ne sont que
       # dans l'sf enrichi, d'ou la recherche par ug_id.

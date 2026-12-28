@@ -938,8 +938,16 @@ start_computation <- function(project_id,
       },
       # L'arret de l'utilisateur tue aussi le moteur Python en arriere-plan
       # (Open-Canopy), au lieu de le laisser telecharger jusqu'au bout.
-      annule = function() is_cancelled(project_id)
+      annule = function() is_cancelled(project_id),
+      date_vol_connue = projet_for_ug$metadata$lidar_date_vol %||%
+        projet_for_ug$metadata$chm_info$date_vol
     )
+
+    # La date du vol reste dans la fiche, quelle que soit la source retenue.
+    if (!is.null(layers$date_vol)) {
+      update_project_metadata(project_id,
+                              list(lidar_date_vol = layers$date_vol))
+    }
 
     # Propagate download warnings to state errors (for UI display)
     if (length(layers$warnings) > 0) {
@@ -1214,6 +1222,23 @@ start_computation <- function(project_id,
       project_id = project_id,  # Enable incremental saving
       reprendre = !isTRUE(recalculer)
     )
+
+    avis <- attr(results, "avis_hauteur")
+    if (!is.null(avis)) state$errors <- c(state$errors, list(avis))
+
+    # Coupes posterieures a la mesure de hauteur (mission 365).
+    tryCatch({
+      meta <- projet_for_ug$metadata
+      active <- project_sufosat_enabled(meta)
+      coupes <- layers$sufosat
+      if (is.null(coupes) && active &&
+          !identical(layers$chm_source %||% "none", "none")) {
+        coupes <- build_sufosat_layer(
+          meta$sufosat, project_path, aoi = compute_unit,
+          crs = sf::st_crs(compute_unit)$epsg %||% 2154)
+      }
+      .chm_noter_coupes(project_id, compute_unit, coupes, active)
+    }, error = function(e) cli::cli_warn("Coupes : {conditionMessage(e)}"))
 
     # Check cancellation after compute phase
     if (is_cancelled(project_id)) {
@@ -1709,7 +1734,8 @@ build_lst_layer <- function(cfg, project_path, aoi, crs = 2154) {
 download_layers_for_parcels <- function(parcels,
                                         project_path,
                                         progress_callback = NULL,
-                                        annule = NULL) {
+                                        annule = NULL,
+                                        date_vol_connue = NULL) {
 
   cache_dir <- file.path(project_path, "cache", "layers")
   if (!dir.exists(cache_dir)) {
@@ -1729,6 +1755,18 @@ download_layers_for_parcels <- function(parcels,
   parcels_buffered <- sf::st_buffer(parcels_proj, buffer_m)
   parcels_buffered_wgs84 <- sf::st_transform(parcels_buffered, 4326)
   bbox_buffered <- as.numeric(sf::st_bbox(parcels_buffered_wgs84))
+
+  # Age du vol LiDAR, lu AVANT toute dalle (mission 365).
+  # IGN muet : la derniere date connue du projet sert.
+  lu <- if (chm_lidar_enabled()) lidar_date_vol(parcels) else as.Date(NA)
+  vol_non_verifie <- isTRUE(attr(lu, "panne")) && is.null(date_vol_connue)
+  # Date absente ou IGN muet : la derniere date connue vaut.
+  date_vol <- if (is.na(lu) && !is.null(date_vol_connue)) {
+    as.Date(date_vol_connue)
+  } else {
+    structure(lu, panne = NULL)
+  }
+  lidar_ancien <- .lidar_vol_ancien(date_vol)
 
   # Initialize layers structure
   rasters <- list()
@@ -1998,84 +2036,100 @@ download_layers_for_parcels <- function(parcels,
   chm_pct_masked <- NULL
   chm_source <- "none"
 
-  # Step 1: try LiDAR HD MNH (direct aerial measurement, ~0.5 m
-  # vertical accuracy). IGN coverage is partial in 2026 (full France
-  # planned by end of year); a missing-tile return lets us fall back
-  # to Open-Canopy ML for AOIs not yet flown.
-  if (chm_lidar_enabled()) {
-    if (!is.null(progress_callback)) {
-      progress_callback(list(
-        completed = total_sources + length(pc_sources),
-        total     = total_sources + length(pc_sources),
-        current   = "chm_phase:lidar_hd_download",
-        source_key = NULL
-      ))
-    }
-    lidar_out <- tryCatch(
-      download_chm_lidar_hd(parcels, cache_dir,
-                            progress_callback = progress_callback),
-      error = function(e) {
-        cli::cli_warn("LiDAR HD CHM fetch failed: {e$message}")
-        NULL
+  # Le LiDAR dit de quand date son vol AVANT tout telechargement (mission
+  # 365) : passe 5 ans, SPOT et FORMSpoT passent devant lui. lasR suit la
+  # meme regle, il lit les memes vols.
+  essayer_lidar <- function() {
+    # Step 1: try LiDAR HD MNH (direct aerial measurement, ~0.5 m
+    # vertical accuracy). IGN coverage is partial in 2026 (full France
+    # planned by end of year); a missing-tile return lets us fall back
+    # to Open-Canopy ML for AOIs not yet flown.
+    if (chm_lidar_enabled()) {
+      if (!is.null(progress_callback)) {
+        progress_callback(list(
+          completed = total_sources + length(pc_sources),
+          total     = total_sources + length(pc_sources),
+          current   = "chm_phase:lidar_hd_download",
+          source_key = NULL
+        ))
       }
-    )
-    if (!is.null(lidar_out) && !is.null(lidar_out$chm) &&
-        .raster_utilisable(lidar_out$chm, parcels, "chm lidar_hd")) {
-      rasters$chm <- lidar_out$chm
-      chm_pct_masked <- lidar_out$pct_masked
-      chm_source <- "lidar_hd"
-      cli::cli_alert_success("Using LiDAR HD MNH as CHM source")
+      lidar_out <- tryCatch(
+        download_chm_lidar_hd(parcels, cache_dir,
+                              progress_callback = progress_callback),
+        error = function(e) {
+          cli::cli_warn("LiDAR HD CHM fetch failed: {e$message}")
+          NULL
+        }
+      )
+      if (!is.null(lidar_out) && !is.null(lidar_out$chm) &&
+          .raster_utilisable(lidar_out$chm, parcels, "chm lidar_hd")) {
+        rasters$chm <<- lidar_out$chm
+        chm_pct_masked <<- lidar_out$pct_masked
+        chm_source <<- "lidar_hd"
+        cli::cli_alert_success("Using LiDAR HD MNH as CHM source")
+      }
+    }
+
+    # Step 1.2: Local lasR fallback - when the IGN MNH raster tiles
+    # failed (regularly the case in 2026: CDN serves the NUAGE COPC
+    # layer reliably but the pre-rasterised MNH/MNT layers return
+    # per-tile 404), derive the CHM directly from the cached
+    # `.copc.laz` point clouds via `nemeton::compute_dtm_chm_from_laz`
+    # (lasR pipeline). This is a real measurement (vs Open-Canopy's
+    # ML prediction), runs locally (no GPU / no model download), and
+    # has a lighter install footprint (`lasR` vs torch/rasterio/smp/timm).
+    # Open-Canopy keeps its place as a last-resort fallback for AOIs
+    # that are not yet flown by IGN LiDAR HD.
+    if (chm_source == "none" && chm_lasr_fallback_enabled()) {
+      if (!is.null(progress_callback)) {
+        progress_callback(list(
+          completed = total_sources + length(pc_sources),
+          total     = total_sources + length(pc_sources),
+          current   = "chm_phase:lasr_fallback",
+          source_key = NULL
+        ))
+      }
+      lasr_out <- tryCatch(
+        download_chm_lasr_from_copc(parcels, cache_dir,
+                                    progress_callback = progress_callback),
+        error = function(e) {
+          cli::cli_warn("lasR CHM derivation failed: {e$message}")
+          download_warnings <<- c(download_warnings, list(list(
+            type = "warning", source = "lasR",
+            key = "dl_lasr_echec", args = list(e$message),
+            message = paste0("D\u00e9rivation CHM via lasR \u00e9chou\u00e9e : ", e$message),
+            time = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+          )))
+          NULL
+        }
+      )
+      if (!is.null(lasr_out) && !is.null(lasr_out$chm) &&
+          .raster_utilisable(lasr_out$chm, parcels, "chm lasr")) {
+        rasters$chm <<- lasr_out$chm
+        if (!is.null(lasr_out$mnt) && is.null(rasters$lidar_mnt) &&
+            .raster_utilisable(lasr_out$mnt, parcels, "mnt lasr")) {
+          rasters$lidar_mnt <<- lasr_out$mnt
+          rasters$dem <<- lasr_out$mnt
+          cli::cli_alert_success(
+            "Using lasR-derived MNT (1 m) for terrain indicators"
+          )
+        }
+        chm_pct_masked <<- NA_real_
+        chm_source <<- "lasr"
+        cli::cli_alert_success("Using lasR-derived MNH as CHM source")
+      }
     }
   }
-
-  # Step 1.2: Local lasR fallback - when the IGN MNH raster tiles
-  # failed (regularly the case in 2026: CDN serves the NUAGE COPC
-  # layer reliably but the pre-rasterised MNH/MNT layers return
-  # per-tile 404), derive the CHM directly from the cached
-  # `.copc.laz` point clouds via `nemeton::compute_dtm_chm_from_laz`
-  # (lasR pipeline). This is a real measurement (vs Open-Canopy's
-  # ML prediction), runs locally (no GPU / no model download), and
-  # has a lighter install footprint (`lasR` vs torch/rasterio/smp/timm).
-  # Open-Canopy keeps its place as a last-resort fallback for AOIs
-  # that are not yet flown by IGN LiDAR HD.
-  if (chm_source == "none" && chm_lasr_fallback_enabled()) {
-    if (!is.null(progress_callback)) {
-      progress_callback(list(
-        completed = total_sources + length(pc_sources),
-        total     = total_sources + length(pc_sources),
-        current   = "chm_phase:lasr_fallback",
-        source_key = NULL
-      ))
-    }
-    lasr_out <- tryCatch(
-      download_chm_lasr_from_copc(parcels, cache_dir,
-                                  progress_callback = progress_callback),
-      error = function(e) {
-        cli::cli_warn("lasR CHM derivation failed: {e$message}")
-        download_warnings <<- c(download_warnings, list(list(
-          type = "warning", source = "lasR",
-          key = "dl_lasr_echec", args = list(e$message),
-          message = paste0("D\u00e9rivation CHM via lasR \u00e9chou\u00e9e : ", e$message),
-          time = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-        )))
-        NULL
-      }
-    )
-    if (!is.null(lasr_out) && !is.null(lasr_out$chm) &&
-        .raster_utilisable(lasr_out$chm, parcels, "chm lasr")) {
-      rasters$chm <- lasr_out$chm
-      if (!is.null(lasr_out$mnt) && is.null(rasters$lidar_mnt) &&
-          .raster_utilisable(lasr_out$mnt, parcels, "mnt lasr")) {
-        rasters$lidar_mnt <- lasr_out$mnt
-        rasters$dem <- lasr_out$mnt
-        cli::cli_alert_success(
-          "Using lasR-derived MNT (1 m) for terrain indicators"
-        )
-      }
-      chm_pct_masked <- NA_real_
-      chm_source <- "lasr"
-      cli::cli_alert_success("Using lasR-derived MNH as CHM source")
-    }
+  essayer_lidar()
+  # Vol ancien : les produits mesures restent acquis (MNT, houppiers, grille de
+  # regeneration) ; seule la carte de hauteur des indicateurs change de source.
+  mesure <- NULL
+  if (lidar_ancien && chm_source != "none") {
+    mesure <- list(chm = rasters$chm, source = chm_source,
+                   masque = chm_pct_masked, mnh = rasters$lidar_mnh)
+    rasters$chm <- NULL
+    chm_source <- "none"
+    chm_pct_masked <- NULL
   }
 
   # Step 1.5: sans LiDAR, SPOT ou FORMSpoT, le plus recent des deux
@@ -2125,6 +2179,32 @@ download_layers_for_parcels <- function(parcels,
     }
   }
 
+  # Vol ancien : le LiDAR ne sert que si les autres sources ont echoue.
+  # Les indicateurs ne doivent pas relire l'ancienne mesure.
+  if (lidar_ancien && chm_source != "none") rasters$lidar_mnh <- NULL
+  if (chm_source == "none" && !is.null(mesure)) {
+      rasters$chm <- mesure$chm
+      chm_source <- mesure$source
+      chm_pct_masked <- mesure$masque
+      rasters$lidar_mnh <- mesure$mnh %||%
+        (if (chm_source == "lidar_hd") mesure$chm)
+      download_warnings <- Filter(
+        function(w) !grepl("^dl_chm_absent", w$key %||% ""), download_warnings)
+      download_warnings <- c(download_warnings, list(.chm_avertissement(
+        "dl_lidar_ancien", list(format(date_vol, "%d/%m/%Y")),
+        paste0("Hauteur LiDAR d'un vol du ", format(date_vol, "%d/%m/%Y"),
+               " : aucune source plus r\u00e9cente."), source = "LiDAR HD")))
+  }
+  if (vol_non_verifie) {
+    # Degradant : l'etape ne sera pas dite " a jour ".
+    download_warnings <- c(download_warnings, list(.chm_avertissement(
+      "dl_lidar_age_non_verifie", list(),
+      "L'IGN ne r\u00e9pond pas, \u00e2ge du vol non v\u00e9rifi\u00e9.", source = "LiDAR HD")))
+  }
+  if (chm_source %in% c("lidar_hd", "lasr") && !is.na(date_vol)) {
+    chm_info <- list(date_vol = format(date_vol))
+  }
+
   # Step 1.6: Secondary Theia rasters (FAPAR, snow, soil moisture).
   # Each is optional and forwarded to the matching nemeton indicator
   # argument by compute_single_indicator(); a missing slot just means
@@ -2162,6 +2242,7 @@ download_layers_for_parcels <- function(parcels,
       cache_dir = cache_dir,
       chm_source = chm_source,
       chm_info = chm_info,
+      date_vol = if (!is.na(date_vol)) format(date_vol),
       chm_pct_masked = chm_pct_masked,
       ndvi_provenance = ndvi_provenance,
       warnings = download_warnings  # Include download warnings for UI display
@@ -4537,7 +4618,7 @@ download_ign_lidar_hd <- function(bbox,
 #'
 #' @return sf object with tile features, or NULL on failure.
 #' @noRd
-query_lidar_wfs <- function(wfs_layer, bbox) {
+query_lidar_wfs <- function(wfs_layer, bbox, panne = function() NULL) {
   # WFS URL from datasource config (source: inst/datasources/FR.json)
   wfs_cfg <- get_data_source("ign_wfs", "FR")
   base_url <- wfs_cfg$url %||% "https://data.geopf.fr/wfs/ows"
@@ -4564,7 +4645,7 @@ query_lidar_wfs <- function(wfs_layer, bbox) {
 
     if (httr2::resp_status(resp) != 200) {
       cli::cli_warn("IGN LiDAR WFS returned status {httr2::resp_status(resp)}")
-      return(NULL)
+      return(panne())
     }
 
     geojson <- httr2::resp_body_string(resp)
@@ -4582,7 +4663,7 @@ query_lidar_wfs <- function(wfs_layer, bbox) {
     tiles
   }, error = function(e) {
     cli::cli_warn("LiDAR WFS query failed: {e$message}")
-    NULL
+    panne()
   })
 }
 
@@ -4810,15 +4891,31 @@ compute_all_indicators <- function(parcels,
   existing_results <- NULL
   computed_indicators <- character(0)
   hauteurs_gardees <- NULL
+  avis_hauteur <- NULL
 
   if (!is.null(project_id) && !is.null(layers$chm_source)) {
+    panne <- any(vapply(layers$warnings, function(w) {
+      identical(w$key, "dl_chm_absent_reseau")
+    }, logical(1)))
     bascule <- .chm_basculer(
       project_id, layers$chm_source, layers$chm_info, demandes = indicators,
-      reseau = any(vapply(layers$warnings, function(w) {
-        identical(w$key, "dl_chm_absent_reseau")
-      }, logical(1))))
+      reseau = panne)
     hauteurs_gardees <- attr(bascule, "garde")
     if (!is.null(hauteurs_gardees)) {
+      # Panne : les hauteurs precedentes restent. Sinon la carte a change et
+      # le calcul demande est partiel : le dire.
+      if (panne && identical(layers$chm_source, "none")) {
+        avis_hauteur <- .chm_avertissement(
+          "dl_chm_gardees", list(),
+          "Les hauteurs du calcul pr\u00e9c\u00e9dent sont conserv\u00e9es.",
+          type = "info", source = "CHM")
+      } else if (any(indicators %in% .CHM_INDICATEURS)) {
+        avis_hauteur <- .chm_avertissement(
+          "dl_chm_calcul_complet", list(),
+          paste0("La carte de hauteur a chang\u00e9, les indicateurs de hauteur ",
+                 "restent ceux de l'ancienne : lancez le calcul complet."),
+          source = "CHM")
+      }
       indicators <- setdiff(indicators, .CHM_INDICATEURS)
     }
   }
@@ -4873,6 +4970,20 @@ compute_all_indicators <- function(parcels,
     results <- existing_results
   } else {
     results <- parcels
+  }
+
+  # Recalcul force d'une partie seulement : les autres colonnes restent.
+  if (!is.null(project_id) && !isTRUE(reprendre) && length(indicators) > 0) {
+    anciens <- load_indicators(project_id)
+    if (!is.null(anciens) && nrow(anciens) == nrow(results) &&
+        !all(list_available_indicators(load_project_metadata(project_id)) %in%
+               indicators)) {
+      for (col in setdiff(names(anciens),
+                          c(names(results), "geometry_wkt", "geometry",
+                            indicators, paste0(indicators, "_norm")))) {
+        results[[col]] <- anciens[[col]]
+      }
+    }
   }
 
   # Un P2 / E1 calcule sous un autre mode de production (CHM vs IFN, stock vs
@@ -5084,6 +5195,7 @@ compute_all_indicators <- function(parcels,
   # Marquer les sources de donnees disponibles pour detect_ndp()
   results <- set_ndp_attributes(results, layers)
 
+  attr(results, "avis_hauteur") <- avis_hauteur
   results
 }
 

@@ -1,5 +1,13 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Âge du LiDAR et coupes depuis la mesure (mission 365)
+
+- La date de fin du vol LiDAR (la plus ancienne des dalles) est lue avant tout téléchargement et gardée avec la carte. Vol de plus de 5 ans : la carte de hauteur des indicateurs passe à SPOT ou FORMSpoT ; le LiDAR ne la porte que s'ils échouent, avec son âge. Les produits LiDAR (MNH, MNT, lasR en repli) restent acquis pour le MNT, les houppiers et la régénération, avec « houppiers mesurés en MM/AAAA » dans la Synthèse et au lot Marculus. Date absente : « date du vol inconnue », le LiDAR reste premier.
+- Date de vol absente ou IGN muet : la dernière date connue du projet sert (badge, coupes, ordre des sources) ; l'âge des houppiers ne s'affiche que s'ils viennent du LiDAR HD ou de lasR. IGN muet sans date connue, LiDAR premier, avis « âge du vol non vérifié » et étape non dite « à jour ».
+- Une UGF coupée après la mesure (vol, image SPOT, ou 1er juin de l'année FORMSpoT) est signalée « coupée depuis la mesure, hauteur à revoir » sur la fiche et dans les tableaux, à partir de la plus petite de 1 000 m² et 25 % de l'UGF. La hauteur n'est pas modifiée. Coupes désactivées, illisibles, hors de leur emprise ou non vérifiées : c'est écrit.
+- Projet existant : rien n'est relancé ; la date du vol est relue à l'ouverture (trois réessais si l'IGN ne répond pas).
+- Suites de la mission 364 : carte SPOT en cache réutilisée si la clé THEIA est refusée ou Python absent ; avertissement « lancez le calcul complet » ; A3, A4 et W4 ne rendent plus un calcul « partiel » ; le message de panne ne promet des hauteurs conservées que s'il y en avait ; un recalcul forcé partiel garde les autres colonnes.
+
 ## Hauteur des arbres sans LiDAR HD : SPOT ou FORMSpoT (mission 364)
 
 ### Changements cassants
