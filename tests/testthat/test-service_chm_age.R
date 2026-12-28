@@ -375,6 +375,31 @@ test_that("date absente, ancienne connue : badge, coupes et ordre la gardent", {
   expect_identical(r$res$chm_source, "spot")
 })
 
+test_that("session fermee avant le reessai : rien ne remonte", {
+  withr::local_options(nemetonshiny.vol_retry_s = 3)
+  testthat::local_mocked_bindings(.lidar_date_vol_async = function(...) {
+    promises::promise_resolve(panne())
+  })
+  app_state <- shiny::reactiveValues(language = "fr", current_project = NULL)
+  suppressWarnings(shiny::testServer(
+    mod_synthesis_server, args = list(app_state = app_state), {
+      app_state$current_project <- list(
+        id = "p", parcels = parc(), metadata = list(chm_source = "lidar_hd"))
+      for (i in 1:40) {
+        session$flushReact()
+        later::run_now(0.02)
+      }
+      # Le reessai est programme, puis la session se ferme.
+      expect_false(later::loop_empty())
+      session$destroy()
+      expect_no_error({
+        fin <- Sys.time() + 4
+        while (Sys.time() < fin) later::run_now(0.1)
+      })
+      expect_true(later::loop_empty())
+    }))
+})
+
 # Suites de la mission 364.
 
 test_that("364.1 cle refusee ou Python absent : la carte SPOT en cache sert", {

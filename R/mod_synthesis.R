@@ -1001,7 +1001,7 @@ mod_synthesis_server <- function(id, app_state) {
         n <- (essais[[lu$id]] %||% 0L) + 1L
         essais[[lu$id]] <<- n
         if (n <= 3L) {
-          later::later(function() {
+          .later_sur(function() {
             dates_demandees <<- setdiff(dates_demandees, lu$id)
             relance(shiny::isolate(relance()) + 1L)
           }, getOption("nemetonshiny.vol_retry_s", 60))
