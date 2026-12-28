@@ -2,6 +2,29 @@
 
 ## nemetonshiny 2026.12.8.9000 (développement)
 
+### Hauteur des arbres sans LiDAR HD : SPOT ou FORMSpoT (mission 364)
+
+#### Changements cassants
+
+- L’ortho IGN n’est plus jamais utilisée pour la hauteur. Les cartes du
+  dossier `cache/layers/opencanopy/` ne sont plus lues (elles restent
+  sur le disque) ; un projet calculé avec elles affiche « hauteur
+  calculée avec une ancienne méthode, à recalculer », sans rien
+  relancer.
+
+#### Ajouté et corrigé
+
+- Après le LiDAR HD et lasR : SPOT (`opencanopy` \>= 1.1.0) si son image
+  est plus récente que la dernière année de FORMSpoT, sinon FORMSpoT,
+  avec repli de l’un sur l’autre ; sans aucune source, pas de hauteur et
+  un message qui dit quoi faire.
+- FORMSpoT demande la dernière année publiée au catalogue (2024 s’il est
+  muet) au lieu de l’année passée, qui rendait une erreur 404.
+- Nouvelle carte dans `cache/layers/chm_spot/` avec sa fiche (image,
+  date, modèle, version).
+- Source et année à côté du badge, infobulle sur les limites,
+  attributions dans la Synthèse et le rapport.
+
 ## nemetonshiny 2026.12.8 (2026-12-24)
 
 Résumé : « Tout calculer » devient le seul point d’entrée du calcul ; la

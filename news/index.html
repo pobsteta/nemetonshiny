@@ -35,6 +35,20 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
+<div class="section level3">
+<h3 id="hauteur-des-arbres-sans-lidar-hd--spot-ou-formspot-mission-2026-12-8-9000">Hauteur des arbres sans LiDAR HD : SPOT ou FORMSpoT (mission 364)<a class="anchor" aria-label="anchor" href="#hauteur-des-arbres-sans-lidar-hd--spot-ou-formspot-mission-2026-12-8-9000"></a></h3>
+<div class="section level4">
+<h4 id="changements-cassants-2026-12-8-9000">Changements cassants<a class="anchor" aria-label="anchor" href="#changements-cassants-2026-12-8-9000"></a></h4>
+<ul><li>L’ortho IGN n’est plus jamais utilisée pour la hauteur. Les cartes du dossier <code>cache/layers/opencanopy/</code> ne sont plus lues (elles restent sur le disque) ; un projet calculé avec elles affiche « hauteur calculée avec une ancienne méthode, à recalculer », sans rien relancer.</li>
+</ul></div>
+<div class="section level4">
+<h4 id="ajouté-et-corrigé-2026-12-8-9000">Ajouté et corrigé<a class="anchor" aria-label="anchor" href="#ajout%C3%A9-et-corrig%C3%A9-2026-12-8-9000"></a></h4>
+<ul><li>Après le LiDAR HD et lasR : SPOT (<code>opencanopy</code> &gt;= 1.1.0) si son image est plus récente que la dernière année de FORMSpoT, sinon FORMSpoT, avec repli de l’un sur l’autre ; sans aucune source, pas de hauteur et un message qui dit quoi faire.</li>
+<li>FORMSpoT demande la dernière année publiée au catalogue (2024 s’il est muet) au lieu de l’année passée, qui rendait une erreur 404.</li>
+<li>Nouvelle carte dans <code>cache/layers/chm_spot/</code> avec sa fiche (image, date, modèle, version).</li>
+<li>Source et année à côté du badge, infobulle sur les limites, attributions dans la Synthèse et le rapport.</li>
+</ul></div>
+</div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8" id="nemetonshiny-2026128-2026-12-24">nemetonshiny 2026.12.8 (2026-12-24)<a class="anchor" aria-label="anchor" href="#nemetonshiny-2026128-2026-12-24"></a></h2>
