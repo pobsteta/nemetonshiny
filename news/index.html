@@ -36,6 +36,16 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
+<h3 id="groupe--peuplement--du-sous-onglet-station-mission-2026-12-8-9000">Groupe « Peuplement » du sous-onglet Station (mission 382)<a class="anchor" aria-label="anchor" href="#groupe--peuplement--du-sous-onglet-station-mission-2026-12-8-9000"></a></h3>
+<ul><li>Les UGF dont un contour se croise sont lues (réparées en Lambert 93) au lieu d’afficher « pas encore d’UGF » ; une lecture qui échoue est désormais dite. / Self-intersecting management units are read; read errors are reported.</li>
+<li>Atlas : les sous-onglets sont dans l’ordre Sélection, Station, Synthèse.</li>
+<li>Un livrable actif <strong>par producteur</strong> : importer typopeuplement n’écarte plus celui de sylvostation ; l’effet de la gestion lit toujours le groupe « Station ». / One active deliverable per producer.</li>
+<li>Sélecteur en deux groupes ; « Peuplement » : hauteur potentielle, son incertitude (m), types de peuplement. Mentions, péremption et moyennes suivent la couche affichée. / New <strong>Stand</strong> layer group.</li>
+<li>
+<code>accord_cle</code> à <code>null</code> : « Accord de clé : sans objet » et la raison. L’<strong>import</strong> d’un tel contrat demande un nemeton postérieur à la v2026.12.27, et l’app le dit si le nemeton installé est trop ancien. Aide d’import par producteur ; bandeau de péremption propre au peuplement.</li>
+<li>Aucune première lecture tant que les sous-onglets Station et Événements sont cachés (les couches de Station sont relues une fois si le livrable change) ; des UGF créées après l’ouverture sont prises en compte ; légende CarHab avec le nom des habitats ; noms de bandes traduits.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="sous-onglet--station--dans-atlas-mission-2026-12-8-9000">Sous-onglet « Station » dans Atlas (mission 380)<a class="anchor" aria-label="anchor" href="#sous-onglet--station--dans-atlas-mission-2026-12-8-9000"></a></h3>
 <ul><li>Nouveau sous-onglet <strong>Atlas &gt; Station</strong> : import du livrable, recalcul, CarHab, choix d’une couche à la fois (types de station, gradients hydrique et bioclimatique, incertitude, CarHab), valeur au clic avec l’UGF, mentions du livrable et moyennes par UGF. / New <strong>Atlas &gt; Station</strong> sub-tab gathering the site deliverable, CarHab and the site map.</li>
 <li>Le bloc de station d’« Informations du projet » et le bouton CarHab de la carte cadastrale sont retirés. Aucun résultat de calcul ne change.</li>
