@@ -9056,6 +9056,151 @@ TRANSLATIONS <- list(
     fr = "Desserte indisponible : l'\u00e9tape pr\u00e9c\u00e9dente a \u00e9chou\u00e9.",
     en = "Road network unavailable: the previous step failed."
   ),
+  # --- Suivi sanitaire : onglet Evenements (mission 362) ---
+  evt_onglet = list(
+    fr = "\u00c9v\u00e9nements",
+    en = "Events"
+  ),
+  evt_importer_lbl = list(
+    fr = "Importer une carte des \u00e9v\u00e9nements",
+    en = "Import an event map"
+  ),
+  evt_parcourir = list(
+    fr = "Parcourir",
+    en = "Browse"
+  ),
+  evt_aucun_fichier = list(
+    fr = "Aucun fichier",
+    en = "No file"
+  ),
+  evt_importer_aide = list(
+    fr = "Choisir ensemble evenements.tif (obligatoire), evenements.gpkg et zones_radar.csv (facultatifs).",
+    en = "Select together evenements.tif (required), evenements.gpkg and zones_radar.csv (optional)."
+  ),
+  evt_sans_projet = list(
+    fr = "Ouvrez d'abord un projet, puis importez sa carte des \u00e9v\u00e9nements.",
+    en = "Open a project first, then import its event map."
+  ),
+  evt_sans_carte = list(
+    fr = "Aucune carte import\u00e9e : choisissez le fichier evenements.tif produit par alphaearthnemeton (dossier livrables/evenements).",
+    en = "No map imported: select the evenements.tif file produced by alphaearthnemeton (livrables/evenements folder)."
+  ),
+  evt_refus_sans_raster = list(
+    fr = "Import refus\u00e9 : choisissez un seul fichier evenements.tif.",
+    en = "Import refused: select exactly one evenements.tif file."
+  ),
+  evt_refus_illisible = list(
+    fr = "Import refus\u00e9 : fichier illisible (%s).",
+    en = "Import refused: unreadable file (%s)."
+  ),
+  evt_refus_couches = list(
+    fr = "Import refus\u00e9 : couche(s) manquante(s) dans le raster : %s.",
+    en = "Import refused: missing raster layer(s): %s."
+  ),
+  evt_refus_metadonnees = list(
+    fr = "Import refus\u00e9 : m\u00e9tadonn\u00e9es absentes ou illisibles dans le raster : %s.",
+    en = "Import refused: missing or unreadable raster metadata: %s."
+  ),
+  evt_refus_sans_ugf = list(
+    fr = "Import refus\u00e9 : le projet n'a pas encore d'UGF, le recouvrement ne peut pas \u00eatre v\u00e9rifi\u00e9.",
+    en = "Import refused: the project has no management unit yet, coverage cannot be checked."
+  ),
+  evt_refus_emprise = list(
+    fr = "Import refus\u00e9 : la carte ne recouvre pas les UGF du projet.",
+    en = "Import refused: the map does not cover the project's management units."
+  ),
+  evt_refus_copie = list(
+    fr = "Import impossible : la copie des fichiers a \u00e9chou\u00e9.",
+    en = "Import failed: the files could not be copied."
+  ),
+  evt_remplacer_titre = list(
+    fr = "Remplacer la carte ?",
+    en = "Replace the map?"
+  ),
+  evt_remplacer_corps = list(
+    fr = "Le projet a d\u00e9j\u00e0 une carte des \u00e9v\u00e9nements. Ses fichiers seront remplac\u00e9s par ceux choisis.",
+    en = "The project already has an event map. Its files will be replaced by the selected ones."
+  ),
+  evt_remplacer_btn = list(
+    fr = "Remplacer",
+    en = "Replace"
+  ),
+  evt_importe = list(
+    fr = "Carte des \u00e9v\u00e9nements import\u00e9e.",
+    en = "Event map imported."
+  ),
+  evt_ignores = list(
+    fr = "Fichiers non import\u00e9s : %s.",
+    en = "Files not imported: %s."
+  ),
+  evt_couche_lbl = list(
+    fr = "Carte affich\u00e9e",
+    en = "Displayed map"
+  ),
+  evt_couche_evenements = list(
+    fr = "\u00c9v\u00e9nements",
+    en = "Events"
+  ),
+  evt_couche_essences = list(
+    fr = "Essences",
+    en = "Species"
+  ),
+  evt_opacite = list(
+    fr = "Opacit\u00e9",
+    en = "Opacity"
+  ),
+  evt_exporter = list(
+    fr = "T\u00e9l\u00e9charger les fichiers",
+    en = "Download the files"
+  ),
+  evt_clic_aide = list(
+    fr = "Cliquez sur la carte pour lire l'essence, l'\u00e9v\u00e9nement et ses dates.",
+    en = "Click the map to read the species, the event and its dates."
+  ),
+  evt_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  evt_essence_inconnue = list(
+    fr = "Essence inconnue",
+    en = "Unknown species"
+  ),
+  evt_evenement = list(
+    fr = "\u00c9v\u00e9nement",
+    en = "Event"
+  ),
+  evt_date_debut = list(
+    fr = "Date de d\u00e9but",
+    en = "Start date"
+  ),
+  evt_date_fin = list(
+    fr = "Date de fin",
+    en = "End date"
+  ),
+  evt_non_verifie = list(
+    fr = "Carte issue de la t\u00e9l\u00e9d\u00e9tection : rien n'a \u00e9t\u00e9 v\u00e9rifi\u00e9 sur le terrain.",
+    en = "Remote sensing map: nothing has been checked in the field."
+  ),
+  evt_reserves = list(
+    fr = "\u00ab Coupe probable \u00bb et \u00ab \u00e0 v\u00e9rifier \u00bb ne sont pas compt\u00e9es avec les coupes rases. \u00ab D\u00e9p\u00e9rissement non suivi \u00bb ne veut pas dire \u00ab rien signal\u00e9 \u00bb.",
+    en = "\u201cProbable cut\u201d and \u201cto be checked\u201d are not counted with clear cuts. \u201cDieback not monitored\u201d does not mean \u201cnothing reported\u201d."
+  ),
+  evt_licence_sufosat = list(
+    fr = "SUFOSAT, CC BY-NC 4.0 : usage non commercial",
+    en = "SUFOSAT, CC BY-NC 4.0: non-commercial use only"
+  ),
+  evt_tableau_titre = list(
+    fr = "Surfaces dans les UGF (ha)",
+    en = "Areas within management units (ha)"
+  ),
+  evt_tableau_vide = list(
+    fr = "Aucune surface de la carte dans les UGF du projet.",
+    en = "No map area within the project's management units."
+  ),
+  evt_total = list(
+    fr = "Total",
+    en = "Total"
+  ),
   # --- ICD : indicateur composite de decoloration (spec 071) ---
   icd_onglet = list(
     fr = "ICD",

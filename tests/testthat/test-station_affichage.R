@@ -57,7 +57,7 @@ test_that("CarHab : telecharge une fois, puis cache du projet sans reseau", {
     expect_equal(r2$millesime, "2025-06-01")
     ms <- station_affichage_mentions(list(ok = FALSE, raison = "pas_de_types"), r2, get_i18n("fr"))
     expect_true(any(grepl("Etalab", ms) & grepl("2025-06-01", ms) & grepl("juin 2024", ms) &
-                    grepl(format(Sys.Date(), "%d/%m/%Y"), ms)))
+                    grepl(format(Sys.time(), "%d/%m/%Y", tz = "Europe/Paris"), ms)))
     expect_true(any(grepl("types.tif", ms)))   # raison de l'absence, jamais silencieuse
   })
 })

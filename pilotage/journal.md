@@ -716,3 +716,15 @@ Et : IGN muet distingué d'une date absente (`lidar_date_vol` gardée dans la fi
 - Correction d'une consigne fausse de la reprise 1 : dans SUFOSAT, 0 vaut « pas de coupe » et « sans donnée » ; un raster tout NA dans l'emprise = aucune coupe détectée, pas « non vérifiées ».
 - Âge des houppiers affiché seulement si leur source enregistrée est le LiDAR HD ou lasR.
 - Date de vol absente avec une ancienne connue : l'ancienne sert partout, y compris pour l'ordre des sources (choix prudent, réversible).
+
+## 2026-12-29 — Mission 362 : onglet « Événements » (agent dev)
+
+Choix tranchés par l'agent (délégation du 2026-11-18), tous réversibles :
+- un seul raster `.tif` accepté (nommé `evenements.tif` ou seul `.tif` choisi) ; les autres fichiers du dossier sont ignorés et cités à l'écran ;
+- refus aussi quand le projet n'a pas d'UGF (recouvrement non vérifiable) ; « recouvre » = au moins un pixel de forêt de la carte dans les UGF ;
+- la carte montre tout le raster importé ; le tableau ne compte que les UGF, chaque pixel pour la part couverte ;
+- couverture par `terra::rasterize(cover = TRUE)` : mêmes totaux que l'extraction exacte, 2 s au lieu de 30 à 40 s (Couchey) ;
+- couleurs des essences propres à l'app (la fiche n'en fixe que pour les événements) ; code inconnu en `#7f7f7f` ;
+- la mention SUFOSAT lit les lignes de `zones_radar.csv`, pas l'en-tête (`part_sufosat` y est toujours) ;
+- projet verrouillé en lecture seule : import refusé.
+Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais, UGF d'essai = emprise de la forêt de chaque carte.
