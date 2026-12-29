@@ -42,8 +42,9 @@ public](https://github.com/pobsteta/nemetonshiny/blob/main/CONTRAT.md).
 
 ### 1. Atlas › Sélection : parcelles, projet et unités de gestion
 
-L’onglet **Atlas** est le point de départ. Il a deux sous-onglets,
-**Sélection** et **Synthèse** ; on commence par **Sélection**.
+L’onglet **Atlas** est le point de départ. Il a trois sous-onglets,
+**Sélection**, **Station** (carte de station, à partir d’un livrable
+importé) et **Synthèse** ; on commence par **Sélection**.
 
 1.  Choisissez un **département** puis une **commune** : ses parcelles
     cadastrales s’affichent sur la carte.

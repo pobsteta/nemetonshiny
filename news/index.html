@@ -36,6 +36,15 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
+<h3 id="boutons-à-droite-dans-synthèse--itinéraires--lisible-mission-2026-12-8-9000">Boutons à droite dans Synthèse, « Itinéraires » lisible (mission 388)<a class="anchor" aria-label="anchor" href="#boutons-%C3%A0-droite-dans-synth%C3%A8se--itin%C3%A9raires--lisible-mission-2026-12-8-9000"></a></h3>
+<ul><li><p>« Rendement et plan d’actions » a deux sous-onglets : rendement net et risque de ruine, puis plan d’actions P4 ; chacun dit quoi faire quand il est vide.</p></li>
+<li><p>Effet de la gestion, plan P4 et « Ce que les modèles voient » : les boutons sont dans un panneau repliable « Tableau des actions », à droite.</p></li>
+<li><p>« Itinéraires » : deux sous-onglets (classement, admissibles), un seul défilement avec en-têtes fixes, bandeaux sur une ligne (détail au clic), nom des UGF au lieu de leur identifiant.</p></li>
+<li><p>Les listes déroulantes « profil » et « référence » ne sont plus tronquées.</p></li>
+<li><p>Console : sans emprise de zone, la couche RECONFORT n’est plus lue (elle s’affichait non découpée) ; plus d’avis pour un projet sans inventaire de terrain ; une restauration lente n’est plus interrompue au bout de 30 s.</p></li>
+<li><p>Station : un fichier d’UGF manquant est nommé, et une erreur de lecture ne s’affiche plus deux fois.</p></li>
+</ul></div>
+<div class="section level3">
 <h3 id="les--événements--sont-calculés-par-lapplication-mission-2026-12-8-9000">Les « Événements » sont calculés par l’application (mission 387)<a class="anchor" aria-label="anchor" href="#les--%C3%A9v%C3%A9nements--sont-calcul%C3%A9s-par-lapplication-mission-2026-12-8-9000"></a></h3>
 <ul><li>Nouvelle étape de <strong>« Tout calculer »</strong>, après l’ICD, et bouton <strong>Calculer</strong> dans l’onglet : radar Sentinel-1 (<code>nemetonsar</code>, depuis 2019, masque BD Forêt), puis croisement avec les essences, les feux EFFIS et le dépérissement (<code><a href="https://rdrr.io/pkg/alphaearthnemeton/man/aef_event_map.html" class="external-link">alphaearthnemeton::aef_event_map()</a></code>, sans SUFOSAT). Arrêt possible ; chaque source absente ou en échec est dite, avec ce que cela change. / “Events” are now computed by the app (“Run everything” step and button).</li>
 <li>L’ICD dont les coupes ont été retirées avec SUFOSAT n’entre pas dans la carte (dit à l’écran). Sans ICD, « rien signalé » se lit « Coupe et feu : rien signalé ; dépérissement non suivi » (légende, clic, tableau, archive). Sources et licences affichées sous la carte et jointes à l’archive (<code>ATTRIBUTIONS.txt</code>). Un calcul déjà en cours sur le projet (autre onglet, page rechargée) n’est plus relancé par-dessus. / An ICD filtered with SUFOSAT is left out; attributions are shown and shipped.</li>
@@ -43,7 +52,8 @@
 <code>nemetonsar</code> (&gt;= 2026.12.2) et <code>alphaearthnemeton</code> (&gt;= 2026.12.1) en <code>Suggests</code> : sans eux, l’étape est sautée avec sa raison. Le modèle des essences n’est pas encore diffusé : sans lui, l’étape est sautée aussi.</li>
 </ul><div class="section level4">
 <h4 id="changements-cassants-2026-12-8-9000">Changements cassants<a class="anchor" aria-label="anchor" href="#changements-cassants-2026-12-8-9000"></a></h4>
-<ul><li>L’<strong>import</strong> d’une carte des événements (<code>.tif</code>, <code>.gpkg</code>, <code>.csv</code>) est retiré. Une carte déjà importée reste affichée jusqu’au premier calcul réussi ; le téléchargement pour QGIS reste.</li>
+<ul><li><p>L’<strong>import</strong> d’une carte des événements (<code>.tif</code>, <code>.gpkg</code>, <code>.csv</code>) est retiré. Une carte déjà importée reste affichée jusqu’au premier calcul réussi ; le téléchargement pour QGIS reste.</p></li>
+<li><p>Événements : un calcul ne libère que son propre verrou ; les jetons en JSON et les identifiants d’URL sont masqués au journal.</p></li>
 </ul></div>
 </div>
 <div class="section level3">
