@@ -192,6 +192,14 @@ test_that("module : rien n'est lu onglet cache ; UGF creees apres l'ouverture", 
     session$flushReact()
     expect_identical(ugf_r()$ug_id, "u1")
   })
-  src <- paste(deparse(body(mod_station_server)), collapse = "\n")
-  expect_match(src, "if (!visible_r())", fixed = TRUE)
+})
+
+# La visibilite vient du navigateur (preuve chromote) ; ici, verrou sur la source
+# (absente sous covr et R CMD check : test saute).
+test_that("Station et Evenements : la lecture est gardee par la visibilite", {
+  for (f in c("mod_station.R", "mod_monitoring_events.R")) {
+    src <- testthat::test_path("..", "..", "R", f)
+    testthat::skip_if_not(file.exists(src), "sources R absentes")
+    expect_match(paste(readLines(src), collapse = "\n"), "if (!visible_r())", fixed = TRUE)
+  }
 })
