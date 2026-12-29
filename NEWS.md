@@ -1,5 +1,29 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Les « Événements » sont calculés par l'application (mission 387)
+
+* Nouvelle étape de **« Tout calculer »**, après l'ICD, et bouton **Calculer**
+  dans l'onglet : radar Sentinel-1 (`nemetonsar`, depuis 2019, masque BD Forêt),
+  puis croisement avec les essences, les feux EFFIS et le dépérissement
+  (`alphaearthnemeton::aef_event_map()`, sans SUFOSAT). Arrêt possible ; chaque
+  source absente ou en échec est dite, avec ce que cela change.
+  / "Events" are now computed by the app ("Run everything" step and button).
+* L'ICD dont les coupes ont été retirées avec SUFOSAT n'entre pas dans la
+  carte (dit à l'écran). Sans ICD, « rien signalé » se lit « Coupe et feu : rien
+  signalé ; dépérissement non suivi » (légende, clic, tableau, archive). Sources et licences affichées sous la carte et jointes
+  à l'archive (`ATTRIBUTIONS.txt`). Un calcul déjà en cours sur le projet (autre
+  onglet, page rechargée) n'est plus relancé par-dessus.
+  / An ICD filtered with SUFOSAT is left out; attributions are shown and shipped.
+* `nemetonsar` (>= 2026.12.2) et `alphaearthnemeton` (>= 2026.12.1) en
+  `Suggests` : sans eux, l'étape est sautée avec sa raison. Le modèle des
+  essences n'est pas encore diffusé : sans lui, l'étape est sautée aussi.
+
+### Changements cassants
+
+* L'**import** d'une carte des événements (`.tif`, `.gpkg`, `.csv`) est retiré.
+  Une carte déjà importée reste affichée jusqu'au premier calcul réussi ; le
+  téléchargement pour QGIS reste.
+
 ## Groupe « Peuplement » du sous-onglet Station (mission 382)
 
 * Les UGF dont un contour se croise sont lues (réparées en Lambert 93) au lieu

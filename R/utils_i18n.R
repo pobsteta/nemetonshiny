@@ -9117,9 +9117,185 @@ TRANSLATIONS <- list(
     fr = "\u00c9v\u00e9nements",
     en = "Events"
   ),
-  evt_importer_lbl = list(
-    fr = "Importer une carte des \u00e9v\u00e9nements",
-    en = "Import an event map"
+  evt_calculer = list(
+    fr = "Calculer",
+    en = "Compute"
+  ),
+  evt_calculer_aide = list(
+    fr = "La carte est aussi calcul\u00e9e par \u00ab Tout calculer \u00bb. Un premier calcul t\u00e9l\u00e9charge environ un gigaoctet d'images radar et peut durer plus de vingt minutes ; les images radar ne sont pas conserv\u00e9es d'un jour \u00e0 l'autre.",
+    en = "The map is also computed by \"Run everything\". A first run downloads about one gigabyte of radar images and can take more than twenty minutes; radar images are not kept from one day to the next."
+  ),
+  evt_sans_carte = list(
+    fr = "Pas encore de carte des \u00e9v\u00e9nements : lancez \u00ab Calculer \u00bb ou \u00ab Tout calculer \u00bb.",
+    en = "No event map yet: run \"Compute\" or \"Run everything\"."
+  ),
+  evt_paquet_absent = list(
+    fr = "Carte des \u00e9v\u00e9nements non calcul\u00e9e : paquet absent ou trop ancien \u2014 %s.",
+    en = "Event map not computed: missing or outdated package \u2014 %s."
+  ),
+  evt_sans_emprise = list(
+    fr = "Carte des \u00e9v\u00e9nements non calcul\u00e9e : le projet n'a pas de parcelles.",
+    en = "Event map not computed: the project has no parcels."
+  ),
+  evt_modele_absent = list(
+    fr = "Carte des \u00e9v\u00e9nements non calcul\u00e9e : le mod\u00e8le des essences n'est pas encore diffus\u00e9 (ou n'a pas pu \u00eatre t\u00e9l\u00e9charg\u00e9).",
+    en = "Event map not computed: the tree species model is not released yet (or could not be downloaded)."
+  ),
+  evt_sans_foret = list(
+    fr = "Aucune for\u00eat de la BD For\u00eat sur l'emprise : pas de carte des \u00e9v\u00e9nements.",
+    en = "No BD For\u00eat forest over the area: no event map."
+  ),
+  evt_publication = list(
+    fr = "La nouvelle carte n'a pas pu \u00eatre enregistr\u00e9e ; l'ancienne est conserv\u00e9e.",
+    en = "The new map could not be saved; the previous one is kept."
+  ),
+  evt_calcule = list(
+    fr = "Carte des \u00e9v\u00e9nements calcul\u00e9e.",
+    en = "Event map computed."
+  ),
+  evt_arrete = list(
+    fr = "Calcul de la carte arr\u00eat\u00e9 ; l'ancienne carte est conserv\u00e9e.",
+    en = "Map computation stopped; the previous map is kept."
+  ),
+  evt_arreter = list(
+    fr = "Arr\u00eater",
+    en = "Stop"
+  ),
+  evt_en_cours = list(
+    fr = "Calcul en cours depuis %s",
+    en = "Running for %s"
+  ),
+  evt_etape = list(
+    fr = "\u00c9tape : %s (depuis %s)",
+    en = "Step: %s (for %s)"
+  ),
+  evt_autre_projet = list(
+    fr = "Le calcul en cours porte sur un autre projet.",
+    en = "The running computation belongs to another project."
+  ),
+  evt_calculee_le = list(
+    fr = "Carte calcul\u00e9e le %s.",
+    en = "Map computed on %s."
+  ),
+  evt_bascule = list(
+    fr = "Le radar Sentinel-1 a chang\u00e9 de satellite le %s : %d zone(s) vue(s) au radar depuis cette date sont \u00e0 prendre avec plus de prudence.",
+    en = "The Sentinel-1 radar changed satellite on %s: treat the %d radar zone(s) dated since then with more caution."
+  ),
+  evt_etape_modele = list(
+    fr = "mod\u00e8le des essences",
+    en = "tree species model"
+  ),
+  evt_etape_radar = list(
+    fr = "images et coupes radar",
+    en = "radar images and cuts"
+  ),
+  evt_etape_bdforet = list(
+    fr = "BD For\u00eat",
+    en = "BD For\u00eat"
+  ),
+  evt_etape_voisinage = list(
+    fr = "for\u00eats du voisinage",
+    en = "surrounding forests"
+  ),
+  evt_etape_signatures = list(
+    fr = "signatures AlphaEarth",
+    en = "AlphaEarth signatures"
+  ),
+  evt_etape_essences = list(
+    fr = "carte des essences",
+    en = "tree species map"
+  ),
+  evt_etape_feux = list(
+    fr = "feux connus (EFFIS)",
+    en = "known fires (EFFIS)"
+  ),
+  evt_etape_evenements = list(
+    fr = "croisement des \u00e9v\u00e9nements",
+    en = "event crossing"
+  ),
+  evt_src_signatures = list(
+    fr = "Signatures AlphaEarth",
+    en = "AlphaEarth signatures"
+  ),
+  evt_src_sentinel2 = list(
+    fr = "Images Sentinel-2",
+    en = "Sentinel-2 images"
+  ),
+  evt_src_bdforet = list(
+    fr = "BD For\u00eat",
+    en = "BD For\u00eat"
+  ),
+  evt_src_voisinage = list(
+    fr = "For\u00eats du voisinage",
+    en = "Surrounding forests"
+  ),
+  evt_src_feux = list(
+    fr = "Feux connus (EFFIS)",
+    en = "Known fires (EFFIS)"
+  ),
+  evt_src_radar = list(
+    fr = "Radar",
+    en = "Radar"
+  ),
+  evt_src_icd = list(
+    fr = "D\u00e9p\u00e9rissement (ICD)",
+    en = "Dieback (ICD)"
+  ),
+  evt_code_non_fourni = list(
+    fr = "source absente.",
+    en = "source missing."
+  ),
+  evt_code_panne = list(
+    fr = "source en \u00e9chec.",
+    en = "source failed."
+  ),
+  evt_code_illisible = list(
+    fr = "fichier illisible.",
+    en = "unreadable file."
+  ),
+  evt_code_ecartee = list(
+    fr = "source \u00e9cart\u00e9e du croisement.",
+    en = "source left out of the crossing."
+  ),
+  evt_code_anciens = list(
+    fr = "service en panne, derni\u00e8re lecture reprise : les feux d\u00e9clar\u00e9s depuis cette date ne sont pas vus.",
+    en = "service down, last reading reused: fires reported since that date are not seen."
+  ),
+  evt_code_sans_foret = list(
+    fr = "aucune for\u00eat.",
+    en = "no forest."
+  ),
+  evt_sans_signatures = list(
+    fr = "",
+    en = ""
+  ),
+  evt_sans_bdforet = list(
+    fr = "Pas de masque for\u00eat : des pixels hors for\u00eat re\u00e7oivent une essence, et les essences sont moins s\u00fbres.",
+    en = "No forest mask: non-forest pixels get a species, and species are less reliable."
+  ),
+  evt_sans_voisinage = list(
+    fr = "Essences moins s\u00fbres.",
+    en = "Species are less reliable."
+  ),
+  evt_sans_feux = list(
+    fr = "Sans les feux connus, un feu peut \u00eatre pris pour une coupe.",
+    en = "Without known fires, a fire can be mistaken for a cut."
+  ),
+  evt_sans_radar = list(
+    fr = "Des coupes rases manquent ou restent \u00ab coupe probable \u00bb.",
+    en = "Some clear-cuts are missing or remain \"probable cut\"."
+  ),
+  evt_sans_icd = list(
+    fr = "Le d\u00e9p\u00e9rissement n'est pas signal\u00e9.",
+    en = "Dieback is not reported."
+  ),
+  pipeline_step_sante_evenements = list(
+    fr = "Carte des \u00e9v\u00e9nements",
+    en = "Event map"
+  ),
+  evt_sans_sentinel2 = list(
+    fr = "Carte des \u00e9v\u00e9nements non calcul\u00e9e : aucune image Sentinel-2 en cache. Lancez d'abord la veille sanitaire rapide.",
+    en = "Event map not computed: no Sentinel-2 image in cache. Run the rapid health monitoring first."
   ),
   evt_parcourir = list(
     fr = "Parcourir",
@@ -9129,65 +9305,33 @@ TRANSLATIONS <- list(
     fr = "Aucun fichier",
     en = "No file"
   ),
-  evt_importer_aide = list(
-    fr = "Choisir ensemble evenements.tif (obligatoire), evenements.gpkg et zones_radar.csv (facultatifs).",
-    en = "Select together evenements.tif (required), evenements.gpkg and zones_radar.csv (optional)."
+  evt_verrou = list(
+    fr = "Un calcul de la carte des \u00e9v\u00e9nements tourne encore sur ce projet : attendez sa fin ou arr\u00eatez-le.",
+    en = "An event map computation is still running on this project: wait for it to finish or stop it."
+  ),
+  evt_pipeline_en_cours = list(
+    fr = "\u00ab Tout calculer \u00bb est en cours : la carte des \u00e9v\u00e9nements sera calcul\u00e9e \u00e0 son tour.",
+    en = "\"Run everything\" is running: the event map will be computed in its turn."
+  ),
+  evt_moteur_sante = list(
+    fr = "Un moteur de suivi sanitaire tourne sur ce projet : attendez sa fin.",
+    en = "A health monitoring engine is running on this project: wait for it to finish."
+  ),
+  evt_attributions = list(
+    fr = "Sources et licences :",
+    en = "Sources and licences:"
+  ),
+  evt_code_sufosat = list(
+    fr = "\u00e9cart\u00e9, car ses coupes ont \u00e9t\u00e9 retir\u00e9es avec SUFOSAT, interdit dans ce calcul. Pour l'obtenir : \u00e9teignez la source SUFOSAT du projet, recalculez l'ICD, puis relancez \u00ab Calculer \u00bb.",
+    en = "left out, because its clear-cuts were removed with SUFOSAT, not allowed here. To get it: turn off the project's SUFOSAT source, run the ICD again, then \"Compute\"."
+  ),
+  evt_rien_sans_icd = list(
+    fr = "Coupe et feu : rien signal\u00e9 ; d\u00e9p\u00e9rissement non suivi",
+    en = "Cuts and fire: nothing reported; dieback not monitored"
   ),
   evt_sans_projet = list(
-    fr = "Ouvrez d'abord un projet, puis importez sa carte des \u00e9v\u00e9nements.",
-    en = "Open a project first, then import its event map."
-  ),
-  evt_sans_carte = list(
-    fr = "Aucune carte import\u00e9e : choisissez le fichier evenements.tif produit par alphaearthnemeton (dossier livrables/evenements).",
-    en = "No map imported: select the evenements.tif file produced by alphaearthnemeton (livrables/evenements folder)."
-  ),
-  evt_refus_sans_raster = list(
-    fr = "Import refus\u00e9 : choisissez un seul fichier evenements.tif.",
-    en = "Import refused: select exactly one evenements.tif file."
-  ),
-  evt_refus_illisible = list(
-    fr = "Import refus\u00e9 : fichier illisible (%s).",
-    en = "Import refused: unreadable file (%s)."
-  ),
-  evt_refus_couches = list(
-    fr = "Import refus\u00e9 : couche(s) manquante(s) dans le raster : %s.",
-    en = "Import refused: missing raster layer(s): %s."
-  ),
-  evt_refus_metadonnees = list(
-    fr = "Import refus\u00e9 : m\u00e9tadonn\u00e9es absentes ou illisibles dans le raster : %s.",
-    en = "Import refused: missing or unreadable raster metadata: %s."
-  ),
-  evt_refus_sans_ugf = list(
-    fr = "Import refus\u00e9 : le projet n'a pas encore d'UGF, le recouvrement ne peut pas \u00eatre v\u00e9rifi\u00e9.",
-    en = "Import refused: the project has no management unit yet, coverage cannot be checked."
-  ),
-  evt_refus_emprise = list(
-    fr = "Import refus\u00e9 : la carte ne recouvre pas les UGF du projet.",
-    en = "Import refused: the map does not cover the project's management units."
-  ),
-  evt_refus_copie = list(
-    fr = "Import impossible : la copie des fichiers a \u00e9chou\u00e9.",
-    en = "Import failed: the files could not be copied."
-  ),
-  evt_remplacer_titre = list(
-    fr = "Remplacer la carte ?",
-    en = "Replace the map?"
-  ),
-  evt_remplacer_corps = list(
-    fr = "Le projet a d\u00e9j\u00e0 une carte des \u00e9v\u00e9nements. Ses fichiers seront remplac\u00e9s par ceux choisis.",
-    en = "The project already has an event map. Its files will be replaced by the selected ones."
-  ),
-  evt_remplacer_btn = list(
-    fr = "Remplacer",
-    en = "Replace"
-  ),
-  evt_importe = list(
-    fr = "Carte des \u00e9v\u00e9nements import\u00e9e.",
-    en = "Event map imported."
-  ),
-  evt_ignores = list(
-    fr = "Fichiers non import\u00e9s : %s.",
-    en = "Files not imported: %s."
+    fr = "Ouvrez d'abord un projet, puis calculez sa carte des \u00e9v\u00e9nements.",
+    en = "Open a project first, then compute its event map."
   ),
   evt_couche_lbl = list(
     fr = "Carte affich\u00e9e",
@@ -9256,10 +9400,6 @@ TRANSLATIONS <- list(
   evt_total = list(
     fr = "Total",
     en = "Total"
-  ),
-  evt_refus_crs = list(
-    fr = "Import refus\u00e9 : la carte n'est pas en Lambert-93 (EPSG:2154).",
-    en = "Import refused: the map is not in Lambert-93 (EPSG:2154)."
   ),
   evt_hors_carte = list(
     fr = "%s ha de vos UGF ne sont pas couverts par cette carte (hors emprise ou hors for\u00eat).",

@@ -1,7 +1,7 @@
 # mod_monitoring_events.R - Onglet "Evenements" du Suivi sanitaire.
 #
-# Import puis affichage d'une carte des evenements deja calculee. Aucun calcul
-# n'est lance d'ici (voir R/service_events.R).
+# Calcul (bouton ou etape "sante_evenements" du lancement enchaine, meme
+# chemin) puis affichage de la carte des evenements.
 
 #' @param id Module namespace id.
 #' @param lang UI language.
@@ -13,16 +13,17 @@ mod_monitoring_events_ui <- function(id, lang = "fr") {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(
         width = 300L, position = "right", open = "always",
-        shiny::fileInput(
-          ns("fichiers"), i18n$t("evt_importer_lbl"), multiple = TRUE,
-          accept = c(".tif", ".tiff", ".gpkg", ".csv"),
-          buttonLabel = i18n$t("evt_parcourir"),
-          placeholder = i18n$t("evt_aucun_fichier")),
-        htmltools::p(class = "small text-muted", i18n$t("evt_importer_aide")),
+        shiny::actionButton(
+          ns("calculer"), i18n$t("evt_calculer"), class = "btn-primary w-100",
+          icon = bsicons::bs_icon("play-fill")),
+        htmltools::p(class = "small text-muted", i18n$t("evt_calculer_aide")),
+        shiny::uiOutput(ns("avancement")),
         shiny::uiOutput(ns("controls"))
       ),
       shiny::uiOutput(ns("vide")),
+      shiny::uiOutput(ns("sources")),
       leaflet::leafletOutput(ns("map"), height = "55vh"),
+      shiny::uiOutput(ns("attributions")),
       shiny::uiOutput(ns("avertissements")),
       shiny::uiOutput(ns("clic")),
       shiny::uiOutput(ns("tableau"))
@@ -98,7 +99,6 @@ mod_monitoring_events_server <- function(id, app_state) {
 
     i18n_r <- shiny::reactive(get_i18n(app_state$language %||% "fr"))
     version <- shiny::reactiveVal(0L)
-    attente <- shiny::reactiveVal(NULL)
     clic_r <- shiny::reactiveVal(NULL)
 
     # reactiveVal : une reaffectation du projet sans changement n'invalide rien
@@ -149,58 +149,207 @@ mod_monitoring_events_server <- function(id, app_state) {
       })
     })
 
-    importer <- function(files, remplacer) {
-      i18n <- i18n_r()
-      res <- tryCatch(
-        events_importer(files, path_r(), ugf_r(), remplacer = remplacer),
-        error = function(e) {
-          cli::cli_alert_warning("Event map import failed: {conditionMessage(e)}")
-          list(statut = "refus", cle = "evt_refus_copie")
-        })
-      if (res$statut == "refus") {
-        msg <- i18n$t(res$cle)
-        if (!is.null(res$arg)) msg <- sprintf(msg, res$arg)
-        shiny::showNotification(msg, type = "error", duration = 10)
-      } else if (res$statut == "confirmer") {
-        attente(files)
-        shiny::showModal(shiny::modalDialog(
-          title = i18n$t("evt_remplacer_titre"),
-          i18n$t("evt_remplacer_corps"),
-          footer = htmltools::tagList(
-            shiny::modalButton(i18n$t("cancel")),
-            shiny::actionButton(session$ns("remplacer"),
-                                i18n$t("evt_remplacer_btn"),
-                                class = "btn-warning"))))
-      } else {
-        attente(NULL)
-        clic_r(NULL)
-        version(version() + 1L)
-        shiny::showNotification(i18n$t("evt_importe"), type = "message")
-        if (length(res$ignores)) {
-          shiny::showNotification(
-            sprintf(i18n$t("evt_ignores"),
-                    paste(res$ignores, collapse = ", ")),
-            type = "warning", duration = 10)
-        }
-      }
-      invisible(res$statut)
+    # ---- Calcul : bouton et etape du lancement enchaine ------------------
+    tache <- run_events_async()
+    en_cours <- shiny::reactiveVal(NULL)   # list(path, args, marker, debut, req, cle)
+
+    dire <- function(cle, arg = NULL, type = "warning") {
+      msg <- i18n_r()$t(cle)
+      if (!is.null(arg)) msg <- sprintf(msg, arg)
+      shiny::showNotification(msg, type = type, duration = 10)
+      msg
     }
 
-    shiny::observeEvent(input$fichiers, {
-      if (is.null(path_r()) || deny_if_readonly(app_state, i18n_r())) return()
-      importer(input$fichiers, remplacer = FALSE)
+    lancer <- function(req = NULL) {
+      sauter <- function(msg) {
+        if (!is.null(req)) pipeline_answer(app_state, req, "skipped", msg)
+        invisible(FALSE)
+      }
+      if (!is.null(en_cours())) return(sauter(i18n_r()$t("pipeline_skip_busy")))
+      proj <- app_state$current_project
+      # `en_cours()` ne vit que dans la session : page rechargee ou second
+      # onglet, c'est le marqueur de l'enfant qui dit qu'un calcul tourne. Rien
+      # n'est efface avant ce controle.
+      vivant <- if (!is.null(proj$path)) {
+        file.path(events_travail_dir(proj$path), "engine_run.json")
+      }
+      if (!is.null(vivant) && !is.null(.capped_marker_alive(vivant))) {
+        if (is.null(req)) {
+          shiny::showNotification(
+            htmltools::tagList(
+              i18n_r()$t("evt_verrou"), htmltools::tags$br(),
+              shiny::actionLink(session$ns("arreter_vivant"),
+                                i18n_r()$t("monitoring_moteur_arreter"))),
+            type = "warning", duration = 15)
+        }
+        return(sauter(i18n_r()$t("evt_verrou")))
+      }
+      if (is.null(req) && !is.null(proj$path)) {
+        if (isTRUE(app_state$pipeline_running)) {
+          dire("evt_pipeline_en_cours")
+          return(invisible(FALSE))
+        }
+        if (length(.source_s2_moteurs_vivants(proj$path))) {
+          dire("evt_moteur_sante")
+          return(invisible(FALSE))
+        }
+      }
+      e <- events_entrees(proj)
+      if (!e$ok) {
+        msg <- i18n_r()$t(e$cle)
+        if (!is.null(e$arg)) msg <- sprintf(msg, e$arg)
+        if (is.null(req)) dire(e$cle, e$arg)
+        return(sauter(msg))
+      }
+      cache <- .etape_cache_dir(e$path)
+      cle <- .cle_etape_sante_evenements(cache, e)
+      if (!is.null(req)) {
+        date_ok <- .etape_a_jour(
+          cache, "sante_evenements", cle, forcer = req$forcer,
+          resultat_present = !is.null(events_raster_path(e$path)) &&
+            !is.null(events_sources(e$path)))
+        if (!is.null(date_ok)) {
+          return(sauter(sprintf(i18n_r()$t("pipeline_skip_etape_a_jour"), date_ok)))
+        }
+      }
+      if (!.evt_reserver(e$path)) {
+        if (is.null(req)) dire("evt_verrou")
+        return(sauter(i18n_r()$t("evt_verrou")))
+      }
+      .etape_effacer_cle(cache, "sante_evenements")
+      travail <- events_travail_dir(e$path)
+      dir.create(travail, recursive = TRUE, showWarnings = FALSE)
+      etat <- file.path(travail, "etat.json")
+      drapeau <- file.path(travail, "arret.flag")
+      unlink(c(etat, drapeau))
+      args <- list(path = e$path, aoi = e$aoi, s2_dir = e$s2_dir, icd = e$icd,
+                   forcer = isTRUE(req$forcer), etat_path = etat,
+                   cancel_path = drapeau, icd_ecarte = isTRUE(e$icd_ecarte))
+      marque <- file.path(travail, "engine_run.json")
+      en_cours(list(path = e$path, args = args, marker = marque,
+                    debut = Sys.time(), req = req, cle = cle))
+      tache$invoke(args = args, marker_path = marque)
+      invisible(TRUE)
+    }
+
+    arreter <- function() {
+      x <- shiny::isolate(en_cours())
+      if (is.null(x)) return(invisible(FALSE))
+      events_arreter(x$args$cancel_path, x$marker)
+      invisible(TRUE)
+    }
+
+    shiny::observeEvent(input$calculer, {
+      if (deny_if_readonly(app_state, i18n_r())) return()
+      lancer()
+    })
+    shiny::observeEvent(input$arreter, arreter())
+    # Arret d'un calcul lance par une autre session.
+    shiny::observeEvent(input$arreter_vivant, {
+      p <- path_r()
+      if (is.null(p) || deny_if_readonly(app_state, i18n_r())) return()
+      d <- events_travail_dir(p)
+      events_arreter(file.path(d, "arret.flag"),
+                     file.path(d, "engine_run.json"))
+    })
+    shiny::observeEvent(app_state$evenements_stop_request, arreter())
+    shiny::observeEvent(app_state$pipeline_request, {
+      req <- app_state$pipeline_request
+      if (pipeline_targets(req, "sante_evenements")) lancer(req)
     })
 
-    shiny::observeEvent(input$remplacer, {
-      shiny::removeModal()
-      files <- attente()
-      if (is.null(files) || deny_if_readonly(app_state, i18n_r())) return()
-      importer(files, remplacer = TRUE)
+    shiny::observe({
+      statut <- tache$status()
+      if (!statut %in% c("success", "error")) return()
+      x <- shiny::isolate(en_cours())
+      if (is.null(x)) return()
+      res <- tryCatch(tache$result(), error = function(e) {
+        if (inherits(e, "shiny.silent.error")) stop(e)
+        list(status = "error", detail = conditionMessage(e))
+      })
+      shiny::isolate({
+        en_cours(NULL)
+        .evt_liberer(x$path)
+        # Un arret dur tue l'enfant : l'erreur qui en sort est un arret.
+        if (file.exists(x$args$cancel_path)) res <- list(status = "cancelled")
+        i18n <- i18n_r()
+        msg <- switch(
+          res$status,
+          skipped = i18n$t(res$cle),
+          error = res$detail %||% i18n$t(res$cle %||% "error"),
+          NULL)
+        if (identical(res$status, "ok")) {
+          clic_r(NULL)
+          version(version() + 1L)
+          # Source manquante : pas de cle, l'etape recalculera.
+          if (!isTRUE(res$degrade)) {
+            .etape_ecrire_cle(.etape_cache_dir(x$path), "sante_evenements", x$cle)
+          }
+        }
+        if (is.null(x$req)) {
+          shiny::showNotification(
+            switch(res$status, ok = i18n$t("evt_calcule"),
+                   cancelled = i18n$t("evt_arrete"), msg),
+            type = if (res$status == "error") "error" else "message",
+            duration = 10)
+        } else {
+          pipeline_answer(app_state, x$req, res$status, msg)
+        }
+      })
+    })
+
+    output$avancement <- shiny::renderUI({
+      x <- en_cours()
+      if (is.null(x)) return(NULL)
+      shiny::invalidateLater(2000, session)
+      i18n <- i18n_r()
+      depuis <- function(t) format_elapsed(
+        as.numeric(difftime(Sys.time(), t, units = "secs")))
+      et <- events_lire_etape(x$args$etat_path)
+      htmltools::div(
+        class = "alert alert-info py-2",
+        if (!identical(x$path, path_r())) htmltools::div(i18n$t("evt_autre_projet")),
+        htmltools::div(sprintf(i18n$t("evt_en_cours"), depuis(x$debut))),
+        if (!is.null(et)) htmltools::div(sprintf(
+          i18n$t("evt_etape"), i18n$t(paste0("evt_etape_", et$etape)),
+          depuis(as.POSIXct(et$depuis, origin = "1970-01-01")))),
+        shiny::actionButton(session$ns("arreter"), i18n$t("evt_arreter"),
+                            class = "btn-outline-danger btn-sm mt-1"))
+    })
+
+    output$attributions <- shiny::renderUI({
+      version()
+      s <- events_sources(path_r())
+      if (is.null(s)) return(NULL)
+      htmltools::p(
+        class = "small text-muted mb-1",
+        htmltools::tags$strong(i18n_r()$t("evt_attributions")), " ",
+        paste(events_attributions(substr(s$date, 1, 4)), collapse = " | "))
+    })
+
+    output$sources <- shiny::renderUI({
+      version()
+      s <- events_sources(path_r())
+      if (is.null(s)) return(NULL)
+      i18n <- i18n_r()
+      d <- s$sources
+      d <- d[!d$code %in% c("ok", "sans_objet"), , drop = FALSE]
+      b <- s$radar$bascule
+      htmltools::tagList(
+        htmltools::p(class = "small text-muted mb-1",
+                     sprintf(i18n$t("evt_calculee_le"), s$date)),
+        lapply(seq_len(nrow(d)), function(i) htmltools::div(
+          class = "alert alert-warning py-2 mb-2",
+          htmltools::tags$strong(i18n$t(paste0("evt_src_", d$source[i]))), " : ",
+          i18n$t(paste0("evt_code_", d$code[i])), " ",
+          i18n$t(paste0("evt_sans_", d$source[i])))),
+        if (isTRUE(b$nb > 0)) htmltools::div(
+          class = "alert alert-warning py-2 mb-2",
+          sprintf(i18n$t("evt_bascule"), b$date, as.integer(b$nb))))
     })
 
     # Changement de projet : rien ne passe d'un projet a l'autre.
     shiny::observeEvent(path_r(), {
-      attente(NULL)
       clic_r(NULL)
     }, ignoreNULL = FALSE)
 
@@ -234,10 +383,7 @@ mod_monitoring_events_server <- function(id, app_state) {
 
     output$export <- shiny::downloadHandler(
       filename = function() "evenements.zip",
-      content = function(file) {
-        utils::zip(zipfile = file, files = events_fichiers(path_r()),
-                   flags = "-j9Xq")
-      },
+      content = function(file) events_zip(file, path_r()),
       contentType = "application/zip")
 
     affichage_ko <- shiny::reactiveVal(FALSE)
@@ -287,7 +433,8 @@ mod_monitoring_events_server <- function(id, app_state) {
       couche <- couche_r()
       codes <- events_codes_presents(carte$raster, couche)
       if (!length(codes)) return(NULL)
-      lib <- if (couche == "essence") carte$classes else carte$evenements
+      lib <- if (couche == "essence") carte$classes
+             else .events_libelles_evt(carte$evenements, path_r(), i18n_r())
       r <- carte$raster[[couche]]
       affichage <- events_reduire(r)
       list(raster = affichage,
@@ -327,7 +474,8 @@ mod_monitoring_events_server <- function(id, app_state) {
         class = "border rounded p-2 mb-2",
         ligne("evt_essence", essence),
         ligne("evt_evenement",
-              events_libelle(p$evenement, carte$evenements)),
+              events_libelle(p$evenement, .events_libelles_evt(
+                carte$evenements, path_r(), i18n))),
         ligne("evt_date_debut", p$date_debut),
         ligne("evt_date_fin", p$date_fin))
     })
@@ -374,10 +522,11 @@ mod_monitoring_events_server <- function(id, app_state) {
     output$tableau <- shiny::renderUI({
       s <- surfaces_r()
       if (is.null(s)) return(NULL)
-      .events_tableau(s, carte_r()$classes, carte_r()$evenements, i18n_r())
+      .events_tableau(s, carte_r()$classes, .events_libelles_evt(
+        carte_r()$evenements, path_r(), i18n_r()), i18n_r())
     })
 
     invisible(list(surfaces = surfaces_r, couche = couche_affichee_r,
-                   clic = clic_r))
+                   clic = clic_r, en_cours = en_cours, tache = tache))
   })
 }

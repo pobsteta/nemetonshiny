@@ -38,6 +38,7 @@ ETAPE_VERSION_LOGIQUE <- list(
   sante_fordead = 1L,
   sante_reconfort = 1L,
   sante_icd = 1L,
+  sante_evenements = 1L,
   ia_synthese = 1L,
   ia_plan = 1L
 )
