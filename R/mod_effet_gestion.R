@@ -13,6 +13,19 @@
 mod_effet_gestion_ui <- function(id) {
   ns <- shiny::NS(id)
   i18n <- get_i18n(get_app_options()$language)
+  action_sidebar_layout(
+    ns("actions_collapse"), i18n,
+    actions = htmltools::tagList(
+      bslib::input_task_button(
+        ns("run"), i18n$t("eg_run"),
+        icon = shiny::icon("scale-balanced"),
+        label_busy = i18n$t("eg_busy"),
+        # Bouton a bordure : le PDF reste l'action principale de la Synthese.
+        type = "outline-primary",
+        class = "w-100 mb-3"
+      ),
+      shiny::uiOutput(ns("reference"))
+    ),
   bslib::card(
     id = ns("carte"),
     bslib::card_header(
@@ -30,22 +43,12 @@ mod_effet_gestion_ui <- function(id) {
     bslib::card_body(
       shiny::uiOutput(ns("intro")),
       shiny::uiOutput(ns("exclues")),
-      htmltools::div(
-        class = "mb-3",
-        bslib::input_task_button(
-          ns("run"), i18n$t("eg_run"),
-          icon = shiny::icon("scale-balanced"),
-          label_busy = i18n$t("eg_busy"),
-          # Bouton a bordure : le PDF reste l'action principale de la Synthese.
-          type = "outline-primary"
-        )
-      ),
-      shiny::uiOutput(ns("reference")),
       shiny::uiOutput(ns("bandeau_station")),
       shiny::uiOutput(ns("etat")),
       shiny::tableOutput(ns("tableau")),
       shiny::uiOutput(ns("mention"))
     )
+  )
   )
 }
 
@@ -209,11 +212,11 @@ mod_effet_gestion_server <- function(id, app_state) {
       choix <- stats::setNames(
         names(tp), sprintf("%s (%d)", effet_gestion_libelle_type(names(tp), i18n), tp))
       htmltools::div(
-        class = "d-flex align-items-center gap-2 flex-wrap mb-2",
+        class = "mb-2",
         htmltools::tags$label(`for` = session$ns("reference"), class = "mb-0 fw-semibold",
                               i18n$t("eg_ref_label")),
         shiny::selectInput(session$ns("reference"), label = NULL, choices = choix,
-                           selected = shiny::isolate(reference_r()), width = "auto"))
+                           selected = shiny::isolate(reference_r()), width = "100%"))
     })
 
     # UGF sans type declare : laissees hors du contraste, et dit avant le calcul.

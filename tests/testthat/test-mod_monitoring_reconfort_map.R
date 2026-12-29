@@ -605,3 +605,37 @@ test_that("la serie au pixel lit le run affiche, pas le dernier ; la ligne Sourc
   expect_identical(ligne, "Source : THEIA (MAJA)")   # ni repli ni Sen2Cor (run 2025)
   expect_false(grepl("repli : ", modale, fixed = TRUE))
 })
+
+test_that("sans emprise de zone, aucune couche RECONFORT n'est lue (mission 388)", {
+  skip_if_not_installed("terra")
+  rdir <- withr::local_tempdir()
+  fake_result <- .reconfort_fake_result(rdir)
+  lus <- new.env()
+  lus$n <- 0L
+  testthat::local_mocked_bindings(
+    get_monitoring_db_connection = function(...) structure(list(), class = "fakecon"),
+    close_monitoring_db_connection = function(con) invisible(TRUE),
+    get_monitoring_zone_aoi = function(con, zone_id) NULL
+  )
+  testthat::local_mocked_bindings(
+    check_reconfort_validity = function(aoi, ...) list(geo_valid = TRUE, advisory = TRUE),
+    read_reconfort_layer = function(layer, ...) {
+      lus$n <- lus$n + 1L
+      terra::rast(layer$path)
+    },
+    .package = "nemeton"
+  )
+  app_state <- shiny::reactiveValues(
+    language = "fr", current_project = list(id = "p", path = withr::local_tempdir()))
+  shiny::testServer(
+    nemetonshiny:::mod_monitoring_reconfort_map_server,
+    args = list(id = "rc", app_state = app_state,
+                zone_id_r = shiny::reactive("1"),
+                result_r  = shiny::reactive(fake_result)),
+    {
+      session$flushReact()
+      force(output$overlay)
+      expect_null(masked_rasters_r())
+    })
+  expect_identical(lus$n, 0L)
+})

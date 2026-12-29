@@ -1,5 +1,6 @@
 # Navigation entre onglets : l'onglet principal " Atlas " (`main_nav = "atlas"`)
-# porte deux sous-onglets, " Selection " et " Synthese " (`atlas_nav`). Le reste
+# porte trois sous-onglets, " Selection ", " Station " et " Synthese "
+# (`atlas_nav`). Le reste
 # de l'application raisonne en onglets LOGIQUES - "selection", "synthesis",
 # "action_plan", "famille_*"... - comme avant le regroupement : la garde de
 # navigation, le tour guide, les liens profonds et les modules qui ne dessinent

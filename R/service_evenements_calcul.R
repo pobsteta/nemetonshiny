@@ -121,6 +121,9 @@
   x <- gsub("\\?[^ \"']*", "?...", x)
   x <- gsub("(sig|se|st|sv|token)(=|%3[Dd])[^ &\"']*", "\\1=...", x,
             ignore.case = TRUE)
+  # JSON `{"token":"..."}` et identifiants d'URL `https://moi:...@hote`.
+  x <- gsub("(\"(sig|token)\"\\s*:\\s*\")[^\"]*", "\\1...", x, ignore.case = TRUE)
+  x <- gsub("([A-Za-z][A-Za-z0-9+.-]*://)[^/ \"'@]+@", "\\1...@", x)
   x <- gsub("bearer +[^ \"']+", "Bearer ...", x, ignore.case = TRUE)
   # Chemins, espaces compris : jusqu'au prochain guillemet ou deux-points.
   gsub("(~/|/home/|/media/|/mnt/|/Users/|[A-Za-z]:[\\\\/]Users[\\\\/])[^'\":]*",
@@ -133,16 +136,25 @@
   file.path(events_travail_dir(project_path), "verrou")
 }
 
-.evt_liberer <- function(project_path) {
-  unlink(.evt_verrou(project_path), recursive = TRUE)
+# Avec `id`, ne libere que SON verrou : la liberation tardive d'un calcul fini
+# ne doit pas retirer celui du suivant (mission 388).
+.evt_liberer <- function(project_path, id = NULL) {
+  v <- .evt_verrou(project_path)
+  if (!is.null(id)) {
+    tenu <- tryCatch(readLines(file.path(v, "id")), error = function(e) NULL,
+                     warning = function(w) NULL)
+    if (!identical(tenu, id)) return(invisible(FALSE))
+  }
+  unlink(v, recursive = TRUE)
 }
 
-.evt_reserver <- function(project_path, delai = 24 * 3600) {
+.evt_reserver <- function(project_path, delai = 24 * 3600, id = NULL) {
   v <- .evt_verrou(project_path)
   dir.create(dirname(v), recursive = TRUE, showWarnings = FALSE)
   prendre <- function() {
     ok <- dir.create(v, showWarnings = FALSE)
     if (ok) writeLines(as.character(Sys.getpid()), file.path(v, "pid"))
+    if (ok && !is.null(id)) writeLines(id, file.path(v, "id"))
     ok
   }
   if (prendre()) return(TRUE)
@@ -342,11 +354,11 @@ events_lire_etape <- function(path) {
 # Calcul complet, dans l'enfant plafonne. Rend `list(status, cle, arg)`.
 .evenements_enfant <- function(path, aoi, s2_dir, icd = NULL, forcer = FALSE,
                                etat_path = NULL, cancel_path = NULL,
-                               icd_ecarte = FALSE) {
+                               icd_ecarte = FALSE, verrou_id = NULL) {
   annule <- list(status = "cancelled")
   travail <- events_travail_dir(path)
   dir.create(travail, recursive = TRUE, showWarnings = FALSE)
-  on.exit(.evt_liberer(path), add = TRUE)
+  on.exit(.evt_liberer(path, verrou_id), add = TRUE)
   tryCatch({
     if (.evt_sans_foret(path)) {
       return(list(status = "skipped", cle = "evt_sans_foret"))
@@ -455,7 +467,7 @@ run_events_async <- function() {
       on.exit(.release_worker_memory(), add = TRUE)
       # Le worker survit a l'enfant tue et a la page fermee : c'est lui qui
       # libere le verrou quand personne d'autre ne le peut.
-      on.exit(.evt_liberer(args$path), add = TRUE)
+      on.exit(.evt_liberer(args$path, args$verrou_id), add = TRUE)
       if (!is.null(.dev_pkg_path) && requireNamespace("pkgload", quietly = TRUE)) {
         pkgload::load_all(.dev_pkg_path, quiet = TRUE)
       } else {

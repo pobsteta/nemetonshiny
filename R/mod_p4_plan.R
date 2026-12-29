@@ -12,7 +12,11 @@
 #' @noRd
 mod_p4_plan_ui <- function(id) {
   ns <- shiny::NS(id)
-  shiny::uiOutput(ns("carte"))
+  action_sidebar_layout(
+    ns("actions_collapse"), get_i18n(get_app_options()$language),
+    actions = shiny::uiOutput(ns("actions")),
+    shiny::uiOutput(ns("carte"))
+  )
 }
 
 #' Server of the P4 action plan card
@@ -209,24 +213,48 @@ mod_p4_plan_server <- function(id, app_state, family_scores) {
     })
 
     # ---- Affichage --------------------------------------------------
-    output$carte <- shiny::renderUI({
+    output$actions <- shiny::renderUI({
       i18n <- i18n_r()
       res <- p4_res()
-      if (is.null(res)) return(NULL)
-      occupe <- en_cours()
+      if (is.null(res) || !is.null(res$erreur) || is.null(res$units$P4)) {
+        return(htmltools::p(class = "small text-muted mb-0", i18n$t("p4p_actions_sans_p4")))
+      }
+      occupe <- shiny::isolate(en_cours())
       if (occupe) {
-        # Le panneau est redessine au demarrage de la tache : le bouton est
-        # recree a "pret", on le remet a "occupe" une fois affiche.
+        # Le bouton est recree a "pret" : on le remet a "occupe" une fois affiche.
         session$onFlushed(function() {
           bslib::update_task_button("generer", state = "busy", session = session)
         }, once = TRUE)
       }
+      .p4_plan_actions_ui(i18n, ns, p4_plan_profils_choix(app_state$language %||% "fr"),
+                          shiny::isolate(input$profil) %||% "generalist")
+    })
+
+    output$carte <- shiny::renderUI({
+      i18n <- i18n_r()
+      res <- p4_res()
+      if (is.null(res)) {
+        # Mission 388 : sous-onglet vide sans P4, il dit quoi faire.
+        return(htmltools::div(
+          class = "alert alert-info",
+          i18n$t(if (is.null(app_state$current_project)) "p4_vide_projet" else "p4_vide_plan")))
+      }
       p4_plan_panel(plan_rv(), i18n, ns, p4_plan_profils_choix(app_state$language %||% "fr"),
-                    shiny::isolate(input$profil) %||% "generalist",
                     p4_possible = is.null(res$erreur) && !is.null(res$units$P4),
-                    occupe = occupe)
+                    occupe = en_cours())
     })
   })
+}
+
+#' Controls of the plan (actor profile, AI drafting), in the action panel
+#' @noRd
+.p4_plan_actions_ui <- function(i18n, ns, profils, profil = "generalist") {
+  htmltools::tagList(
+    shiny::selectInput(ns("profil"), i18n$t("p4p_profil"), choices = profils,
+                       selected = profil, width = "100%"),
+    bslib::input_task_button(
+      ns("generer"), i18n$t("p4p_generer"), label_busy = i18n$t("p4p_en_cours"),
+      icon = bsicons::bs_icon("stars"), type = NULL, class = "btn btn-ia btn-sm w-100"))
 }
 
 #' Profile choices of the plan card (key -> label)
@@ -366,12 +394,11 @@ p4_plan_profils_choix <- function(lang) {
 #' @param i18n An i18n object.
 #' @param ns Namespace function of the module.
 #' @param profils Named vector of profile choices.
-#' @param profil Selected profile key.
 #' @param p4_possible Whether P4 is computed for the project.
 #' @param occupe Whether a drafting is running (the user's gestures are disabled).
 #' @return An htmltools tag.
 #' @noRd
-p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_possible = TRUE,
+p4_plan_panel <- function(plan, i18n, ns, profils, p4_possible = TRUE,
                           occupe = FALSE) {
   llm <- !is.null(plan) && identical(plan$origine, "llm")
   entete_classe <- if (llm) "bg-ia" else NULL
@@ -407,16 +434,5 @@ p4_plan_panel <- function(plan, i18n, ns, profils, profil = "generalist", p4_pos
     bslib::card_body(
       fill = FALSE,
       htmltools::p(class = "text-muted small mb-2", i18n$t("p4p_explication")),
-      if (p4_possible) {
-        htmltools::div(
-          class = "d-flex flex-wrap gap-2 align-items-end mb-2",
-          shiny::selectInput(ns("profil"), i18n$t("p4p_profil"), choices = profils,
-                             selected = profil, width = "260px"),
-          htmltools::div(
-            class = "mb-3",
-            bslib::input_task_button(
-              ns("generer"), i18n$t("p4p_generer"), label_busy = i18n$t("p4p_en_cours"),
-              icon = bsicons::bs_icon("stars"), type = NULL, class = "btn btn-ia btn-sm")))
-      },
       corps))
 }

@@ -137,6 +137,8 @@ lire_inventaire_valeur_risque <- function(projet) {
 .vr_gpkg_avec_ugf <- function(projet, gpkg) {
   tn <- projet$tenements
   if (!inherits(tn, "sf") || !all(c("ug_id", "surface_m2") %in% names(tn))) return(gpkg)
+  # Projet sans inventaire de terrain : rien a lire (et pas d'avis de `sf`).
+  if (!file.exists(gpkg)) return(gpkg)
   couches <- tryCatch(sf::st_layers(gpkg)$name, error = function(e) character(0))
   if ("ugf" %in% couches) return(gpkg)
   copie <- tempfile("field_data_ugf_", fileext = ".gpkg")

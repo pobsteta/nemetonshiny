@@ -52,8 +52,12 @@ test_that("cliquer sur Rediger le plan par IA ne reduit pas la carte du rendemen
   avant <- hauteur()
   html_avant <- html_p4()
 
+  # Mission 388 : le plan est dans son sous-onglet, le rendement dans l'autre.
+  app$run_js("document.querySelector('a[data-value=\"plan\"]').click();")
+  app$wait_for_js("!!document.querySelector('#s-p4_plan-generer')", timeout = 30000)
   app$run_js("document.getElementById('s-p4_plan-generer').click();")
   app$wait_for_js("!!document.querySelector('#s-p4_plan-generer') && document.querySelectorAll('.card').length > 1 && document.body.innerText.indexOf('Option') >= 0", timeout = 30000)
+  app$run_js("document.querySelector('a[data-value=\"rendement\"]').click();")
   Sys.sleep(1)
   apres <- hauteur()
 

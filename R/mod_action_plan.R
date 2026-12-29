@@ -477,8 +477,9 @@ mod_action_plan_ui <- function(id) {
         icon = bsicons::bs_icon("signpost-split"),
         bslib::card(
           full_screen = TRUE,
-          bslib::card_header(i18n$t("itin_titre")),
-          bslib::card_body(mod_itineraires_ui(ns("itineraires")))
+          # Pas d'en-tete : le sous-onglet porte deja le titre, et la hauteur
+          # va au tableau (mission 388).
+          bslib::card_body(class = "itin-corps", mod_itineraires_ui(ns("itineraires")))
         )
       ),
 
@@ -1408,16 +1409,17 @@ mod_action_plan_server <- function(id, app_state) {
       d <- cumulative_balance()
       if (is.null(d) || nrow(d) == 0L) return(plotly::plotly_empty())
       pal <- ifelse(d$cumul_bilan >= 0, "#15803d", "#b91c1c")
+      # Colonnes et non formules : une formule non evaluee ne se serialise pas
+      # et faisait trois avis en console (mission 388).
       plotly::plot_ly(
-        d,
-        x = ~annee_realisation,
-        y = ~cumul_bilan,
+        x = d$annee_realisation,
+        y = d$cumul_bilan,
         type = "scatter",
         mode = "lines+markers",
         line = list(color = "#374151", width = 2),
         marker = list(color = pal, size = 7),
-        text = ~paste0(annee_realisation, " : ",
-                       format(round(cumul_bilan), big.mark = " "), " EUR"),
+        text = paste0(d$annee_realisation, " : ",
+                      format(round(d$cumul_bilan), big.mark = " "), " EUR"),
         hoverinfo = "text"
       ) |>
         plotly::layout(

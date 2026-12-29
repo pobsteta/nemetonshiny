@@ -1257,8 +1257,13 @@ test_that("l'onglet Rendement et plan d'actions porte les deux blocs P4", {
   o1 <- substr(fr, 1, m2 - 1); o4 <- substr(fr, m4, m3 - 1)
   expect_true(grepl("p4_synthese", o4, fixed = TRUE))
   expect_true(grepl("p4_plan", o4, fixed = TRUE))
-  # rendement en haut, plan dessous
-  expect_lt(regexpr("p4_synthese", o4, fixed = TRUE)[1], regexpr("p4_plan", o4, fixed = TRUE)[1])
+  # mission 388 : deux sous-onglets, rendement d'abord et ouvert, plan ensuite
+  rend <- pos("rendement"); plan <- pos("plan")
+  expect_true(rend > m4 && plan > rend && plan < m3)
+  expect_match(fr, 'class="tab-pane active[^>]*data-value="rendement"')
+  s_rend <- substr(fr, rend, plan - 1); s_plan <- substr(fr, plan, m3 - 1)
+  expect_true(grepl("p4_synthese", s_rend, fixed = TRUE) && !grepl("p4_plan", s_rend, fixed = TRUE))
+  expect_true(grepl("p4_plan", s_plan, fixed = TRUE) && !grepl("p4_synthese", s_plan, fixed = TRUE))
   # la synthese du projet ne les contient plus
   expect_false(grepl("p4_synthese|p4_plan", o1))
   expect_match(o1, "summary_card", fixed = TRUE)

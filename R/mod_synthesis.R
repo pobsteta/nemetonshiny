@@ -155,9 +155,12 @@ mod_synthesis_server <- function(id, app_state) {
     # sans vocation declaree : rien ne change pour les projets existants.
     # ================================================================
     output$p4_synthese <- shiny::renderUI({
+      i18n <- get_i18n(app_state$language)
+      vide <- function(cle) htmltools::div(class = "alert alert-info", i18n$t(cle))
+      if (is.null(app_state$current_project)) return(vide("p4_vide_projet"))
       p4_synthese_panel(
-        p4_calculer(app_state$current_project, family_scores()),
-        get_i18n(app_state$language))
+        p4_calculer(app_state$current_project, family_scores()), i18n) %||%
+        vide("p4_vide_rendement")
     })
 
     # ================================================================

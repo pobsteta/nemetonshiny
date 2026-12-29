@@ -692,16 +692,22 @@ mod_synthesis_ui <- function(id) {
     bslib::nav_panel(
       title = i18n$t("rendement_plan_titre"),
       value = "rendement_plan",
-      fillable = FALSE,
       icon = bsicons::bs_icon("cash-coin"),
-      # Mission 285 : les deux blocs P4 quittent la synthese du projet. Memes
-      # identifiants, un seul defilement : rendement en haut, plan dessous.
-      # P4 a l'echelle de la foret et risque de ruine (spec 072) : vide sans
-      # vocation declaree.
-      shiny::uiOutput(ns("p4_synthese")),
-      # Plan d'actions P4 redige par IA et valide par l'utilisateur
-      # (mission 105) : vide sans P4.
-      mod_p4_plan_ui(ns("p4_plan"))
+      # Mission 388 : deux sous-onglets (bslib garde celui qui est ouvert quand
+      # on change d'onglet). Memes identifiants qu'avant.
+      bslib::navset_underline(
+        id = ns("rendement_vue"),
+        bslib::nav_panel(
+          title = i18n$t("p4_onglet_rendement"), value = "rendement",
+          # P4 a l'echelle de la foret et risque de ruine (spec 072).
+          shiny::uiOutput(ns("p4_synthese"))
+        ),
+        bslib::nav_panel(
+          title = i18n$t("p4p_titre"), value = "plan",
+          # Plan d'actions P4 redige par IA et valide (mission 105).
+          mod_p4_plan_ui(ns("p4_plan"))
+        )
+      )
     ),
     bslib::nav_panel(
       title = i18n$t("sd_title"),

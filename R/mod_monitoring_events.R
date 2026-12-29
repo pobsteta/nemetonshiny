@@ -212,7 +212,8 @@ mod_monitoring_events_server <- function(id, app_state) {
           return(sauter(sprintf(i18n_r()$t("pipeline_skip_etape_a_jour"), date_ok)))
         }
       }
-      if (!.evt_reserver(e$path)) {
+      verrou_id <- basename(tempfile(paste0("calc", Sys.getpid(), "_")))
+      if (!.evt_reserver(e$path, id = verrou_id)) {
         if (is.null(req)) dire("evt_verrou")
         return(sauter(i18n_r()$t("evt_verrou")))
       }
@@ -224,7 +225,8 @@ mod_monitoring_events_server <- function(id, app_state) {
       unlink(c(etat, drapeau))
       args <- list(path = e$path, aoi = e$aoi, s2_dir = e$s2_dir, icd = e$icd,
                    forcer = isTRUE(req$forcer), etat_path = etat,
-                   cancel_path = drapeau, icd_ecarte = isTRUE(e$icd_ecarte))
+                   cancel_path = drapeau, icd_ecarte = isTRUE(e$icd_ecarte),
+                   verrou_id = verrou_id)
       marque <- file.path(travail, "engine_run.json")
       en_cours(list(path = e$path, args = args, marker = marque,
                     debut = Sys.time(), req = req, cle = cle))
@@ -269,7 +271,7 @@ mod_monitoring_events_server <- function(id, app_state) {
       })
       shiny::isolate({
         en_cours(NULL)
-        .evt_liberer(x$path)
+        .evt_liberer(x$path, x$args$verrou_id)
         # Un arret dur tue l'enfant : l'erreur qui en sort est un arret.
         if (file.exists(x$args$cancel_path)) res <- list(status = "cancelled")
         i18n <- i18n_r()

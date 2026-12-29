@@ -646,3 +646,19 @@ test_that("expurger : garde ce qui suit l'adresse, sans coller les mots", {
     expect_false(grepl("SECRET", .evt_expurger(y)), info = y)
   }
 })
+
+test_that("un calcul fini ne libere pas le verrou du suivant (mission 388)", {
+  p <- withr::local_tempdir()
+  expect_true(.evt_reserver(p, id = "ancien"))
+  expect_true(.evt_reserver(p, delai = -1, id = "suivant"))
+  .evt_liberer(p, "ancien")
+  expect_true(dir.exists(.evt_verrou(p)))
+  .evt_liberer(p, "suivant")
+  expect_false(dir.exists(.evt_verrou(p)))
+})
+
+test_that("jeton JSON et identifiants d'URL masques (mission 388)", {
+  x <- .evt_expurger('{"token":"abc123"} https://moi:secret@hote.fr/x')
+  expect_no_match(x, "abc123|secret")
+  expect_match(x, "hote.fr", fixed = TRUE)
+})

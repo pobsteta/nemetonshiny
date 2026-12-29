@@ -1,5 +1,23 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Boutons à droite dans Synthèse, « Itinéraires » lisible (mission 388)
+
+* « Rendement et plan d'actions » a deux sous-onglets : rendement net et risque
+  de ruine, puis plan d'actions P4 ; chacun dit quoi faire quand il est vide.
+* Effet de la gestion, plan P4 et « Ce que les modèles voient » : les boutons
+  sont dans un panneau repliable « Tableau des actions », à droite.
+* « Itinéraires » : deux sous-onglets (classement, admissibles), un seul
+  défilement avec en-têtes fixes, bandeaux sur une ligne (détail au clic),
+  nom des UGF au lieu de leur identifiant.
+* Les listes déroulantes « profil » et « référence » ne sont plus tronquées.
+
+* Console : sans emprise de zone, la couche RECONFORT n'est plus lue (elle
+  s'affichait non découpée) ; plus d'avis pour un projet sans inventaire de
+  terrain ; une restauration lente n'est plus interrompue au bout de 30 s.
+
+* Station : un fichier d'UGF manquant est nommé, et une erreur de lecture ne
+  s'affiche plus deux fois.
+
 ## Les « Événements » sont calculés par l'application (mission 387)
 
 * Nouvelle étape de **« Tout calculer »**, après l'ICD, et bouton **Calculer**
@@ -23,6 +41,9 @@
 * L'**import** d'une carte des événements (`.tif`, `.gpkg`, `.csv`) est retiré.
   Une carte déjà importée reste affichée jusqu'au premier calcul réussi ; le
   téléchargement pour QGIS reste.
+
+* Événements : un calcul ne libère que son propre verrou ; les jetons en JSON
+  et les identifiants d'URL sont masqués au journal.
 
 ## Groupe « Peuplement » du sous-onglet Station (mission 382)
 
