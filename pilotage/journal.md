@@ -773,3 +773,9 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Dans les UGF : coupe rase 0,96 ha, coupe probable 3,77 ha, feu 2,39 ha, feu léger probable 5,19 ha (brief : 3,5 / 3,9 / 46,3 / 13,9). Les 60 ha de feu du brief dépassent les 10,2 ha d'EFFIS dans les parcelles : la carte du 28 portait sur une emprise plus large (déduction, carte non relue). L'écart sur les coupes n'est pas expliqué.
 - « Zéro zone » après la bascule radar : le bandeau n'est plus montré.
 - Essai sur Marsannay (demandé par le brief pour l'écart sans SUFOSAT) : non fait.
+
+### 2026-12-29 — mission 387, reprise 1
+- ICD filtré par SUFOSAT : jamais passé. Le cœur retire les coupes des composites avant tout calcul, aucune version d'avant n'est gardée. Sans témoin : prudence si le `meta.json` du cœur le dit ou si le cache SUFOSAT est actif. Cet écart voulu n'empêche pas l'étape d'être « à jour ».
+- Sans ICD, `aef_event_map()` écrit « rien signalé » là où le dépérissement n'est pas suivi : laissé tel quel (le bandeau le dit), à corriger côté `alphaearthnemeton` si voulu.
+- « Dépérissement non suivi » 39 → 287 ha : l'ICD du projet tire ses essences de la BD Forêt (5 125 pixels sur 13 278) ; la carte du 28/12 avait un ICD à part, avec les essences AlphaEarth (`data/cartes/icd_couchey.R`). Pas un défaut de l'étape ; relancer l'ICD n'y change rien.
+- Coupes dans les parcelles : règle changée dans `alphaearthnemeton` (commit f247121 : part des pixels en baisse au lieu de la médiane de la zone), mêmes images.

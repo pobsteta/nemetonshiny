@@ -23,6 +23,7 @@ mod_monitoring_events_ui <- function(id, lang = "fr") {
       shiny::uiOutput(ns("vide")),
       shiny::uiOutput(ns("sources")),
       leaflet::leafletOutput(ns("map"), height = "55vh"),
+      shiny::uiOutput(ns("attributions")),
       shiny::uiOutput(ns("avertissements")),
       shiny::uiOutput(ns("clic")),
       shiny::uiOutput(ns("tableau"))
@@ -145,6 +146,33 @@ mod_monitoring_events_server <- function(id, app_state) {
       }
       if (!is.null(en_cours())) return(sauter(i18n_r()$t("pipeline_skip_busy")))
       proj <- app_state$current_project
+      # `en_cours()` ne vit que dans la session : page rechargee ou second
+      # onglet, c'est le marqueur de l'enfant qui dit qu'un calcul tourne. Rien
+      # n'est efface avant ce controle.
+      vivant <- if (!is.null(proj$path)) {
+        file.path(events_travail_dir(proj$path), "engine_run.json")
+      }
+      if (!is.null(vivant) && !is.null(.capped_marker_alive(vivant))) {
+        if (is.null(req)) {
+          shiny::showNotification(
+            htmltools::tagList(
+              i18n_r()$t("evt_verrou"), htmltools::tags$br(),
+              shiny::actionLink(session$ns("arreter_vivant"),
+                                i18n_r()$t("monitoring_moteur_arreter"))),
+            type = "warning", duration = 15)
+        }
+        return(sauter(i18n_r()$t("evt_verrou")))
+      }
+      if (is.null(req) && !is.null(proj$path)) {
+        if (isTRUE(app_state$pipeline_running)) {
+          dire("evt_pipeline_en_cours")
+          return(invisible(FALSE))
+        }
+        if (length(.source_s2_moteurs_vivants(proj$path))) {
+          dire("evt_moteur_sante")
+          return(invisible(FALSE))
+        }
+      }
       e <- events_entrees(proj)
       if (!e$ok) {
         msg <- i18n_r()$t(e$cle)
@@ -171,7 +199,7 @@ mod_monitoring_events_server <- function(id, app_state) {
       unlink(c(etat, drapeau))
       args <- list(path = e$path, aoi = e$aoi, s2_dir = e$s2_dir, icd = e$icd,
                    forcer = isTRUE(req$forcer), etat_path = etat,
-                   cancel_path = drapeau)
+                   cancel_path = drapeau, icd_ecarte = isTRUE(e$icd_ecarte))
       marque <- file.path(travail, "engine_run.json")
       en_cours(list(path = e$path, args = args, marker = marque,
                     debut = Sys.time(), req = req, cle = cle))
@@ -191,6 +219,14 @@ mod_monitoring_events_server <- function(id, app_state) {
       lancer()
     })
     shiny::observeEvent(input$arreter, arreter())
+    # Arret d'un calcul lance par une autre session.
+    shiny::observeEvent(input$arreter_vivant, {
+      p <- path_r()
+      if (is.null(p) || deny_if_readonly(app_state, i18n_r())) return()
+      d <- events_travail_dir(p)
+      events_arreter(file.path(d, "arret.flag"),
+                     file.path(d, "engine_run.json"))
+    })
     shiny::observeEvent(app_state$evenements_stop_request, arreter())
     shiny::observeEvent(app_state$pipeline_request, {
       req <- app_state$pipeline_request
@@ -255,6 +291,16 @@ mod_monitoring_events_server <- function(id, app_state) {
                             class = "btn-outline-danger btn-sm mt-1"))
     })
 
+    output$attributions <- shiny::renderUI({
+      version()
+      s <- events_sources(path_r())
+      if (is.null(s)) return(NULL)
+      htmltools::p(
+        class = "small text-muted mb-1",
+        htmltools::tags$strong(i18n_r()$t("evt_attributions")), " ",
+        paste(events_attributions(substr(s$date, 1, 4)), collapse = " | "))
+    })
+
     output$sources <- shiny::renderUI({
       version()
       s <- events_sources(path_r())
@@ -311,10 +357,7 @@ mod_monitoring_events_server <- function(id, app_state) {
 
     output$export <- shiny::downloadHandler(
       filename = function() "evenements.zip",
-      content = function(file) {
-        utils::zip(zipfile = file, files = events_fichiers(path_r()),
-                   flags = "-j9Xq")
-      },
+      content = function(file) events_zip(file, path_r()),
       contentType = "application/zip")
 
     affichage_ko <- shiny::reactiveVal(FALSE)

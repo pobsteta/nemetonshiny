@@ -8,6 +8,11 @@
   (`alphaearthnemeton::aef_event_map()`, sans SUFOSAT). Arrêt possible ; chaque
   source absente ou en échec est dite, avec ce que cela change.
   / "Events" are now computed by the app ("Run everything" step and button).
+* L'ICD dont les coupes ont été retirées avec SUFOSAT n'entre pas dans la
+  carte (dit à l'écran). Sources et licences affichées sous la carte et jointes
+  à l'archive (`ATTRIBUTIONS.txt`). Un calcul déjà en cours sur le projet (autre
+  onglet, page rechargée) n'est plus relancé par-dessus.
+  / An ICD filtered with SUFOSAT is left out; attributions are shown and shipped.
 * `nemetonsar` (>= 2026.12.2) et `alphaearthnemeton` (>= 2026.12.1) en
   `Suggests` : sans eux, l'étape est sautée avec sa raison. Le modèle des
   essences n'est pas encore diffusé : sans lui, l'étape est sautée aussi.

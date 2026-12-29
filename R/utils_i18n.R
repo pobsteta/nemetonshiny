@@ -9241,8 +9241,8 @@ TRANSLATIONS <- list(
     en = "source left out of the crossing."
   ),
   evt_code_anciens = list(
-    fr = "service en panne, derni\u00e8re lecture reprise.",
-    en = "service down, last reading reused."
+    fr = "service en panne, derni\u00e8re lecture reprise : les feux d\u00e9clar\u00e9s depuis cette date ne sont pas vus.",
+    en = "service down, last reading reused: fires reported since that date are not seen."
   ),
   evt_code_sans_foret = list(
     fr = "aucune for\u00eat.",
@@ -9288,9 +9288,29 @@ TRANSLATIONS <- list(
     fr = "Aucun fichier",
     en = "No file"
   ),
+  evt_verrou = list(
+    fr = "Un calcul de la carte des \u00e9v\u00e9nements tourne encore sur ce projet : attendez sa fin ou arr\u00eatez-le.",
+    en = "An event map computation is still running on this project: wait for it to finish or stop it."
+  ),
+  evt_pipeline_en_cours = list(
+    fr = "\u00ab Tout calculer \u00bb est en cours : la carte des \u00e9v\u00e9nements sera calcul\u00e9e \u00e0 son tour.",
+    en = "\"Run everything\" is running: the event map will be computed in its turn."
+  ),
+  evt_moteur_sante = list(
+    fr = "Un moteur de suivi sanitaire tourne sur ce projet : attendez sa fin.",
+    en = "A health monitoring engine is running on this project: wait for it to finish."
+  ),
+  evt_attributions = list(
+    fr = "Sources et licences :",
+    en = "Sources and licences:"
+  ),
+  evt_code_sufosat = list(
+    fr = "\u00e9cart\u00e9, car ses coupes ont \u00e9t\u00e9 retir\u00e9es avec SUFOSAT, interdit dans ce calcul. Pour l'obtenir : \u00e9teignez la source SUFOSAT du projet, recalculez l'ICD, puis relancez \u00ab Calculer \u00bb.",
+    en = "left out, because its clear-cuts were removed with SUFOSAT, not allowed here. To get it: turn off the project's SUFOSAT source, run the ICD again, then \"Compute\"."
+  ),
   evt_sans_projet = list(
-    fr = "Ouvrez d'abord un projet, puis importez sa carte des \u00e9v\u00e9nements.",
-    en = "Open a project first, then import its event map."
+    fr = "Ouvrez d'abord un projet, puis calculez sa carte des \u00e9v\u00e9nements.",
+    en = "Open a project first, then compute its event map."
   ),
   evt_couche_lbl = list(
     fr = "Carte affich\u00e9e",

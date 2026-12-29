@@ -50,7 +50,10 @@
 .evt_scenes <- function(s2_dir) {
   if (is.null(s2_dir) || !dir.exists(s2_dir)) return(character(0))
   d <- list.dirs(s2_dir, recursive = FALSE)
-  sort(basename(d[file.exists(file.path(d, "B8A.tif"))]))
+  complet <- vapply(d, function(x) {
+    all(file.exists(file.path(x, c("B8A.tif", "B12.tif", "SCL.tif"))))
+  }, logical(1))
+  sort(basename(d[complet]))
 }
 
 # Dernier raster ICD annuel (`annuel/<annee>.tif`), NULL sans ICD.
@@ -61,6 +64,66 @@
   f <- f[basename(dirname(f)) == "annuel"]
   if (!length(f)) return(NULL)
   f[order(basename(f), file.mtime(f), decreasing = TRUE)][1]
+}
+
+# Les coupes de cet ICD viennent-elles de SUFOSAT (interdit ici) ? Le coeur les
+# retire avant tout calcul : aucune version d'avant n'est gardee. Sans temoin,
+# prudence si le meta du coeur le dit, ou si le cache SUFOSAT est actif.
+.evt_icd_sufosat <- function(icd, project_path, metadata) {
+  zone <- dirname(dirname(icd))
+  lire <- function(f) {
+    tryCatch(jsonlite::read_json(file.path(zone, f))$coupes_retirees,
+             error = function(e) NULL, warning = function(w) NULL)
+  }
+  v <- lire("app_icd.json")
+  if (!is.null(v)) return(isTRUE(v))
+  isTRUE(lire("meta.json")) ||
+    !is.null(.icd_sufosat_chemins(project_path, metadata))
+}
+
+# Aucun poste forestier (TFV FF, FO, FP) dans la BD Foret du projet : inutile de
+# telecharger le radar. Sans fichier lisible, on ne conclut pas.
+.evt_sans_foret <- function(project_path) {
+  f <- file.path(project_path, "cache", "layers", "bdforet.gpkg")
+  if (!file.exists(f)) return(FALSE)
+  x <- tryCatch(sf::st_read(f, quiet = TRUE), error = function(e) NULL)
+  i <- which(tolower(names(x)) == "code_tfv")
+  if (is.null(x) || !nrow(x) || !length(i)) return(FALSE)
+  !any(grepl("^F[FOP]", x[[i[1]]]))
+}
+
+# Message d'erreur sans jeton (tout ce qui suit un `?`) ni chemin personnel.
+.evt_expurger <- function(x) {
+  x <- gsub("\\?[^\n]*", "?...", x)
+  gsub("(~|/home/|/Users/|[A-Za-z]:[\\\\/]Users[\\\\/])[^ '\":]*", "<chemin>", x)
+}
+
+# Textes a reproduire avec la carte (nemetonsar, alphaearthnemeton).
+events_attributions <- function(annee = format(Sys.Date(), "%Y")) {
+  c(paste0("Contains modified Copernicus Sentinel data 2018-", annee,
+           ". Sentinel-1 RTC processed by Catalyst, hosted by Microsoft ",
+           "Planetary Computer, CC BY 4.0."),
+    paste0("Contains modified Copernicus Sentinel data (Sentinel-2)."),
+    "European Forest Fire Information System (EFFIS), CC BY 4.0.",
+    paste0("IGN, BD For\u00eat\u00ae version 2.0, Licence Ouverte 2.0 ",
+           "(donn\u00e9es modifi\u00e9es)."),
+    paste0("The AlphaEarth Foundations Satellite Embedding dataset is ",
+           "produced by Google and Google DeepMind. CC BY 4.0."))
+}
+
+# Archive pour QGIS ; une carte calculee y porte ses attributions.
+events_zip <- function(file, project_path) {
+  f <- events_fichiers(project_path)
+  s <- events_sources(project_path)
+  if (!is.null(s)) {
+    d <- tempfile("attributions_")
+    dir.create(d)
+    on.exit(unlink(d, recursive = TRUE), add = TRUE)
+    a <- file.path(d, "ATTRIBUTIONS.txt")
+    writeLines(events_attributions(substr(s$date, 1, 4)), a, useBytes = TRUE)
+    f <- c(f, a)
+  }
+  utils::zip(zipfile = file, files = f, flags = "-j9Xq")
 }
 
 # Entrees du calcul, ou la raison pour laquelle il n'a pas lieu.
@@ -74,9 +137,12 @@ events_entrees <- function(project) {
   src <- project_source_s2(project$metadata)
   s2 <- .resolve_s2_cache_dir(project, "icd")
   if (!length(.evt_scenes(s2))) return(non("evt_sans_sentinel2"))
+  icd <- .evt_icd_raster(.icd_result_dir(
+    project$path, .source_s2_declaree("icd", src)))
+  ecarte <- !is.null(icd) &&
+    .evt_icd_sufosat(icd, project$path, project$metadata)
   list(ok = TRUE, path = project$path, aoi = aoi, s2_dir = s2,
-       icd = .evt_icd_raster(.icd_result_dir(
-         project$path, .source_s2_declaree("icd", src))))
+       icd = if (!ecarte) icd, icd_ecarte = ecarte)
 }
 
 events_travail_dir <- function(project_path) {
@@ -88,7 +154,8 @@ events_travail_dir <- function(project_path) {
   .etape_cle(list(
     emprise = .etape_empreinte_emprise(e$aoi),
     scenes = .evt_scenes(e$s2_dir),
-    icd = .etape_identite_fichier(e$icd) %||% "absent",
+    icd = .etape_identite_fichier(e$icd) %||%
+      if (isTRUE(e$icd_ecarte)) "sufosat" else "absent",
     versions = vapply(names(.EVT_PAQUETS), .evt_version, character(1)),
     logique = .etape_version_logique("sante_evenements")),
     # ICD facultatif : sa cle absente ne doit pas rendre celle-ci incalculable.
@@ -154,11 +221,15 @@ events_lire_etape <- function(path) {
 
 # Calcul complet, dans l'enfant plafonne. Rend `list(status, cle, arg)`.
 .evenements_enfant <- function(path, aoi, s2_dir, icd = NULL, forcer = FALSE,
-                               etat_path = NULL, cancel_path = NULL) {
+                               etat_path = NULL, cancel_path = NULL,
+                               icd_ecarte = FALSE) {
   annule <- list(status = "cancelled")
   travail <- events_travail_dir(path)
   dir.create(travail, recursive = TRUE, showWarnings = FALSE)
   tryCatch({
+    if (.evt_sans_foret(path)) {
+      return(list(status = "skipped", cle = "evt_sans_foret"))
+    }
     .evt_noter_etape(etat_path, "modele")
     # Avant le radar : sans modele, inutile de telecharger.
     modele <- tryCatch(.evt_moteur_modele(),
@@ -172,7 +243,9 @@ events_lire_etape <- function(path) {
     radar_dir <- file.path(travail, "radar")
     radar <- tryCatch(.evt_radar(aoi, radar_dir, forcer),
                       error = function(e) {
-                        erreur <<- conditionMessage(e)
+                        erreur <<- .evt_expurger(conditionMessage(e))
+                        # Journal de l'enfant.
+                        cli::cli_alert_warning("Radar failed: {erreur}")
                         NULL
                       })
     .evt_stop_demande(cancel_path)
@@ -194,7 +267,13 @@ events_lire_etape <- function(path) {
       sources$statut[i] <- "en \u00e9chec"
       sources$code[i] <- "panne"
     }
-    degrade <- any(!sources$code %in% c("ok", "sans_objet"))
+    if (icd_ecarte) {
+      i <- sources$source == "icd"
+      sources$statut[i] <- "absente"
+      sources$code[i] <- "sufosat"
+    }
+    # "sufosat" est un choix, pas une panne : relancer ne changerait rien.
+    degrade <- any(!sources$code %in% c("ok", "sans_objet", "sufosat"))
     ok <- .events_publier(file.path(aef_dir, "evenements"), path, list(
       date = format(Sys.time(), "%Y-%m-%d %H:%M"),
       sources = sources[, c("source", "statut", "code")],
@@ -275,9 +354,7 @@ run_events_async <- function() {
 events_arreter <- function(cancel_path, marker_path) {
   if (!is.null(cancel_path)) file.create(cancel_path)
   if (!is.null(marker_path) && file.exists(marker_path)) {
-    f <- tryCatch(utils::getFromNamespace("stop_memory_capped", "nemeton"),
-                  error = function(e) NULL)
-    if (!is.null(f)) tryCatch(f(marker_path), error = function(e) NULL)
+    .sante_marker_stop(marker_path)
   }
   invisible(TRUE)
 }

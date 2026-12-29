@@ -161,7 +161,7 @@ evc_tache <- function(appels) {
 evc_module <- function(proj, appels, code, entrees = NULL,
                        env = parent.frame()) {
   dir.create(file.path(proj, "S2A_1"), showWarnings = FALSE)
-  file.create(file.path(proj, "S2A_1", "B8A.tif"))
+  file.create(file.path(proj, "S2A_1", c("B8A.tif", "B12.tif", "SCL.tif")))
   testthat::local_mocked_bindings(
     ug_build_sf = function(projet) NULL,
     run_events_async = function() evc_tache(appels),
@@ -258,4 +258,151 @@ test_that("sources manquantes dites a l'ecran, feux compris", {
 test_that("l'etape suit l'ICD dans la chaine", {
   ids <- pipeline_all_step_ids()
   expect_equal(which(ids == "sante_evenements"), which(ids == "sante_icd") + 1L)
+})
+
+# --- Reprise 1 --------------------------------------------------------------
+
+test_that("une scene sans B8A, B12 et SCL ne compte pas", {
+  d <- withr::local_tempdir()
+  for (n in c("complete", "partielle")) dir.create(file.path(d, n))
+  file.create(file.path(d, "complete", c("B8A.tif", "B12.tif", "SCL.tif")))
+  file.create(file.path(d, "partielle", "B8A.tif"))
+  expect_equal(.evt_scenes(d), "complete")
+})
+
+test_that("un ICD dont les coupes viennent de SUFOSAT n'est pas passe", {
+  proj <- withr::local_tempdir()
+  zone <- file.path(proj, "icd", "zone_1")
+  dir.create(file.path(zone, "annuel"), recursive = TRUE)
+  f <- file.path(zone, "annuel", "2026.tif")
+  file.create(f)
+  temoin <- function(v) writeLines(sprintf('{"coupes_retirees":%s}', v),
+                                   file.path(zone, "app_icd.json"))
+  temoin("true")
+  expect_true(.evt_icd_sufosat(f, proj, list()))
+  temoin("false")
+  expect_false(.evt_icd_sufosat(f, proj, list()))
+  # Sans temoin : prudence seulement si le cache SUFOSAT est la et actif.
+  unlink(file.path(zone, "app_icd.json"))
+  expect_false(.evt_icd_sufosat(f, proj, list()))
+  d <- file.path(proj, "cache", "layers", "sufosat")
+  dir.create(d, recursive = TRUE)
+  file.create(file.path(d, c("dates_a.tif", "proba_a.tif")))
+  expect_true(.evt_icd_sufosat(f, proj, list()))
+  expect_false(.evt_icd_sufosat(f, proj, list(sufosat = list(enabled = FALSE))))
+})
+
+test_that("ICD ecarte : dit a l'ecran, sans empecher l'etape d'etre a jour", {
+  proj <- withr::local_tempdir()
+  evc_moteurs(new.env(), codes = c(icd = "non_fourni"))
+  res <- evc_calcul(proj, icd_ecarte = TRUE)
+  expect_false(res$degrade)
+  s <- events_sources(proj)$sources
+  expect_equal(s$code[s$source == "icd"], "sufosat")
+})
+
+test_that("sans foret dans la BD Foret du projet : pas de radar", {
+  proj <- withr::local_tempdir()
+  d <- file.path(proj, "cache", "layers")
+  dir.create(d, recursive = TRUE)
+  bd <- evc_aoi()
+  bd$code_tfv <- "LA4"
+  sf::st_write(bd, file.path(d, "bdforet.gpkg"), quiet = TRUE)
+  appels <- new.env()
+  evc_moteurs(appels)
+  expect_equal(evc_calcul(proj)$cle, "evt_sans_foret")
+  expect_null(appels$radar)
+})
+
+test_that("cause d'une panne radar : au journal, sans jeton ni chemin", {
+  x <- .evt_expurger(
+    "403 https://h/x.tif?sig=SECRET&se=1 dans /home/moi/projet/a.tif")
+  expect_false(grepl("SECRET|se=1|/home/moi", x))
+  expect_match(x, "403")
+  proj <- withr::local_tempdir()
+  evc_moteurs(new.env(), radar = function(...) stop("boum ?sig=SECRET"))
+  journal <- testthat::capture_messages(evc_calcul(proj))
+  expect_match(paste(journal, collapse = ""), "boum")
+  expect_false(grepl("SECRET", paste(journal, collapse = "")))
+})
+
+test_that("arret : attente de 3 s comme les autres moteurs Sante", {
+  vu <- NULL
+  testthat::local_mocked_bindings(
+    .sante_marker_stop = function(marker) vu <<- marker,
+    .package = "nemetonshiny")
+  m <- withr::local_tempfile()
+  file.create(m)
+  events_arreter(NULL, m)
+  expect_equal(vu, m)
+})
+
+test_that("un calcul deja vivant sur le projet : refus, rien n'est efface", {
+  proj <- withr::local_tempdir()
+  travail <- events_travail_dir(proj)
+  dir.create(travail, recursive = TRUE)
+  drapeau <- file.path(travail, "arret.flag")
+  file.create(drapeau)
+  file.create(file.path(travail, "engine_run.json"))
+  appels <- new.env()
+  testthat::local_mocked_bindings(
+    .capped_marker_alive = function(marker, ...) list(pid = 1L),
+    .sante_marker_stop = function(marker) appels$tue <- marker,
+    .package = "nemetonshiny")
+  evc_module(proj, appels, {
+    session$setInputs(calculer = 1L)
+    expect_null(appels$args)
+    expect_true(file.exists(file.path(events_travail_dir(proj), "arret.flag")))
+    app_state$pipeline_request <- evc_requete()
+    session$flushReact()
+    expect_equal(app_state$pipeline_answer$status, "skipped")
+    session$setInputs(arreter_vivant = 1L)
+    expect_equal(basename(appels$tue), "engine_run.json")
+  })
+})
+
+test_that("le bouton refuse pendant « Tout calculer » ou un moteur Sante", {
+  proj <- withr::local_tempdir()
+  appels <- new.env()
+  testthat::local_mocked_bindings(
+    .source_s2_moteurs_vivants = function(...) appels$moteurs,
+    .package = "nemetonshiny")
+  evc_module(proj, appels, {
+    app_state$pipeline_running <- TRUE
+    session$setInputs(calculer = 1L)
+    expect_null(appels$args)
+    app_state$pipeline_running <- FALSE
+    appels$moteurs <- "icd"
+    session$setInputs(calculer = 2L)
+    expect_null(appels$args)
+    appels$moteurs <- NULL
+    session$setInputs(calculer = 3L)
+    expect_equal(appels$args$path, proj)
+  })
+})
+
+test_that("attributions : sous la carte et dans l'archive", {
+  textes <- paste(events_attributions("2026"), collapse = "\n")
+  for (m in c("Sentinel-1 RTC", "Planetary Computer", "CC BY 4.0",
+              "Sentinel data 2018-2026", "EFFIS", "BD For",
+              "Licence Ouverte 2.0", "AlphaEarth Foundations")) {
+    expect_match(textes, m, fixed = TRUE)
+  }
+  proj <- withr::local_tempdir()
+  evc_ancienne(proj)
+  writeLines('{"date":"2026-12-29 10:00","sources":[]}',
+             file.path(events_dir(proj), "sources.json"))
+  z <- withr::local_tempfile(fileext = ".zip")
+  events_zip(z, proj)
+  expect_true("ATTRIBUTIONS.txt" %in% utils::unzip(z, list = TRUE)$Name)
+  evc_module(proj, new.env(), {
+    expect_match(output$attributions$html, "Planetary Computer")
+  })
+})
+
+test_that("textes : plus d'import, et les feux manquants sont dits", {
+  i18n <- get_i18n("fr")
+  expect_false(grepl("import", i18n$t("evt_sans_projet")))
+  expect_match(i18n$t("evt_code_anciens"), "pas vus")
+  expect_match(get_i18n("en")$t("evt_code_anciens"), "not seen")
 })
