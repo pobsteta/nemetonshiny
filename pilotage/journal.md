@@ -757,6 +757,28 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - Événements : seuil « non couvert » à 0,02 % de la surface (plancher 0,05 ha) ; réduction d'affichage à 4 millions de pixels ; le texte dit que le hors forêt est compté.
 - Tant que la mission 384 n'est pas faite, un recalcul sylvostation produit `types.tif` : types non lus, message affiché.
 
+## 2026-12-29 — mission 387 : « Événements » calculés par « Tout calculer »
+
+Choix tranchés par l'agent (les plus prudents et réversibles) :
+- Radar : repris seulement le même jour (même emprise, même version) ; sinon tout est retéléchargé (`nemetonsar` ne garde pas les images).
+- Carte radar depuis 2019 (et non 2018) : limite de `nemetonsar`.
+- Une source en échec ou absente : la carte est publiée, mais l'étape n'est pas dite « à jour » (elle sera relancée).
+- Emprise sans forêt ou modèle absent : étape sautée, la carte en place reste.
+- Sans image Sentinel-2 en cache : étape sautée (on ne télécharge pas à la place de la veille rapide).
+- **`nemetonsar` : le tag `v2026.12.2` contient un DESCRIPTION en 2026.12.1** (numéro changé après le tag). L'app accepte donc un 2026.12.1 qui rend `bascule_s1`, sinon exige 2026.12.2 ; `DESCRIPTION` dit `>= 2026.12.1`. À corriger côté `nemetonsar` par une nouvelle release.
+
+### 2026-12-29 — mission 387, essai réel sur une copie de Couchey (ONF, 494 ha)
+- 1er calcul : 11 min 34 s (dont radar 6 min 26 s) ; mémoire du processus principal 2,8 Go (processus fils non comptés). 2e calcul le même jour : 2 s. Un autre jour, le radar est retéléchargé en entier (non mesuré).
+- Aucun fichier fourni ; les sept sources lues. Feu du 29/07/2026 retrouvé (EFFIS : 123,5 ha, dont 10,2 ha dans les parcelles).
+- Dans les UGF : coupe rase 0,96 ha, coupe probable 3,77 ha, feu 2,39 ha, feu léger probable 5,19 ha (brief : 3,5 / 3,9 / 46,3 / 13,9). Les 60 ha de feu du brief dépassent les 10,2 ha d'EFFIS dans les parcelles : la carte du 28 portait sur une emprise plus large (déduction, carte non relue). L'écart sur les coupes n'est pas expliqué.
+- « Zéro zone » après la bascule radar : le bandeau n'est plus montré.
+- Essai sur Marsannay (demandé par le brief pour l'écart sans SUFOSAT) : non fait.
+
+### 2026-12-29 — mission 387, reprise 1
+- ICD filtré par SUFOSAT : jamais passé. Le cœur retire les coupes des composites avant tout calcul, aucune version d'avant n'est gardée. Sans témoin : prudence si le `meta.json` du cœur le dit ou si le cache SUFOSAT est actif. Cet écart voulu n'empêche pas l'étape d'être « à jour ».
+- Sans ICD, `aef_event_map()` écrit « rien signalé » là où le dépérissement n'est pas suivi : laissé tel quel (le bandeau le dit), à corriger côté `alphaearthnemeton` si voulu.
+- « Dépérissement non suivi » 39 → 287 ha : l'ICD du projet tire ses essences de la BD Forêt (5 125 pixels sur 13 278) ; la carte du 28/12 avait un ICD à part, avec les essences AlphaEarth (`data/cartes/icd_couchey.R`). Pas un défaut de l'étape ; relancer l'ICD n'y change rien.
+- Coupes dans les parcelles : règle changée dans `alphaearthnemeton` (commit f247121 : part des pixels en baisse au lieu de la médiane de la zone), mêmes images.
 ## 2026-12-29 — mission 382 (groupe « Peuplement »), choix tranchés par l'agent dev
 
 - Groupe « Station » = tout producteur sauf `typopeuplement` (porte générique, ADR 0007) ; le plus récent gagne comme avant. « Peuplement » = `typopeuplement`.
@@ -776,5 +798,5 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - Sans P4, le panneau du plan reste affiché et dit que les actions viendront avec P4.
 - « Tout calculer » n'a aucune étape « plan P4 » sur `origin/main` : rien à adapter.
 - Restauration lente : on attend tant que la tâche tourne (10 min au plus) avant de lever les drapeaux.
-- Restes de la 387 non faits : `service_evenements_calcul.R` et `mod_monitoring_events.R` ne sont pas sur `origin/main`.
+- Restes de la 387 : faits après la fusion de la 387 dans `main` en cours de mission.
 - Station : un seul des fichiers `tenements.gpkg` / `ugs.json` = anomalie (ils sont écrits ensemble, `service_project.R`) : le manquant est nommé. Le test de la 382 qui attendait « pas d'UGF » dans ce cas a été changé.

@@ -179,7 +179,10 @@ test_that("chaque module cite par le registre repond bien a ses etapes", {
                 monitoring = "mod_monitoring.R", synthesis = "mod_synthesis.R",
                 action_plan = "mod_action_plan.R")
   for (etape in nemetonshiny:::PIPELINE_STEPS) {
-    f <- chemin_source("R", fichiers[[etape$module]])
+    # « sante_evenements » est ecoutee par le sous-module des evenements.
+    fichier <- if (etape$id == "sante_evenements") "mod_monitoring_events.R"
+               else fichiers[[etape$module]]
+    f <- chemin_source("R", fichier)
     skip_sans_sources(f)
     src <- paste(readLines(f, warn = FALSE), collapse = "\n")
     expect_true(
