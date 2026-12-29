@@ -67,7 +67,20 @@ mod_monitoring_ui <- function(id) {
       value = "icd",
       icon  = bsicons::bs_icon("graph-down-arrow")
     ),
-    header = .monitoring_contenu_ui(ns, i18n, lang)
+    # Carte des evenements deja calculee (mission 362) : ni sidebar de calcul,
+    # ni sous-onglets. Le contenu commun est masque sur cet onglet, par un
+    # conteneur (la grille bslib impose son `display` : on ne peut pas la masquer
+    # elle-meme), qui reste transparent pour le remplissage.
+    bslib::nav_panel(
+      title = i18n$t("evt_onglet"),
+      value = "evenements",
+      icon  = bsicons::bs_icon("fire"),
+      mod_monitoring_events_ui(ns("events"), lang)
+    ),
+    header = bslib::as_fill_carrier(htmltools::div(
+      `data-display-if` = sprintf("input['%s'] != 'evenements'", ns("mode")),
+      `data-ns-prefix` = "",
+      .monitoring_contenu_ui(ns, i18n, lang)))
   )
 }
 
@@ -4447,6 +4460,8 @@ mod_monitoring_server <- function(id, app_state) {
 
     # Les calculs se font sur la zone `_tot`, comme RECONFORT : la strate du menu
     # ne sert qu'a l'affichage.
+    mod_monitoring_events_server("events", app_state = app_state)
+
     icd_map_ret <- mod_monitoring_icd_server(
       "icd_map", app_state = app_state,
       zone_id_r = shiny::reactive(icd_zone_id()),
