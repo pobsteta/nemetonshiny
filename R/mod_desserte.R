@@ -95,7 +95,7 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
 
 #' Tableau recapitulatif du typage : type, longueur (km), part obtenue (%)
 #'
-#' La ligne « indetermine » (foretaccess >= 2.6.4 : volume d'une parcelle
+#' La ligne " indetermine " (foretaccess >= 2.6.4 : volume d'une parcelle
 #' manquant) montre sa longueur et un tiret ; les parts des classes portent sur
 #' la seule longueur classee, et une note le dit.
 #' @noRd
@@ -131,7 +131,7 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
 #' Couche carte du reseau type : une couleur par classe
 #'
 #' Les troncons sans type (flux inconnu) sont en gris neutre, etiquetes
-#' « Indetermine ». La legende n'apparait que s'il y en a.
+#' " Indetermine ". La legende n'apparait que s'il y en a.
 #' @noRd
 .typage_carte_couche <- function(map, d, i18n) {
   cols_type <- c(primaire = "#C62828", secondaire = "#FB8C00",

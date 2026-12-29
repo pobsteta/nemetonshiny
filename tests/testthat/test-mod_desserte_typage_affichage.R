@@ -230,8 +230,8 @@ test_that("carte : indetermine en gris neutre, avec sa legende", {
   expect_identical(lignes[[4]]$color, c("#C62828", "#9E9E9E"))
   expect_true("Ind\u00e9termin\u00e9" %in% unlist(lignes))
   legende <- .aff_appel(calls, "addLegend")[[1]]$args[[1]]
-  expect_identical(unlist(legende$colors), c("#C62828", "#9E9E9E"))
-  expect_identical(unlist(legende$labels), c("primaire", "Ind\u00e9termin\u00e9"))
+  expect_identical(as.character(legende$colors), c("#C62828", "#9E9E9E"))
+  expect_identical(as.character(legende$labels), c("primaire", "Ind\u00e9termin\u00e9"))
   expect_true("Undetermined" %in%
     unlist(.aff_appel(.aff_carte(NA_character_, "en"), "addLegend")[[1]]$args))
 })
