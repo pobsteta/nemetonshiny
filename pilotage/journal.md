@@ -766,3 +766,10 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Emprise sans forêt ou modèle absent : étape sautée, la carte en place reste.
 - Sans image Sentinel-2 en cache : étape sautée (on ne télécharge pas à la place de la veille rapide).
 - **`nemetonsar` : le tag `v2026.12.2` contient un DESCRIPTION en 2026.12.1** (numéro changé après le tag). L'app accepte donc un 2026.12.1 qui rend `bascule_s1`, sinon exige 2026.12.2 ; `DESCRIPTION` dit `>= 2026.12.1`. À corriger côté `nemetonsar` par une nouvelle release.
+
+### 2026-12-29 — mission 387, essai réel sur une copie de Couchey (ONF, 494 ha)
+- 1er calcul : 11 min 34 s (dont radar 6 min 26 s) ; mémoire du processus principal 2,8 Go (processus fils non comptés). 2e calcul le même jour : 2 s. Un autre jour, le radar est retéléchargé en entier (non mesuré).
+- Aucun fichier fourni ; les sept sources lues. Feu du 29/07/2026 retrouvé (EFFIS : 123,5 ha, dont 10,2 ha dans les parcelles).
+- Dans les UGF : coupe rase 0,96 ha, coupe probable 3,77 ha, feu 2,39 ha, feu léger probable 5,19 ha (brief : 3,5 / 3,9 / 46,3 / 13,9). Les 60 ha de feu du brief dépassent les 10,2 ha d'EFFIS dans les parcelles : la carte du 28 portait sur une emprise plus large (déduction, carte non relue). L'écart sur les coupes n'est pas expliqué.
+- « Zéro zone » après la bascule radar : le bandeau n'est plus montré.
+- Essai sur Marsannay (demandé par le brief pour l'écart sans SUFOSAT) : non fait.

@@ -271,7 +271,7 @@ mod_monitoring_events_server <- function(id, app_state) {
           htmltools::tags$strong(i18n$t(paste0("evt_src_", d$source[i]))), " : ",
           i18n$t(paste0("evt_code_", d$code[i])), " ",
           i18n$t(paste0("evt_sans_", d$source[i])))),
-        if (!is.null(b)) htmltools::div(
+        if (isTRUE(b$nb > 0)) htmltools::div(
           class = "alert alert-warning py-2 mb-2",
           sprintf(i18n$t("evt_bascule"), b$date, as.integer(b$nb))))
     })
