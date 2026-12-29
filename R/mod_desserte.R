@@ -1743,11 +1743,14 @@ mod_desserte_server <- function(id, app_state) {
     # de troncons indetermines.
     shiny::observe({
       res <- typage_res()
-      shown <- input$map_groups
+      # Seule lecture reactive admise (test-map_groups_isolate.R) : cet
+      # observateur ne touche qu'a la legende, aucun groupe, donc pas de boucle.
+      allumees_legende <- input$map_groups
       gp <- tryCatch(res$gpkg_path, error = function(e) NULL)
       types <- if (!is.null(gp) && file.exists(gp)) res$recap$type
       .typage_legende(leaflet::leafletProxy("map"), types,
-                      is.null(shown) || DESS_GROUPE_TYPE %in% shown, i18n)
+                      is.null(allumees_legende) ||
+                        DESS_GROUPE_TYPE %in% allumees_legende, i18n)
     })
 
     # Overlay " Pistes OSM hors BD TOPO " : la part des troncons OSM qui sort

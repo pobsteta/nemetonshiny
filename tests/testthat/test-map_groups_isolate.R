@@ -28,10 +28,24 @@ test_that("aucun module ne lit input$*_groups de façon réactive", {
     for (i in hits) {
       # Seule forme admise : la lecture est enveloppée dans un isolate().
       if (grepl("isolate\\(\\s*input\\$[A-Za-z0-9_]*groups", lines[i])) next
+      # Exception unique (mission 368) : la legende du reseau type suit la case
+      # de sa couche. Admise parce que `.typage_legende()` ne touche a aucun
+      # groupe (verifie ci-dessous), donc ne peut pas se redeclencher.
+      if (basename(f) == "mod_desserte.R" &&
+          trimws(lines[i]) == "allumees_legende <- input$map_groups") next
       offenders <- c(offenders, sprintf("%s:%d", basename(f), i))
     }
   }
   expect_equal(offenders, character(),
                info = paste("lecture reactive de input$*_groups :",
                             paste(offenders, collapse = ", ")))
+})
+
+test_that("l'exception de la legende du reseau type ne touche a aucun groupe", {
+  calls <- nemetonshiny:::.typage_legende(
+    leaflet::leaflet(), c("primaire", "indetermine"), TRUE,
+    nemetonshiny:::get_i18n("fr"))$x$calls
+  expect_identical(vapply(calls, function(x) x$method, ""),
+                   c("removeControl", "addLegend"))
+  expect_null(calls[[2]]$args[[1]]$group)
 })
