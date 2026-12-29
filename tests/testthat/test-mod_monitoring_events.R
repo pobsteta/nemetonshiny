@@ -98,6 +98,7 @@ test_that("le module : projet sans carte, puis carte presente", {
   evt_fichiers(dir = events_dir(proj))
   shiny::testServer(mod_monitoring_events_server,
                     args = list(app_state = app_state), {
+    session$flushReact()   # les UGF ne sont lues qu'onglet visible (mission 382)
     expect_equal(evt_ha(session$returned$surfaces(), 3), 0.02,
                  tolerance = 1e-6)
     x <- session$returned$couche()
