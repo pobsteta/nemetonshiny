@@ -735,3 +735,9 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - « Non couvert » = surface des UGF moins surface lue : hors emprise ET hors forêt de la carte ; dit à partir de 0,05 ha.
 - Affichage réduit au-delà de 500 000 pixels (option `nemeton.events_max_cells`), plus proche voisin.
 - L'avis « source des coupes inconnue » porte sur le code 2 seul : le code 6 est « Sentinel-2 seul », il ne vient pas de SUFOSAT.
+
+## 2026-12-29 — Mission 368 : desserte « Indéterminé » et badge de canopée (agent dev)
+
+- La fiche dit « la même entrée de légende » mais la carte Desserte n'avait aucune légende : une légende (classes présentes + Indéterminé) n'est ajoutée que s'il y a un tronçon indéterminé, pour que rien ne change sinon.
+- Tronçons indéterminés en gris `#9E9E9E`. Tout indéterminé : le message « aucun flux positif, tout est tertiaire » est tu (il serait faux).
+- Badge de canopée reGénération : source lue dans `metadata$chm_source` (SPOT, FORMSpoT, sinon « prédite par un modèle »). L'infobulle « Hauteur ML » de la Synthèse (source non reconnue) n'est pas touchée, hors du brief.

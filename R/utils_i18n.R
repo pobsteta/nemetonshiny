@@ -4473,6 +4473,14 @@ TRANSLATIONS <- list(
   dess_typage_seuils_deduits = list(
     fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuils de flux d\u00e9duits : secondaire \u2265 %s m\u00b3, primaire \u2265 %s m\u00b3.",
     en = "Requested shares: primary %s %%, secondary %s %%. Derived flux thresholds: secondary \u2265 %s m\u00b3, primary \u2265 %s m\u00b3."),
+  dess_typage_indetermine = list(
+    fr = "Ind\u00e9termin\u00e9",
+    en = "Undetermined"
+  ),
+  dess_typage_indetermine_note = list(
+    fr = "Parts calcul\u00e9es sur la seule longueur class\u00e9e. Ind\u00e9termin\u00e9 : le volume d'une parcelle manque.",
+    en = "Shares computed on the classified length only. Undetermined: a parcel volume is missing."
+  ),
   dess_typage_parts_nulles = list(
     fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %% : aucun tron\u00e7on primaire ni secondaire, tout le r\u00e9seau reste tertiaire.",
     en = "Requested shares: primary %s %%, secondary %s %%: no primary or secondary segment, the whole network stays tertiary."),
