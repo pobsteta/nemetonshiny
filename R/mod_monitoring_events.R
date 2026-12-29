@@ -191,6 +191,10 @@ mod_monitoring_events_server <- function(id, app_state) {
           return(sauter(sprintf(i18n_r()$t("pipeline_skip_etape_a_jour"), date_ok)))
         }
       }
+      if (!.evt_reserver(e$path)) {
+        if (is.null(req)) dire("evt_verrou")
+        return(sauter(i18n_r()$t("evt_verrou")))
+      }
       .etape_effacer_cle(cache, "sante_evenements")
       travail <- events_travail_dir(e$path)
       dir.create(travail, recursive = TRUE, showWarnings = FALSE)
@@ -244,6 +248,7 @@ mod_monitoring_events_server <- function(id, app_state) {
       })
       shiny::isolate({
         en_cours(NULL)
+        .evt_liberer(x$path)
         # Un arret dur tue l'enfant : l'erreur qui en sort est un arret.
         if (file.exists(x$args$cancel_path)) res <- list(status = "cancelled")
         i18n <- i18n_r()

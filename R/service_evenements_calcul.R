@@ -76,7 +76,11 @@
              error = function(e) NULL, warning = function(w) NULL)
   }
   v <- lire("app_icd.json")
-  if (!is.null(v)) return(isTRUE(v))
+  if (!is.null(v)) {
+    # Raster refait apres son temoin : on ne sait plus ce qu'il contient.
+    return(isTRUE(v) ||
+             isTRUE(file.mtime(icd) > file.mtime(file.path(zone, "app_icd.json"))))
+  }
   isTRUE(lire("meta.json")) ||
     !is.null(.icd_sufosat_chemins(project_path, metadata))
 }
@@ -94,8 +98,44 @@
 
 # Message d'erreur sans jeton (tout ce qui suit un `?`) ni chemin personnel.
 .evt_expurger <- function(x) {
-  x <- gsub("\\?[^\n]*", "?...", x)
-  gsub("(~|/home/|/Users/|[A-Za-z]:[\\\\/]Users[\\\\/])[^ '\":]*", "<chemin>", x)
+  # Recolle d'abord : un jeton coupe par un retour a la ligne reste un jeton.
+  x <- gsub("[\r\n]+[ \t]*", "", paste(x, collapse = "\n"))
+  x <- gsub("\\?.*", "?...", x)
+  x <- gsub("(sig|se|st|sv|token)(=|%3[Dd])[^ &\"']*", "\\1=...", x,
+            ignore.case = TRUE)
+  x <- gsub("bearer +[^ \"']+", "Bearer ...", x, ignore.case = TRUE)
+  # Chemins, espaces compris : jusqu'au prochain guillemet ou deux-points.
+  gsub("(~/|/home/|/media/|/mnt/|/Users/|[A-Za-z]:[\\\\/]Users[\\\\/])[^'\":]*",
+       "<chemin>", x)
+}
+
+# Reservation du calcul d'un projet, posee avant l'envoi au worker : le marqueur
+# de l'enfant n'existe que bien apres le clic. `dir.create()` est atomique.
+.evt_verrou <- function(project_path) {
+  file.path(events_travail_dir(project_path), "verrou")
+}
+
+.evt_liberer <- function(project_path) {
+  unlink(.evt_verrou(project_path), recursive = TRUE)
+}
+
+.evt_reserver <- function(project_path, delai = 24 * 3600) {
+  v <- .evt_verrou(project_path)
+  dir.create(dirname(v), recursive = TRUE, showWarnings = FALSE)
+  prendre <- function() {
+    ok <- dir.create(v, showWarnings = FALSE)
+    if (ok) writeLines(as.character(Sys.getpid()), file.path(v, "pid"))
+    ok
+  }
+  if (prendre()) return(TRUE)
+  pid <- tryCatch(as.integer(readLines(file.path(v, "pid"))),
+                  error = function(e) NA_integer_, warning = function(w) NA_integer_)
+  mort <- dir.exists("/proc") && length(pid) == 1L && !is.na(pid) &&
+    !dir.exists(file.path("/proc", pid))
+  age <- as.numeric(difftime(Sys.time(), file.mtime(v), units = "secs"))
+  if (!mort && !isTRUE(age > delai)) return(FALSE)
+  unlink(v, recursive = TRUE)
+  prendre()
 }
 
 # Textes a reproduire avec la carte (nemetonsar, alphaearthnemeton).
@@ -104,8 +144,9 @@ events_attributions <- function(annee = format(Sys.Date(), "%Y")) {
            ". Sentinel-1 RTC processed by Catalyst, hosted by Microsoft ",
            "Planetary Computer, CC BY 4.0."),
     paste0("Contains modified Copernicus Sentinel data (Sentinel-2)."),
-    "European Forest Fire Information System (EFFIS), CC BY 4.0.",
-    paste0("IGN, BD For\u00eat\u00ae version 2.0, Licence Ouverte 2.0 ",
+    paste0("European Forest Fire Information System (EFFIS), European ",
+           "Commission Joint Research Centre, CC BY 4.0 (modified data)."),
+    paste0("Source : IGN, BD For\u00eat\u00ae version 2.0 (2006-2019), Licence Ouverte 2.0 ",
            "(donn\u00e9es modifi\u00e9es)."),
     paste0("The AlphaEarth Foundations Satellite Embedding dataset is ",
            "produced by Google and Google DeepMind. CC BY 4.0."))
@@ -230,6 +271,11 @@ events_lire_etape <- function(path) {
                                dir, bdforet = "wfs"),
     nemetonsar_avertissement_bascule = function(w) {
       invokeRestart("muffleWarning")
+    },
+    warning = function(w) {
+      texte <- .evt_expurger(conditionMessage(w))
+      cli::cli_alert_warning("Radar: {texte}")
+      invokeRestart("muffleWarning")
     })
   b <- res$bascule_s1
   out <- list(
@@ -249,6 +295,7 @@ events_lire_etape <- function(path) {
   annule <- list(status = "cancelled")
   travail <- events_travail_dir(path)
   dir.create(travail, recursive = TRUE, showWarnings = FALSE)
+  on.exit(.evt_liberer(path), add = TRUE)
   tryCatch({
     if (.evt_sans_foret(path)) {
       return(list(status = "skipped", cle = "evt_sans_foret"))

@@ -465,3 +465,100 @@ test_that("ICD non passe : legende, clic, tableau et archive le disent", {
     expect_match(output$clic$html, "non suivi")
   })
 })
+
+# --- Reprise 3 --------------------------------------------------------------
+test_that("aucun jeton ni chemin, erreurs comme avertissements", {
+  for (x in c("a sig=SECRET&x", "u%3Fsig%3DSECRET", "a ?si\ng=SECRET",
+              "sig=AB\nSECRET", "Authorization: Bearer SECRET",
+              "token=SECRET st=SECRET")) {
+    expect_false(grepl("SECRET", .evt_expurger(x)), info = x)
+  }
+  for (p in c("/home/a b/c d.tif", "/media/SECRET x/y", "/mnt/d/SECRET")) {
+    expect_false(grepl("SECRET|a b|c d", .evt_expurger(paste("lu", p))), info = p)
+  }
+  testthat::local_mocked_bindings(
+    .evt_moteur_radar = function(...) {
+      warning("lent sig=SECRET")
+      list()
+    }, .package = "nemetonshiny")
+  d <- withr::local_tempdir()
+  j <- testthat::capture_messages(
+    expect_no_warning(.evt_radar(evc_aoi(), file.path(d, "r"), TRUE)))
+  expect_match(paste(j, collapse = ""), "lent")
+  expect_false(grepl("SECRET", paste(j, collapse = "")))
+})
+
+test_that("reservation : un seul, perimee ignoree", {
+  p <- withr::local_tempdir()
+  expect_true(.evt_reserver(p))
+  expect_false(.evt_reserver(p))
+  expect_true(.evt_reserver(p, delai = -1))
+  writeLines("999999999", file.path(.evt_verrou(p), "pid"))
+  expect_true(.evt_reserver(p))
+  .evt_liberer(p)
+  expect_false(dir.exists(.evt_verrou(p)))
+})
+
+test_that("second clic avant le marqueur : refuse ; libere en succes et erreur", {
+  proj <- withr::local_tempdir()
+  appels <- new.env()
+  evc_module(proj, appels, {
+    for (fin in c("ok", "error")) {
+      session$setInputs(calculer = 1 + (fin == "error") * 10)
+      expect_true(dir.exists(.evt_verrou(proj)))
+      expect_false(.evt_reserver(proj))
+      appels$finir(list(status = fin, degrade = TRUE, detail = "x"))
+      session$flushReact()
+      expect_false(dir.exists(.evt_verrou(proj)))
+      appels$relance <- TRUE
+    }
+    .evt_reserver(proj)
+    appels$args <- NULL
+    session$setInputs(calculer = 20)
+    expect_null(appels$args)
+  })
+})
+
+test_that("events_entrees() : jamais l'ICD filtre par SUFOSAT", {
+  proj <- withr::local_tempdir()
+  zone <- file.path(proj, "icd", "zone_1")
+  dir.create(file.path(zone, "annuel"), recursive = TRUE)
+  file.create(file.path(zone, "annuel", "2026.tif"))
+  testthat::local_mocked_bindings(
+    .evt_paquets_manquants = function(...) NULL,
+    .resolve_s2_cache_dir = function(...) proj,
+    .evt_scenes = function(...) "s",
+    .icd_result_dir = function(...) file.path(proj, "icd"),
+    .package = "nemetonshiny")
+  e <- function() events_entrees(list(path = proj, parcels = evc_aoi(),
+                                      metadata = list()))
+  writeLines('{"coupes_retirees":true}', file.path(zone, "meta.json"))
+  expect_null(e()$icd)   # meta.json seul
+  expect_true(e()$icd_ecarte)
+  unlink(file.path(zone, "meta.json"))
+  writeLines('{"coupes_retirees":false}', file.path(zone, "app_icd.json"))
+  expect_false(e()$icd_ecarte)
+  Sys.setFileTime(file.path(zone, "annuel", "2026.tif"), Sys.time() + 120)
+  expect_true(e()$icd_ecarte)   # raster plus recent que son temoin
+  k <- function(x) .cle_etape_sante_evenements(proj, list(
+    aoi = evc_aoi(), s2_dir = proj, icd = NULL, icd_ecarte = x))
+  expect_false(identical(k(TRUE), k(FALSE)))
+})
+
+test_that("sous « Tout calculer », l'etape ne se refuse pas elle-meme", {
+  proj <- withr::local_tempdir()
+  appels <- new.env()
+  evc_module(proj, appels, {
+    session$flushReact()
+    app_state$pipeline_running <- TRUE
+    app_state$pipeline_request <- evc_requete()
+    session$flushReact()
+    expect_equal(appels$args$path, proj)
+  })
+})
+
+test_that("attributions exactes", {
+  t <- paste(events_attributions("2026"), collapse = " ")
+  for (m in c("European Commission Joint Research Centre", "modified data",
+              "Source : IGN", "(2006-2019)")) expect_match(t, m, fixed = TRUE)
+})
