@@ -1589,24 +1589,27 @@ test_that("mod_project_server namespace isolation works correctly", {
 # Drain async callbacks to prevent testServer session accumulation
 later::run_now(0)
 
-test_that("bloc d'import de station : remplace par sa raison sans projet, import avec projet (mission 315)", {
-  with_mocked_bindings(
-    get_app_options = function() list(language = "fr"),
-    get_project_path = function(id) NULL,
-    {
-      st <- shiny::reactiveValues(current_project = NULL, project_id = NULL,
-                                  refresh_projects = NULL, restore_in_progress = FALSE)
-      shiny::testServer(nemetonshiny:::mod_project_server,
-                        args = list(app_state = st, selected_parcels = shiny::reactiveVal(NULL)), {
-        h <- output$station_bloc$html
-        expect_match(h, "Chargez ou cr\u00e9ez un projet", fixed = TRUE)
-        expect_false(grepl("station_importer", h, fixed = TRUE))
-        st$project_id <- "p"
-        session$flushReact()
-        h2 <- output$station_bloc$html
-        expect_match(h2, "station_importer", fixed = TRUE)
-        expect_false(grepl("Chargez ou cr\u00e9ez", h2, fixed = TRUE))
-      })
-    }
-  )
+test_that("station : Informations du projet renvoie au sous-onglet (mission 380)", {
+  ui <- as.character(nemetonshiny:::mod_project_ui("p"))
+  expect_match(ui, "Atlas &gt; Station", fixed = TRUE)
+  expect_false(grepl("station_bloc|station_importer", ui))
+})
+
+# L'import, deplace dans mod_station (ex-mission 315).
+test_that("bloc d'import de station : absent sans projet, present avec projet", {
+  testthat::local_mocked_bindings(
+    get_project_path = function(id) tempdir(),
+    .station_ugf_projet = function(project_id) NULL,
+    livrable_station_actif = function(project_path) NULL,
+    station_relance_finaliser = function(...) NULL,
+    .package = "nemetonshiny")
+  st <- shiny::reactiveValues(language = "fr")
+  shiny::testServer(nemetonshiny:::mod_station_server, args = list(app_state = st), {
+    h <- output$actions$html
+    expect_match(h, "Chargez ou cr\u00e9ez un projet", fixed = TRUE)
+    expect_false(grepl("station_importer", h, fixed = TRUE))
+    st$project_id <- "p"
+    session$flushReact()
+    expect_match(output$actions$html, "station_importer", fixed = TRUE)
+  })
 })
