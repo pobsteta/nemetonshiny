@@ -224,21 +224,68 @@ test_that("un ancien typage.rds se relit et s'affiche comme avant", {
   Filter(function(x) identical(x$method, methode), calls)
 }
 
-test_that("carte : indetermine en gris neutre, avec sa legende", {
+test_that("carte : indetermine en gris neutre, sans legende liee au groupe", {
   calls <- .aff_carte(c("primaire", NA))
   lignes <- .aff_appel(calls, "addPolylines")[[1]]$args
   expect_identical(lignes[[4]]$color, c("#C62828", "#9E9E9E"))
   expect_true("Ind\u00e9termin\u00e9" %in% unlist(lignes))
-  legende <- .aff_appel(calls, "addLegend")[[1]]$args[[1]]
-  expect_identical(as.character(legende$colors), c("#C62828", "#9E9E9E"))
-  expect_identical(as.character(legende$labels), c("primaire", "Ind\u00e9termin\u00e9"))
-  expect_true("Undetermined" %in%
-    unlist(.aff_appel(.aff_carte(NA_character_, "en"), "addLegend")[[1]]$args))
+  # `addLegend(group = )` laisse des ecouteurs que removeControl() ne retire pas.
+  expect_length(.aff_appel(calls, "addLegend"), 0L)
 })
 
-test_that("carte : sans indetermine, aucune legende", {
+test_that("carte : sans indetermine, couleurs inchangees", {
   calls <- .aff_carte(c("primaire", "tertiaire"))
-  expect_length(.aff_appel(calls, "addLegend"), 0L)
   expect_identical(.aff_appel(calls, "addPolylines")[[1]]$args[[4]]$color,
                    c("#C62828", "#2E7D32"))
+})
+
+.aff_legende <- function(types, visible, lang = "fr") {
+  nemetonshiny:::.typage_legende(leaflet::leaflet(), types, visible,
+                                 nemetonshiny:::get_i18n(lang))$x$calls
+}
+
+test_that("legende : posee sans group, avec son layerId", {
+  calls <- .aff_legende(c("primaire", "indetermine"), TRUE)
+  expect_identical(calls[[1]]$method, "removeControl")
+  legende <- .aff_appel(calls, "addLegend")[[1]]$args[[1]]
+  expect_null(legende$group)
+  expect_identical(legende$layerId, "dess_type_legend")
+  expect_identical(as.character(legende$colors), c("#C62828", "#9E9E9E"))
+})
+
+test_that("legende : retiree sans indetermine (retypage)", {
+  calls <- .aff_legende(c("primaire", "tertiaire"), TRUE)
+  expect_length(.aff_appel(calls, "removeControl"), 1L)
+  expect_length(.aff_appel(calls, "addLegend"), 0L)
+})
+
+test_that("legende : absente quand la couche est eteinte", {
+  calls <- .aff_legende(c("primaire", "indetermine"), FALSE)
+  expect_length(.aff_appel(calls, "removeControl"), 1L)
+  expect_length(.aff_appel(calls, "addLegend"), 0L)
+})
+
+test_that("legende : libelles traduits", {
+  types <- c("primaire", "secondaire", "tertiaire", "indetermine")
+  lab <- function(lang) as.character(.aff_appel(
+    .aff_legende(types, TRUE, lang), "addLegend")[[1]]$args[[1]]$labels)
+  expect_identical(lab("en"),
+                   c("Primary", "Secondary", "Tertiary", "Undetermined"))
+  expect_identical(lab("fr"),
+    c("Primaire", "Secondaire", "Tertiaire", "Ind\u00e9termin\u00e9"))
+})
+
+test_that("messages de seuils : avec indetermine, seul le reseau classe", {
+  base <- list(seuils = c(tertiaire = 0, secondaire = Inf, primaire = Inf),
+    recap = data.frame(type = c("tertiaire", "indetermine"),
+                       longueur = c(100, 100)))
+  for (parts in list(c(primaire = 0, secondaire = 0),
+                     c(primaire = 10, secondaire = 30))) {
+    res <- c(base, list(parts_demandees = parts))
+    expect_match(.aff_seuils(res, "fr"), "tout le r\u00e9seau class\u00e9 reste")
+    expect_match(.aff_seuils(res, "en"), "whole classified network stays")
+    res$recap <- res$recap[1, ]
+    expect_match(.aff_seuils(res, "fr"), "tout le r\u00e9seau reste")
+    expect_match(.aff_seuils(res, "en"), "whole network stays")
+  }
 })

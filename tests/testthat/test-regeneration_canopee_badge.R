@@ -19,3 +19,14 @@ test_that("le badge de canopee suit chm_source, en francais et en anglais", {
   expect_identical(nemetonshiny:::regen_canopee_chm_badge("x", i18n)$label,
                    "Canop\u00e9e : hauteur pr\u00e9dite par un mod\u00e8le")
 })
+
+test_that("l'infobulle d'une source inconnue ne dit pas « satellite »", {
+  for (lang in c("fr", "en")) {
+    i18n <- nemetonshiny:::get_i18n(lang)
+    for (src in list("opencanopy", "x", NULL)) {
+      aide <- nemetonshiny:::regen_canopee_chm_badge(src, i18n)$tooltip
+      expect_no_match(aide, "satellite")
+      expect_match(aide, "image")
+    }
+  }
+})

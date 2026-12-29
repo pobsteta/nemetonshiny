@@ -4469,6 +4469,16 @@ TRANSLATIONS <- list(
   dess_typage_aucun_flux = list(
     fr = "Aucun tron\u00e7on ne porte de flux de bois : tout le r\u00e9seau reste tertiaire.",
     en = "No segment carries any wood flux: the whole network stays tertiary."),
+  dess_typage_aucun_flux_classe = list(
+    fr = "Aucun tron\u00e7on class\u00e9 ne porte de flux de bois : tout le r\u00e9seau class\u00e9 reste tertiaire.",
+    en = "No classified segment carries any wood flux: the whole classified network stays tertiary."),
+  dess_typage_parts_nulles_classe = list(
+    fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %% : aucun tron\u00e7on primaire ni secondaire, tout le r\u00e9seau class\u00e9 reste tertiaire.",
+    en = "Requested shares: primary %s %%, secondary %s %%: no primary or secondary segment, the whole classified network stays tertiary."),
+  dess_typage_legende_primaire = list(fr = "Primaire", en = "Primary"),
+  dess_typage_legende_secondaire = list(fr = "Secondaire", en = "Secondary"),
+  dess_typage_legende_tertiaire = list(fr = "Tertiaire", en = "Tertiary"),
+  dess_typage_legende_indetermine = list(fr = "Ind\u00e9termin\u00e9", en = "Undetermined"),
   dess_typage_col_part = list(fr = "Part", en = "Share"),
   dess_typage_seuils_deduits = list(
     fr = "Parts demand\u00e9es : primaire %s %%, secondaire %s %%. Seuils de flux d\u00e9duits : secondaire \u2265 %s m\u00b3, primaire \u2265 %s m\u00b3.",
@@ -8389,7 +8399,7 @@ TRANSLATIONS <- list(
   regen_canopee_chm = list(fr = "Canop\u00e9e : hauteur pr\u00e9dite par un mod\u00e8le", en = "Canopy: model-predicted height"),
   regen_canopee_chm_spot = list(fr = "Canop\u00e9e : hauteur pr\u00e9dite (SPOT)", en = "Canopy: predicted height (SPOT)"),
   regen_canopee_chm_formspot = list(fr = "Canop\u00e9e : hauteur pr\u00e9dite (FORMSpoT)", en = "Canopy: predicted height (FORMSpoT)"),
-  regen_canopee_chm_info = list(fr = "Hauteur de canop\u00e9e pr\u00e9dite par un mod\u00e8le \u00e0 partir d'images satellite, en l'absence de LiDAR HD. Proxy de la structure ; pr\u00e9cision moindre que le LiDAR.", en = "Canopy height predicted by a model from satellite imagery, without LiDAR HD. Structure proxy; less accurate than LiDAR."),
+  regen_canopee_chm_info = list(fr = "Hauteur de canop\u00e9e pr\u00e9dite par un mod\u00e8le \u00e0 partir d'images, en l'absence de LiDAR HD. Proxy de la structure ; pr\u00e9cision moindre que le LiDAR.", en = "Canopy height predicted by a model from imagery, without LiDAR HD. Structure proxy; less accurate than LiDAR."),
   regen_canopee_satellite_info = list(fr = "Repli NDP 0 : LAI Sentinel-2 (inversion PROSAIL) en l'absence de LiDAR HD. Proxy d\u00e9grad\u00e9 de la structure de canop\u00e9e (LAI \u2260 PAI) ; pr\u00e9cision moindre.", en = "NDP-0 fallback: Sentinel-2 LAI (PROSAIL inversion) without LiDAR HD. Degraded proxy of canopy structure (LAI \u2260 PAI); lower accuracy."),
   regen_year_auto_tip = list(fr = "D\u00e9tecte l'ann\u00e9e moyenne et l'ann\u00e9e caniculaire repr\u00e9sentatives \u00e0 partir des donn\u00e9es climatiques E-OBS sur la zone du projet, et pr\u00e9-remplit les deux champs.", en = "Detects the representative average and heatwave years from E-OBS climate data over the project area, and fills both fields."),
   regen_auto_done = list(fr = "Ann\u00e9es E-OBS d\u00e9tect\u00e9es : moyenne %s / caniculaire %s.", en = "E-OBS years detected: average %s / heatwave %s."),
