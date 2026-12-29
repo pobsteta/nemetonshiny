@@ -495,17 +495,26 @@ mod_search_server <- function(id, app_state) {
 
       # Safety timeout: if restore_task never completes (worker crash, etc.),
       # clear flags after 30 seconds so the spinner doesn't spin forever.
-      .later_sur(function() {
-        # Only clear if this is still the same restore generation
+      garde <- function(essai) {
+        # Only act if this is still the same restore generation
         if (shiny::isolate(rv$restore_gen) != gen_snapshot) return()
+        statut <- tryCatch(shiny::isolate(restore_task$status()), error = function(e) "error")
+        if (isTRUE(shiny::isolate(rv$is_restoring)) && .restore_patienter(statut, essai)) {
+          # Lente mais vivante : lever les drapeaux ferait reinitialiser le
+          # projet quand elle aboutit (mission 388).
+          cli::cli_inform("Restore still running (gen={gen_snapshot}), waiting")
+          .later_sur(function() garde(essai + 1L), delay = 30)
+          return()
+        }
         if (isTRUE(shiny::isolate(rv$is_restoring))) {
-          cli::cli_warn("Restore safety timeout (gen={gen_snapshot}) -- clearing stale flags")
+          cli::cli_inform("Restore safety timeout (gen={gen_snapshot}) -- clearing stale flags")
           rv$is_restoring <- FALSE
         }
         if (isTRUE(shiny::isolate(app_state$restore_in_progress))) {
           app_state$restore_in_progress <- FALSE
         }
-      }, delay = 30)
+      }
+      .later_sur(function() garde(1L), delay = 30)
     }, ignoreInit = TRUE)
 
     # Step 2: handle restore task result
@@ -686,4 +695,11 @@ mod_search_server <- function(id, app_state) {
       department_changed = shiny::reactive(rv$department_changed)
     )
   })
+}
+
+
+# Faut-il encore attendre la restauration ? Oui tant que la tache tourne,
+# au plus 20 tours de 30 s (10 minutes).
+.restore_patienter <- function(statut, essai, max_essais = 20L) {
+  identical(statut, "running") && essai < max_essais
 }

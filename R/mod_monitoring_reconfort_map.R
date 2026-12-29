@@ -504,6 +504,14 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       rm <- raster_manifest_r()
       if (is.null(rm)) return(NULL)
       aoi <- aoi_r()
+      # Mission 388 : sans emprise, le coeur rendrait l'image NON decoupee avec
+      # un avis en console. On ne lit rien et on le dit a l'ecran.
+      if (is.null(aoi)) {
+        shiny::showNotification(i18n_r()$t("reconfort_emprise_manquante"),
+                                id = session$ns("emprise_manquante"),
+                                type = "warning", duration = 10)
+        return(NULL)
+      }
       # spec 008 sect.4 - Ne lire QUE la couche affichee. Les couches sont
       # EXCLUSIVES (radioButtons) : lire les trois pour n'en peindre qu'une
       # masquait et materialisait deux rasters pleins pour rien, que le cache du
@@ -567,6 +575,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       aoi_tot <- tryCatch(
         get_monitoring_zone_aoi(con, run),
         error = function(e) NULL)
+      if (is.null(aoi_tot)) return(NULL)
       tryCatch(
         nemeton::read_reconfort_layer(
           layer = row[1L, ], mask_polygon = aoi_tot, apply_zone_mask = TRUE),

@@ -15,24 +15,25 @@
 mod_sondes_embedding_ui <- function(id) {
   ns <- shiny::NS(id)
   i18n <- get_i18n(get_app_options()$language)
+  action_sidebar_layout(
+    ns("actions_collapse"), i18n,
+    actions = bslib::input_task_button(
+      ns("run"), i18n$t("sd_run"),
+      icon = shiny::icon("magnifying-glass-chart"),
+      label_busy = i18n$t("sd_busy"),
+      type = "outline-primary",
+      class = "w-100"
+    ),
   bslib::card(
     id = ns("carte"),
     bslib::card_header(i18n$t("sd_title")),
     bslib::card_body(
       shiny::uiOutput(ns("intro")),
-      htmltools::div(
-        class = "mb-3",
-        bslib::input_task_button(
-          ns("run"), i18n$t("sd_run"),
-          icon = shiny::icon("magnifying-glass-chart"),
-          label_busy = i18n$t("sd_busy"),
-          type = "outline-primary"
-        )
-      ),
       shiny::uiOutput(ns("etat")),
       shiny::tableOutput(ns("tableau")),
       shiny::uiOutput(ns("mention"))
     )
+  )
   )
 }
 

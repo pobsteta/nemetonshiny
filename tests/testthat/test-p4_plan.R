@@ -987,7 +987,9 @@ test_that("panneau : gestes desactives pendant la redaction ; bouton Generer amb
   # Trois boutons par action, tous desactives.
   expect_equal(lengths(regmatches(occupe, gregexpr("<button[^>]*disabled", occupe))), 3L * length(plan$actions))
   # Bouton Generer : btn-ia, sans variante « light » ni vert par defaut.
-  bouton <- regmatches(libre, regexpr("<button[^>]*generer[^>]*>", libre))
+  # (mission 388 : il vit dans le panneau de droite, plus dans la carte)
+  commandes <- as.character(nemetonshiny:::.p4_plan_actions_ui(i18n, shiny::NS("t"), ch))
+  bouton <- regmatches(commandes, regexpr("<button[^>]*generer[^>]*>", commandes))
   expect_match(bouton, "btn-ia", fixed = TRUE)
   expect_false(grepl("btn-light|btn-primary", bouton))
 })

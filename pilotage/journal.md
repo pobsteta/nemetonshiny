@@ -768,3 +768,12 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 
 - **Incident (agent dev)** : un script de preuve a importé un livrable FICTIF dans les **vrais** projets `20261015_194200_yzoh` (Marsannay) et `20261008_212542_uywc` (Couchey), à 17:12 ; `get_project_path()` appelé depuis le script n'était pas la version redirigée vers les copies. Les deux dossiers `station/` (créés par ce script, 4 fichiers chacun, aucun antérieur) ont été déplacés hors des projets à 17:13 vers `/tmp/m382p/quarantaine/`. Aucun autre fichier modifié. À l'avenir : un script de preuve passe des chemins en dur et vérifie qu'ils sont sous `/tmp`.
 - UGF : l'union directe est gardée quand elle est valide (empreintes inchangées, pas de fausse péremption) ; la réparation en Lambert 93 ne s'applique qu'aux UGF qui échouent.
+
+## 2026-12-29 — mission 388 (boutons à droite, Itinéraires), choix tranchés par l'agent dev
+
+- Panneau de droite : un seul gabarit (`action_sidebar_layout`, carte `action_table_card`), titre « Tableau des actions » existant.
+- « Itinéraires » : en-tête de carte retiré (le sous-onglet porte le titre) pour rendre la hauteur au tableau ; table en petits caractères.
+- Sans P4, le panneau du plan reste affiché et dit que les actions viendront avec P4.
+- « Tout calculer » n'a aucune étape « plan P4 » sur `origin/main` : rien à adapter.
+- Restauration lente : on attend tant que la tâche tourne (10 min au plus) avant de lever les drapeaux.
+- Restes de la 387 non faits : `service_evenements_calcul.R` et `mod_monitoring_events.R` ne sont pas sur `origin/main`.

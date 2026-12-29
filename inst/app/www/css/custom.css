@@ -886,3 +886,35 @@ table.dataTable td.action-comment-trigger:hover {
 /* Famille : les cartes tableau / statistiques / commentaires gardent une
    hauteur lisible (mission 297). */
 .family-data-row > .card { min-height: 26rem; }
+
+/* Itineraires (mission 388) : chaque tableau prend la hauteur restante, un
+   seul defilement, en-tetes fixes. Le plancher garde au moins cinq lignes. */
+.itin-corps .itin-page,
+.itin-page > .tabbable,
+.itin-page .tab-content,
+.itin-page .tab-content > .tab-pane.active,
+.itin-page .itin-zone {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.itin-corps .itin-page { flex-basis: auto; min-height: max-content; }
+.itin-page > * { flex-shrink: 0; }
+.itin-page > .tabbable, .itin-page > .tab-content { flex: 1 1 auto; }
+.itin-page .itin-defile {
+  flex: 1 1 0;
+  min-height: 15rem;
+  overflow: auto;
+}
+.itin-page .itin-defile table { font-size: 0.85rem; }
+.itin-page .itin-defile th,
+.itin-page .itin-defile td { padding: 0.2rem 0.4rem; line-height: 1.25; }
+.itin-corps { gap: 0; padding-top: 0.5rem; }
+.itin-page .alert { line-height: 1.3; }
+.itin-page .itin-defile thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bs-body-bg, #fff);
+}

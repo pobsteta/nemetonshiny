@@ -74,6 +74,30 @@ action_table_card <- function(collapse_id,
 }
 
 
+#' View with a right-hand "Tableau des actions" panel
+#'
+#' The collapsible right sidebar of the Synthese sub-tabs (mission 388): the
+#' same [action_table_card()] as the Plan d'actions tab.
+#'
+#' @param collapse_id Character. Namespaced id of the collapsible body.
+#' @param i18n Translator.
+#' @param actions UI elements (buttons, selectors) of the panel.
+#' @param ... Content kept in the centre.
+#' @noRd
+action_sidebar_layout <- function(collapse_id, i18n, actions, ...) {
+  bslib::layout_sidebar(
+    fillable = FALSE,
+    border = FALSE,
+    padding = 0,
+    sidebar = bslib::sidebar(
+      position = "right", width = 300, open = "desktop",
+      action_table_card(collapse_id, i18n$t("action_plan_actions_title"), actions)
+    ),
+    ...
+  )
+}
+
+
 #' Render untrusted Markdown to HTML without letting raw HTML through
 #'
 #' `shiny::markdown()` keeps raw HTML: its `tagfilter` extension only disarms a
