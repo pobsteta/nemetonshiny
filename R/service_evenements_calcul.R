@@ -111,6 +111,18 @@ events_attributions <- function(annee = format(Sys.Date(), "%Y")) {
            "produced by Google and Google DeepMind. CC BY 4.0."))
 }
 
+# Carte publiee sans ICD : le code 0 du raster ne dit rien du deperissement, son
+# libelle non plus. L'etat se lit dans `sources.json` (ecrit avec la carte) ;
+# une carte sans cet etat garde ses libelles.
+.events_libelles_evt <- function(libelles, project_path, i18n) {
+  s <- events_sources(project_path)$sources
+  code <- if (is.data.frame(s)) s$code[s$source == "icd"]
+  if (!length(code) || identical(as.character(code[1]), "ok")) return(libelles)
+  libelles <- c(libelles[names(libelles) != "0"],
+                "0" = i18n$t("evt_rien_sans_icd"))
+  libelles[order(as.integer(names(libelles)))]
+}
+
 # Archive pour QGIS ; une carte calculee y porte ses attributions.
 events_zip <- function(file, project_path) {
   f <- events_fichiers(project_path)
@@ -122,6 +134,17 @@ events_zip <- function(file, project_path) {
     a <- file.path(d, "ATTRIBUTIONS.txt")
     writeLines(events_attributions(substr(s$date, 1, 4)), a, useBytes = TRUE)
     f <- c(f, a)
+    # Les codes du raster ne changent pas : leurs libelles sont ici.
+    lib <- tryCatch(events_lire(events_raster_path(project_path))$evenements,
+                    error = function(e) NULL)
+    if (!is.null(lib)) {
+      l <- file.path(d, "LEGENDE.txt")
+      writeLines(unlist(lapply(c("fr", "en"), function(lang) {
+        x <- .events_libelles_evt(lib, project_path, get_i18n(lang))
+        c(paste0("[", lang, "]"), paste(names(x), x, sep = " = "))
+      })), l, useBytes = TRUE)
+      f <- c(f, l)
+    }
   }
   utils::zip(zipfile = file, files = f, flags = "-j9Xq")
 }

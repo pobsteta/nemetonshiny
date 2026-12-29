@@ -9308,6 +9308,10 @@ TRANSLATIONS <- list(
     fr = "\u00e9cart\u00e9, car ses coupes ont \u00e9t\u00e9 retir\u00e9es avec SUFOSAT, interdit dans ce calcul. Pour l'obtenir : \u00e9teignez la source SUFOSAT du projet, recalculez l'ICD, puis relancez \u00ab Calculer \u00bb.",
     en = "left out, because its clear-cuts were removed with SUFOSAT, not allowed here. To get it: turn off the project's SUFOSAT source, run the ICD again, then \"Compute\"."
   ),
+  evt_rien_sans_icd = list(
+    fr = "Coupe et feu : rien signal\u00e9 ; d\u00e9p\u00e9rissement non suivi",
+    en = "Cuts and fire: nothing reported; dieback not monitored"
+  ),
   evt_sans_projet = list(
     fr = "Ouvrez d'abord un projet, puis calculez sa carte des \u00e9v\u00e9nements.",
     en = "Open a project first, then compute its event map."

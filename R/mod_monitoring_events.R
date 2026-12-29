@@ -407,7 +407,8 @@ mod_monitoring_events_server <- function(id, app_state) {
       couche <- couche_r()
       codes <- events_codes_presents(carte$raster, couche)
       if (!length(codes)) return(NULL)
-      lib <- if (couche == "essence") carte$classes else carte$evenements
+      lib <- if (couche == "essence") carte$classes
+             else .events_libelles_evt(carte$evenements, path_r(), i18n_r())
       r <- carte$raster[[couche]]
       affichage <- events_reduire(r)
       list(raster = affichage,
@@ -447,7 +448,8 @@ mod_monitoring_events_server <- function(id, app_state) {
         class = "border rounded p-2 mb-2",
         ligne("evt_essence", essence),
         ligne("evt_evenement",
-              events_libelle(p$evenement, carte$evenements)),
+              events_libelle(p$evenement, .events_libelles_evt(
+                carte$evenements, path_r(), i18n))),
         ligne("evt_date_debut", p$date_debut),
         ligne("evt_date_fin", p$date_fin))
     })
@@ -493,7 +495,8 @@ mod_monitoring_events_server <- function(id, app_state) {
     output$tableau <- shiny::renderUI({
       s <- surfaces_r()
       if (is.null(s)) return(NULL)
-      .events_tableau(s, carte_r()$classes, carte_r()$evenements, i18n_r())
+      .events_tableau(s, carte_r()$classes, .events_libelles_evt(
+        carte_r()$evenements, path_r(), i18n_r()), i18n_r())
     })
 
     invisible(list(surfaces = surfaces_r, couche = couche_affichee_r,

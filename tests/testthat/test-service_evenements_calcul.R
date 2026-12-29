@@ -159,7 +159,7 @@ evc_tache <- function(appels) {
 }
 
 evc_module <- function(proj, appels, code, entrees = NULL,
-                       env = parent.frame()) {
+                       env = parent.frame(), ugf = NULL) {
   dir.create(file.path(proj, "S2A_1"), showWarnings = FALSE)
   file.create(file.path(proj, "S2A_1", c("B8A.tif", "B12.tif", "SCL.tif")))
   testthat::local_mocked_bindings(
@@ -170,7 +170,8 @@ evc_module <- function(proj, appels, code, entrees = NULL,
     .package = "nemetonshiny", .env = env)
   app_state <- shiny::reactiveValues(
     language = "fr",
-    current_project = list(id = "a", path = proj, metadata = list()))
+    current_project = list(id = "a", path = proj, metadata = list(),
+                           indicators_sf = ugf))
   eval(substitute(shiny::testServer(mod_monitoring_events_server,
                                     args = list(app_state = app_state), code),
                   list(code = substitute(code))))
@@ -405,4 +406,62 @@ test_that("textes : plus d'import, et les feux manquants sont dits", {
   expect_false(grepl("import", i18n$t("evt_sans_projet")))
   expect_match(i18n$t("evt_code_anciens"), "pas vus")
   expect_match(get_i18n("en")$t("evt_code_anciens"), "not seen")
+})
+
+# --- Reprise 2 --------------------------------------------------------------
+
+test_that("ICD non passe : le code 0 ne dit jamais « rien signale » seul", {
+  libelles <- c("0" = "Rien signal\u00e9", "3" = "Feu")
+  for (cas in list(list(code = "sufosat", attendu = TRUE),
+                   list(code = "non_fourni", attendu = TRUE),
+                   list(code = "ok", attendu = FALSE),
+                   list(code = NULL, attendu = FALSE))) {   # ancienne carte
+    proj <- withr::local_tempdir()
+    evc_ancienne(proj)
+    if (!is.null(cas$code)) {
+      jsonlite::write_json(
+        list(date = "2026-12-29 10:00",
+             sources = evc_sources(c(icd = cas$code))),
+        file.path(events_dir(proj), "sources.json"), auto_unbox = TRUE)
+    }
+    for (lang in c("fr", "en")) {
+      l <- .events_libelles_evt(libelles, proj, get_i18n(lang))
+      expect_equal(l[["3"]], "Feu")
+      expect_equal(grepl(if (lang == "fr") "non suivi" else "not monitored",
+                         l[["0"]]), cas$attendu, info = paste(cas$code, lang))
+    }
+  }
+})
+
+test_that("ICD non passe : legende, clic, tableau et archive le disent", {
+  proj <- withr::local_tempdir()
+  dir.create(events_dir(proj), recursive = TRUE)
+  g <- terra::rast(nrows = 10, ncols = 10, xmin = 800000, xmax = 800100,
+                   ymin = 6700000, ymax = 6700100, crs = "EPSG:2154")
+  r <- terra::rast(g, nlyrs = 4)
+  terra::values(r) <- cbind(rep(5, 100), rep(0, 100), NA, NA)
+  names(r) <- c("essence", "evenement", "date_debut", "date_fin")
+  terra::metags(r) <- c(CLASSES = '{"5":"Chenes"}',
+                        EVENEMENTS = '{"0":"Rien signal\\u00e9"}')
+  terra::writeRaster(r, file.path(events_dir(proj), "evenements.tif"),
+                     datatype = "INT4S")
+  jsonlite::write_json(
+    list(date = "2026-12-29 10:00", sources = evc_sources(c(icd = "sufosat"))),
+    file.path(events_dir(proj), "sources.json"), auto_unbox = TRUE)
+  z <- withr::local_tempfile(fileext = ".zip")
+  events_zip(z, proj)
+  d <- withr::local_tempdir()
+  utils::unzip(z, exdir = d)
+  t <- paste(readLines(file.path(d, "LEGENDE.txt"), encoding = "UTF-8"),
+             collapse = "\n")
+  expect_match(t, "non suivi")
+  expect_match(t, "not monitored")
+  evc_module(proj, new.env(), ugf = evc_aoi(), code = {
+    expect_match(session$returned$couche()$libelles, "non suivi")
+    expect_match(output$tableau$html, "non suivi")
+    pt <- sf::st_coordinates(sf::st_transform(
+      sf::st_sfc(sf::st_point(c(800055, 6700055)), crs = 2154), 4326))
+    session$setInputs(map_click = list(lng = pt[1], lat = pt[2]))
+    expect_match(output$clic$html, "non suivi")
+  })
 })
