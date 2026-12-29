@@ -36,6 +36,19 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
+<h3 id="sous-onglet--station--dans-atlas-mission-2026-12-8-9000">Sous-onglet « Station » dans Atlas (mission 380)<a class="anchor" aria-label="anchor" href="#sous-onglet--station--dans-atlas-mission-2026-12-8-9000"></a></h3>
+<ul><li>Nouveau sous-onglet <strong>Atlas &gt; Station</strong> : import du livrable, recalcul, CarHab, choix d’une couche à la fois (types de station, gradients hydrique et bioclimatique, incertitude, CarHab), valeur au clic avec l’UGF, mentions du livrable et moyennes par UGF. / New <strong>Atlas &gt; Station</strong> sub-tab gathering the site deliverable, CarHab and the site map.</li>
+<li>Le bloc de station d’« Informations du projet » et le bouton CarHab de la carte cadastrale sont retirés. Aucun résultat de calcul ne change.</li>
+</ul><div class="section level4">
+<h4 id="changements-cassants-2026-12-8-9000">Changements cassants<a class="anchor" aria-label="anchor" href="#changements-cassants-2026-12-8-9000"></a></h4>
+<ul><li>La carte des types de station se lit et s’écrit sous <code>type_station.tif</code>, sans repli sur <code>types.tif</code> : un livrable ou un projet qui ne porte que <code>types.tif</code> reçoit un message, le reste s’importe. / Station types are now read from <code>type_station.tif</code> only.</li>
+</ul></div>
+<div class="section level4">
+<h4 id="onglet--événements--2026-12-8-9000">Onglet « Événements »<a class="anchor" aria-label="anchor" href="#onglet--%C3%A9v%C3%A9nements--2026-12-8-9000"></a></h4>
+<ul><li>La surface « non couverte » dit qu’elle compte aussi le hors forêt ; son seuil d’alerte suit la surface (0,02 %, plancher 0,05 ha) ; l’affichage n’est réduit qu’au-delà de 4 millions de pixels ; la carte n’est plus recadrée quand le projet est réaffecté sans changement.</li>
+</ul></div>
+</div>
+<div class="section level3">
 <h3 id="regénération--badge-de-canopée-mission-2026-12-8-9000">reGénération : badge de canopée (mission 368)<a class="anchor" aria-label="anchor" href="#reg%C3%A9n%C3%A9ration--badge-de-canop%C3%A9e-mission-2026-12-8-9000"></a></h3>
 <ul><li>Le badge et son infobulle nomment la source de la hauteur prédite (SPOT ou FORMSpoT, sinon « un modèle ») au lieu de « CHM ML (Open-Canopy) ». Le badge SPOT ou FORMSpoT demande un nemeton qui signale ces hauteurs comme prédites (version suivant 2026.12.27). <em>English: the canopy badge now names the actual predicted-height source.</em>
 </li>
@@ -63,7 +76,7 @@
 <div class="section level3">
 <h3 id="hauteur-des-arbres-sans-lidar-hd--spot-ou-formspot-mission-2026-12-8-9000">Hauteur des arbres sans LiDAR HD : SPOT ou FORMSpoT (mission 364)<a class="anchor" aria-label="anchor" href="#hauteur-des-arbres-sans-lidar-hd--spot-ou-formspot-mission-2026-12-8-9000"></a></h3>
 <div class="section level4">
-<h4 id="changements-cassants-2026-12-8-9000">Changements cassants<a class="anchor" aria-label="anchor" href="#changements-cassants-2026-12-8-9000"></a></h4>
+<h4 id="changements-cassants-2026-12-8-9000-1">Changements cassants<a class="anchor" aria-label="anchor" href="#changements-cassants-2026-12-8-9000-1"></a></h4>
 <ul><li>L’ortho IGN n’est plus jamais utilisée pour la hauteur. Les cartes du dossier <code>cache/layers/opencanopy/</code> ne sont plus lues (elles restent sur le disque) ; un projet calculé avec elles affiche « hauteur calculée avec une ancienne méthode, à recalculer », sans rien relancer.</li>
 </ul></div>
 <div class="section level4">
