@@ -1653,11 +1653,14 @@ run_desserte_typage <- function(cache_dir, parcelles, taux_prelevement,
 }
 
 #' Obtained length shares (percent) from a typing recap
-#' @param recap Data frame `type`, `longueur`.
-#' @return Named numeric (`primaire`, `secondaire`, `tertiaire`), `NULL` if empty.
+#' @param recap Data frame `type`, `longueur`. The `"indetermine"` row
+#'   (unknown flux) is left out: shares are of the classified length only.
+#' @return Named numeric (`primaire`, `secondaire`, `tertiaire`), `NULL` if
+#'   nothing is classified.
 #' @noRd
 .parts_obtenues <- function(recap) {
   if (!is.data.frame(recap) || !nrow(recap)) return(NULL)
+  recap <- recap[!recap$type %in% "indetermine", , drop = FALSE]
   l <- suppressWarnings(as.numeric(recap$longueur))
   tot <- sum(l, na.rm = TRUE)
   if (!is.finite(tot) || tot <= 0) return(NULL)

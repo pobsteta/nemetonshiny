@@ -46,6 +46,8 @@ DESS_GROUPE_RESEAU <- "R\u00e9seau cr\u00e9\u00e9"
 DESS_GROUPE_LIGNES <- "Lignes cr\u00e9\u00e9es"
 #' @noRd
 DESS_GROUPE_TYPE <- "R\u00e9seau typ\u00e9"
+DESS_TYPE_COULEURS <- c(primaire = "#C62828", secondaire = "#FB8C00",
+                        tertiaire = "#2E7D32")
 # Le calque montre le GISEMENT : les troncons OSM hors du corridor de la BD
 # TOPO (couche `osm_hors_corridor`, cf. `run_desserte_osm()`), pas
 # l'acquisition brute.
@@ -94,25 +96,73 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
 }
 
 #' Tableau recapitulatif du typage : type, longueur (km), part obtenue (%)
+#'
+#' La ligne " indetermine " (foretaccess >= 2.6.4 : volume d'une parcelle
+#' manquant) montre sa longueur et un tiret ; les parts des classes portent sur
+#' la seule longueur classee, et une note le dit.
 #' @noRd
 .typage_recap_ui <- function(rec, i18n) {
-  km <- round(suppressWarnings(as.numeric(rec$longueur)) / 1000, 2)
-  tot <- sum(suppressWarnings(as.numeric(rec$longueur)), na.rm = TRUE)
+  l <- suppressWarnings(as.numeric(rec$longueur))
+  km <- round(l / 1000, 2)
+  ind <- rec$type %in% "indetermine"
+  tot <- sum(l[!ind], na.rm = TRUE)
   rows <- lapply(seq_len(nrow(rec)), function(i) {
     htmltools::tags$tr(
-      htmltools::tags$td(class = "small", as.character(rec$type[i])),
+      htmltools::tags$td(class = "small", if (ind[i]) {
+        i18n$t("dess_typage_indetermine")
+      } else as.character(rec$type[i])),
       htmltools::tags$td(class = "small text-end", sprintf("%.2f km", km[i])),
-      htmltools::tags$td(class = "small text-end", if (tot > 0) {
-        sprintf("%.1f %%", 100 * as.numeric(rec$longueur[i]) / tot)
+      htmltools::tags$td(class = "small text-end", if (ind[i]) {
+        "\u2014"
+      } else if (tot > 0) {
+        sprintf("%.1f %%", 100 * l[i] / tot)
       } else ""))
   })
-  htmltools::tags$table(
+  table <- htmltools::tags$table(
     class = "table table-sm table-striped small mb-0",
     htmltools::tags$thead(htmltools::tags$tr(
       htmltools::tags$th(i18n$t("dess_typage_col_type")),
       htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_long")),
       htmltools::tags$th(class = "text-end", i18n$t("dess_typage_col_part")))),
     htmltools::tags$tbody(rows))
+  if (!any(ind)) return(table)
+  htmltools::tagList(table, htmltools::tags$small(
+    class = "text-muted d-block mt-1", i18n$t("dess_typage_indetermine_note")))
+}
+
+#' Couche carte du reseau type : une couleur par classe
+#'
+#' Les troncons sans type (flux inconnu) sont en gris neutre, etiquetes
+#' "Indetermine". La legende est posee a part, par `.typage_legende()`.
+#' @noRd
+.typage_carte_couche <- function(map, d, i18n) {
+  brut <- d[["type"]] %||% rep("", nrow(d))
+  ind <- is.na(brut)
+  cols <- unname(DESS_TYPE_COULEURS[tolower(as.character(brut))])
+  cols[is.na(cols)] <- "#607D8B"
+  cols[ind] <- "#9E9E9E"
+  lab <- as.character(brut)
+  lab[ind] <- i18n$t("dess_typage_indetermine")
+  leaflet::addPolylines(map, data = d, group = DESS_GROUPE_TYPE,
+    color = cols, weight = 3, opacity = 0.9, label = lab)
+}
+
+#' Legende du reseau type, posee seulement s'il y a des troncons indetermines
+#' et que la couche est allumee.
+#'
+#' Sans `group` : `addLegend(group = )` laisse des ecouteurs que
+#' `removeControl()` ne retire pas, et la legende reviendrait au rallumage.
+#' @param types Classes presentes dans le recapitulatif du typage.
+#' @noRd
+.typage_legende <- function(map, types, visible, i18n) {
+  map <- leaflet::removeControl(map, "dess_type_legend")
+  if (!isTRUE(visible) || !"indetermine" %in% types) return(map)
+  presents <- intersect(names(DESS_TYPE_COULEURS), types)
+  cles <- paste0("dess_typage_legende_", c(presents, "indetermine"))
+  leaflet::addLegend(map, position = "bottomright",
+    colors = c(unname(DESS_TYPE_COULEURS[presents]), "#9E9E9E"),
+    labels = vapply(cles, function(k) i18n$t(k), "", USE.NAMES = FALSE),
+    opacity = 0.9, layerId = "dess_type_legend")
 }
 
 #' Parts demandees et seuils de flux deduits du dernier typage
@@ -123,16 +173,21 @@ DESS_GROUPE_OSM <- "Pistes OSM hors BD TOPO"
   if (is.null(se) || is.null(pd)) return(NULL)
   fmt <- function(x) format(round(x, 1))
   d <- function(x) htmltools::tags$small(class = "text-muted d-block mt-1", x)
+  # Tout indetermine : aucun flux connu, rien a dire des seuils.
+  rt <- res$recap$type
+  if (length(rt) && all(rt == "indetermine")) return(NULL)
+  # Avec des indetermines, "tout le reseau" ne vaut que pour le classe.
+  classe <- if ("indetermine" %in% rt) "_classe" else ""
   sec <- unname(se[["secondaire"]]); pri <- unname(se[["primaire"]])
   ps <- format(pd[["primaire"]]); ss <- format(pd[["secondaire"]])
   # Les deux parts a 0 : tout est tertiaire parce qu'on l'a demande.
   if (pd[["primaire"]] <= 0 && pd[["secondaire"]] <= 0) {
-    return(d(sprintf(i18n$t("dess_typage_parts_nulles"), ps, ss)))
+    return(d(sprintf(i18n$t(paste0("dess_typage_parts_nulles", classe)), ps, ss)))
   }
   # Aucun seuil fini : aucun flux positif, tout est tertiaire. Pas de seuils
   # affiches (un infini en m3 ne dirait rien).
   if (!is.finite(sec) && !is.finite(pri)) {
-    return(d(i18n$t("dess_typage_aucun_flux")))
+    return(d(i18n$t(paste0("dess_typage_aucun_flux", classe))))
   }
   # Une classe a part 0 est vide : on le dit au lieu d'afficher un seuil
   # infini, ou le meme seuil pour les deux classes.
@@ -1668,8 +1723,6 @@ mod_desserte_server <- function(id, app_state) {
 
     # Overlay " Reseau type " : polylignes colorees par classe (primaire/secondaire/
     # tertiaire), lues depuis le GPKG du typage.
-    dess_type_cols <- c(primaire = "#C62828", secondaire = "#FB8C00",
-                        tertiaire = "#2E7D32")
     shiny::observe({
       res <- typage_res()
       shown <- shiny::isolate(input$map_groups)
@@ -1680,14 +1733,24 @@ mod_desserte_server <- function(id, app_state) {
                     error = function(e) NULL)
       if (!inherits(d, "sf") || nrow(d) == 0L) return()
       d <- tryCatch(sf::st_transform(d, 4326), error = function(e) d)
-      ty <- tolower(as.character(d[["type"]] %||% rep("", nrow(d))))
-      cols <- unname(dess_type_cols[ty]); cols[is.na(cols)] <- "#607D8B"
-      proxy |>
-        leaflet::addPolylines(data = d, group = DESS_GROUPE_TYPE,
-          color = cols, weight = 3, opacity = 0.9, label = ~ as.character(type))
+      .typage_carte_couche(proxy, d, i18n)
       if (!is.null(shown) && !(DESS_GROUPE_TYPE %in% shown)) {
         leaflet::hideGroup(proxy, DESS_GROUPE_TYPE)
       }
+    })
+
+    # Legende du reseau type : suit la couche (input$map_groups) et la presence
+    # de troncons indetermines.
+    shiny::observe({
+      res <- typage_res()
+      # Seule lecture reactive admise (test-map_groups_isolate.R) : cet
+      # observateur ne touche qu'a la legende, aucun groupe, donc pas de boucle.
+      allumees_legende <- input$map_groups
+      gp <- tryCatch(res$gpkg_path, error = function(e) NULL)
+      types <- if (!is.null(gp) && file.exists(gp)) res$recap$type
+      .typage_legende(leaflet::leafletProxy("map"), types,
+                      is.null(allumees_legende) ||
+                        DESS_GROUPE_TYPE %in% allumees_legende, i18n)
     })
 
     # Overlay " Pistes OSM hors BD TOPO " : la part des troncons OSM qui sort
