@@ -420,7 +420,8 @@ mod_station_server <- function(id, app_state) {
         else if (identical(couche_r(), "type_peuplement") && is.null(donnees_r()$libelles))
           i18n$t("station_aff_types_codes_peuplement"))
       htmltools::tagList(
-        if (!is.null(res)) station_bandeau_projet(pid, i18n, peuplement = peuplement),
+        if (!is.null(res)) station_bandeau_projet(pid, i18n, peuplement = peuplement,
+                                                  dire_erreur = FALSE),
         htmltools::tags$ul(class = "small mt-2 mb-0",
                            lapply(unique(lignes), htmltools::tags$li)),
         if (!is.null(cmp)) station_comparaison_ui(cmp, i18n)

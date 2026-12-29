@@ -15,6 +15,9 @@
   s'affichait non découpée) ; plus d'avis pour un projet sans inventaire de
   terrain ; une restauration lente n'est plus interrompue au bout de 30 s.
 
+* Station : un fichier d'UGF manquant est nommé, et une erreur de lecture ne
+  s'affiche plus deux fois.
+
 ## Groupe « Peuplement » du sous-onglet Station (mission 382)
 
 * Les UGF dont un contour se croise sont lues (réparées en Lambert 93) au lieu

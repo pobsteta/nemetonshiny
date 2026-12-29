@@ -455,6 +455,11 @@ station_mentions <- function(res, i18n) {
       pp <- get_project_path(project_id)
       f <- if (!is.null(pp)) file.path(pp, "data", c("tenements.gpkg", "ugs.json"))
       if (length(f) && all(file.exists(f))) stop(avis %||% paste(basename(f), collapse = ", "))
+      # Un seul des deux : aucun projet normal (ils sont ecrits ensemble), on
+      # nomme le manquant au lieu de dire « pas d'UGF » (mission 388).
+      if (length(f) && any(file.exists(f))) {
+        stop(paste(basename(f[!file.exists(f)]), collapse = ", "))
+      }
       return(NULL)
     }
     if (is.null(d$tenements) || nrow(d$tenements) == 0L) return(NULL)
@@ -577,7 +582,7 @@ station_bandeau <- function(res, per, i18n) {
 #' Bandeau du livrable actif d'un projet (lecture + UGF + peremption)
 #' @noRd
 station_bandeau_projet <- function(project_id, i18n, commit_connu = NULL,
-                                   peuplement = FALSE) {
+                                   peuplement = FALSE, dire_erreur = TRUE) {
   pp <- if (is.null(project_id)) NULL else get_project_path(project_id)
   if (is.null(pp)) return(NULL)
   res <- if (peuplement) livrable_peuplement_actif(pp) else
@@ -585,7 +590,7 @@ station_bandeau_projet <- function(project_id, i18n, commit_connu = NULL,
   if (is.null(res)) return(NULL)
   erreur <- NULL
   ugf <- tryCatch(.station_ugf_projet(project_id), error = function(e) {
-    erreur <<- htmltools::div(class = "alert alert-danger small mt-2 mb-0", role = "alert",
+    if (dire_erreur) erreur <<- htmltools::div(class = "alert alert-danger small mt-2 mb-0", role = "alert",
                               station_message_erreur(e, i18n))
     NULL
   })

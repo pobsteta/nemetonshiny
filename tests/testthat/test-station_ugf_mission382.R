@@ -54,8 +54,38 @@ test_that("des fichiers d'UGF illisibles : une erreur dite, jamais \u00ab pas d'
     .package = "nemetonshiny")
   h <- suppressWarnings(as.character(station_bandeau_projet("p", get_i18n("fr"))))
   expect_match(h, "pas pu \u00eatre lues")
+  # Station : l'erreur est deja dite en tete, le bandeau ne la repete pas.
+  h <- suppressWarnings(as.character(
+    station_bandeau_projet("p", get_i18n("fr"), dire_erreur = FALSE)))
+  expect_no_match(h, "pas pu \u00eatre lues")
+  # Un seul des deux fichiers : le manquant est nomme (mission 388).
   unlink(file.path(pp, "data", "tenements.gpkg"))
+  e <- expect_error(suppressWarnings(.station_ugf_projet("p")),
+                    class = "nemetonshiny_station_lecture_ugf")
+  expect_match(station_message_erreur(e, get_i18n("fr")), "tenements.gpkg", fixed = TRUE)
+  unlink(file.path(pp, "data", "ugs.json"))
   expect_null(.station_ugf_projet("p"))
+})
+
+test_that("Charger CarHab : une erreur de lecture des UGF est dite au clic", {
+  dits <- new.env()
+  dits$txt <- character()
+  testthat::local_mocked_bindings(
+    get_project_path = function(id) tempdir(),
+    load_ug_data = function(project_id) stop("Loop 0 is not valid"),
+    station_relance_finaliser = function(...) NULL,
+    project_is_readonly = function(app_state) FALSE,
+    deny_if_readonly = function(...) FALSE,
+    .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, ...) dits$txt <- c(dits$txt, paste(as.character(ui), collapse = "")),
+    .package = "shiny")
+  app_state <- shiny::reactiveValues(project_id = "p1", current_project = list(), language = "fr")
+  shiny::testServer(mod_station_server, args = list(app_state = app_state), {
+    session$flushReact()
+    session$setInputs(charger_carhab = 1)
+  })
+  expect_true(any(grepl("Loop 0 is not valid", dits$txt, fixed = TRUE)))
 })
 
 test_that("module Station : l'erreur de lecture s'affiche, pas \u00ab pas encore d'UGF \u00bb", {

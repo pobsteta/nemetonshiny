@@ -777,3 +777,4 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - « Tout calculer » n'a aucune étape « plan P4 » sur `origin/main` : rien à adapter.
 - Restauration lente : on attend tant que la tâche tourne (10 min au plus) avant de lever les drapeaux.
 - Restes de la 387 non faits : `service_evenements_calcul.R` et `mod_monitoring_events.R` ne sont pas sur `origin/main`.
+- Station : un seul des fichiers `tenements.gpkg` / `ugs.json` = anomalie (ils sont écrits ensemble, `service_project.R`) : le manquant est nommé. Le test de la 382 qui attendait « pas d'UGF » dans ce cas a été changé.
