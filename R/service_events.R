@@ -85,8 +85,10 @@ events_codes_presents <- function(r, couche) {
 # Union des UGF dans le CRS du raster.
 .events_ugf <- function(ugf, r) {
   if (is.null(ugf) || !inherits(ugf, "sf") || !nrow(ugf)) return(NULL)
-  g <- sf::st_make_valid(sf::st_geometry(ugf))
-  g <- sf::st_union(sf::st_transform(g, terra::crs(r)))
+  # Reparer APRES la reprojection : un contour qui se croise doit l'etre dans
+  # le CRS ou l'union se fait.
+  g <- sf::st_make_valid(sf::st_transform(sf::st_geometry(ugf), terra::crs(r)))
+  g <- sf::st_union(g)
   terra::vect(g)
 }
 

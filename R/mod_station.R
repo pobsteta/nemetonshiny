@@ -37,22 +37,42 @@ mod_station_server <- function(id, app_state) {
     # (la carte ne se recadre pas).
     pp_r <- shiny::reactiveVal(NULL)
     ugf_r <- shiny::reactiveVal(NULL)
+    erreur_ugf_r <- shiny::reactiveVal(NULL)
+    # Rien n'est lu tant que l'onglet est cache (UGF, rasters, CarHab) : Shiny
+    # dit si la carte l'est (NULL hors navigateur = visible).
+    cache_cle <- paste0("output_", ns("map"), "_hidden")
+    visible_r <- shiny::reactive(!isTRUE(session$clientData[[cache_cle]]))
+    lu <- NULL
     shiny::observe({
       pid <- app_state$project_id
+      # Lu en tete : des UGF creees apres l'ouverture doivent relancer la lecture.
+      projet <- app_state$current_project
+      cle <- list(pid, projet)
+      if (!visible_r()) {
+        if (!identical(pid, lu[[1]])) {
+          lu <<- NULL
+          pp_r(NULL)
+          ugf_r(NULL)
+          erreur_ugf_r(NULL)
+        }
+        return()
+      }
+      if (identical(cle, lu)) return()
       pp <- if (is.null(pid)) NULL else tryCatch(get_project_path(pid), error = function(e) NULL)
-      g <- if (is.null(pid)) NULL else tryCatch(.station_ugf_projet(pid), error = function(e) NULL)
-      if (!is.null(g)) g$libelle <- .station_libelles_ugf(app_state$current_project, g$ug_id)
+      erreur <- NULL
+      g <- if (is.null(pid)) NULL else tryCatch(.station_ugf_projet(pid), error = function(e) {
+        erreur <<- e
+        NULL
+      })
+      erreur_ugf_r(erreur)
+      if (!is.null(g)) g$libelle <- .station_libelles_ugf(projet, g$ug_id)
+      lu <<- cle
       pp_r(pp)
       ugf_r(g)
     }, priority = 10)
 
     # Change avec le projet, un import, un recalcul ou un chargement CarHab.
     tic_r <- shiny::reactive(list(station_tic(), app_state$station_maj))
-
-    res_r <- shiny::reactive({
-      tic_r()
-      if (is.null(pp_r())) NULL else livrable_station_actif(pp_r())
-    })
 
     couches_r <- shiny::reactive({
       tic_r()
@@ -64,6 +84,15 @@ mod_station_server <- function(id, app_state) {
       ids <- vapply(dispo, function(x) x$id, character(1))
       if (length(input$couche) && input$couche %in% ids) input$couche
       else if (length(ids)) ids[[1]] else NULL
+    })
+
+    # Mentions, peremption et tableau : ceux du producteur de la couche affichee.
+    groupe_r <- shiny::reactive(.station_groupe_couche(couche_r() %||% "types"))
+    res_r <- shiny::reactive({
+      tic_r()
+      if (is.null(pp_r())) return(NULL)
+      if (groupe_r() == "peuplement") livrable_peuplement_actif(pp_r()) else
+        livrable_station_actif(pp_r())
     })
 
     donnees_r <- shiny::reactive({
@@ -128,7 +157,9 @@ mod_station_server <- function(id, app_state) {
           shiny::showNotification(i18n$t("station_import_ancien"), type = "message")
         }
         if (isTRUE(res$types_ancien_nom)) {
-          shiny::showNotification(i18n$t("station_aff_types_ancien_nom"),
+          shiny::showNotification(i18n$t(
+            if (res$producteur == STATION_PRODUCTEUR_PEUPLEMENT)
+              "station_aff_types_ancien_nom_peuplement" else "station_aff_types_ancien_nom"),
                                   type = "warning", duration = 15)
         }
       }, error = function(e) {
@@ -143,7 +174,11 @@ mod_station_server <- function(id, app_state) {
       pp <- pp_r()
       if (is.null(pid) || is.null(pp)) return()
       # Emprise = UGF du projet (jamais les parcelles de la commune)
-      ugf <- tryCatch(.station_ugf_projet(pid), error = function(e) NULL)
+      ugf <- tryCatch(.station_ugf_projet(pid), error = function(e) e)
+      if (inherits(ugf, "error")) {
+        shiny::showNotification(station_message_erreur(ugf, i18n), type = "error", duration = 15)
+        return()
+      }
       emp <- if (is.null(ugf)) NULL else tryCatch(.emprise_2154(ugf), error = function(e) NULL)
       if (is.null(emp)) {
         shiny::showNotification(station_affichage_raison("pas_d_ugf", i18n), type = "warning")
@@ -161,8 +196,6 @@ mod_station_server <- function(id, app_state) {
 
     # Relance du calcul de station (mission 317) : jamais automatique, bouton
     # + confirmation ; sans sylvostation / sans depot, bouton grise avec la raison.
-    station_tic <- shiny::reactiveVal(0L)
-
     output$station_relance <- shiny::renderUI({
       station_tic()
       pid <- app_state$project_id
@@ -308,12 +341,16 @@ mod_station_server <- function(id, app_state) {
       i18n <- i18n_r()
       cle <- c(
         if (is.null(pp_r())) "station_pas_de_projet" else c(
-          if (is.null(ugf_r())) "station_pas_d_ugf",
+          if (is.null(ugf_r()) && is.null(erreur_ugf_r())) "station_pas_d_ugf",
           if (is.null(res_r())) "station_tab_sans_livrable",
           if (project_is_readonly(app_state)) "station_tab_lecture_seule"))
-      if (!length(cle)) return(NULL)
-      htmltools::div(class = "alert alert-info py-2",
-                     lapply(cle, function(k) htmltools::div(i18n$t(k))))
+      erreur <- erreur_ugf_r()
+      htmltools::tagList(
+        if (!is.null(erreur)) htmltools::div(class = "alert alert-danger py-2",
+                                             station_message_erreur(erreur, i18n)),
+        if (length(cle)) htmltools::div(
+          class = "alert alert-info py-2",
+          lapply(cle, function(k) htmltools::div(i18n$t(k)))))
     })
 
     output$map <- leaflet::renderLeaflet({
@@ -371,16 +408,19 @@ mod_station_server <- function(id, app_state) {
       pp <- pp_r()
       if (is.null(pp)) return(NULL)
       res <- res_r()
-      carhab <- carhab_couche(pp, NULL, telecharger = FALSE)
-      types <- station_types_couche(pp)
+      peuplement <- groupe_r() == "peuplement"
       cmp <- if (is.null(res)) NULL else
-        tryCatch(comparer_livrables_station(pp), error = function(e) NULL)
+        tryCatch(comparer_livrables_station(pp, if (peuplement) res$producteur),
+                 error = function(e) NULL)
       lignes <- c(
         if (!is.null(res)) c(station_mentions(res, i18n),
                              station_licence_mention(res, i18n)),
-        station_affichage_mentions(types, carhab, i18n))
+        if (!peuplement) station_affichage_mentions(
+          station_types_couche(pp), carhab_couche(pp, NULL, telecharger = FALSE), i18n)
+        else if (identical(couche_r(), "type_peuplement") && is.null(donnees_r()$libelles))
+          i18n$t("station_aff_types_codes_peuplement"))
       htmltools::tagList(
-        if (!is.null(res)) station_bandeau_projet(pid, i18n),
+        if (!is.null(res)) station_bandeau_projet(pid, i18n, peuplement = peuplement),
         htmltools::tags$ul(class = "small mt-2 mb-0",
                            lapply(unique(lignes), htmltools::tags$li)),
         if (!is.null(cmp)) station_comparaison_ui(cmp, i18n)

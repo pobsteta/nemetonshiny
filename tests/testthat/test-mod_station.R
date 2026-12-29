@@ -37,10 +37,11 @@ test_that("couches : une absente reste listee, grisee, avec sa raison", {
                                     .package = "nemetonshiny")
     cs <- station_couches("p")
     expect_equal(vapply(cs, `[[`, "", "id"),
-                 c("types", "hydric", "bioclim", "incertitude", "carhab"))
-    expect_equal(vapply(cs, `[[`, TRUE, "ok"), c(TRUE, TRUE, TRUE, FALSE, FALSE))
+                 c("types", "hydric", "bioclim", "incertitude", "carhab",
+                   "h_pot", "h_pot_sd", "type_peuplement"))
+    expect_equal(vapply(cs, `[[`, TRUE, "ok"), c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE))
     html <- as.character(station_selecteur_ui("s-couche", cs, "hydric", get_i18n("fr")))
-    expect_equal(lengths(regmatches(html, gregexpr('disabled="disabled"', html))), 2L)
+    expect_equal(lengths(regmatches(html, gregexpr('disabled="disabled"', html))), 5L)
     expect_match(html, "ne contient pas cette couche")
     expect_match(html, "pas encore charg")
   })

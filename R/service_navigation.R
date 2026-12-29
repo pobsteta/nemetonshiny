@@ -9,7 +9,7 @@
 #'
 #' Values of the `atlas_nav` panels (`app_ui.R`), in display order.
 #' @noRd
-ATLAS_SUBTABS <- c("selection", "synthesis", "station")
+ATLAS_SUBTABS <- c("selection", "station", "synthesis")
 
 #' Main-navigation tab that hosts a logical tab
 #'

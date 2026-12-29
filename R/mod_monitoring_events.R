@@ -107,14 +107,35 @@ mod_monitoring_events_server <- function(id, app_state) {
     lire_ugf <- function() {
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
-      g <- tryCatch(ug_build_sf(proj), error = function(e) NULL)
+      # Une lecture qui echoue se dit : ce n'est pas « pas d'UGF ».
+      g <- tryCatch(ug_build_sf(proj), error = function(e) {
+        shiny::showNotification(
+          sprintf(shiny::isolate(i18n_r())$t("station_err_lecture_ugf"), conditionMessage(e)),
+          type = "error", duration = 15)
+        NULL
+      })
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) g <- proj$indicators_sf
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) return(NULL)
       g
     }
-    ugf_r <- shiny::reactiveVal(shiny::isolate(lire_ugf()))
+    ugf_r <- shiny::reactiveVal(NULL)
+    # Rien n'est lu tant que l'onglet est cache (NULL hors navigateur = visible).
+    cache_cle <- paste0("output_", session$ns("map"), "_hidden")
+    visible_r <- shiny::reactive(!isTRUE(session$clientData[[cache_cle]]))
+    lu <- NULL
     shiny::observe({
-      path_r(app_state$current_project$path)
+      proj <- app_state$current_project
+      if (!visible_r()) {
+        if (!identical(proj$path, lu$path)) {
+          lu <<- NULL
+          path_r(NULL)
+          ugf_r(NULL)
+        }
+        return()
+      }
+      if (identical(proj, lu)) return()
+      lu <<- proj
+      path_r(proj$path)
       ugf_r(lire_ugf())
     }, priority = 10)
 
@@ -470,7 +491,8 @@ mod_monitoring_events_server <- function(id, app_state) {
         htmltools::div(class = "alert alert-warning py-2 mb-2", texte)
       }
       htmltools::tagList(
-        # Sous 0,05 ha : bruit de l'estimation de couverture.
+        # Sous le seuil (0,02 % de la surface, plancher 0,05 ha) : bruit de
+        # l'estimation de couverture.
         if (!is.null(ugf_r()) && hors >= events_seuil_hors(ugf_r())) {
           alerte(sprintf(i18n$t("evt_hors_carte"),
                          .events_nombre(hors, i18n, 2L)))
