@@ -9,8 +9,11 @@
   incertitude (m), types de peuplement. Mentions, péremption et moyennes suivent
   la couche affichée. / New **Stand** layer group.
 * `accord_cle` à `null` : « Accord de clé : sans objet » et la raison. L'**import**
-  d'un tel contrat demande un nemeton postérieur à la v2026.12.27.
-* Rien n'est lu tant que les sous-onglets Station et Événements sont cachés ;
+  d'un tel contrat demande un nemeton postérieur à la v2026.12.27, et l'app le
+  dit si le nemeton installé est trop ancien. Aide d'import par producteur ;
+  bandeau de péremption propre au peuplement.
+* Aucune première lecture tant que les sous-onglets Station et Événements sont
+  cachés (les couches de Station sont relues une fois si le livrable change) ;
   des UGF créées après l'ouverture sont prises en compte ; légende CarHab avec
   le nom des habitats ; noms de bandes traduits.
 
