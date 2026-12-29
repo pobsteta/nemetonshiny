@@ -94,16 +94,16 @@ app_ui <- function(request) {
             mod_home_ui("home")
           ),
           bslib::nav_panel(
-            title = i18n$t("tab_synthesis"),
-            value = "synthesis",
-            icon = bsicons::bs_icon("pie-chart"),
-            mod_synthesis_ui("synthesis")
-          ),
-          bslib::nav_panel(
             title = i18n$t("tab_station"),
             value = "station",
             icon = bsicons::bs_icon("layers"),
             mod_station_ui("station")
+          ),
+          bslib::nav_panel(
+            title = i18n$t("tab_synthesis"),
+            value = "synthesis",
+            icon = bsicons::bs_icon("pie-chart"),
+            mod_synthesis_ui("synthesis")
           )
         )
       ),

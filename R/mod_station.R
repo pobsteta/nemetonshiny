@@ -37,6 +37,7 @@ mod_station_server <- function(id, app_state) {
     # (la carte ne se recadre pas).
     pp_r <- shiny::reactiveVal(NULL)
     ugf_r <- shiny::reactiveVal(NULL)
+    erreur_ugf_r <- shiny::reactiveVal(NULL)
     # Rien n'est lu tant que l'onglet est cache (UGF, rasters, CarHab) : Shiny
     # dit si la carte l'est (NULL hors navigateur = visible).
     cache_cle <- paste0("output_", ns("map"), "_hidden")
@@ -52,12 +53,18 @@ mod_station_server <- function(id, app_state) {
           lu <<- NULL
           pp_r(NULL)
           ugf_r(NULL)
+          erreur_ugf_r(NULL)
         }
         return()
       }
       if (identical(cle, lu)) return()
       pp <- if (is.null(pid)) NULL else tryCatch(get_project_path(pid), error = function(e) NULL)
-      g <- if (is.null(pid)) NULL else tryCatch(.station_ugf_projet(pid), error = function(e) NULL)
+      erreur <- NULL
+      g <- if (is.null(pid)) NULL else tryCatch(.station_ugf_projet(pid), error = function(e) {
+        erreur <<- e
+        NULL
+      })
+      erreur_ugf_r(erreur)
       if (!is.null(g)) g$libelle <- .station_libelles_ugf(projet, g$ug_id)
       lu <<- cle
       pp_r(pp)
@@ -167,7 +174,11 @@ mod_station_server <- function(id, app_state) {
       pp <- pp_r()
       if (is.null(pid) || is.null(pp)) return()
       # Emprise = UGF du projet (jamais les parcelles de la commune)
-      ugf <- tryCatch(.station_ugf_projet(pid), error = function(e) NULL)
+      ugf <- tryCatch(.station_ugf_projet(pid), error = function(e) e)
+      if (inherits(ugf, "error")) {
+        shiny::showNotification(station_message_erreur(ugf, i18n), type = "error", duration = 15)
+        return()
+      }
       emp <- if (is.null(ugf)) NULL else tryCatch(.emprise_2154(ugf), error = function(e) NULL)
       if (is.null(emp)) {
         shiny::showNotification(station_affichage_raison("pas_d_ugf", i18n), type = "warning")
@@ -330,12 +341,16 @@ mod_station_server <- function(id, app_state) {
       i18n <- i18n_r()
       cle <- c(
         if (is.null(pp_r())) "station_pas_de_projet" else c(
-          if (is.null(ugf_r())) "station_pas_d_ugf",
+          if (is.null(ugf_r()) && is.null(erreur_ugf_r())) "station_pas_d_ugf",
           if (is.null(res_r())) "station_tab_sans_livrable",
           if (project_is_readonly(app_state)) "station_tab_lecture_seule"))
-      if (!length(cle)) return(NULL)
-      htmltools::div(class = "alert alert-info py-2",
-                     lapply(cle, function(k) htmltools::div(i18n$t(k))))
+      erreur <- erreur_ugf_r()
+      htmltools::tagList(
+        if (!is.null(erreur)) htmltools::div(class = "alert alert-danger py-2",
+                                             station_message_erreur(erreur, i18n)),
+        if (length(cle)) htmltools::div(
+          class = "alert alert-info py-2",
+          lapply(cle, function(k) htmltools::div(i18n$t(k)))))
     })
 
     output$map <- leaflet::renderLeaflet({

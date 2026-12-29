@@ -107,7 +107,13 @@ mod_monitoring_events_server <- function(id, app_state) {
     lire_ugf <- function() {
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
-      g <- tryCatch(ug_build_sf(proj), error = function(e) NULL)
+      # Une lecture qui echoue se dit : ce n'est pas « pas d'UGF ».
+      g <- tryCatch(ug_build_sf(proj), error = function(e) {
+        shiny::showNotification(
+          sprintf(shiny::isolate(i18n_r())$t("station_err_lecture_ugf"), conditionMessage(e)),
+          type = "error", duration = 15)
+        NULL
+      })
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) g <- proj$indicators_sf
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) return(NULL)
       g

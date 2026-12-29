@@ -412,17 +412,60 @@ station_mentions <- function(res, i18n) {
   ms
 }
 
-#' UGF du projet (une geometrie par `ug_id`), pour l'import de station
+#' Union des tenements d'une UGF
+#'
+#' L'union directe est gardee telle quelle quand elle aboutit a une geometrie
+#' valide : l'empreinte des UGF d'un livrable deja importe ne change pas. Sinon
+#' (contour qui se croise, refuse par la geometrie spherique) : Lambert 93,
+#' `st_make_valid()`, union, parties surfaciques, puis CRS d'origine.
+#' @noRd
+.station_union_ugf <- function(g) {
+  direct <- tryCatch({
+    u <- sf::st_union(g)
+    if (all(sf::st_is_valid(u))) u
+  }, error = function(e) NULL)
+  if (!is.null(direct)) return(direct)
+  surfaces <- function(x) {
+    if (!all(sf::st_geometry_type(x) %in% c("POLYGON", "MULTIPOLYGON"))) {
+      x <- sf::st_union(sf::st_collection_extract(x, "POLYGON"))
+    }
+    x
+  }
+  u <- surfaces(sf::st_union(sf::st_make_valid(sf::st_transform(g, 2154))))
+  u <- surfaces(sf::st_make_valid(sf::st_transform(u, sf::st_crs(g))))
+  if (!length(u) || all(sf::st_is_empty(u))) stop("empty management unit geometry")
+  u
+}
+
+#' UGF du projet (une geometrie par `ug_id`)
 #' @return `sf` avec une colonne `ug_id`, ou NULL si le projet n'a pas d'UGF.
+#'   Une lecture qui echoue leve `nemetonshiny_station_lecture_ugf` : ce n'est
+#'   jamais « pas d'UGF ».
 #' @noRd
 .station_ugf_projet <- function(project_id) {
-  d <- load_ug_data(project_id)
-  if (is.null(d) || is.null(d$tenements) || nrow(d$tenements) == 0L) return(NULL)
-  t <- d$tenements
-  t <- t[!is.na(t$ug_id) & nzchar(t$ug_id), , drop = FALSE]
-  if (nrow(t) == 0L) return(NULL)
-  g <- lapply(split(seq_len(nrow(t)), t$ug_id), function(i) sf::st_union(sf::st_geometry(t)[i]))
-  sf::st_sf(ug_id = names(g), geometry = do.call(c, unname(g)), crs = sf::st_crs(t))
+  echec <- function(detail) {
+    .station_abort("station_err_lecture_ugf", "lecture_ugf", args = list(detail))
+  }
+  avis <- NULL
+  g <- tryCatch({
+    d <- withCallingHandlers(load_ug_data(project_id),
+                             warning = function(w) avis <<- conditionMessage(w))
+    if (is.null(d)) {
+      # `load_ug_data()` rend NULL aussi quand les fichiers sont la mais illisibles.
+      pp <- get_project_path(project_id)
+      f <- if (!is.null(pp)) file.path(pp, "data", c("tenements.gpkg", "ugs.json"))
+      if (length(f) && all(file.exists(f))) stop(avis %||% paste(basename(f), collapse = ", "))
+      return(NULL)
+    }
+    if (is.null(d$tenements) || nrow(d$tenements) == 0L) return(NULL)
+    t <- d$tenements
+    t <- t[!is.na(t$ug_id) & nzchar(t$ug_id), , drop = FALSE]
+    if (nrow(t) == 0L) return(NULL)
+    u <- lapply(split(seq_len(nrow(t)), t$ug_id),
+                function(i) .station_union_ugf(sf::st_geometry(t)[i]))
+    sf::st_sf(ug_id = names(u), geometry = do.call(c, unname(u)), crs = sf::st_crs(t))
+  }, error = function(e) echec(conditionMessage(e)))
+  g
 }
 
 # ---------------------------------------------------------------------------
@@ -540,8 +583,14 @@ station_bandeau_projet <- function(project_id, i18n, commit_connu = NULL,
   res <- if (peuplement) livrable_peuplement_actif(pp) else
     tryCatch(lire_livrable_station(pp), error = function(e) NULL)
   if (is.null(res)) return(NULL)
-  ugf <- tryCatch(.station_ugf_projet(project_id), error = function(e) NULL)
-  station_bandeau(res, station_peremption(res, ugf, commit_connu), i18n)
+  erreur <- NULL
+  ugf <- tryCatch(.station_ugf_projet(project_id), error = function(e) {
+    erreur <<- htmltools::div(class = "alert alert-danger small mt-2 mb-0", role = "alert",
+                              station_message_erreur(e, i18n))
+    NULL
+  })
+  bandeau <- station_bandeau(res, station_peremption(res, ugf, commit_connu), i18n)
+  if (is.null(erreur)) bandeau else htmltools::tagList(erreur, bandeau)
 }
 
 #' Compare le livrable actif au plus recent des anciens (moyennes par UGF)

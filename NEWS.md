@@ -2,6 +2,10 @@
 
 ## Groupe « Peuplement » du sous-onglet Station (mission 382)
 
+* Les UGF dont un contour se croise sont lues (réparées en Lambert 93) au lieu
+  d'afficher « pas encore d'UGF » ; une lecture qui échoue est désormais dite. /
+  Self-intersecting management units are read; read errors are reported.
+* Atlas : les sous-onglets sont dans l'ordre Sélection, Station, Synthèse.
 * Un livrable actif **par producteur** : importer typopeuplement n'écarte plus
   celui de sylvostation ; l'effet de la gestion lit toujours le groupe
   « Station ». / One active deliverable per producer.

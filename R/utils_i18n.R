@@ -1687,6 +1687,7 @@ TRANSLATIONS <- list(
   station_err_introuvable = list(fr = "Contrat introuvable.", en = "Contract not found."),
   station_err_json = list(fr = "Contrat illisible (JSON invalide).", en = "Unreadable contract (invalid JSON)."),
   station_err_version = list(fr = "Version de contrat inconnue : mettez nemeton \u00e0 jour ou demandez au producteur un contrat compatible.", en = "Unknown contract version: update nemeton or ask the producer for a compatible contract."),
+  station_err_lecture_ugf = list(fr = "Les UGF du projet n'ont pas pu \u00eatre lues : %s", en = "The project management units could not be read: %s"),
   station_err_champ = list(fr = "Contrat invalide : champ obligatoire manquant.", en = "Invalid contract: required field missing."),
   station_err_invalide = list(fr = "Contrat invalide : il ne respecte pas le sch\u00e9ma station-gradients.", en = "Invalid contract: it does not follow the station-gradients schema."),
   station_err_tif = list(fr = "GeoTIFF introuvable ou illisible \u00e0 c\u00f4t\u00e9 du contrat.", en = "GeoTIFF missing or unreadable next to the contract."),
