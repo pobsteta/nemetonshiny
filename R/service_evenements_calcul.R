@@ -96,11 +96,29 @@
   !any(grepl("^F[FOP]", x[[i[1]]]))
 }
 
+# Recolle les lignes : sans espace si la coupure tombe dans une adresse ou un
+# jeton (masquer trop vaut mieux que fuir), avec sinon.
+.evt_recoller <- function(x) {
+  l <- strsplit(paste(x, collapse = "\n"), "[\r\n]+[ \t]*")[[1]]
+  if (!length(l)) return("")
+  cle <- "(sig|se|st|sv|token)(=|%3[Dd])"
+  out <- l[1]
+  for (suite in l[-1]) {
+    avant <- sub(".*[ \"']", "", out)
+    apres <- sub("[ \"'].*", "", suite)
+    coupe <- grepl("\\?|=|%3[FfDd]|://|[/&_-]$", avant) ||
+      grepl("bearer +[^ ]*$", out, ignore.case = TRUE) ||
+      (grepl(cle, paste0(avant, apres), ignore.case = TRUE) &&
+         !grepl(cle, apres, ignore.case = TRUE))
+    out <- paste0(out, if (coupe) "" else " ", suite)
+  }
+  out
+}
+
 # Message d'erreur sans jeton (tout ce qui suit un `?`) ni chemin personnel.
 .evt_expurger <- function(x) {
-  # Recolle d'abord : un jeton coupe par un retour a la ligne reste un jeton.
-  x <- gsub("[\r\n]+[ \t]*", "", paste(x, collapse = "\n"))
-  x <- gsub("\\?.*", "?...", x)
+  x <- .evt_recoller(x)
+  x <- gsub("\\?[^ \"']*", "?...", x)
   x <- gsub("(sig|se|st|sv|token)(=|%3[Dd])[^ &\"']*", "\\1=...", x,
             ignore.case = TRUE)
   x <- gsub("bearer +[^ \"']+", "Bearer ...", x, ignore.case = TRUE)
@@ -164,6 +182,38 @@ events_attributions <- function(annee = format(Sys.Date(), "%Y")) {
   libelles[order(as.integer(names(libelles)))]
 }
 
+# Copies du GeoPackage et du TIF pour l'archive, avec le libelle du code 0
+# corrige : les valeurs du raster et la carte du projet ne changent pas.
+.events_copies_libelles <- function(f, lib, nouveau, dir) {
+  ancien <- unname(lib["0"])
+  if (is.na(ancien) || identical(ancien, unname(nouveau["0"]))) return(f)
+  for (i in seq_along(f)) {
+    out <- file.path(dir, basename(f[i]))
+    if (basename(f[i]) == .EVT_FICHIERS[["gpkg"]]) {
+      for (couche in sf::st_layers(f[i])$name) {
+        x <- sf::st_read(f[i], layer = couche, quiet = TRUE)
+        if ("evenement" %in% names(x)) {
+          v <- x$evenement
+          if (is.factor(v)) v <- as.character(v)
+          if (is.character(v)) v[v %in% ancien] <- unname(nouveau["0"])
+          x$evenement <- v
+        }
+        sf::st_write(x, out, layer = couche, quiet = TRUE, append = FALSE)
+      }
+    } else if (basename(f[i]) == .EVT_FICHIERS[["tif"]]) {
+      r <- terra::rast(f[i])
+      m <- terra::metags(r)
+      if (is.data.frame(m)) m <- stats::setNames(m$value, m$name)
+      m[["EVENEMENTS"]] <- as.character(jsonlite::toJSON(as.list(nouveau),
+                                                         auto_unbox = TRUE))
+      terra::metags(r) <- m
+      terra::writeRaster(r, out, datatype = "INT4S")
+    } else next
+    f[i] <- out
+  }
+  f
+}
+
 # Archive pour QGIS ; une carte calculee y porte ses attributions.
 events_zip <- function(file, project_path) {
   f <- events_fichiers(project_path)
@@ -184,7 +234,8 @@ events_zip <- function(file, project_path) {
         x <- .events_libelles_evt(lib, project_path, get_i18n(lang))
         c(paste0("[", lang, "]"), paste(names(x), x, sep = " = "))
       })), l, useBytes = TRUE)
-      f <- c(f, l)
+      f <- c(.events_copies_libelles(
+        f, lib, .events_libelles_evt(lib, project_path, get_i18n("fr")), d), l)
     }
   }
   utils::zip(zipfile = file, files = f, flags = "-j9Xq")
@@ -402,6 +453,9 @@ run_events_async <- function() {
     promises::future_promise({
       .apply_worker_envvars(.worker_envvars)
       on.exit(.release_worker_memory(), add = TRUE)
+      # Le worker survit a l'enfant tue et a la page fermee : c'est lui qui
+      # libere le verrou quand personne d'autre ne le peut.
+      on.exit(.evt_liberer(args$path), add = TRUE)
       if (!is.null(.dev_pkg_path) && requireNamespace("pkgload", quietly = TRUE)) {
         pkgload::load_all(.dev_pkg_path, quiet = TRUE)
       } else {

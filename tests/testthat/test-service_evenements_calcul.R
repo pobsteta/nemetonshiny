@@ -562,3 +562,87 @@ test_that("attributions exactes", {
   for (m in c("European Commission Joint Research Centre", "modified data",
               "Source : IGN", "(2006-2019)")) expect_match(t, m, fixed = TRUE)
 })
+
+# --- Reprise 4 --------------------------------------------------------------
+test_that("page fermee puis arret : le worker libere le verrou", {
+  proj <- withr::local_tempdir()
+  testthat::local_mocked_bindings(
+    .run_capped = function(...) stop("enfant tue"),
+    .icd_plafond_possible = function() TRUE,
+    .ensure_async_plan = function(...) NULL,
+    .package = "nemetonshiny")
+  testthat::local_mocked_bindings(
+    is_dev_package = function(...) FALSE, .package = "pkgload")
+  # `helper-fixtures.R` neutralise `future_promise` : ici il faut un vrai
+  # `future`, dont l'evaluation decide si la liberation a lieu.
+  testthat::local_mocked_bindings(
+    future_promise = function(expr, ...) {
+      promises::as.promise(future::future(substitute(expr), substitute = FALSE,
+                                          envir = parent.frame(), seed = TRUE))
+    }, .package = "promises")
+  ancien <- future::plan(future::sequential)
+  on.exit(future::plan(ancien), add = TRUE)
+  expect_true(.evt_reserver(proj))
+  tache <- run_events_async()
+  d <- events_travail_dir(proj)
+  # Personne n'observe la tache : la page est fermee.
+  shiny::isolate(tache$invoke(
+    args = list(path = proj, etat_path = file.path(d, "etat.json"))))
+  events_arreter(file.path(d, "arret.flag"), file.path(d, "engine_run.json"))
+  for (i in 1:100) {
+    if (!dir.exists(.evt_verrou(proj))) break
+    later::run_now(0.1)
+  }
+  expect_true(.evt_reserver(proj))
+})
+
+test_that("l'enfant libere le verrou", {
+  proj <- withr::local_tempdir()
+  evc_moteurs(new.env())
+  expect_true(.evt_reserver(proj))
+  evc_calcul(proj)
+  expect_false(dir.exists(.evt_verrou(proj)))
+})
+
+test_that("archive : ni le GeoPackage ni le TIF ne disent « rien signale » seul", {
+  proj <- withr::local_tempdir()
+  dir.create(events_dir(proj), recursive = TRUE)
+  r <- terra::rast(nrows = 2, ncols = 2, xmin = 800000, xmax = 800020,
+                   ymin = 6700000, ymax = 6700020, crs = "EPSG:2154")
+  terra::values(r) <- c(0, 0, 3, 3)
+  names(r) <- "evenement"
+  terra::metags(r) <- c(EVENEMENTS = '{"0":"Rien signal\\u00e9","3":"Feu"}',
+                        CLASSES = '{"5":"Chenes"}')
+  terra::writeRaster(r, file.path(events_dir(proj), "evenements.tif"),
+                     datatype = "INT4S")
+  g <- rbind(evc_aoi(), evc_aoi())
+  g$evenement <- c("Rien signal\u00e9", "Feu")
+  sf::st_write(g, file.path(events_dir(proj), "evenements.gpkg"), quiet = TRUE)
+  jsonlite::write_json(
+    list(date = "2026-12-29 10:00", sources = evc_sources(c(icd = "sufosat"))),
+    file.path(events_dir(proj), "sources.json"), auto_unbox = TRUE)
+  z <- withr::local_tempfile(fileext = ".zip")
+  events_zip(z, proj)
+  d <- withr::local_tempdir()
+  utils::unzip(z, exdir = d)
+  x <- sf::st_read(file.path(d, "evenements.gpkg"), quiet = TRUE)
+  expect_match(x$evenement[1], "non suivi")
+  expect_equal(x$evenement[2], "Feu")
+  lu <- events_lire(file.path(d, "evenements.tif"))
+  expect_match(lu$evenements[["0"]], "non suivi")
+  expect_equal(lu$classes[["5"]], "Chenes")
+  expect_equal(as.vector(terra::values(lu$raster)), c(0, 0, 3, 3))
+  # La carte du projet n'est pas touchee.
+  expect_equal(events_lire(events_raster_path(proj))$evenements[["0"]],
+               "Rien signal\u00e9")
+})
+
+test_that("expurger : garde ce qui suit l'adresse, sans coller les mots", {
+  x <- .evt_expurger("GET https://h/x.tif?sig=SECRET HTTP 503\nservice muet")
+  expect_match(x, "HTTP 503 service muet", fixed = TRUE)
+  expect_false(grepl("SECRET", x))
+  for (y in c("Bearer abc\nSECRET", "to\nken=SECRET", "a ?si\ng=SECRET",
+              "sig=AB\nSECRET")) {
+    expect_false(grepl("SECRET", .evt_expurger(y)), info = y)
+  }
+})
