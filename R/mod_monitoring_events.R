@@ -112,9 +112,24 @@ mod_monitoring_events_server <- function(id, app_state) {
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) return(NULL)
       g
     }
-    ugf_r <- shiny::reactiveVal(shiny::isolate(lire_ugf()))
+    ugf_r <- shiny::reactiveVal(NULL)
+    # Rien n'est lu tant que l'onglet est cache (NULL hors navigateur = visible).
+    cache_cle <- paste0("output_", session$ns("map"), "_hidden")
+    visible_r <- shiny::reactive(!isTRUE(session$clientData[[cache_cle]]))
+    lu <- NULL
     shiny::observe({
-      path_r(app_state$current_project$path)
+      proj <- app_state$current_project
+      if (!visible_r()) {
+        if (!identical(proj$path, lu$path)) {
+          lu <<- NULL
+          path_r(NULL)
+          ugf_r(NULL)
+        }
+        return()
+      }
+      if (identical(proj, lu)) return()
+      lu <<- proj
+      path_r(proj$path)
       ugf_r(lire_ugf())
     }, priority = 10)
 

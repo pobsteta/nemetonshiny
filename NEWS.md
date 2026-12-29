@@ -1,5 +1,19 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Groupe « Peuplement » du sous-onglet Station (mission 382)
+
+* Un livrable actif **par producteur** : importer typopeuplement n'écarte plus
+  celui de sylvostation ; l'effet de la gestion lit toujours le groupe
+  « Station ». / One active deliverable per producer.
+* Sélecteur en deux groupes ; « Peuplement » : hauteur potentielle, son
+  incertitude (m), types de peuplement. Mentions, péremption et moyennes suivent
+  la couche affichée. / New **Stand** layer group.
+* `accord_cle` à `null` : « Accord de clé : sans objet » et la raison. L'**import**
+  d'un tel contrat demande un nemeton postérieur à la v2026.12.27.
+* Rien n'est lu tant que les sous-onglets Station et Événements sont cachés ;
+  des UGF créées après l'ouverture sont prises en compte ; légende CarHab avec
+  le nom des habitats ; noms de bandes traduits.
+
 ## Sous-onglet « Station » dans Atlas (mission 380)
 
 * Nouveau sous-onglet **Atlas > Station** : import du livrable, recalcul, CarHab,

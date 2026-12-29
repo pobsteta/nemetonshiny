@@ -72,6 +72,32 @@ station_types_couche <- function(project_path) {
   list(ok = TRUE, raster = r, codes = codes, libelles = libelles, res = res)
 }
 
+#' Couche `type_peuplement.tif` (bande 1 : le type) du livrable de typopeuplement
+#'
+#' Legende : `correspondance_types.csv` (virgule ; `valeur`, `code`, `libelle`).
+#' @noRd
+station_types_peuplement_couche <- function(project_path) {
+  res <- if (is.null(project_path)) NULL else livrable_peuplement_actif(project_path)
+  if (is.null(res)) return(list(ok = FALSE, raison = "pas_de_peuplement"))
+  f <- file.path(res$dossier, "type_peuplement.tif")
+  if (!file.exists(f)) {
+    return(list(ok = FALSE, raison = "pas_de_types_peuplement"))
+  }
+  r <- tryCatch(terra::rast(f)[[1]], error = function(e) NULL)
+  if (is.null(r)) return(list(ok = FALSE, raison = "illisible"))
+  codes <- sort(stats::na.omit(unique(as.integer(terra::values(r)))))
+  if (!length(codes)) return(list(ok = FALSE, raison = "pas_de_couche"))
+  l <- file.path(res$dossier, "correspondance_types.csv")
+  leg <- if (file.exists(l)) tryCatch(
+    utils::read.csv(l, stringsAsFactors = FALSE, fileEncoding = "UTF-8"),
+    error = function(e) NULL)
+  libelles <- if (!is.null(leg) && all(c("valeur", "libelle") %in% names(leg))) {
+    m <- as.character(leg$libelle[match(codes, leg$valeur)])
+    ifelse(is.na(m), as.character(codes), m)
+  }
+  list(ok = TRUE, raster = r, codes = codes, libelles = libelles, res = res)
+}
+
 #' Lit (cache) ou telecharge (WFS) CarHab pour une emprise
 #'
 #' Le cache garde l'emprise demandee (`carhab.json`) : si elle differe de `bbox_2154`
@@ -148,6 +174,8 @@ station_affichage_raison <- function(raison, i18n) {
   cle <- switch(raison,
     pas_de_livrable = "station_aff_pas_livrable",
     pas_de_types = "station_aff_pas_types",
+    pas_de_peuplement = "station_aff_pas_peuplement",
+    pas_de_types_peuplement = "station_aff_pas_types_peuplement",
     types_ancien_nom = "station_aff_types_ancien_nom",
     pas_de_couche = "station_aff_pas_couche",
     illisible = "station_aff_illisible",
@@ -166,7 +194,16 @@ station_affichage_raison <- function(raison, i18n) {
   grande <- ifelse(is.na(code) | !nzchar(code), "?", toupper(substr(code, 1, 1)))
   niv <- sort(unique(grande))
   pal <- grDevices::hcl.colors(max(length(niv), 2L), "Set 2")[seq_along(niv)]
-  list(grande = grande, niveaux = niv, couleurs = pal, fill = pal[match(grande, niv)])
+  # Legende : le code ET le nom des habitats de ce groupe (trois au plus).
+  nom <- as.character(sf_carhab$nom_physio %||% rep(NA_character_, nrow(sf_carhab)))
+  libelles <- vapply(niv, function(g) {
+    n <- sort(unique(stats::na.omit(nom[grande == g & nzchar(nom)])))
+    if (!length(n)) return(g)
+    paste0(g, " \u2014 ", paste(utils::head(n, 3L), collapse = ", "),
+           if (length(n) > 3L) ", \u2026")
+  }, character(1), USE.NAMES = FALSE)
+  list(grande = grande, niveaux = niv, libelles = libelles, couleurs = pal,
+       fill = pal[match(grande, niv)])
 }
 
 #' Date de telechargement lisible (heure de Paris)
@@ -189,13 +226,10 @@ station_affichage_mentions <- function(types, carhab, i18n) {
   ms <- character(0)
   if (isTRUE(types$ok)) {
     ct <- types$res$contrat
-    num <- function(x) format(round(x, 3), nsmall = 3,
-                              decimal.mark = if (i18n$language == "fr") "," else ".")
     if (identical(ct$validation$statut, "non_valide")) {
       ms <- c(ms, i18n$t("station_carte_non_validee"))
     }
-    ms <- c(ms, sprintf(i18n$t("station_accord_cle"), num(ct$validation$accord_cle$valeur),
-                        num(ct$validation$accord_cle$critere)))
+    ms <- c(ms, .station_mention_accord(ct, i18n))
     ms <- c(ms, i18n$t("station_aff_pas_covariable"))
     if (is.null(types$libelles)) ms <- c(ms, i18n$t("station_aff_types_codes"))
   } else if (!is.null(types$raison)) {
