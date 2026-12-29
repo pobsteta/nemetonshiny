@@ -2,6 +2,25 @@
 
 ## nemetonshiny 2026.12.8.9000 (développement)
 
+### Suivi sanitaire : onglet « Événements » (mission 362)
+
+- Nouvel onglet après « ICD » : import dans `<projet>/data/evenements/`
+  d’une carte des événements déjà calculée par `alphaearthnemeton`
+  (`evenements.tif` obligatoire, `evenements.gpkg` et `zones_radar.csv`
+  facultatifs), sans aucun calcul ni nouvelle dépendance. Refus sans
+  rien écrire (couche ou métadonnées manquantes, carte hors des UGF) ;
+  remplacement après confirmation.
+- Carte « Événements » ou « Essences » (OSM ou satellite, contour des
+  UGF), lecture d’un point au clic, surfaces en hectares dans les UGF
+  par essence et par événement, téléchargement des fichiers importés. «
+  Coupe probable » et « à vérifier » restent à part des coupes rases ;
+  la mention SUFOSAT (CC BY-NC 4.0) s’affiche si `zones_radar.csv` le
+  cite.
+- Seules les cartes en Lambert-93 sont acceptées. L’écran dit la surface
+  des UGF que la carte ne couvre pas, la source inconnue des coupes
+  rases sans `zones_radar.csv`, et la réduction d’affichage d’une grande
+  carte (surfaces et clic inchangés). Libellés du fichier échappés.
+
 ### Âge du LiDAR et coupes depuis la mesure (mission 365)
 
 - La date de fin du vol LiDAR (la plus ancienne des dalles) est lue
