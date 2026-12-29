@@ -1,4 +1,4 @@
-# Mission 326 : types.tif et CarHab en affichage seul (ADR 0007, decisions 5 bis et 14).
+# Mission 326 : type_station.tif et CarHab en affichage seul (ADR 0007, decisions 5 bis et 14).
 
 .fab_station <- function(pp, avec_types = TRUE) {
   d <- file.path(pp, "station", "sylvostation")
@@ -6,24 +6,24 @@
   r <- terra::rast(nrows = 10, ncols = 10, xmin = 845000, xmax = 846000,
                    ymin = 6686000, ymax = 6687000, crs = "EPSG:2154")
   terra::values(r) <- rep(c(1, 2, 3, NA), length.out = 100)
-  if (avec_types) terra::writeRaster(r, file.path(d, "types.tif"), datatype = "INT4S")
+  if (avec_types) terra::writeRaster(r, file.path(d, "type_station.tif"), datatype = "INT4S")
   d
 }
 
 .FIX_CARHAB <- normalizePath(testthat::test_path("fixtures", "carhab_wfs.geojson"))
 .fixture_carhab <- function() .FIX_CARHAB
 
-test_that("types.tif : absent du livrable ou pas de livrable -> couche non proposee, raison dite", {
+test_that("type_station.tif : absent du livrable ou pas de livrable -> couche non proposee, raison dite", {
   withr::with_tempdir({
     expect_equal(station_types_couche("p")$raison, "pas_de_livrable")
     expect_equal(station_types_couche(NULL)$raison, "pas_de_livrable")
     i18n <- get_i18n("fr")
     expect_match(station_affichage_raison("pas_de_livrable", i18n), "Aucun livrable")
-    expect_match(station_affichage_raison("pas_de_types", get_i18n("en")), "no types.tif")
+    expect_match(station_affichage_raison("pas_de_types", get_i18n("en")), "no type_station.tif")
   })
 })
 
-test_that("types.tif : codes lus du livrable actif (sans libelles)", {
+test_that("type_station.tif : codes lus du livrable actif (sans libelles)", {
   testthat::skip_if_not(exists("valider_station_gradients", asNamespace("nemeton")))
   withr::with_tempdir({
     # Livrable minimal : on court-circuite la validation du contrat (testee ailleurs).
@@ -34,7 +34,7 @@ test_that("types.tif : codes lus du livrable actif (sans libelles)", {
     t <- station_types_couche("p")
     expect_true(t$ok)
     expect_equal(t$codes, 1:3)
-    unlink("p/station/sylvostation/types.tif")
+    unlink("p/station/sylvostation/type_station.tif")
     expect_equal(station_types_couche("p")$raison, "pas_de_types")
   })
 })
@@ -58,7 +58,7 @@ test_that("CarHab : telecharge une fois, puis cache du projet sans reseau", {
     ms <- station_affichage_mentions(list(ok = FALSE, raison = "pas_de_types"), r2, get_i18n("fr"))
     expect_true(any(grepl("Etalab", ms) & grepl("2025-06-01", ms) & grepl("juin 2024", ms) &
                     grepl(format(Sys.time(), "%d/%m/%Y", tz = "Europe/Paris"), ms)))
-    expect_true(any(grepl("types.tif", ms)))   # raison de l'absence, jamais silencieuse
+    expect_true(any(grepl("type_station.tif", ms)))   # raison de l'absence, jamais silencieuse
   })
 })
 
@@ -95,7 +95,7 @@ test_that("textes FR/EN presents pour toutes les cles d'affichage", {
   }
 })
 
-test_that("VERROU : ni l'effet de la gestion ni les indicateurs ne lisent types.tif ni CarHab", {
+test_that("VERROU : ni l'effet de la gestion ni les indicateurs ne lisent type_station.tif ni CarHab", {
   racine <- if (dir.exists("R")) "R" else file.path(testthat::test_path("..", ".."), "R")
   # covr : le R/ installe existe mais ne contient aucune source .R
   if (!length(list.files(racine, "\\.R$"))) testthat::skip("sources R/ absentes")
@@ -105,14 +105,14 @@ test_that("VERROU : ni l'effet de la gestion ni les indicateurs ne lisent types.
   for (f in fichiers) {
     code <- readLines(f, warn = FALSE, encoding = "UTF-8")
     code <- code[!grepl("^\\s*#", code)]
-    expect_false(any(grepl("types\\.tif|carhab|station/affichage|legende_types|station_types_couche|station_affichage", code,
+    expect_false(any(grepl("types\\.tif|type_station|carhab|station/affichage|legende_types|station_types_couche|station_affichage", code,
                            ignore.case = TRUE)), info = f)
   }
   # contre-epreuve : une lecture de carhab.geojson injectee dans service_effet_gestion.R
   # est detectee (le verrou echouerait)
   code <- readLines(fichiers[grepl("effet_gestion", fichiers)], warn = FALSE, encoding = "UTF-8")
   code <- code[!grepl("^\\s*#", code)]
-  motif <- "types\\.tif|carhab|station/affichage|legende_types|station_types_couche|station_affichage"
+  motif <- "types\\.tif|type_station|carhab|station/affichage|legende_types|station_types_couche|station_affichage"
   expect_false(any(grepl(motif, code, ignore.case = TRUE)))
   injecte <- c(code, "x <- sf::read_sf(file.path(pp, 'station', 'affichage', 'carhab.geojson'))")
   expect_equal(sum(grepl(motif, injecte, ignore.case = TRUE)), 1L)
@@ -193,7 +193,7 @@ test_that("palette CarHab par grande physionomie", {
 })
 
 test_that("VERROU : le motif attrape une lecture de CarHab, de station/affichage ou de la legende", {
-  motif <- "types\\.tif|carhab|station/affichage|legende_types|station_types_couche|station_affichage"
+  motif <- "types\\.tif|type_station|carhab|station/affichage|legende_types|station_types_couche|station_affichage"
   for (l in c("sf::read_sf('carhab.geojson')", "file.path(p, 'station/affichage')",
               "read.csv2('legende_types.csv')", "station_types_couche(p)"))
     expect_true(grepl(motif, l, ignore.case = TRUE), info = l)

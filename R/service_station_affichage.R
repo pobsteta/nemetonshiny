@@ -1,6 +1,6 @@
 # Couches d'AFFICHAGE de la station (mission 326, ADR 0007 decisions 5 bis et 14).
 #
-# `types.tif` du livrable actif et les habitats CarHab sont montres sur la carte,
+# `type_station.tif` du livrable actif et les habitats CarHab sont montres sur la carte,
 # pour lecture seule. Ni l'un ni l'autre n'entre dans un calcul : l'effet de la
 # gestion et les indicateurs ne les lisent pas (verrou : test-station_affichage.R).
 # CarHab : couche WFS d'affichage de la Geoplateforme IGN, mise en cache DANS le
@@ -47,7 +47,7 @@ CARHAB_SOURCE <- "Geoplateforme IGN (CarHab)"
   l
 }
 
-#' Couche `types.tif` du livrable actif
+#' Couche `type_station.tif` du livrable actif
 #'
 #' @return `list(ok = TRUE, raster, codes, libelles, res)` ou `list(ok = FALSE, raison)`
 #'   avec `raison` parmi `"pas_de_livrable"`, `"pas_de_types"`, `"illisible"`.
@@ -56,8 +56,11 @@ CARHAB_SOURCE <- "Geoplateforme IGN (CarHab)"
 station_types_couche <- function(project_path) {
   res <- if (is.null(project_path)) NULL else livrable_station_actif(project_path)
   if (is.null(res)) return(list(ok = FALSE, raison = "pas_de_livrable"))
-  f <- file.path(res$dossier, "types.tif")
-  if (!file.exists(f)) return(list(ok = FALSE, raison = "pas_de_types"))
+  f <- file.path(res$dossier, "type_station.tif")
+  if (!file.exists(f)) {
+    ancien <- file.exists(file.path(res$dossier, "types.tif"))
+    return(list(ok = FALSE, raison = if (ancien) "types_ancien_nom" else "pas_de_types"))
+  }
   r <- tryCatch(terra::rast(f)[[1]], error = function(e) NULL)
   if (is.null(r)) return(list(ok = FALSE, raison = "illisible"))
   codes <- sort(stats::na.omit(unique(as.integer(terra::values(r)))))
@@ -145,6 +148,8 @@ station_affichage_raison <- function(raison, i18n) {
   cle <- switch(raison,
     pas_de_livrable = "station_aff_pas_livrable",
     pas_de_types = "station_aff_pas_types",
+    types_ancien_nom = "station_aff_types_ancien_nom",
+    pas_de_couche = "station_aff_pas_couche",
     illisible = "station_aff_illisible",
     pas_en_cache = "station_aff_carhab_pas_cache",
     service_indisponible = "station_aff_carhab_hors_ligne",
@@ -164,49 +169,6 @@ station_affichage_raison <- function(raison, i18n) {
   list(grande = grande, niveaux = niv, couleurs = pal, fill = pal[match(grande, niv)])
 }
 
-#' Ajoute les couches d'affichage a un proxy leaflet (cache seul, jamais de reseau)
-#'
-#' Groupes `station_types` et `station_carhab`, masques par defaut.
-#' @return Liste : `proxy`, `types`, `carhab`, `groupes`.
-#' @noRd
-station_affichage_ajoute <- function(proxy, project_path, i18n) {
-  types <- station_types_couche(project_path)
-  groupes <- character(0)
-  if (isTRUE(types$ok)) {
-    r <- terra::project(types$raster, "EPSG:3857", method = "near")
-    pal <- grDevices::hcl.colors(max(length(types$codes), 2L), "Dark 3")
-    proxy <- leaflet::addRasterImage(
-      proxy, r, group = "station_types", opacity = 0.6, project = FALSE,
-      colors = leaflet::colorFactor(pal, types$codes, na.color = "transparent"))
-    etiq <- if (is.null(types$libelles)) as.character(types$codes) else types$libelles
-    proxy <- leaflet::addLegend(
-      proxy, position = "bottomright", layerId = "station_types_legende",
-      colors = pal[seq_along(types$codes)], labels = etiq,
-      title = i18n$t("station_aff_types_titre"), opacity = 0.8, group = "station_types")
-    groupes <- c(groupes, "station_types")
-  }
-  carhab <- if (is.null(project_path)) list(ok = FALSE, raison = "pas_de_livrable") else
-    carhab_couche(project_path, NULL, telecharger = FALSE)
-  if (isTRUE(carhab$ok)) {
-    d <- carhab$sf
-    ch <- function(x) if (is.null(d[[x]])) rep("", nrow(d)) else as.character(d[[x]])
-    pal <- .carhab_palette(d)
-    proxy <- leaflet::addPolygons(
-      proxy, data = d, group = "station_carhab", weight = 1, color = "#555555",
-      fillColor = pal$fill, fillOpacity = 0.5,
-      popup = sprintf("<b>%s</b><br>%s<br>%s : %s<br>%s : %s",
-                      i18n$t("station_aff_carhab_titre"), htmltools::htmlEscape(ch("nom_physio")),
-                      "code_physio", htmltools::htmlEscape(ch("code_physio")),
-                      "cd_hab", htmltools::htmlEscape(ch("cd_hab"))))
-    proxy <- leaflet::addLegend(
-      proxy, position = "bottomleft", layerId = "station_carhab_legende",
-      colors = pal$couleurs, labels = pal$niveaux,
-      title = i18n$t("station_aff_carhab_legende"), opacity = 0.8, group = "station_carhab")
-    groupes <- c(groupes, "station_carhab")
-  }
-  list(proxy = proxy, types = types, carhab = carhab, groupes = groupes)
-}
-
 #' Date de telechargement lisible (heure de Paris)
 #' @noRd
 .carhab_date_fr <- function(iso) {
@@ -218,7 +180,7 @@ station_affichage_ajoute <- function(proxy, project_path, i18n) {
 
 #' Mentions affichees avec les couches
 #'
-#' `types.tif` : carte non validee, accord de cle, affichage seulement, codes en repli ;
+#' `type_station.tif` : carte non validee, accord de cle, affichage seulement, codes en repli ;
 #' CarHab : source, licence, millesime en deux parties. Une couche absente donne sa
 #' raison (jamais de disparition silencieuse).
 #' @return Vecteur de caracteres, une mention par element.
@@ -246,14 +208,4 @@ station_affichage_mentions <- function(types, carhab, i18n) {
     ms <- c(ms, station_affichage_raison(carhab$raison, i18n))
   }
   ms
-}
-
-#' Etat d'affichage (types + CarHab en cache) d'un projet, pour l'encart de la carte
-#' @noRd
-station_affichage_etat <- function(project_path, i18n) {
-  types <- station_types_couche(project_path)
-  carhab <- if (is.null(project_path)) list(ok = FALSE, raison = "pas_de_livrable") else
-    carhab_couche(project_path, NULL, telecharger = FALSE)
-  list(types = types, carhab = carhab,
-       mentions = station_affichage_mentions(types, carhab, i18n))
 }

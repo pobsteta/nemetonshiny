@@ -256,7 +256,7 @@ mod_effet_gestion_server <- function(id, app_state) {
         })
     })
 
-    # Meme bandeau de livrable perime que dans Informations du projet (mission 315).
+    # Meme bandeau de livrable perime que dans Atlas > Station (mission 315).
     output$bandeau_station <- shiny::renderUI({
       pid <- app_state$project_id %||% app_state$current_project$id
       tryCatch(station_bandeau_projet(pid, i18n_r()), error = function(e) NULL)

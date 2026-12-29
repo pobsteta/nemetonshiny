@@ -309,6 +309,7 @@ app_server <- function(input, output, session) {
 
   # Synthesis module
   mod_synthesis_server("synthesis", app_state)
+  mod_station_server("station", app_state)
 
   # Action Plan module
   mod_action_plan_server("action_plan", app_state)

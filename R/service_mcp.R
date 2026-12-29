@@ -888,7 +888,7 @@ mcp_annuler_calcul <- function(projet) {
     if (.mcp_job_running(job) && identical(job$type, "station")) {
       # Le calcul de station s'annule depuis l'application (processus de sa session).
       list(projet = id, annule = FALSE, type = "station",
-        message = "Un calcul de station est en cours ; il s'annule depuis le bouton de l'application (Informations du projet), pas par ce connecteur.")
+        message = "Un calcul de station est en cours ; il s'annule depuis le bouton de l'application (Atlas > Station), pas par ce connecteur.")
     } else if (.mcp_job_running(job) && (job$type %||% "calcul") != "calcul") {
       # Un rapport ou un croisement ONF n'a pas de point d'arret : le dire.
       list(projet = id, annule = FALSE, type = job$type,

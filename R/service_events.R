@@ -205,6 +205,12 @@ events_surfaces <- function(r, ugf) {
 
 # Surface (ha) des UGF sur laquelle la carte ne dit rien (hors de son emprise
 # ou hors de sa foret) : surface des UGF moins surface lue.
+# Seuil d'alerte "non couvert" : rapporte a la surface (0,02 %), plancher 0,05 ha.
+events_seuil_hors <- function(ugf) {
+  if (is.null(ugf)) return(0.05)
+  max(0.05, 2e-4 * sum(as.numeric(sf::st_area(ugf))) / 1e4)
+}
+
 events_hors_carte <- function(r, ugf, surfaces) {
   v <- .events_ugf(ugf, r)
   if (is.null(v)) return(0)
@@ -215,7 +221,7 @@ events_hors_carte <- function(r, ugf, surfaces) {
 # Couche d'AFFICHAGE reduite au plus proche voisin quand elle depasse ce que
 # `leaflet::addRasterImage` sait envoyer. Surfaces et clic gardent l'original.
 events_reduire <- function(r, max_cells = getOption("nemeton.events_max_cells",
-                                                    5e5)) {
+                                                    4e6)) {
   n <- terra::ncell(r)
   if (n <= max_cells) return(r)
   f <- sqrt(n / max_cells)

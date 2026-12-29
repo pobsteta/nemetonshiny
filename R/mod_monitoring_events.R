@@ -101,16 +101,22 @@ mod_monitoring_events_server <- function(id, app_state) {
     attente <- shiny::reactiveVal(NULL)
     clic_r <- shiny::reactiveVal(NULL)
 
-    path_r <- shiny::reactive(app_state$current_project$path)
-
-    ugf_r <- shiny::reactive({
+    # reactiveVal : une reaffectation du projet sans changement n'invalide rien
+    # (la carte ne se recadre pas).
+    path_r <- shiny::reactiveVal(shiny::isolate(app_state$current_project$path))
+    lire_ugf <- function() {
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
       g <- tryCatch(ug_build_sf(proj), error = function(e) NULL)
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) g <- proj$indicators_sf
       if (is.null(g) || !inherits(g, "sf") || !nrow(g)) return(NULL)
       g
-    })
+    }
+    ugf_r <- shiny::reactiveVal(shiny::isolate(lire_ugf()))
+    shiny::observe({
+      path_r(app_state$current_project$path)
+      ugf_r(lire_ugf())
+    }, priority = 10)
 
     carte_r <- shiny::reactive({
       version()
@@ -317,7 +323,7 @@ mod_monitoring_events_server <- function(id, app_state) {
       }
       htmltools::tagList(
         # Sous 0,05 ha : bruit de l'estimation de couverture.
-        if (!is.null(ugf_r()) && hors >= 0.05) {
+        if (!is.null(ugf_r()) && hors >= events_seuil_hors(ugf_r())) {
           alerte(sprintf(i18n$t("evt_hors_carte"),
                          .events_nombre(hors, i18n, 2L)))
         },

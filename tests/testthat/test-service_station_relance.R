@@ -238,8 +238,8 @@ test_that("jamais automatique : aucun appel de lancement hors du bouton", {
   src <- list.files(testthat::test_path("..", "..", "R"), "\\.R$", full.names = TRUE)
   skip_if(!length(src), "pas de sources R")
   appels <- Filter(function(f) any(grepl("station_relance_lancer(", readLines(f, warn = FALSE), fixed = TRUE)), src)
-  expect_equal(basename(appels), "mod_project.R")
-  mod <- readLines(file.path(dirname(src[1]), "mod_project.R"))
+  expect_equal(basename(appels), "mod_station.R")
+  mod <- readLines(file.path(dirname(src[1]), "mod_station.R"))
   i <- grep("station_relance_lancer(", mod, fixed = TRUE)
   ouvert <- grep("observeEvent\\(input\\$station_lancer", mod)
   expect_true(length(i) == 1L && length(ouvert) == 1L && ouvert < i && i - ouvert < 6L)
@@ -391,7 +391,7 @@ test_that("module : bouton grise avec les raisons sans sylvostation, actif sinon
         deny_if_readonly = function(...) FALSE, .package = "nemetonshiny")
       st <- shiny::reactiveValues(current_project = NULL, project_id = "p317", refresh_projects = NULL,
                                   project_status = NULL, current_user = NULL)
-      shiny::testServer(mod_project_server, args = list(app_state = st, selected_parcels = shiny::reactiveVal(NULL)), {
+      shiny::testServer(mod_station_server, args = list(app_state = st), {
         html <- as.character(output$station_relance$html)
         if (cas == "sans") {
           expect_match(html, "disabled")

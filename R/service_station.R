@@ -78,7 +78,7 @@ station_message_erreur <- function(e, i18n) {
 }
 
 .STATION_FICHIERS_ACTIFS <- c("gradients.tif", "station-gradients.json", "incertitude.tif",
-                              "types.tif", "legende_types.csv", "moyennes_ugf.csv", "empreinte_ugf.json")
+                              "type_station.tif", "types.tif", "legende_types.csv", "moyennes_ugf.csv", "empreinte_ugf.json")
 
 #' Date du contrat (UTC, fractions de seconde acceptees) -> POSIXct
 #' @noRd
@@ -125,7 +125,7 @@ station_message_erreur <- function(e, i18n) {
 #' Importe un livrable de station dans un projet
 #'
 #' @param contrat Chemin du `station-gradients.json` (le GeoTIFF et les
-#'   fichiers optionnels `incertitude.tif`, `types.tif` sont lus a cote).
+#'   fichiers optionnels `incertitude.tif`, `type_station.tif` sont lus a cote).
 #' @param ugf `sf` des UGF, avec une colonne identifiant.
 #' @param project_path Dossier du projet.
 #' @param id Nom de la colonne identifiant de `ugf` (defaut `ug_id`).
@@ -185,15 +185,15 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
   on.exit(if (!reussi) unlink(travail, recursive = TRUE), add = TRUE)
 
   terra::writeRaster(coupe, file.path(travail, "gradients.tif"), overwrite = TRUE)
-  for (f in c("incertitude.tif", "types.tif")) {
+  for (f in c("incertitude.tif", "type_station.tif")) {
     p <- file.path(dossier_src, f)
     if (file.exists(p)) {
       terra::writeRaster(terra::crop(terra::rast(p), zone, snap = "out"),
                          file.path(travail, f), overwrite = TRUE,
-                         datatype = if (f == "types.tif") "INT4S" else "FLT4S")
+                         datatype = if (f == "type_station.tif") "INT4S" else "FLT4S")
     }
   }
-  # Libelles des types (facultatif, mission 326) : copie telle quelle a cote de types.tif
+  # Libelles des types (facultatif, mission 326) : copie telle quelle a cote de type_station.tif
   leg <- file.path(dossier_src, "legende_types.csv")
   if (file.exists(leg)) file.copy(leg, file.path(travail, "legende_types.csv"), overwrite = TRUE)
   e_new <- .station_emprise(coupe)
@@ -261,6 +261,9 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
     moyennes = moy,
     exclues = exclues,
     ancien = ancien,
+    # Ancien nom seul : non lu (pas de repli), l'interface le dit.
+    types_ancien_nom = file.exists(file.path(dossier_src, "types.tif")) &&
+      !file.exists(file.path(dossier_src, "type_station.tif")),
     fichiers = list.files(dossier, recursive = FALSE)
   )
 }

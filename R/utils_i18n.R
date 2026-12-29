@@ -1616,7 +1616,26 @@ TRANSLATIONS <- list(
   # Station (import d'un livrable GeoTIFF, mission 313)
   # ============================================================
   station_titre = list(fr = "Carte de station (livrable import\u00e9)", en = "Site map (imported deliverable)"),
-  station_aide = list(fr = "S\u00e9lectionnez le contrat station-gradients.json et son GeoTIFF (gradients.tif ; incertitude.tif et types.tif facultatifs). Le livrable est copi\u00e9 et d\u00e9coup\u00e9 dans le projet ; il n'est pas utilis\u00e9 comme covariable.", en = "Select the station-gradients.json contract and its GeoTIFF (gradients.tif; incertitude.tif and types.tif optional). The deliverable is copied and clipped into the project; it is not used as a covariate."),
+  tab_station = list(fr = "Station", en = "Station"),
+  station_renvoi = list(fr = "La station foresti\u00e8re (livrable, recalcul, CarHab, carte) se g\u00e8re dans Atlas > Station.", en = "The forest site (deliverable, recompute, CarHab, map) is managed in Atlas > Station."),
+  station_aff_types_ancien_nom = list(fr = "Le livrable porte types.tif : le nom attendu est type_station.tif. Les types de station ne sont pas lus ; le reste est import\u00e9.", en = "The deliverable has types.tif: the expected name is type_station.tif. Station types are not read; the rest is imported."),
+  station_aff_pas_couche = list(fr = "Le livrable ne contient pas cette couche.", en = "The deliverable does not contain this layer."),
+  station_couche_hydric = list(fr = "Gradient hydrique", en = "Water gradient"),
+  station_couche_bioclim = list(fr = "Gradient bioclimatique", en = "Bioclimatic gradient"),
+  station_couche_incertitude = list(fr = "Incertitude", en = "Uncertainty"),
+  station_incertitude_bande = list(fr = "Bande %s : \u00e9cart-type de la pr\u00e9diction trophique ; plus haut = moins s\u00fbr.", en = "Band %s: standard deviation of the trophic prediction; higher = less certain."),
+  station_bout_sec = list(fr = "sec", en = "dry"),
+  station_bout_humide = list(fr = "humide", en = "wet"),
+  station_bout_froid = list(fr = "froid", en = "cold"),
+  station_bout_chaud = list(fr = "chaud", en = "warm"),
+  station_ugf = list(fr = "UGF", en = "Management unit"),
+  station_licence = list(fr = "Licence du livrable : %s.", en = "Deliverable licence: %s."),
+  station_licence_absente = list(fr = "non indiqu\u00e9e dans le contrat", en = "not stated in the contract"),
+  station_tableau_titre = list(fr = "Moyennes par UGF (calcul\u00e9es \u00e0 l\u2019import)", en = "Means per management unit (computed at import)"),
+  station_tab_sans_livrable = list(fr = "Aucun livrable de station : importez-le avec le panneau de droite.", en = "No station deliverable: import it from the right panel."),
+  station_tab_lecture_seule = list(fr = "Projet en lecture seule : consultation seulement, ni import ni recalcul.", en = "Read-only project: view only, no import or recompute."),
+  station_tab_clic_aide = list(fr = "Cliquez sur la carte pour lire la valeur au point et l\u2019UGF.", en = "Click the map to read the value at that point and the management unit."),
+  station_aide = list(fr = "S\u00e9lectionnez le contrat station-gradients.json et son GeoTIFF (gradients.tif ; incertitude.tif, type_station.tif et legende_types.csv facultatifs). Le livrable est copi\u00e9 et d\u00e9coup\u00e9 dans le projet ; il n'est pas utilis\u00e9 comme covariable.", en = "Select the station-gradients.json contract and its GeoTIFF (gradients.tif; incertitude.tif, type_station.tif and legende_types.csv optional). The deliverable is copied and clipped into the project; it is not used as a covariate."),
   station_fichiers = list(fr = "Fichiers du livrable", en = "Deliverable files"),
   station_importer = list(fr = "Importer le livrable", en = "Import deliverable"),
   station_import_ok = list(fr = "Livrable de station import\u00e9.", en = "Site deliverable imported."),
@@ -1627,7 +1646,7 @@ TRANSLATIONS <- list(
   station_ser = list(fr = "Sylvo\u00e9cor\u00e9gion (SER) : %s", en = "Sylvo-ecoregion (SER): %s"),
   station_date_calcul = list(fr = "Calcul\u00e9 le %s (heure de Paris)", en = "Computed on %s (Paris time)"),
   station_aff_pas_livrable = list(fr = "Aucun livrable de station import\u00e9 : couche non propos\u00e9e.", en = "No station deliverable imported: layer not offered."),
-  station_aff_pas_types = list(fr = "Le livrable ne contient pas de types.tif : couche non propos\u00e9e.", en = "The deliverable has no types.tif: layer not offered."),
+  station_aff_pas_types = list(fr = "Le livrable ne contient pas de type_station.tif : couche non propos\u00e9e.", en = "The deliverable has no type_station.tif: layer not offered."),
   station_aff_illisible = list(fr = "Couche illisible : non propos\u00e9e.", en = "Unreadable layer: not offered."),
   station_aff_carhab_pas_cache = list(fr = "CarHab n'est pas encore charg\u00e9 pour ce projet.", en = "CarHab is not loaded for this project yet."),
   station_aff_carhab_hors_ligne = list(fr = "CarHab indisponible (hors ligne ou service en panne) : r\u00e9essayez plus tard.", en = "CarHab unavailable (offline or service down): try again later."),
@@ -1636,7 +1655,7 @@ TRANSLATIONS <- list(
   station_aff_carhab_legende = list(fr = "CarHab : grande physionomie", en = "CarHab: main physiognomy"),
   station_aff_types_titre = list(fr = "Types de station", en = "Station types"),
   station_aff_types_codes = list(fr = "L\u00e9gende des types : libell\u00e9s absents du livrable (legende_types.csv), la l\u00e9gende donne les codes.", en = "Type legend: labels missing from the deliverable (legende_types.csv), the legend shows codes."),
-  station_aff_pas_covariable = list(fr = "Affichage seulement : jamais utilis\u00e9 dans un calcul.", en = "Display only: never used in a computation."),
+  station_aff_pas_covariable = list(fr = "Types de station : affichage seulement, jamais utilis\u00e9s dans un calcul.", en = "Station types: display only, never used in a computation."),
   station_aff_carhab_titre = list(fr = "Habitat CarHab", en = "CarHab habitat"),
   station_aff_carhab_mention = list(fr = "CarHab \u2014 source : %s ; licence : %s ; mill\u00e9sime : fiche de m\u00e9tadonn\u00e9es du %s (livrables d\u00e9partementaux de juin 2024, \u00e9tude 309), t\u00e9l\u00e9charg\u00e9 le %s (heure de Paris). Affichage seulement, jamais utilis\u00e9 dans un calcul.", en = "CarHab \u2014 source: %s; licence: %s; vintage: metadata record of %s (departmental deliveries of June 2024, study 309), downloaded on %s (Paris time). Display only, never used in a computation."),
   station_aff_charger_carhab = list(fr = "Charger CarHab", en = "Load CarHab"),
@@ -1671,7 +1690,7 @@ TRANSLATIONS <- list(
   station_per_commit = list(fr = "Un livrable plus r\u00e9cent existe (version du producteur %s ; celui import\u00e9 : %s).", en = "A more recent deliverable exists (producer commit %s; the imported one: %s)."),
   station_per_utilisable = list(fr = "La comparaison utilise un livrable p\u00e9rim\u00e9 : les r\u00e9sultats restent utilisables, mais ils ne refl\u00e8tent peut-\u00eatre plus les UGF actuelles.", en = "The comparison uses an outdated deliverable: the results remain usable, but may no longer reflect the current management units."),
   station_per_commit_inconnu = list(fr = "La version la plus r\u00e9cente du producteur ne peut pas \u00eatre connue sans lancer le producteur : seules les UGF et la couverture sont compar\u00e9es.", en = "The producer's latest version cannot be known without running the producer: only the units and the coverage are compared."),
-  station_per_aide = list(fr = "Pour mettre \u00e0 jour : bouton \u00ab Recalculer la station \u00bb (Informations du projet). Rien n'est recalcul\u00e9 automatiquement.", en = "To update: use the \u00ab Recompute the site map \u00bb button (Project information). Nothing is recomputed automatically."),
+  station_per_aide = list(fr = "Pour mettre \u00e0 jour : bouton \u00ab Recalculer la station \u00bb (Atlas > Station). Rien n'est recalcul\u00e9 automatiquement.", en = "To update: use the \u00ab Recompute the site map \u00bb button (Atlas > Station). Nothing is recomputed automatically."),
   station_recalculer = list(fr = "Recalculer la station", en = "Recompute the site map"),
   station_rel_titre = list(fr = "Recalculer la station ?", en = "Recompute the site map?"),
   station_rel_confirm = list(fr = "Le calcul de sylvostation est long (Marsannay : 61 dalles \u00e0 traiter) et la machine sera occup\u00e9e pendant ce temps. Il tourne en priorit\u00e9 basse, dans un processus s\u00e9par\u00e9 ; vous pouvez l'annuler. Le livrable actuel n'est remplac\u00e9 qu'\u00e0 la fin, s'il est valide ; l'ancien est gard\u00e9 pour la comparaison.", en = "The sylvostation computation is long (Marsannay: 61 tiles to process) and the machine will be busy meanwhile. It runs at low priority in a separate process; you can cancel it. The current deliverable is replaced only at the end, if valid; the old one is kept for comparison."),
@@ -9226,8 +9245,8 @@ TRANSLATIONS <- list(
     en = "Import refused: the map is not in Lambert-93 (EPSG:2154)."
   ),
   evt_hors_carte = list(
-    fr = "%s ha de vos UGF ne sont pas couverts par cette carte.",
-    en = "%s ha of your management units are not covered by this map."
+    fr = "%s ha de vos UGF ne sont pas couverts par cette carte (hors emprise ou hors for\u00eat).",
+    en = "%s ha of your management units are not covered by this map (outside its extent or outside forest)."
   ),
   evt_reduit = list(
     fr = "Affichage r\u00e9duit \u00e0 des pixels de %s m ; les surfaces et le clic gardent la r\u00e9solution d'origine.",
@@ -10920,8 +10939,8 @@ TRANSLATIONS <- list(
     en = "Each time is an area-weighted average: a block mixing 20 and 80 years over equal areas gives 50."
   ),
   vr_ri_blocs_carhab_absent = list(
-    fr = "Pour compl\u00e9ter les types manquants, chargez CarHab avec le bouton \u00ab Charger CarHab \u00bb de la carte.",
-    en = "To fill the missing types, load CarHab with the \"Load CarHab\" button of the map."
+    fr = "Pour compl\u00e9ter les types manquants, chargez CarHab dans Atlas > Station (bouton \u00ab Charger CarHab \u00bb).",
+    en = "To fill the missing types, load CarHab in Atlas > Station (\"Load CarHab\" button)."
   ),
   vr_ri_blocs_carhab_sans_physio = list(
     fr = "La carte CarHab charg\u00e9e ne donne pas de physionomie (for\u00eat, lande, etc.) : les types non saisis restent inconnus.",

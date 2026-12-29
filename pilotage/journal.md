@@ -747,3 +747,12 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - Légende du réseau typé posée sans `group` par un observateur (couche allumée et indéterminés présents) : `addLegend(group = )` la faisait revenir après `removeControl()`. Vérifié avec chromote, français et anglais, données fabriquées.
 - Avec des indéterminés, les messages disent « tout le réseau classé ». « satellite » retiré de l'infobulle d'une source de hauteur inconnue.
 - Suite possible, non faite : le badge SPOT ou FORMSpoT dépend d'un nemeton postérieur à 2026.12.27 ; la branche qui l'appelle et la relecture des attributs d'un projet rouvert sont inchangées.
+
+## 2026-12-29 — Mission 380 : sous-onglet Station (choix tranchés par `dev`, délégation du 2026-11-18)
+
+- Incertitude : la bande montrée est `sd_cv_trophic` (nommée dans la légende).
+- Licence : le contrat de station n'en porte pas ; on écrit « non indiquée », on n'en invente pas.
+- Sens d'un gradient : lu dans `bandes[].sens` ; phrase non reconnue, on l'affiche sans « sec/humide » ni « froid/chaud ».
+- « Charger CarHab » est refusé sur un projet en lecture seule (il écrit dans le projet).
+- Événements : seuil « non couvert » à 0,02 % de la surface (plancher 0,05 ha) ; réduction d'affichage à 4 millions de pixels ; le texte dit que le hors forêt est compté.
+- Tant que la mission 384 n'est pas faite, un recalcul sylvostation produit `types.tif` : types non lus, message affiché.
