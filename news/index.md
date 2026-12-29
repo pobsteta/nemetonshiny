@@ -2,6 +2,30 @@
 
 ## nemetonshiny 2026.12.8.9000 (développement)
 
+### reGénération : badge de canopée (mission 368)
+
+- Le badge et son infobulle nomment la source de la hauteur prédite
+  (SPOT ou FORMSpoT, sinon « un modèle ») au lieu de « CHM ML
+  (Open-Canopy) ». Le badge SPOT ou FORMSpoT demande un nemeton qui
+  signale ces hauteurs comme prédites (version suivant 2026.12.27).
+  *English: the canopy badge now names the actual predicted-height
+  source.*
+
+### Desserte : tronçons « Indéterminé » (mission 368)
+
+- Avec foretaccess 2.6.4, les tronçons en aval d’une parcelle sans
+  volume ne sont pas classés. Le tableau du typage les montre sur une
+  ligne « Indéterminé » (longueur, tiret dans « Part ») ; les parts
+  primaire, secondaire et tertiaire portent sur la seule longueur
+  classée, et une note le dit. La carte les trace en gris, avec une
+  légende affichée tant que la couche « Réseau typé » est allumée. Sans
+  tronçon indéterminé, rien ne change.
+- Plancher `foretaccess (>= 2.6.4)`.
+- *English: segments whose parcel volume is missing now show as
+  “Undetermined” (length, dash for the share; grey on the map); shares
+  are computed on the classified length only. Requires foretaccess \>=
+  2.6.4.*
+
 ### Suivi sanitaire : onglet « Événements » (mission 362)
 
 - Nouvel onglet après « ICD » : import dans `<projet>/data/evenements/`

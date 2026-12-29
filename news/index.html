@@ -36,6 +36,17 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
+<h3 id="regénération--badge-de-canopée-mission-2026-12-8-9000">reGénération : badge de canopée (mission 368)<a class="anchor" aria-label="anchor" href="#reg%C3%A9n%C3%A9ration--badge-de-canop%C3%A9e-mission-2026-12-8-9000"></a></h3>
+<ul><li>Le badge et son infobulle nomment la source de la hauteur prédite (SPOT ou FORMSpoT, sinon « un modèle ») au lieu de « CHM ML (Open-Canopy) ». Le badge SPOT ou FORMSpoT demande un nemeton qui signale ces hauteurs comme prédites (version suivant 2026.12.27). <em>English: the canopy badge now names the actual predicted-height source.</em>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="desserte--tronçons--indéterminé--mission-2026-12-8-9000">Desserte : tronçons « Indéterminé » (mission 368)<a class="anchor" aria-label="anchor" href="#desserte--tron%C3%A7ons--ind%C3%A9termin%C3%A9--mission-2026-12-8-9000"></a></h3>
+<ul><li>Avec foretaccess 2.6.4, les tronçons en aval d’une parcelle sans volume ne sont pas classés. Le tableau du typage les montre sur une ligne « Indéterminé » (longueur, tiret dans « Part ») ; les parts primaire, secondaire et tertiaire portent sur la seule longueur classée, et une note le dit. La carte les trace en gris, avec une légende affichée tant que la couche « Réseau typé » est allumée. Sans tronçon indéterminé, rien ne change.</li>
+<li>Plancher <code>foretaccess (&gt;= 2.6.4)</code>.</li>
+<li><em>English: segments whose parcel volume is missing now show as “Undetermined” (length, dash for the share; grey on the map); shares are computed on the classified length only. Requires foretaccess &gt;= 2.6.4.</em></li>
+</ul></div>
+<div class="section level3">
 <h3 id="suivi-sanitaire--onglet--événements--mission-2026-12-8-9000">Suivi sanitaire : onglet « Événements » (mission 362)<a class="anchor" aria-label="anchor" href="#suivi-sanitaire--onglet--%C3%A9v%C3%A9nements--mission-2026-12-8-9000"></a></h3>
 <ul><li>Nouvel onglet après « ICD » : import dans <code>&lt;projet&gt;/data/evenements/</code> d’une carte des événements déjà calculée par <code>alphaearthnemeton</code> (<code>evenements.tif</code> obligatoire, <code>evenements.gpkg</code> et <code>zones_radar.csv</code> facultatifs), sans aucun calcul ni nouvelle dépendance. Refus sans rien écrire (couche ou métadonnées manquantes, carte hors des UGF) ; remplacement après confirmation.</li>
 <li>Carte « Événements » ou « Essences » (OSM ou satellite, contour des UGF), lecture d’un point au clic, surfaces en hectares dans les UGF par essence et par événement, téléchargement des fichiers importés. « Coupe probable » et « à vérifier » restent à part des coupes rases ; la mention SUFOSAT (CC BY-NC 4.0) s’affiche si <code>zones_radar.csv</code> le cite.</li>
