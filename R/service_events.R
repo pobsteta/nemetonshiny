@@ -1,9 +1,7 @@
 # service_events.R - Carte des evenements (feux, coupes, deperissement).
 #
-# La carte est calculee ailleurs (alphaearthnemeton, `livrables/evenements/`).
-# L'app lit des fichiers : controle, copie dans `<projet>/data/evenements/`,
-# surfaces dans les UGF et lecture d'un pixel. Aucun calcul d'evenement ici,
-# aucune dependance a alphaearthnemeton.
+# Lecture de `<projet>/data/evenements/` : surfaces dans les UGF et lecture d'un
+# pixel. Le calcul est dans `service_evenements_calcul.R`.
 
 # Couleurs reprises de `.EVENEMENTS_COULEURS` (alphaearthnemeton/R/events.R).
 .EVT_COULEURS <- c("0" = "#d9e8d3", "1" = "#e8a33d", "2" = "#7a3fa0",
@@ -106,86 +104,6 @@ events_codes_presents <- function(r, couche) {
   x
 }
 
-# Controle des fichiers choisis. `files` : data.frame `name`, `datapath`
-# (forme de `shiny::fileInput`). Rend `list(ok, cle, arg, sources, ignores)` ;
-# rien n'est ecrit.
-events_controler <- function(files, ugf) {
-  refus <- function(cle, arg = NULL) list(ok = FALSE, cle = cle, arg = arg)
-  if (is.null(files) || !nrow(files)) return(refus("evt_refus_sans_raster"))
-  noms <- tolower(files$name)
-  tif <- which(noms == .EVT_FICHIERS[["tif"]])
-  if (!length(tif)) tif <- which(grepl("\\.tiff?$", noms))
-  if (length(tif) != 1L) return(refus("evt_refus_sans_raster"))
-  sources <- c(tif = files$datapath[tif])
-  pris <- tif
-  for (k in c("gpkg", "csv")) {
-    i <- which(noms == .EVT_FICHIERS[[k]])
-    if (length(i)) {
-      sources[[k]] <- files$datapath[i[1]]
-      pris <- c(pris, i[1])
-    }
-  }
-
-  lu <- tryCatch(events_lire(sources[["tif"]]), error = function(e) NULL)
-  if (is.null(lu)) return(refus("evt_refus_illisible", files$name[tif]))
-  r <- lu$raster
-  manquantes <- setdiff(.EVT_COUCHES, names(r))
-  if (length(manquantes)) {
-    return(refus("evt_refus_couches", paste(manquantes, collapse = ", ")))
-  }
-  meta <- c("CLASSES", "EVENEMENTS")[c(is.null(lu$classes),
-                                       is.null(lu$evenements))]
-  if (length(meta)) return(refus("evt_refus_metadonnees",
-                                 paste(meta, collapse = ", ")))
-  # Les surfaces supposent des pixels plans et metriques : Lambert-93 seul.
-  if (!isTRUE(terra::same.crs(r, "EPSG:2154"))) return(refus("evt_refus_crs"))
-  if (is.null(ugf) || !nrow(ugf)) return(refus("evt_refus_sans_ugf"))
-  x <- tryCatch(.events_dans_ugf(r[["evenement"]], ugf),
-                error = function(e) NULL)
-  if (is.null(x) || !any(!is.na(x$evenement))) return(refus("evt_refus_emprise"))
-
-  if ("gpkg" %in% names(sources) &&
-      is.null(tryCatch(suppressWarnings(sf::st_layers(sources[["gpkg"]])),
-                       error = function(e) NULL))) {
-    return(refus("evt_refus_illisible", .EVT_FICHIERS[["gpkg"]]))
-  }
-  if ("csv" %in% names(sources) &&
-      is.null(.events_lire_csv(sources[["csv"]]))) {
-    return(refus("evt_refus_illisible", .EVT_FICHIERS[["csv"]]))
-  }
-  list(ok = TRUE, sources = sources, ignores = files$name[-pris])
-}
-
-# Import : controle puis copie. `statut` : "refus" (rien ecrit), "confirmer"
-# (une carte existe et `remplacer` est faux, rien ecrit), "ok".
-events_importer <- function(files, project_path, ugf, remplacer = FALSE) {
-  ctl <- events_controler(files, ugf)
-  if (!ctl$ok) return(c(list(statut = "refus"), ctl))
-  dest <- events_dir(project_path)
-  if (!is.null(events_raster_path(project_path)) && !isTRUE(remplacer)) {
-    return(list(statut = "confirmer"))
-  }
-  # Copie dans un dossier d'attente puis bascule : l'ancienne carte reste
-  # entiere tant que la nouvelle n'est pas complete.
-  dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
-  attente <- tempfile("evenements_", tmpdir = dirname(dest))
-  dir.create(attente)
-  on.exit(unlink(attente, recursive = TRUE), add = TRUE)
-  copie <- file.copy(ctl$sources,
-                     file.path(attente, .EVT_FICHIERS[names(ctl$sources)]))
-  if (!all(copie)) return(list(statut = "refus", cle = "evt_refus_copie"))
-  ancien <- paste0(attente, "_ancien")
-  if (dir.exists(dest) && !file.rename(dest, ancien)) {
-    return(list(statut = "refus", cle = "evt_refus_copie"))
-  }
-  if (!file.rename(attente, dest)) {
-    if (dir.exists(ancien)) file.rename(ancien, dest)
-    return(list(statut = "refus", cle = "evt_refus_copie"))
-  }
-  unlink(ancien, recursive = TRUE)
-  list(statut = "ok", ignores = ctl$ignores)
-}
-
 # Surfaces (ha) dans les UGF, par essence et evenement. Chaque pixel compte
 # pour la part de lui que les UGF couvrent.
 events_surfaces <- function(r, ugf) {
@@ -235,6 +153,7 @@ events_reduire <- function(r, max_cells = getOption("nemeton.events_max_cells",
 events_source_inconnue <- function(project_path, codes) {
   d <- events_dir(project_path)
   !is.null(d) && 2L %in% codes &&
+    !file.exists(file.path(d, "sources.json")) &&
     !file.exists(file.path(d, .EVT_FICHIERS[["csv"]]))
 }
 

@@ -1,0 +1,269 @@
+# service_evenements_calcul.R - Calcul de la carte des evenements (mission 387).
+#
+# Aucun calcul d'evenement ici : radar par `nemetonsar::nemetonsar_run()`,
+# croisement par `alphaearthnemeton::aef_event_map()` (jamais SUFOSAT). L'app
+# enchaine, publie dans `<projet>/data/evenements/` et dit ce qui a manque.
+
+# Versions minimales (les deux paquets sont en Suggests).
+.EVT_PAQUETS <- c(alphaearthnemeton = "2026.12.1", nemetonsar = "2026.12.2",
+                  ranger = "0")
+# La carte radar commence en 2019 (nemetonsar).
+.EVT_RADAR_DEBUT <- "2019-01-01"
+
+.evt_version <- function(p) {
+  tryCatch(as.character(utils::packageVersion(p)),
+           error = function(e) NA_character_)
+}
+
+# NULL si tout est la ; sinon "paquet (>= version)" separes par des virgules.
+.evt_paquets_manquants <- function(version = .evt_version) {
+  ko <- vapply(names(.EVT_PAQUETS), function(p) {
+    v <- version(p)
+    is.na(v) || utils::compareVersion(v, .EVT_PAQUETS[[p]]) < 0L
+  }, logical(1))
+  if (!any(ko)) return(NULL)
+  p <- names(.EVT_PAQUETS)[ko]
+  paste(ifelse(.EVT_PAQUETS[p] == "0", p,
+               sprintf("%s (>= %s)", p, .EVT_PAQUETS[p])), collapse = ", ")
+}
+
+# Appels aux moteurs, isoles pour les simuler dans les tests.
+.evt_moteur_modele <- function() alphaearthnemeton::aef_model_download()
+.evt_moteur_radar <- function(...) nemetonsar::nemetonsar_run(...)
+.evt_moteur_carte <- function(...) alphaearthnemeton::aef_event_map(...)
+
+# Scenes Sentinel-2 du cache (un sous-dossier par scene).
+.evt_scenes <- function(s2_dir) {
+  if (is.null(s2_dir) || !dir.exists(s2_dir)) return(character(0))
+  d <- list.dirs(s2_dir, recursive = FALSE)
+  sort(basename(d[file.exists(file.path(d, "B8A.tif"))]))
+}
+
+# Dernier raster ICD annuel (`annuel/<annee>.tif`), NULL sans ICD.
+.evt_icd_raster <- function(result_dir) {
+  if (is.null(result_dir) || !dir.exists(result_dir)) return(NULL)
+  f <- list.files(result_dir, "^[0-9]{4}\\.tif$", recursive = TRUE,
+                  full.names = TRUE)
+  f <- f[basename(dirname(f)) == "annuel"]
+  if (!length(f)) return(NULL)
+  f[order(basename(f), file.mtime(f), decreasing = TRUE)][1]
+}
+
+# Entrees du calcul, ou la raison pour laquelle il n'a pas lieu.
+events_entrees <- function(project) {
+  non <- function(cle, arg = NULL) list(ok = FALSE, cle = cle, arg = arg)
+  if (is.null(project) || is.null(project$path)) return(non("evt_sans_projet"))
+  ko <- .evt_paquets_manquants()
+  if (!is.null(ko)) return(non("evt_paquet_absent", ko))
+  aoi <- project$parcels
+  if (!inherits(aoi, "sf") || !nrow(aoi)) return(non("evt_sans_emprise"))
+  src <- project_source_s2(project$metadata)
+  s2 <- .resolve_s2_cache_dir(project, "icd")
+  if (!length(.evt_scenes(s2))) return(non("evt_sans_sentinel2"))
+  list(ok = TRUE, path = project$path, aoi = aoi, s2_dir = s2,
+       icd = .evt_icd_raster(.icd_result_dir(
+         project$path, .source_s2_declaree("icd", src))))
+}
+
+events_travail_dir <- function(project_path) {
+  file.path(project_path, "cache", "evenements")
+}
+
+# Cle de l'etape "a jour".
+.cle_etape_sante_evenements <- function(cache_dir, e) {
+  .etape_cle(list(
+    emprise = .etape_empreinte_emprise(e$aoi),
+    scenes = .evt_scenes(e$s2_dir),
+    icd = .etape_identite_fichier(e$icd) %||% "absent",
+    versions = vapply(names(.EVT_PAQUETS), .evt_version, character(1)),
+    logique = .etape_version_logique("sante_evenements")),
+    # ICD facultatif : sa cle absente ne doit pas rendre celle-ci incalculable.
+    amont = list(icd = .etape_cle_amont(cache_dir, "sante_icd") %||% "sans"))
+}
+
+# Etat d'avancement, ecrit par l'enfant et lu par l'ecran.
+.evt_noter_etape <- function(path, etape, i = NA, n = NA) {
+  if (is.null(path)) return(invisible(NULL))
+  tryCatch(jsonlite::write_json(
+    list(etape = etape, i = i, n = n, depuis = as.numeric(Sys.time())),
+    path, auto_unbox = TRUE, na = "null"), error = function(e) NULL)
+  invisible(NULL)
+}
+
+events_lire_etape <- function(path) {
+  if (is.null(path) || !file.exists(path)) return(NULL)
+  tryCatch(jsonlite::fromJSON(path), error = function(e) NULL,
+           warning = function(w) NULL)
+}
+
+.evt_stop_demande <- function(cancel_path) {
+  if (!is.null(cancel_path) && file.exists(cancel_path)) {
+    rlang::abort("Event map cancelled.", class = "evt_annule")
+  }
+}
+
+# Radar : carte du jour reprise si l'emprise et la version sont les memes ;
+# sinon tout est retelecharge (nemetonsar ne garde pas les images).
+.evt_radar <- function(aoi, dir, forcer, date_fin = Sys.Date()) {
+  cle <- rlang::hash(list(sf::st_as_text(sf::st_geometry(aoi)),
+                          as.character(date_fin), .evt_version("nemetonsar")))
+  marque <- file.path(dir, "radar.rds")
+  vu <- if (!forcer && file.exists(marque)) {
+    tryCatch(readRDS(marque), error = function(e) NULL)
+  }
+  if (identical(vu$cle, cle) && file.exists(file.path(dir, "objets.tif"))) {
+    return(c(vu, repris = TRUE))
+  }
+  unlink(dir, recursive = TRUE)
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  contour <- file.path(dir, "emprise.gpkg")
+  sf::st_write(sf::st_sf(geometry = sf::st_geometry(aoi)), contour,
+               quiet = TRUE)
+  t0 <- Sys.time()
+  # Jamais `tryCatch(warning = )` : la carte serait perdue.
+  res <- withCallingHandlers(
+    .evt_moteur_radar(contour, as.Date(.EVT_RADAR_DEBUT), date_fin,
+                               dir, bdforet = "wfs"),
+    nemetonsar_avertissement_bascule = function(w) {
+      invokeRestart("muffleWarning")
+    })
+  b <- res$bascule_s1
+  out <- list(
+    cle = cle,
+    duree_s = as.numeric(difftime(Sys.time(), t0, units = "secs")),
+    bascule = if (!is.null(b) && isTRUE(b$periode_apres)) {
+      list(date = format(b$date), nb = b$nb_objets_apres)
+    })
+  saveRDS(out, marque)
+  c(out, repris = FALSE)
+}
+
+# Calcul complet, dans l'enfant plafonne. Rend `list(status, cle, arg)`.
+.evenements_enfant <- function(path, aoi, s2_dir, icd = NULL, forcer = FALSE,
+                               etat_path = NULL, cancel_path = NULL) {
+  annule <- list(status = "cancelled")
+  travail <- events_travail_dir(path)
+  dir.create(travail, recursive = TRUE, showWarnings = FALSE)
+  tryCatch({
+    .evt_noter_etape(etat_path, "modele")
+    # Avant le radar : sans modele, inutile de telecharger.
+    modele <- tryCatch(.evt_moteur_modele(),
+                       error = function(e) NULL)
+    if (is.null(modele)) {
+      return(list(status = "skipped", cle = "evt_modele_absent"))
+    }
+    .evt_stop_demande(cancel_path)
+    .evt_noter_etape(etat_path, "radar")
+    erreur <- NULL
+    radar_dir <- file.path(travail, "radar")
+    radar <- tryCatch(.evt_radar(aoi, radar_dir, forcer),
+                      error = function(e) {
+                        erreur <<- conditionMessage(e)
+                        NULL
+                      })
+    .evt_stop_demande(cancel_path)
+    aef_dir <- file.path(travail, "aef")
+    if (forcer) unlink(file.path(aef_dir, "etapes"), recursive = TRUE)
+    res <- .evt_moteur_carte(
+      aoi, s2_dir, aef_dir, icd = icd,
+      radar = if (!is.null(radar)) radar_dir, model = modele,
+      progress = function(step, i, n, state) {
+        .evt_stop_demande(cancel_path)
+        if (identical(state, "debut")) .evt_noter_etape(etat_path, step, i, n)
+      })
+    if (is.null(res$events)) {
+      return(list(status = "skipped", cle = "evt_sans_foret"))
+    }
+    sources <- res$sources
+    if (!is.null(erreur)) {
+      i <- sources$source == "radar"
+      sources$statut[i] <- "en \u00e9chec"
+      sources$code[i] <- "panne"
+    }
+    degrade <- any(!sources$code %in% c("ok", "sans_objet"))
+    ok <- .events_publier(file.path(aef_dir, "evenements"), path, list(
+      date = format(Sys.time(), "%Y-%m-%d %H:%M"),
+      sources = sources[, c("source", "statut", "code")],
+      radar = list(repris = isTRUE(radar$repris), duree_s = radar$duree_s,
+                   bascule = radar$bascule)))
+    if (!ok) return(list(status = "error", cle = "evt_publication"))
+    list(status = "ok", degrade = degrade)
+  }, evt_annule = function(e) annule)
+}
+
+# Copie dans un dossier d'attente puis bascule : l'ancienne carte reste entiere
+# tant que la nouvelle n'est pas complete.
+.events_publier <- function(source_dir, project_path, sources) {
+  f <- file.path(source_dir, unname(.EVT_FICHIERS))
+  f <- f[file.exists(f)]
+  if (!any(basename(f) == .EVT_FICHIERS[["tif"]])) return(FALSE)
+  dest <- events_dir(project_path)
+  dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+  attente <- tempfile("evenements_", tmpdir = dirname(dest))
+  dir.create(attente)
+  on.exit(unlink(attente, recursive = TRUE), add = TRUE)
+  if (!all(file.copy(f, attente))) return(FALSE)
+  jsonlite::write_json(sources, file.path(attente, "sources.json"),
+                       auto_unbox = TRUE, null = "null")
+  ancien <- paste0(attente, "_ancien")
+  if (dir.exists(dest) && !file.rename(dest, ancien)) return(FALSE)
+  if (!file.rename(attente, dest)) {
+    if (dir.exists(ancien)) file.rename(ancien, dest)
+    return(FALSE)
+  }
+  unlink(ancien, recursive = TRUE)
+  TRUE
+}
+
+# Sources du dernier calcul ; NULL pour une carte importee ou absente.
+events_sources <- function(project_path) {
+  d <- events_dir(project_path)
+  if (is.null(d)) return(NULL)
+  f <- file.path(d, "sources.json")
+  if (!file.exists(f)) return(NULL)
+  tryCatch(jsonlite::fromJSON(f), error = function(e) NULL)
+}
+
+run_events_async <- function() {
+  .dev_pkg_path <- tryCatch(
+    if (isTRUE(pkgload::is_dev_package("nemetonshiny")))
+      find.package("nemetonshiny")
+    else NULL,
+    error = function(e) NULL)
+  .worker_envvars <- .capture_worker_envvars()
+  shiny::ExtendedTask$new(function(args, marker_path = NULL) {
+    if (requireNamespace("future", quietly = TRUE)) {
+      if (!any(c("multisession", "multicore", "cluster") %in%
+               class(future::plan()))) .ensure_async_plan()
+    }
+    promises::future_promise({
+      .apply_worker_envvars(.worker_envvars)
+      on.exit(.release_worker_memory(), add = TRUE)
+      if (!is.null(.dev_pkg_path) && requireNamespace("pkgload", quietly = TRUE)) {
+        pkgload::load_all(.dev_pkg_path, quiet = TRUE)
+      } else {
+        loadNamespace("nemetonshiny")
+      }
+      # En developpement, l'enfant chargerait le paquet installe : appel direct.
+      if (is.null(.dev_pkg_path) && .icd_plafond_possible()) {
+        .run_capped(fun = ".evenements_enfant", package = "nemetonshiny",
+                    args = args, marker_path = marker_path, quiet = FALSE,
+                    log_path = .child_log_path(dirname(args$etat_path),
+                                               "evenements"))
+      } else {
+        do.call(.evenements_enfant, args)
+      }
+    }, seed = TRUE)
+  })
+}
+
+# Arret : drapeau lu entre les etapes, et arret dur de l'enfant plafonne.
+events_arreter <- function(cancel_path, marker_path) {
+  if (!is.null(cancel_path)) file.create(cancel_path)
+  if (!is.null(marker_path) && file.exists(marker_path)) {
+    f <- tryCatch(utils::getFromNamespace("stop_memory_capped", "nemeton"),
+                  error = function(e) NULL)
+    if (!is.null(f)) tryCatch(f(marker_path), error = function(e) NULL)
+  }
+  invisible(TRUE)
+}

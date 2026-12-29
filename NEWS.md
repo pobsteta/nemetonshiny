@@ -1,5 +1,23 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Les « Événements » sont calculés par l'application (mission 387)
+
+* Nouvelle étape de **« Tout calculer »**, après l'ICD, et bouton **Calculer**
+  dans l'onglet : radar Sentinel-1 (`nemetonsar`, depuis 2019, masque BD Forêt),
+  puis croisement avec les essences, les feux EFFIS et le dépérissement
+  (`alphaearthnemeton::aef_event_map()`, sans SUFOSAT). Arrêt possible ; chaque
+  source absente ou en échec est dite, avec ce que cela change.
+  / "Events" are now computed by the app ("Run everything" step and button).
+* `nemetonsar` (>= 2026.12.2) et `alphaearthnemeton` (>= 2026.12.1) en
+  `Suggests` : sans eux, l'étape est sautée avec sa raison. Le modèle des
+  essences n'est pas encore diffusé : sans lui, l'étape est sautée aussi.
+
+### Changements cassants
+
+* L'**import** d'une carte des événements (`.tif`, `.gpkg`, `.csv`) est retiré.
+  Une carte déjà importée reste affichée jusqu'au premier calcul réussi ; le
+  téléchargement pour QGIS reste.
+
 ## Sous-onglet « Station » dans Atlas (mission 380)
 
 * Nouveau sous-onglet **Atlas > Station** : import du livrable, recalcul, CarHab,

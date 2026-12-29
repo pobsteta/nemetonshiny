@@ -84,6 +84,8 @@ PIPELINE_STEPS <- list(
   # ICD (indicateur composite de decoloration) : lit le cache Sentinel-2 que
   # l'ingest FAST remplit, d'ou sa place apres lui ; independant des deux autres.
   list(id = "sante_icd",       module = "monitoring",    label = "pipeline_step_sante_icd"),
+  # Carte des evenements (mission 387) : croise l'ICD et les images de FAST.
+  list(id = "sante_evenements", module = "monitoring",   label = "pipeline_step_sante_evenements"),
   list(id = "ia_synthese",     module = "synthesis",     label = "pipeline_step_ia_synthese"),
   list(id = "ia_plan",         module = "action_plan",   label = "pipeline_step_ia_plan")
 )

@@ -39,52 +39,10 @@ evt_ugf <- function(xmin = 800000, xmax = 800100, ymin = 6700000,
 
 evt_ha <- function(s, code) sum(s$surface_ha[s$evenement == code])
 
-test_that("import copie les fichiers et ignore les autres", {
-  proj <- withr::local_tempdir()
-  f <- evt_fichiers()
-  csv <- file.path(dirname(f$datapath), "z.csv")
-  writeLines('"zone","part_sufosat","source"\n1,NA,"radar"', csv)
-  f <- rbind(f, data.frame(name = c("zones_radar.csv", "surfaces_ha.csv"),
-                           datapath = c(csv, csv)))
-  res <- events_importer(f, proj, evt_ugf())
-  expect_equal(res$statut, "ok")
-  expect_equal(res$ignores, "surfaces_ha.csv")
-  expect_setequal(list.files(events_dir(proj)),
-                  c("evenements.tif", "zones_radar.csv"))
-  expect_equal(list.files(file.path(proj, "data")), "evenements")
-  # Export : les fichiers importes, et eux seuls.
-  expect_setequal(basename(events_fichiers(proj)),
-                  c("evenements.tif", "zones_radar.csv"))
-  # La seule colonne part_sufosat ne vaut pas citation.
-  expect_false(events_cite_sufosat(proj))
-  writeLines('"zone","part_sufosat","source"\n1,1,"SUFOSAT"',
-             file.path(events_dir(proj), "zones_radar.csv"))
-  expect_true(events_cite_sufosat(proj))
-})
-
-test_that("chaque refus n'ecrit rien", {
-  proj <- withr::local_tempdir()
-  cas <- list(
-    evt_refus_sans_raster = list(
-      data.frame(name = "a.gpkg", datapath = tempfile()), evt_ugf()),
-    evt_refus_couches = list(
-      evt_fichiers(couches = c("essence", "evenement", "date_debut")),
-      evt_ugf()),
-    evt_refus_metadonnees = list(evt_fichiers(metags = FALSE), evt_ugf()),
-    evt_refus_emprise = list(evt_fichiers(x0 = 900000), evt_ugf()),
-    evt_refus_sans_ugf = list(evt_fichiers(), NULL))
-  for (cle in names(cas)) {
-    res <- events_importer(cas[[cle]][[1]], proj, cas[[cle]][[2]])
-    expect_equal(res$statut, "refus", info = cle)
-    expect_equal(res$cle, cle)
-    expect_false(dir.exists(file.path(proj, "data")), info = cle)
-    expect_true(cle %in% names(TRANSLATIONS))
-  }
-})
-
 test_that("surfaces exactes, entieres et coupees aux UGF", {
   proj <- withr::local_tempdir()
-  events_importer(evt_fichiers(), proj, evt_ugf())
+  dir.create(events_dir(proj), recursive = TRUE)
+  evt_fichiers(dir = events_dir(proj))
   r <- events_lire(events_raster_path(proj))$raster
   s <- events_surfaces(r, evt_ugf())
   expect_equal(sum(s$surface_ha), 0.2, tolerance = 1e-6)
@@ -125,24 +83,21 @@ evt_projet <- function(path, ugf = evt_ugf()) {
   list(id = "evt", path = path, metadata = list(), indicators_sf = ugf)
 }
 
-test_that("le module : projet sans carte, import, remplacement, legende", {
+test_that("le module : projet sans carte, puis carte presente", {
   proj <- withr::local_tempdir()
   app_state <- shiny::reactiveValues(language = "fr",
                                      current_project = evt_projet(proj))
-  modales <- 0L
   testthat::local_mocked_bindings(
     ug_build_sf = function(projet) NULL, .package = "nemetonshiny")
-  testthat::local_mocked_bindings(
-    showModal = function(...) modales <<- modales + 1L,
-    removeModal = function(...) NULL, .package = "shiny")
-
   shiny::testServer(mod_monitoring_events_server,
                     args = list(app_state = app_state), {
-    expect_match(output$vide$html, "Aucune carte import")
+    expect_match(output$vide$html, "Pas encore de carte")
     expect_null(output$tableau$html %||% NULL)
-
-    session$setInputs(fichiers = evt_fichiers())
-    expect_true(file.exists(events_raster_path(proj)))
+  })
+  dir.create(events_dir(proj), recursive = TRUE)
+  evt_fichiers(dir = events_dir(proj))
+  shiny::testServer(mod_monitoring_events_server,
+                    args = list(app_state = app_state), {
     expect_equal(evt_ha(session$returned$surfaces(), 3), 0.02,
                  tolerance = 1e-6)
     x <- session$returned$couche()
@@ -153,16 +108,7 @@ test_that("le module : projet sans carte, import, remplacement, legende", {
 
     session$setInputs(couche = "essence")
     expect_equal(session$returned$couche()$libelles, c("Chenes", "Hetre"))
-
-    # Remplacement : refuse tant qu'il n'est pas confirme.
-    avant <- tools::md5sum(events_raster_path(proj))
-    autre <- evt_fichiers(x0 = 800010)
-    session$setInputs(fichiers = autre)
-    expect_equal(modales, 1L)
-    expect_equal(tools::md5sum(events_raster_path(proj)), avant)
-    session$setInputs(remplacer = 1L)
-    expect_false(identical(unname(tools::md5sum(events_raster_path(proj))),
-                           unname(avant)))
+    session$setInputs(couche = "evenement")
 
     pt <- sf::st_coordinates(sf::st_transform(
       sf::st_sfc(sf::st_point(c(800035, 6700015)), crs = 2154), 4326))
@@ -265,13 +211,6 @@ test_that("les libelles du fichier sont echappes a l'ecran", {
   })
 })
 
-test_that("une carte hors Lambert-93 est refusee", {
-  proj <- withr::local_tempdir()
-  res <- events_importer(evt_fichiers(crs = "EPSG:3857"), proj, evt_ugf())
-  expect_equal(res$cle, "evt_refus_crs")
-  expect_false(dir.exists(file.path(proj, "data")))
-})
-
 test_that("la surface des UGF hors de la carte est dite", {
   proj <- evt_projet_avec_carte()
   evt_module(proj, ugf = evt_ugf(xmax = 800200), {
@@ -308,15 +247,11 @@ test_that("une couche trop lourde donne un message, pas une erreur", {
   })
 })
 
-test_that("un petit CSV sans saut de ligne final est accepte", {
+test_that("un petit CSV sans saut de ligne final est lu", {
   proj <- withr::local_tempdir()
-  f <- evt_fichiers()
-  csv <- file.path(dirname(f$datapath), "z.csv")
-  cat('"zone","source"\n1,"SUFOSAT"', file = csv)
-  res <- events_importer(rbind(f, data.frame(name = "zones_radar.csv",
-                                             datapath = csv)),
-                         proj, evt_ugf())
-  expect_equal(res$statut, "ok")
+  dir.create(events_dir(proj), recursive = TRUE)
+  cat('"zone","source"\n1,"SUFOSAT"',
+      file = file.path(events_dir(proj), "zones_radar.csv"))
   expect_true(events_cite_sufosat(proj))
 })
 

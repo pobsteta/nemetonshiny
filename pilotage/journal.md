@@ -756,3 +756,12 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - « Charger CarHab » est refusé sur un projet en lecture seule (il écrit dans le projet).
 - Événements : seuil « non couvert » à 0,02 % de la surface (plancher 0,05 ha) ; réduction d'affichage à 4 millions de pixels ; le texte dit que le hors forêt est compté.
 - Tant que la mission 384 n'est pas faite, un recalcul sylvostation produit `types.tif` : types non lus, message affiché.
+
+## 2026-12-29 — mission 387 : « Événements » calculés par « Tout calculer »
+
+Choix tranchés par l'agent (les plus prudents et réversibles) :
+- Radar : repris seulement le même jour (même emprise, même version) ; sinon tout est retéléchargé (`nemetonsar` ne garde pas les images).
+- Carte radar depuis 2019 (et non 2018) : limite de `nemetonsar`.
+- Une source en échec ou absente : la carte est publiée, mais l'étape n'est pas dite « à jour » (elle sera relancée).
+- Emprise sans forêt ou modèle absent : étape sautée, la carte en place reste.
+- Sans image Sentinel-2 en cache : étape sautée (on ne télécharge pas à la place de la veille rapide).

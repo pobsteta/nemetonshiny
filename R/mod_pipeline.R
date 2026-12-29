@@ -268,6 +268,11 @@ mod_pipeline_server <- function(id, app_state) {
     # que l'annulation de l'etat n'atteint pas. On demande au module reGeneration
     # de l'arreter (a faire AVANT pipeline_cancel : le curseur y passe au-dela).
     .arreter_moteur_regen <- function(etat) {
+      # Meme chose pour la carte des evenements (worker a part).
+      if (!is.null(etat) && !pipeline_is_done(etat) &&
+          identical(pipeline_current_step(etat), "sante_evenements")) {
+        app_state$evenements_stop_request <- Sys.time()
+      }
       if (!pipeline_arret_moteur_requis(etat)) return(invisible(FALSE))
       app_state$regen_stop_request <- list(project_path = etat$project_path,
                                            ts = Sys.time())
