@@ -15,10 +15,24 @@
            error = function(e) NA_character_)
 }
 
+# Le tag v2026.12.2 de nemetonsar a ete pose avant le changement de numero : il
+# s'annonce 2026.12.1. Il est reconnu a ce qu'il rend (`bascule_s1`).
+.evt_nemetonsar_bascule <- function() {
+  tryCatch(any(grepl("bascule_s1",
+                     deparse(utils::getFromNamespace("nemetonsar_run",
+                                                     "nemetonsar")),
+                     fixed = TRUE)),
+           error = function(e) FALSE)
+}
+
 # NULL si tout est la ; sinon "paquet (>= version)" separes par des virgules.
-.evt_paquets_manquants <- function(version = .evt_version) {
+.evt_paquets_manquants <- function(version = .evt_version,
+                                   bascule = .evt_nemetonsar_bascule) {
   ko <- vapply(names(.EVT_PAQUETS), function(p) {
     v <- version(p)
+    if (p == "nemetonsar" && identical(v, "2026.12.1") && bascule()) {
+      return(FALSE)
+    }
     is.na(v) || utils::compareVersion(v, .EVT_PAQUETS[[p]]) < 0L
   }, logical(1))
   if (!any(ko)) return(NULL)

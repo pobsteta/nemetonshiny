@@ -9280,6 +9280,14 @@ TRANSLATIONS <- list(
     fr = "Carte des \u00e9v\u00e9nements non calcul\u00e9e : aucune image Sentinel-2 en cache. Lancez d'abord la veille sanitaire rapide.",
     en = "Event map not computed: no Sentinel-2 image in cache. Run the rapid health monitoring first."
   ),
+  evt_parcourir = list(
+    fr = "Parcourir",
+    en = "Browse"
+  ),
+  evt_aucun_fichier = list(
+    fr = "Aucun fichier",
+    en = "No file"
+  ),
   evt_sans_projet = list(
     fr = "Ouvrez d'abord un projet, puis importez sa carte des \u00e9v\u00e9nements.",
     en = "Open a project first, then import its event map."

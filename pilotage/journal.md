@@ -765,3 +765,4 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Une source en échec ou absente : la carte est publiée, mais l'étape n'est pas dite « à jour » (elle sera relancée).
 - Emprise sans forêt ou modèle absent : étape sautée, la carte en place reste.
 - Sans image Sentinel-2 en cache : étape sautée (on ne télécharge pas à la place de la veille rapide).
+- **`nemetonsar` : le tag `v2026.12.2` contient un DESCRIPTION en 2026.12.1** (numéro changé après le tag). L'app accepte donc un 2026.12.1 qui rend `bascule_s1`, sinon exige 2026.12.2 ; `DESCRIPTION` dit `>= 2026.12.1`. À corriger côté `nemetonsar` par une nouvelle release.

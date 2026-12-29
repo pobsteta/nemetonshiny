@@ -61,9 +61,11 @@ test_that("paquet absent ou trop ancien : nomme avec sa version", {
   expect_null(.evt_paquets_manquants(function(p) "9999.1.1"))
   expect_match(.evt_paquets_manquants(function(p) NA_character_),
                "alphaearthnemeton \\(>= 2026.12.1\\).*nemetonsar.*ranger")
-  expect_equal(.evt_paquets_manquants(function(p) {
-    if (p == "nemetonsar") "2026.12.1" else "9999.1.1"
-  }), "nemetonsar (>= 2026.12.2)")
+  v <- function(p) if (p == "nemetonsar") "2026.12.1" else "9999.1.1"
+  expect_equal(.evt_paquets_manquants(v, function() FALSE),
+               "nemetonsar (>= 2026.12.2)")
+  # Tag v2026.12.2, qui s'annonce 2026.12.1.
+  expect_null(.evt_paquets_manquants(v, function() TRUE))
 })
 
 test_that("calcul : publie, bascule interceptee sans perdre la carte", {

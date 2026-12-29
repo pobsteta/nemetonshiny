@@ -111,7 +111,7 @@ test_that("le module : projet sans carte, puis carte presente", {
     session$setInputs(couche = "evenement")
 
     pt <- sf::st_coordinates(sf::st_transform(
-      sf::st_sfc(sf::st_point(c(800035, 6700015)), crs = 2154), 4326))
+      sf::st_sfc(sf::st_point(c(800025, 6700015)), crs = 2154), 4326))
     session$setInputs(map_click = list(lng = pt[1], lat = pt[2]))
     expect_match(output$clic$html, "Coupe rase")
     expect_match(output$clic$html, "25/06/2025")
