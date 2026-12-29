@@ -618,6 +618,22 @@ regen_canopy_provenance <- function(units) {
   nemeton::canopy_provenance(aug)
 }
 
+#' Label and tooltip of the predicted-height canopy badge
+#'
+#' \code{canopy_provenance()} answers \code{"opencanopy"} for every ML height:
+#' the actual source is the project's \code{chm_source}.
+#'
+#' @param chm_source Project metadata \code{chm_source}, or \code{NULL}.
+#' @return list(label, tooltip).
+#' @noRd
+regen_canopee_chm_badge <- function(chm_source, i18n) {
+  keys <- switch(chm_source %||% "none",
+    spot = c("regen_canopee_chm_spot", "chm_spot_aide"),
+    theia_formspot = c("regen_canopee_chm_formspot", "chm_formspot_aide"),
+    c("regen_canopee_chm", "regen_canopee_chm_info"))
+  list(label = i18n$t(keys[1]), tooltip = i18n$t(keys[2]))
+}
+
 #' Augmentation flags that mean a canopy analysis ran
 #'
 #' Gate only (whether to show the badge) : the flag -> provenance mapping is

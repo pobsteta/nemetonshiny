@@ -2497,10 +2497,12 @@ mod_regeneration_server <- function(id, app_state) {
             bsicons::bs_icon("badge-sd", class = "me-1"), i18n$t("regen_canopee_satellite")),
           i18n$t("regen_canopee_satellite_info"), placement = "right")
       } else if (identical(src, "opencanopy")) {
+        chm <- regen_canopee_chm_badge(
+          app_state$current_project$metadata$chm_source, i18n)
         bslib::tooltip(
           htmltools::tags$span(class = "badge text-bg-info mt-2 d-inline-block",
-            bsicons::bs_icon("badge-sd", class = "me-1"), i18n$t("regen_canopee_chm")),
-          i18n$t("regen_canopee_chm_info"), placement = "right")
+            bsicons::bs_icon("badge-sd", class = "me-1"), chm$label),
+          chm$tooltip, placement = "right")
       } else {
         # Canopee LiDAR HD : le PAI structural a ete derive du nuage et mis en
         # cache (cache/regeneration/pai.tif). On expose ici l'invalidation manuelle
