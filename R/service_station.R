@@ -68,6 +68,12 @@ station_message_erreur <- function(e, i18n) {
     )
     txt <- i18n$t(cle)
     detail <- conditionMessage(e)
+    # Un coeur trop ancien refuse `accord_cle: null` comme un mauvais type : le
+    # contrat n'y est pour rien, c'est nemeton qu'il faut mettre a jour.
+    if (grepl("/validation/accord_cle\\b[^\n]*type object attendu",
+              paste(detail, collapse = "\n"), perl = TRUE)) {
+      return(i18n$t("station_err_nemeton_ancien"))
+    }
   }
   if (!is.null(detail) && nzchar(paste(detail, collapse = ""))) {
     txt <- paste0(txt, " (", paste(detail, collapse = " "), ")")
@@ -514,9 +520,10 @@ station_bandeau <- function(res, per, i18n) {
     class = paste("alert small mt-2 mb-0", if (perime) "alert-warning" else "alert-info"),
     role = "alert",
     if (perime) htmltools::tagList(
-      htmltools::tags$strong(i18n$t("station_per_titre")),
+      htmltools::tags$strong(i18n$t(if (peuplement) "station_per_titre_peuplement" else "station_per_titre")),
       htmltools::tags$ul(class = "mb-1", lapply(txt, htmltools::tags$li)),
-      htmltools::tags$div(i18n$t("station_per_utilisable")),
+      # Aucune comparaison ne lit le livrable de peuplement.
+      if (!peuplement) htmltools::tags$div(i18n$t("station_per_utilisable")),
       if (!per$commit_verifiable) htmltools::tags$div(class = "text-muted", i18n$t("station_per_commit_inconnu")),
       if (!peuplement) htmltools::tags$div(class = "text-muted", i18n$t("station_per_aide"))
     ),

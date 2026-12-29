@@ -83,8 +83,11 @@ station_types_peuplement_couche <- function(project_path) {
   if (!file.exists(f)) {
     return(list(ok = FALSE, raison = "pas_de_types_peuplement"))
   }
-  r <- tryCatch(terra::rast(f)[[1]], error = function(e) NULL)
+  r <- tryCatch(terra::rast(f), error = function(e) NULL)
   if (is.null(r)) return(list(ok = FALSE, raison = "illisible"))
+  # La bande `type` par son nom ; la premiere seulement si elle est seule.
+  if ("type" %in% names(r)) r <- r[["type"]]
+  else if (terra::nlyr(r) > 1L) return(list(ok = FALSE, raison = "pas_de_couche"))
   codes <- sort(stats::na.omit(unique(as.integer(terra::values(r)))))
   if (!length(codes)) return(list(ok = FALSE, raison = "pas_de_couche"))
   l <- file.path(res$dossier, "correspondance_types.csv")

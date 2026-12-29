@@ -48,12 +48,20 @@ station_couche_donnees <- function(project_path, id) {
        sens = if (length(b)) b[[1]]$sens else NULL)
 }
 
+# Cle du titre d'une couche : "trophique" seulement si c'est bien cette bande.
+.station_cle_couche <- function(d) {
+  if (d$id == "incertitude" && !identical(d$bande, "sd_cv_trophic")) {
+    "station_couche_incertitude_autre"
+  } else paste0("station_couche_", d$id)
+}
+
 station_couches <- function(project_path) {
   lapply(.STATION_COUCHES, function(c0) {
     d <- station_couche_donnees(project_path, c0$id)
     raison <- if (isTRUE(d$ok)) NULL else d$raison
     # CarHab ne depend pas du livrable.
     if (c0$id == "carhab" && identical(raison, "pas_de_livrable")) raison <- "pas_en_cache"
+    if (isTRUE(d$ok) && c0$id == "incertitude") c0$cle <- .station_cle_couche(d)
     c(c0, list(ok = isTRUE(d$ok), raison = raison))
   })
 }
@@ -108,25 +116,39 @@ station_bouts_gradient <- function(sens, i18n) {
     c("#ffffcc", "#fd8d3c", "#800026"))
 }
 
+# Couleur d'une couche de valeur constante : le milieu de la rampe.
+.station_couleur_unique <- function(id) {
+  rampe <- .station_rampe(id)
+  rampe[[ceiling(length(rampe) / 2)]]
+}
+
 .station_legende_gradient <- function(d, bornes, i18n) {
   bouts <- station_bouts_gradient(d$sens, i18n)
-  titre <- i18n$t(paste0("station_couche_", d$id))
+  titre <- i18n$t(.station_cle_couche(d))
+  constante <- isTRUE(bornes[[1]] == bornes[[2]])
   bout <- function(v, mot) {
     paste0(.station_nombre(v, i18n), if (!is.null(mot)) paste0(" (", mot, ")"))
   }
   htmltools::div(
     class = "info legend station-legende", style = "max-width: 240px;",
     htmltools::strong(titre),
-    htmltools::div(style = sprintf(
-      "height: 12px; width: 200px; background: linear-gradient(to right, %s);",
-      paste(.station_rampe(d$id), collapse = ", "))),
-    htmltools::div(class = "d-flex justify-content-between", style = "width: 200px;",
-                   htmltools::span(bout(bornes[[1]], bouts$bas)),
-                   htmltools::span(bout(bornes[[2]], bouts$haut))),
+    if (constante) htmltools::div(
+      htmltools::span(style = sprintf(
+        "display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: %s;",
+        .station_couleur_unique(d$id))),
+      htmltools::span(.station_nombre(bornes[[1]], i18n)))
+    else htmltools::tagList(
+      htmltools::div(style = sprintf(
+        "height: 12px; width: 200px; background: linear-gradient(to right, %s);",
+        paste(.station_rampe(d$id), collapse = ", "))),
+      htmltools::div(class = "d-flex justify-content-between", style = "width: 200px;",
+                     htmltools::span(bout(bornes[[1]], bouts$bas)),
+                     htmltools::span(bout(bornes[[2]], bouts$haut)))),
     # La phrase du contrat est en francais : jamais dans une legende anglaise.
     if (!is.null(d$sens) && identical(i18n$language, "fr")) htmltools::div(class = "small", d$sens),
     if (d$id == "incertitude") htmltools::div(
-      class = "small", sprintf(i18n$t("station_incertitude_bande"), d$bande)))
+      class = "small", sprintf(i18n$t(if (identical(d$bande, "sd_cv_trophic"))
+        "station_incertitude_bande" else "station_incertitude_bande_autre"), d$bande)))
 }
 
 # Pose LA couche choisie (groupe "station") sur une carte ou un proxy.
@@ -151,7 +173,12 @@ station_couche_sur_carte <- function(map, d, opacite, i18n) {
       pal <- leaflet::colorFactor(cols, d$codes, na.color = "transparent")
     } else {
       bornes <- range(terra::values(d$raster), na.rm = TRUE)
-      pal <- leaflet::colorNumeric(.station_rampe(d$id), bornes, na.color = "transparent")
+      pal <- if (bornes[[1]] == bornes[[2]]) {
+        teinte <- .station_couleur_unique(d$id)
+        function(x) ifelse(is.na(x), "#00000000", teinte)
+      } else {
+        leaflet::colorNumeric(.station_rampe(d$id), bornes, na.color = "transparent")
+      }
     }
     m <- leaflet::addRasterImage(
       map, r, group = "station", opacity = opacite, project = FALSE, colors = pal,
@@ -206,7 +233,7 @@ station_clic_ui <- function(p, d, i18n) {
   }
   ligne <- function(titre, x) htmltools::div(htmltools::tags$strong(titre), " : ", x)
   cle <- switch(d$id, types = "station_aff_types_titre", carhab = "station_aff_carhab_titre",
-                paste0("station_couche_", d$id))
+                .station_cle_couche(d))
   htmltools::div(
     class = "border rounded p-2 mb-2",
     ligne(i18n$t(cle), v),

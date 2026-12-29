@@ -337,7 +337,8 @@ mod_monitoring_events_server <- function(id, app_state) {
         htmltools::div(class = "alert alert-warning py-2 mb-2", texte)
       }
       htmltools::tagList(
-        # Sous 0,05 ha : bruit de l'estimation de couverture.
+        # Sous le seuil (0,02 % de la surface, plancher 0,05 ha) : bruit de
+        # l'estimation de couverture.
         if (!is.null(ugf_r()) && hors >= events_seuil_hors(ugf_r())) {
           alerte(sprintf(i18n$t("evt_hors_carte"),
                          .events_nombre(hors, i18n, 2L)))

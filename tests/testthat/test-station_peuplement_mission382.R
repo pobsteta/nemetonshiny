@@ -194,12 +194,127 @@ test_that("module : rien n'est lu onglet cache ; UGF creees apres l'ouverture", 
   })
 })
 
-# La visibilite vient du navigateur (preuve chromote) ; ici, verrou sur la source
-# (absente sous covr et R CMD check : test saute).
-test_that("Station et Evenements : la lecture est gardee par la visibilite", {
-  for (f in c("mod_station.R", "mod_monitoring_events.R")) {
-    src <- testthat::test_path("..", "..", "R", f)
-    testthat::skip_if_not(file.exists(src), "sources R absentes")
-    expect_match(paste(readLines(src), collapse = "\n"), "if (!visible_r())", fixed = TRUE)
+# L'onglet cache par le COMPORTEMENT : `clientData` remplace par des valeurs
+# reactives (Shiny dit ainsi qu'une sortie est cachee).
+.p_session <- function(cle) {
+  s <- shiny::MockShinySession$new()
+  v <- shiny::reactiveValues()
+  v[[cle]] <- TRUE
+  unlockBinding("clientData", s)
+  s$clientData <- v
+  s
+}
+
+test_that("Station : rien n'est lu onglet cache, tout l'est a l'ouverture", {
+  lectures <- 0L
+  testthat::local_mocked_bindings(
+    get_project_path = function(id) tempdir(),
+    .station_ugf_projet = function(project_id) { lectures <<- lectures + 1L; NULL },
+    station_relance_finaliser = function(...) NULL,
+    .package = "nemetonshiny")
+  s <- .p_session("output_station-map_hidden")
+  app_state <- shiny::reactiveValues(project_id = "p1", current_project = list(), language = "fr")
+  shiny::withReactiveDomain(s, mod_station_server("station", app_state))
+  s$flushReact()
+  expect_identical(lectures, 0L)
+  shiny::isolate(s$clientData[["output_station-map_hidden"]] <- FALSE)
+  s$flushReact()
+  expect_identical(lectures, 1L)
+})
+
+test_that("Evenements : les UGF ne sont lues qu'onglet ouvert", {
+  lectures <- 0L
+  testthat::local_mocked_bindings(
+    ug_build_sf = function(...) { lectures <<- lectures + 1L; NULL },
+    .package = "nemetonshiny")
+  s <- .p_session("output_ev-map_hidden")
+  app_state <- shiny::reactiveValues(current_project = list(path = tempdir()), language = "fr")
+  shiny::withReactiveDomain(s, mod_monitoring_events_server("ev", app_state))
+  s$flushReact()
+  expect_identical(lectures, 0L)
+  shiny::isolate(s$clientData[["output_ev-map_hidden"]] <- FALSE)
+  s$flushReact()
+  expect_identical(lectures, 1L)
+})
+
+test_that("nemeton trop ancien : le message demande la mise a jour, sans accuser le contrat", {
+  err <- function(msg) structure(class = c("nemeton_station_invalide", "error", "condition"),
+                                 list(message = msg, call = NULL))
+  vieux <- err("Contrat invalide (1 \u00e9cart) :\n- /validation/accord_cle : type object attendu")
+  for (lang in c("fr", "en")) {
+    i18n <- get_i18n(lang)
+    txt <- station_message_erreur(vieux, i18n)
+    expect_match(txt, "2026.12.27", fixed = TRUE)
+    expect_match(txt, "nemeton")
+    expect_no_match(txt, "type object|sch\u00e9ma|schema")
+    autre <- station_message_erreur(err("- /ser : type string attendu"), i18n)
+    expect_no_match(autre, "2026.12.27", fixed = TRUE)
   }
+})
+
+test_that("aide d'import : une phrase par producteur, avec ses fichiers", {
+  for (lang in c("fr", "en")) {
+    ph <- strsplit(get_i18n(lang)$t("station_aide"), "(?<=\\.) ", perl = TRUE)[[1]]
+    sylvo <- grep("sylvostation", ph, value = TRUE)
+    typo <- grep("typopeuplement", ph, value = TRUE)
+    expect_length(sylvo, 1L)
+    expect_length(typo, 1L)
+    for (f in c("gradients.tif", "incertitude.tif", "type_station.tif", "legende_types.csv"))
+      expect_match(sylvo, f, fixed = TRUE)
+    for (f in c("variables.tif", "type_peuplement.tif", "correspondance_types.csv"))
+      expect_match(typo, f, fixed = TRUE)
+  }
+})
+
+test_that("bandeau de peremption : le peuplement a son titre, sans parler de comparaison", {
+  i18n <- get_i18n("fr")
+  per <- list(raisons = data.frame(code = "geometrie", n = 1L, ugf = "u1"),
+              commit_verifiable = FALSE, empreinte_absente = FALSE)
+  res <- list(producteur = "typopeuplement", contrat = list())
+  h <- as.character(station_bandeau(res, per, i18n))
+  expect_match(h, "Livrable de peuplement p\u00e9rim\u00e9")
+  expect_no_match(h, "comparaison")
+  res$producteur <- "sylvostation"
+  h <- as.character(station_bandeau(res, per, i18n))
+  expect_match(h, "Livrable de station p\u00e9rim\u00e9")
+  expect_match(h, "comparaison")
+})
+
+test_that("couche constante : une couleur, une valeur", {
+  d <- list(ok = TRUE, id = "h_pot_sd", bande = "h_pot_sd",
+            raster = .p_raster("h_pot_sd", 3))
+  m <- station_couche_sur_carte(leaflet::leaflet(), d, 0.7, get_i18n("fr"))
+  html <- paste(unlist(m$x$calls), collapse = " ")
+  expect_no_match(html, "linear-gradient")
+  expect_identical(lengths(regmatches(html, gregexpr("3,000", html))), 1L)
+})
+
+test_that("incertitude : \u00ab trophique \u00bb seulement si la bande l'est", {
+  i18n <- get_i18n("fr")
+  for (cas in list(list("sd_cv_trophic", TRUE), list("autre", FALSE))) {
+    pp <- withr::local_tempdir()
+    res <- .p_importer(.p_sylvo(), pp)
+    terra::writeRaster(.p_raster(cas[[1]]), file.path(res$dossier, "incertitude.tif"))
+    cc <- station_couches(pp)
+    html <- as.character(station_selecteur_ui("c", cc, "incertitude", i18n))
+    expect_identical(grepl("Incertitude du gradient trophique", html), cas[[2]])
+    d <- station_couche_donnees(pp, "incertitude")
+    leg <- as.character(.station_legende_gradient(d, c(1, 2), i18n))
+    expect_identical(grepl("trophique", leg), cas[[2]])
+  }
+})
+
+test_that("types de peuplement : la bande `type` par son nom, sinon la seule", {
+  pp <- withr::local_tempdir()
+  res <- .p_importer(.p_typo(), pp)
+  f <- file.path(res$dossier, "type_peuplement.tif")
+  ecrire <- function(r) terra::writeRaster(r, f, overwrite = TRUE)
+  r <- .p_raster(c("appartenance", "type"), 1)
+  r[["type"]] <- r[["type"]] + 1
+  ecrire(r)
+  expect_identical(station_couche_donnees(pp, "type_peuplement")$codes, 2L)
+  ecrire(.p_raster("classe", 2))
+  expect_identical(station_couche_donnees(pp, "type_peuplement")$codes, 2L)
+  ecrire(.p_raster(c("a", "b"), 1))
+  expect_false(station_couche_donnees(pp, "type_peuplement")$ok)
 })
