@@ -13,6 +13,13 @@ STATION_TAMPON_M <- 300
 # Couverture minimale d'une UGF pour qu'une moyenne soit gardee (ADR 0007).
 STATION_COUVERTURE_MIN <- 0.5
 
+# Producteur du groupe "Peuplement" (mission 382) : il a son propre livrable
+# actif ; tous les autres producteurs forment le groupe "Station".
+STATION_PRODUCTEUR_PEUPLEMENT <- "typopeuplement"
+
+# Bandes de hauteur (m) montrees pour le groupe "Peuplement".
+.STATION_BANDES_PEUPLEMENT <- c("h_pot", "h_pot_sd")
+
 # Seules ces bandes peuvent etre covariables (decision 2 : `trophic` ne l'est pas).
 .STATION_BANDES_COVARIABLES <- c("hydric", "bioclim")
 
@@ -61,6 +68,12 @@ station_message_erreur <- function(e, i18n) {
     )
     txt <- i18n$t(cle)
     detail <- conditionMessage(e)
+    # Un coeur trop ancien refuse `accord_cle: null` comme un mauvais type : le
+    # contrat n'y est pour rien, c'est nemeton qu'il faut mettre a jour.
+    if (grepl("/validation/accord_cle\\b[^\n]*type object attendu",
+              paste(detail, collapse = "\n"), perl = TRUE)) {
+      return(i18n$t("station_err_nemeton_ancien"))
+    }
   }
   if (!is.null(detail) && nzchar(paste(detail, collapse = ""))) {
     txt <- paste0(txt, " (", paste(detail, collapse = " "), ")")
@@ -78,7 +91,8 @@ station_message_erreur <- function(e, i18n) {
 }
 
 .STATION_FICHIERS_ACTIFS <- c("gradients.tif", "station-gradients.json", "incertitude.tif",
-                              "type_station.tif", "types.tif", "legende_types.csv", "moyennes_ugf.csv", "empreinte_ugf.json")
+                              "type_station.tif", "types.tif", "legende_types.csv",
+                              "type_peuplement.tif", "correspondance_types.csv", "moyennes_ugf.csv", "empreinte_ugf.json")
 
 #' Date du contrat (UTC, fractions de seconde acceptees) -> POSIXct
 #' @noRd
@@ -185,7 +199,8 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
   on.exit(if (!reussi) unlink(travail, recursive = TRUE), add = TRUE)
 
   terra::writeRaster(coupe, file.path(travail, "gradients.tif"), overwrite = TRUE)
-  for (f in c("incertitude.tif", "type_station.tif")) {
+  # type_peuplement.tif : quatre bandes dont une appartenance decimale -> FLT4S.
+  for (f in c("incertitude.tif", "type_station.tif", "type_peuplement.tif")) {
     p <- file.path(dossier_src, f)
     if (file.exists(p)) {
       terra::writeRaster(terra::crop(terra::rast(p), zone, snap = "out"),
@@ -196,6 +211,8 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
   # Libelles des types (facultatif, mission 326) : copie telle quelle a cote de type_station.tif
   leg <- file.path(dossier_src, "legende_types.csv")
   if (file.exists(leg)) file.copy(leg, file.path(travail, "legende_types.csv"), overwrite = TRUE)
+  cor <- file.path(dossier_src, "correspondance_types.csv")
+  if (file.exists(cor)) file.copy(cor, file.path(travail, "correspondance_types.csv"), overwrite = TRUE)
   e_new <- .station_emprise(coupe)
   copie <- unclass(ct)
   copie$origine <- list(emprise_calcul = ct$emprise, emprise_decoupage = e_new)
@@ -263,7 +280,8 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
     ancien = ancien,
     # Ancien nom seul : non lu (pas de repli), l'interface le dit.
     types_ancien_nom = file.exists(file.path(dossier_src, "types.tif")) &&
-      !file.exists(file.path(dossier_src, "type_station.tif")),
+      !file.exists(file.path(dossier_src, if (producteur == STATION_PRODUCTEUR_PEUPLEMENT)
+        "type_peuplement.tif" else "type_station.tif")),
     fichiers = list.files(dossier, recursive = FALSE)
   )
 }
@@ -272,14 +290,16 @@ importer_livrable_station <- function(contrat, ugf, project_path, id = "ug_id",
 #'
 #' Un dossier de `station/` est un livrable actif s'il ne commence pas par un
 #' point (dossier de travail d'un import), n'est pas `anciens` et porte le
-#' contrat ET les moyennes. Plusieurs : le plus recemment ecrit.
+#' contrat ET les moyennes. Plusieurs : le plus recemment ecrit. Un actif par
+#' `groupe` : "station" (tout producteur sauf typopeuplement) ou "peuplement".
 #' @noRd
-.station_producteur_actif <- function(project_path) {
+.station_producteur_actif <- function(project_path, groupe = "station") {
   if (is.null(project_path) || !nzchar(project_path)) return(NULL)
   base <- file.path(project_path, "station")
   if (!dir.exists(base)) return(NULL)
   c0 <- list.dirs(base, recursive = FALSE, full.names = FALSE)
   c0 <- c0[!startsWith(c0, ".") & c0 != "anciens"]
+  c0 <- c0[(c0 == STATION_PRODUCTEUR_PEUPLEMENT) == (groupe == "peuplement")]
   c0 <- c0[file.exists(file.path(base, c0, "station-gradients.json")) &
              file.exists(file.path(base, c0, "moyennes_ugf.csv"))]
   if (!length(c0)) return(NULL)
@@ -321,6 +341,38 @@ livrable_station_actif <- function(project_path) {
   tryCatch(lire_livrable_station(project_path), error = function(e) NULL)
 }
 
+#' Livrable actif de typopeuplement (groupe "Peuplement"), ou NULL
+#' @noRd
+livrable_peuplement_actif <- function(project_path) {
+  tryCatch({
+    p <- .station_producteur_actif(project_path, "peuplement")
+    if (is.null(p)) NULL else lire_livrable_station(project_path, p)
+  }, error = function(e) NULL)
+}
+
+#' Mention de l'accord de cle ; `null` au contrat : "sans objet" et la raison
+#' @noRd
+.station_mention_accord <- function(ct, i18n) {
+  a <- ct$validation$accord_cle
+  if (is.null(a)) {
+    raison <- ct$validation$accord_cle_raison
+    return(paste(c(i18n$t("station_accord_sans_objet"), as.character(raison)), collapse = " "))
+  }
+  num <- function(x) format(round(x, 3), nsmall = 3,
+                            decimal.mark = if (i18n$language == "fr") "," else ".")
+  sprintf(i18n$t("station_accord_cle"), num(a$valeur), num(a$critere))
+}
+
+#' Nom affiche d'une bande (memes mots que le selecteur de couches)
+#' @noRd
+.station_nom_bande <- function(b, i18n) {
+  vapply(as.character(b), function(x) {
+    if (x %in% c("trophic", "hydric", "bioclim", .STATION_BANDES_PEUPLEMENT)) {
+      i18n$t(paste0("station_couche_", x))
+    } else x
+  }, character(1), USE.NAMES = FALSE)
+}
+
 #' Mentions affichees avec un livrable de station
 #'
 #' Producteur, SER, date du calcul (heure de Paris), "carte non validee",
@@ -333,7 +385,8 @@ livrable_station_actif <- function(project_path) {
 station_mentions <- function(res, i18n) {
   ct <- res$contrat
   pct <- function(x) format(round(100 * x, 1), nsmall = 1, decimal.mark = if (i18n$language == "fr") "," else ".")
-  num <- function(x) format(round(x, 3), nsmall = 3, decimal.mark = if (i18n$language == "fr") "," else ".")
+  peuplement <- identical(res$producteur, STATION_PRODUCTEUR_PEUPLEMENT) ||
+    identical(ct$producteur$nom, STATION_PRODUCTEUR_PEUPLEMENT)
   d <- .station_date_utc(ct$date_calcul)
   date_txt <- format(d, "%d/%m/%Y %H:%M", tz = "Europe/Paris")
   ms <- c(
@@ -346,11 +399,10 @@ station_mentions <- function(res, i18n) {
   }
   ms <- c(
     ms,
-    sprintf(i18n$t("station_accord_cle"), num(ct$validation$accord_cle$valeur),
-            num(ct$validation$accord_cle$critere)),
+    .station_mention_accord(ct, i18n),
     sprintf(i18n$t("station_part_extrapolee"), pct(ct$validation$part_extrapolee)),
     sprintf(i18n$t("station_ugf_exclues"), length(res$exclues)),
-    i18n$t("station_trophic_pas_covariable"),
+    i18n$t(if (peuplement) "station_peuplement_pas_covariable" else "station_trophic_pas_covariable"),
     i18n$t("station_commit_non_verifiable")
   )
   if (length(res$exclues)) {
@@ -360,17 +412,60 @@ station_mentions <- function(res, i18n) {
   ms
 }
 
-#' UGF du projet (une geometrie par `ug_id`), pour l'import de station
+#' Union des tenements d'une UGF
+#'
+#' L'union directe est gardee telle quelle quand elle aboutit a une geometrie
+#' valide : l'empreinte des UGF d'un livrable deja importe ne change pas. Sinon
+#' (contour qui se croise, refuse par la geometrie spherique) : Lambert 93,
+#' `st_make_valid()`, union, parties surfaciques, puis CRS d'origine.
+#' @noRd
+.station_union_ugf <- function(g) {
+  direct <- tryCatch({
+    u <- sf::st_union(g)
+    if (all(sf::st_is_valid(u))) u
+  }, error = function(e) NULL)
+  if (!is.null(direct)) return(direct)
+  surfaces <- function(x) {
+    if (!all(sf::st_geometry_type(x) %in% c("POLYGON", "MULTIPOLYGON"))) {
+      x <- sf::st_union(sf::st_collection_extract(x, "POLYGON"))
+    }
+    x
+  }
+  u <- surfaces(sf::st_union(sf::st_make_valid(sf::st_transform(g, 2154))))
+  u <- surfaces(sf::st_make_valid(sf::st_transform(u, sf::st_crs(g))))
+  if (!length(u) || all(sf::st_is_empty(u))) stop("empty management unit geometry")
+  u
+}
+
+#' UGF du projet (une geometrie par `ug_id`)
 #' @return `sf` avec une colonne `ug_id`, ou NULL si le projet n'a pas d'UGF.
+#'   Une lecture qui echoue leve `nemetonshiny_station_lecture_ugf` : ce n'est
+#'   jamais « pas d'UGF ».
 #' @noRd
 .station_ugf_projet <- function(project_id) {
-  d <- load_ug_data(project_id)
-  if (is.null(d) || is.null(d$tenements) || nrow(d$tenements) == 0L) return(NULL)
-  t <- d$tenements
-  t <- t[!is.na(t$ug_id) & nzchar(t$ug_id), , drop = FALSE]
-  if (nrow(t) == 0L) return(NULL)
-  g <- lapply(split(seq_len(nrow(t)), t$ug_id), function(i) sf::st_union(sf::st_geometry(t)[i]))
-  sf::st_sf(ug_id = names(g), geometry = do.call(c, unname(g)), crs = sf::st_crs(t))
+  echec <- function(detail) {
+    .station_abort("station_err_lecture_ugf", "lecture_ugf", args = list(detail))
+  }
+  avis <- NULL
+  g <- tryCatch({
+    d <- withCallingHandlers(load_ug_data(project_id),
+                             warning = function(w) avis <<- conditionMessage(w))
+    if (is.null(d)) {
+      # `load_ug_data()` rend NULL aussi quand les fichiers sont la mais illisibles.
+      pp <- get_project_path(project_id)
+      f <- if (!is.null(pp)) file.path(pp, "data", c("tenements.gpkg", "ugs.json"))
+      if (length(f) && all(file.exists(f))) stop(avis %||% paste(basename(f), collapse = ", "))
+      return(NULL)
+    }
+    if (is.null(d$tenements) || nrow(d$tenements) == 0L) return(NULL)
+    t <- d$tenements
+    t <- t[!is.na(t$ug_id) & nzchar(t$ug_id), , drop = FALSE]
+    if (nrow(t) == 0L) return(NULL)
+    u <- lapply(split(seq_len(nrow(t)), t$ug_id),
+                function(i) .station_union_ugf(sf::st_geometry(t)[i]))
+    sf::st_sf(ug_id = names(u), geometry = do.call(c, unname(u)), crs = sf::st_crs(t))
+  }, error = function(e) echec(conditionMessage(e)))
+  g
 }
 
 # ---------------------------------------------------------------------------
@@ -445,10 +540,11 @@ station_peremption <- function(res, ugf = NULL, commit_connu = NULL, id = "ug_id
 
 #' Bandeau "livrable perime" (FR/EN), ou NULL si le livrable est a jour
 #'
-#' Meme bandeau pour Informations du projet et Effet de la gestion. Aucune
+#' Meme bandeau pour le sous-onglet Station et Effet de la gestion. Aucune
 #' action : "Recalculer la station" n'est qu'un texte d'aide (mission 317).
 #' @noRd
 station_bandeau <- function(res, per, i18n) {
+  peuplement <- identical(res$producteur, STATION_PRODUCTEUR_PEUPLEMENT)
   if (is.null(res) || is.null(per)) return(NULL)
   perime <- nrow(per$raisons) > 0L
   if (!perime && !isTRUE(per$empreinte_absente)) return(NULL)
@@ -467,11 +563,12 @@ station_bandeau <- function(res, per, i18n) {
     class = paste("alert small mt-2 mb-0", if (perime) "alert-warning" else "alert-info"),
     role = "alert",
     if (perime) htmltools::tagList(
-      htmltools::tags$strong(i18n$t("station_per_titre")),
+      htmltools::tags$strong(i18n$t(if (peuplement) "station_per_titre_peuplement" else "station_per_titre")),
       htmltools::tags$ul(class = "mb-1", lapply(txt, htmltools::tags$li)),
-      htmltools::tags$div(i18n$t("station_per_utilisable")),
+      # Aucune comparaison ne lit le livrable de peuplement.
+      if (!peuplement) htmltools::tags$div(i18n$t("station_per_utilisable")),
       if (!per$commit_verifiable) htmltools::tags$div(class = "text-muted", i18n$t("station_per_commit_inconnu")),
-      htmltools::tags$div(class = "text-muted", i18n$t("station_per_aide"))
+      if (!peuplement) htmltools::tags$div(class = "text-muted", i18n$t("station_per_aide"))
     ),
     if (isTRUE(per$empreinte_absente)) htmltools::tags$div(i18n$t("station_per_empreinte_absente"))
   )
@@ -479,13 +576,21 @@ station_bandeau <- function(res, per, i18n) {
 
 #' Bandeau du livrable actif d'un projet (lecture + UGF + peremption)
 #' @noRd
-station_bandeau_projet <- function(project_id, i18n, commit_connu = NULL) {
+station_bandeau_projet <- function(project_id, i18n, commit_connu = NULL,
+                                   peuplement = FALSE) {
   pp <- if (is.null(project_id)) NULL else get_project_path(project_id)
   if (is.null(pp)) return(NULL)
-  res <- tryCatch(lire_livrable_station(pp), error = function(e) NULL)
+  res <- if (peuplement) livrable_peuplement_actif(pp) else
+    tryCatch(lire_livrable_station(pp), error = function(e) NULL)
   if (is.null(res)) return(NULL)
-  ugf <- tryCatch(.station_ugf_projet(project_id), error = function(e) NULL)
-  station_bandeau(res, station_peremption(res, ugf, commit_connu), i18n)
+  erreur <- NULL
+  ugf <- tryCatch(.station_ugf_projet(project_id), error = function(e) {
+    erreur <<- htmltools::div(class = "alert alert-danger small mt-2 mb-0", role = "alert",
+                              station_message_erreur(e, i18n))
+    NULL
+  })
+  bandeau <- station_bandeau(res, station_peremption(res, ugf, commit_connu), i18n)
+  if (is.null(erreur)) bandeau else htmltools::tagList(erreur, bandeau)
 }
 
 #' Compare le livrable actif au plus recent des anciens (moyennes par UGF)
@@ -509,7 +614,9 @@ comparer_livrables_station <- function(project_path, producteur = NULL) {
   m0 <- utils::read.csv(file.path(anc, "moyennes_ugf.csv"), stringsAsFactors = FALSE,
                         fileEncoding = "UTF-8")
   m1 <- act$moyennes
-  bandes <- .STATION_BANDES_COVARIABLES
+  bandes <- if (identical(act$producteur, STATION_PRODUCTEUR_PEUPLEMENT)) {
+    .STATION_BANDES_PEUPLEMENT
+  } else .STATION_BANDES_COVARIABLES
   m0 <- m0[m0$bande %in% bandes, ]
   m1 <- m1[m1$bande %in% bandes, ]
   d <- merge(m1[, c("ugf", "bande", "moyenne", "couverture")],
@@ -540,7 +647,7 @@ station_comparaison_ui <- function(cmp, i18n) {
       htmltools::tags$tbody(lapply(seq_len(nrow(cmp)), function(i) {
         r <- cmp[i, ]
         htmltools::tags$tr(lapply(
-          c(r$ugf, r$bande, f(r$moyenne_actif), f(r$moyenne_ancien), f(r$ecart),
+          c(r$ugf, .station_nom_bande(r$bande, i18n), f(r$moyenne_actif), f(r$moyenne_ancien), f(r$ecart),
             paste(pc(r$couverture_actif), "/", pc(r$couverture_ancien))),
           htmltools::tags$td))
       }))

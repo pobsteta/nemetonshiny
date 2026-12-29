@@ -756,3 +756,15 @@ Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais
 - « Charger CarHab » est refusé sur un projet en lecture seule (il écrit dans le projet).
 - Événements : seuil « non couvert » à 0,02 % de la surface (plancher 0,05 ha) ; réduction d'affichage à 4 millions de pixels ; le texte dit que le hors forêt est compté.
 - Tant que la mission 384 n'est pas faite, un recalcul sylvostation produit `types.tif` : types non lus, message affiché.
+
+## 2026-12-29 — mission 382 (groupe « Peuplement »), choix tranchés par l'agent dev
+
+- Groupe « Station » = tout producteur sauf `typopeuplement` (porte générique, ADR 0007) ; le plus récent gagne comme avant. « Peuplement » = `typopeuplement`.
+- Le groupe « Peuplement » est listé (grisé, avec sa raison) même sur un projet sans typopeuplement : seule différence d'écran pour un projet sylvostation seul.
+- Moyennes par UGF et comparaison du groupe « Peuplement » : `h_pot` et `h_pot_sd` seulement.
+- Plancher `nemeton` inchangé (>= 2026.12.26) : `accord_cle` à `null` n'est dans aucune release ; l'exiger casserait l'installation. À relever après la release du cœur.
+
+## 2026-12-29 — mission 382, reprise 2 : incident et choix
+
+- **Incident (agent dev)** : un script de preuve a importé un livrable FICTIF dans les **vrais** projets `20261015_194200_yzoh` (Marsannay) et `20261008_212542_uywc` (Couchey), à 17:12 ; `get_project_path()` appelé depuis le script n'était pas la version redirigée vers les copies. Les deux dossiers `station/` (créés par ce script, 4 fichiers chacun, aucun antérieur) ont été déplacés hors des projets à 17:13 vers `/tmp/m382p/quarantaine/`. Aucun autre fichier modifié. À l'avenir : un script de preuve passe des chemins en dur et vérifie qu'ils sont sous `/tmp`.
+- UGF : l'union directe est gardée quand elle est valide (empreintes inchangées, pas de fausse péremption) ; la réparation en Lambert 93 ne s'applique qu'aux UGF qui échouent.
