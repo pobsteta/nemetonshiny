@@ -1,5 +1,29 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Sous-onglet « Station » dans Atlas (mission 380)
+
+* Nouveau sous-onglet **Atlas > Station** : import du livrable, recalcul, CarHab,
+  choix d'une couche à la fois (types de station, gradients hydrique et
+  bioclimatique, incertitude, CarHab), valeur au clic avec l'UGF, mentions du
+  livrable et moyennes par UGF. / New **Atlas > Station** sub-tab gathering the
+  site deliverable, CarHab and the site map.
+* Le bloc de station d'« Informations du projet » et le bouton CarHab de la carte
+  cadastrale sont retirés. Aucun résultat de calcul ne change.
+
+### Changements cassants
+
+* La carte des types de station se lit et s'écrit sous `type_station.tif`, sans
+  repli sur `types.tif` : un livrable ou un projet qui ne porte que `types.tif`
+  reçoit un message, le reste s'importe. / Station types are now read from
+  `type_station.tif` only.
+
+### Onglet « Événements »
+
+* La surface « non couverte » dit qu'elle compte aussi le hors forêt ; son seuil
+  d'alerte suit la surface (0,02 %, plancher 0,05 ha) ; l'affichage n'est réduit
+  qu'au-delà de 4 millions de pixels ; la carte n'est plus recadrée quand le
+  projet est réaffecté sans changement.
+
 ## reGénération : badge de canopée (mission 368)
 
 - Le badge et son infobulle nomment la source de la hauteur prédite (SPOT ou FORMSpoT, sinon « un modèle ») au lieu de « CHM ML (Open-Canopy) ». Le badge SPOT ou FORMSpoT demande un nemeton qui signale ces hauteurs comme prédites (version suivant 2026.12.27). *English: the canopy badge now names the actual predicted-height source.*

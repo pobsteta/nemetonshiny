@@ -11,7 +11,7 @@
   terra::writeRaster(r, file.path(dir, nom_tif), overwrite = TRUE)
   if (annexes) {
     terra::writeRaster(r[[1]], file.path(dir, "incertitude.tif"), overwrite = TRUE)
-    terra::writeRaster(r[[1]], file.path(dir, "types.tif"), overwrite = TRUE)
+    terra::writeRaster(r[[1]], file.path(dir, "type_station.tif"), overwrite = TRUE)
   }
   bandes <- lapply(names(avant), function(n) {
     b <- list(nom = n, sens = "plus haut = plus", unite = NULL, avant_traitement = unname(avant[n]))
@@ -57,7 +57,7 @@ test_that("import accepte : copie decoupee a 300 m, revalidee, moyennes par UGF"
     expect_equal(res$producteur, "sylvostation")
     expect_true(file.exists("projet/station/sylvostation/gradients.tif"))
     expect_true(file.exists("projet/station/sylvostation/incertitude.tif"))
-    expect_true(file.exists("projet/station/sylvostation/types.tif"))
+    expect_true(file.exists("projet/station/sylvostation/type_station.tif"))
     # Source intacte
     expect_equal(terra::ncol(terra::rast("src/gradients.tif")), 100)
     # Emprise decoupee : UGF (845900-846100, 6686900-6687100) +/- 300 m, calee sur 20 m
@@ -442,13 +442,13 @@ test_that("comparaison : les anciens sont tries par date, pas par nom (-10 apres
   })
 })
 
-test_that("import : legende_types.csv copiee a cote de types.tif, facultative (mission 326)", {
+test_that("import : legende_types.csv copiee a cote de type_station.tif, facultative (mission 326)", {
   skip_si_pas_de_coeur()
   withr::with_tempdir({
     ct <- .fab_livrable("src")
     res0 <- importer_livrable_station(ct, .fab_ugf()[1, ], "projet0")
     expect_false(file.exists("projet0/station/sylvostation/legende_types.csv"))
-    expect_true(file.exists("projet0/station/sylvostation/types.tif"))
+    expect_true(file.exists("projet0/station/sylvostation/type_station.tif"))
     writeLines(c('"id";"type";"azonal"', '1;"T1-H1-B1";FALSE'), "src/legende_types.csv")
     importer_livrable_station(ct, .fab_ugf()[1, ], "projet1")
     f <- "projet1/station/sylvostation/legende_types.csv"
