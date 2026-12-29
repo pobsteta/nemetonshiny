@@ -9201,6 +9201,26 @@ TRANSLATIONS <- list(
     fr = "Total",
     en = "Total"
   ),
+  evt_refus_crs = list(
+    fr = "Import refus\u00e9 : la carte n'est pas en Lambert-93 (EPSG:2154).",
+    en = "Import refused: the map is not in Lambert-93 (EPSG:2154)."
+  ),
+  evt_hors_carte = list(
+    fr = "%s ha de vos UGF ne sont pas couverts par cette carte.",
+    en = "%s ha of your management units are not covered by this map."
+  ),
+  evt_reduit = list(
+    fr = "Affichage r\u00e9duit \u00e0 des pixels de %s m ; les surfaces et le clic gardent la r\u00e9solution d'origine.",
+    en = "Display reduced to %s m pixels; areas and clicks keep the original resolution."
+  ),
+  evt_affichage_impossible = list(
+    fr = "La carte est trop grande pour \u00eatre affich\u00e9e ; le tableau des surfaces reste disponible.",
+    en = "The map is too large to be displayed; the area table remains available."
+  ),
+  evt_source_coupes = list(
+    fr = "Sans zones_radar.csv, la source des coupes rases n'est pas connue : elle peut comprendre SUFOSAT (CC BY-NC 4.0, usage non commercial).",
+    en = "Without zones_radar.csv, the source of the clear cuts is unknown: it may include SUFOSAT (CC BY-NC 4.0, non-commercial use only)."
+  ),
   # --- ICD : indicateur composite de decoloration (spec 071) ---
   icd_onglet = list(
     fr = "ICD",

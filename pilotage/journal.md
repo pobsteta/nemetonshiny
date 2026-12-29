@@ -728,3 +728,10 @@ Choix tranchés par l'agent (délégation du 2026-11-18), tous réversibles :
 - la mention SUFOSAT lit les lignes de `zones_radar.csv`, pas l'en-tête (`part_sufosat` y est toujours) ;
 - projet verrouillé en lecture seule : import refusé.
 Captures `pilotage/captures/m362-evenements-*.png` : module seul dans un harnais, UGF d'essai = emprise de la forêt de chaque carte.
+
+## 2026-12-29 — Mission 362 : reprise après relecture de la PR 454 (agent dev)
+
+- La couche et la légende sont dans le rendu de la carte, pas seulement dans son proxy (plutôt que `suspendWhenHidden = FALSE` : une carte Leaflet rendue cachée peut perdre les couches ajoutées par proxy). Vérifié dans Chrome sans écran.
+- « Non couvert » = surface des UGF moins surface lue : hors emprise ET hors forêt de la carte ; dit à partir de 0,05 ha.
+- Affichage réduit au-delà de 500 000 pixels (option `nemeton.events_max_cells`), plus proche voisin.
+- L'avis « source des coupes inconnue » porte sur le code 2 seul : le code 6 est « Sentinel-2 seul », il ne vient pas de SUFOSAT.

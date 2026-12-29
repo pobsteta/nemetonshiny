@@ -54,7 +54,7 @@ events_fichiers <- function(project_path) {
 # Libelle d'un code ; le numero a defaut.
 events_libelle <- function(codes, libelles) {
   k <- as.character(codes)
-  l <- unname(libelles[k])
+  l <- if (is.null(libelles)) rep(NA_character_, length(k)) else unname(libelles[k])
   l[is.na(l)] <- k[is.na(l)]
   l
 }
@@ -137,6 +137,8 @@ events_controler <- function(files, ugf) {
                                        is.null(lu$evenements))]
   if (length(meta)) return(refus("evt_refus_metadonnees",
                                  paste(meta, collapse = ", ")))
+  # Les surfaces supposent des pixels plans et metriques : Lambert-93 seul.
+  if (!isTRUE(terra::same.crs(r, "EPSG:2154"))) return(refus("evt_refus_crs"))
   if (is.null(ugf) || !nrow(ugf)) return(refus("evt_refus_sans_ugf"))
   x <- tryCatch(.events_dans_ugf(r[["evenement"]], ugf),
                 error = function(e) NULL)
@@ -201,6 +203,35 @@ events_surfaces <- function(r, ugf) {
              surface_ha = s$fraction * prod(terra::res(r)) / 1e4)
 }
 
+# Surface (ha) des UGF sur laquelle la carte ne dit rien (hors de son emprise
+# ou hors de sa foret) : surface des UGF moins surface lue.
+events_hors_carte <- function(r, ugf, surfaces) {
+  v <- .events_ugf(ugf, r)
+  if (is.null(v)) return(0)
+  total <- as.numeric(sf::st_area(sf::st_as_sf(v))) / 1e4
+  max(0, sum(total) - sum(surfaces$surface_ha))
+}
+
+# Couche d'AFFICHAGE reduite au plus proche voisin quand elle depasse ce que
+# `leaflet::addRasterImage` sait envoyer. Surfaces et clic gardent l'original.
+events_reduire <- function(r, max_cells = getOption("nemeton.events_max_cells",
+                                                    5e5)) {
+  n <- terra::ncell(r)
+  if (n <= max_cells) return(r)
+  f <- sqrt(n / max_cells)
+  cible <- terra::rast(terra::ext(r), nrows = max(1, floor(terra::nrow(r) / f)),
+                       ncols = max(1, floor(terra::ncol(r) / f)),
+                       crs = terra::crs(r))
+  terra::resample(r, cible, method = "near")
+}
+
+# Des coupes rases sans `zones_radar.csv` : leur source n'est pas connue.
+events_source_inconnue <- function(project_path, codes) {
+  d <- events_dir(project_path)
+  !is.null(d) && 2L %in% codes &&
+    !file.exists(file.path(d, .EVT_FICHIERS[["csv"]]))
+}
+
 # Nombre AAAAMMJJ -> "JJ/MM/AAAA" ; NA sans date.
 events_date <- function(x) {
   if (!length(x) || is.na(x) || x <= 0) return(NA_character_)
@@ -220,11 +251,15 @@ events_pixel <- function(r, lng, lat) {
        date_fin = events_date(x$date_fin[1]))
 }
 
-# `zones_radar.csv`, tout en texte.
+# `zones_radar.csv`, tout en texte. NULL s'il est illisible. Les lignes sont
+# relues une a une : une derniere ligne sans saut de ligne est admise.
 .events_lire_csv <- function(path) {
-  tryCatch(utils::read.csv(path, colClasses = "character",
-                           check.names = FALSE, encoding = "UTF-8"),
-           error = function(e) NULL, warning = function(w) NULL)
+  tryCatch({
+    octets <- readBin(path, "raw", n = file.size(path))
+    if (any(octets == as.raw(0))) return(NULL)
+    utils::read.csv(text = readLines(path, warn = FALSE, encoding = "UTF-8"),
+                    colClasses = "character", check.names = FALSE)
+  }, error = function(e) NULL, warning = function(w) NULL)
 }
 
 # Vrai si une LIGNE de zones_radar.csv cite SUFOSAT. L'en-tete porte toujours

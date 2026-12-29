@@ -30,13 +30,43 @@ mod_monitoring_events_ui <- function(id, lang = "fr") {
   )
 }
 
+# Decimales selon la langue : virgule en francais, point en anglais.
+.events_nombre <- function(v, i18n, digits) {
+  formatC(v, format = "f", digits = digits,
+          decimal.mark = if (identical(i18n$language, "fr")) "," else ".")
+}
+
+# Couche et legende, sur la carte rendue comme sur son proxy. Les libelles
+# viennent du fichier importe et la legende les pose en HTML : ils sont
+# echappes ici. FALSE dans `ok` si la couche n'a pas pu etre envoyee.
+.events_couche_carte <- function(map, x, opacite, i18n) {
+  tryCatch({
+    pal <- leaflet::colorFactor(x$couleurs, levels = x$codes,
+                                na.color = "transparent")
+    m <- leaflet::addRasterImage(
+      map, x = x$raster, colors = pal, opacity = opacite, method = "ngb",
+      project = TRUE, group = "evt",
+      options = leaflet::gridOptions(pane = "nemetonRaster"))
+    m <- leaflet::addLegend(
+      m, position = "bottomright", colors = x$couleurs,
+      labels = unname(htmltools::htmlEscape(x$libelles)), opacity = 1,
+      layerId = "legend_evt",
+      title = i18n$t(if (x$couche == "essence") "evt_couche_essences"
+                     else "evt_couche_evenements"))
+    list(map = m, ok = TRUE)
+  }, error = function(e) {
+    cli::cli_alert_warning("Event layer not displayed: {conditionMessage(e)}")
+    list(map = map, ok = FALSE)
+  })
+}
+
 # Tableau des surfaces : essences en lignes, evenements en colonnes (jamais
 # regroupes), total par evenement.
 .events_tableau <- function(s, classes, evenements, i18n) {
   if (!nrow(s)) {
     return(htmltools::p(class = "text-muted", i18n$t("evt_tableau_vide")))
   }
-  fmt <- function(v) formatC(v, format = "f", digits = 2)
+  fmt <- function(v) .events_nombre(v, i18n, 2L)
   ev <- sort(unique(s$evenement))
   ess <- sort(unique(s$essence))
   m <- matrix(0, length(ess), length(ev), dimnames = list(ess, ev))
@@ -183,8 +213,18 @@ mod_monitoring_events_server <- function(id, app_state) {
       },
       contentType = "application/zip")
 
+    affichage_ko <- shiny::reactiveVal(FALSE)
+    opacite <- function() {
+      suppressWarnings(as.numeric(input$opacity %||% 0.8))
+    }
+
+    # La couche et la legende font partie du rendu : un proxy envoye pendant
+    # que l'onglet est cache serait perdu quand la carte est refaite (autre
+    # projet, UGF modifiees). Les choix de l'utilisateur passent, eux, par le
+    # proxy, sans recadrer la carte.
     output$map <- leaflet::renderLeaflet({
       ugf <- ugf_r()
+      carte_r()
       map <- leaflet::leaflet() |>
         leaflet::addProviderTiles("OpenStreetMap", group = "OSM") |>
         leaflet::addProviderTiles("Esri.WorldImagery", group = "Satellite") |>
@@ -201,6 +241,14 @@ mod_monitoring_events_server <- function(id, app_state) {
         map <- leaflet::fitBounds(map, bb[["xmin"]], bb[["ymin"]],
                                   bb[["xmax"]], bb[["ymax"]])
       }
+      shiny::isolate({
+        x <- couche_affichee_r()
+        if (!is.null(x)) {
+          res <- .events_couche_carte(map, x, opacite(), i18n_r())
+          affichage_ko(!res$ok)
+          map <- res$map
+        }
+      })
       map
     })
 
@@ -213,29 +261,23 @@ mod_monitoring_events_server <- function(id, app_state) {
       codes <- events_codes_presents(carte$raster, couche)
       if (!length(codes)) return(NULL)
       lib <- if (couche == "essence") carte$classes else carte$evenements
-      list(raster = carte$raster[[couche]], couche = couche, codes = codes,
+      r <- carte$raster[[couche]]
+      affichage <- events_reduire(r)
+      list(raster = affichage,
+           reduit = terra::ncell(affichage) < terra::ncell(r),
+           couche = couche, codes = codes,
            libelles = events_libelle(codes, lib),
            couleurs = events_couleurs(codes, couche))
     })
 
-    shiny::observe({
-      x <- couche_affichee_r(); i18n <- i18n_r()
-      op <- suppressWarnings(as.numeric(input$opacity %||% 0.8))
-      proxy <- leaflet::leafletProxy("map") |>
-        leaflet::clearGroup("evt") |> leaflet::removeControl("legend_evt")
-      if (is.null(x)) return(proxy)
-      pal <- leaflet::colorFactor(x$couleurs, levels = x$codes,
-                                  na.color = "transparent")
-      proxy <- leaflet::addRasterImage(
-        proxy, x = x$raster, colors = pal, opacity = op, method = "ngb",
-        project = TRUE, group = "evt",
-        options = leaflet::gridOptions(pane = "nemetonRaster"))
-      leaflet::addLegend(
-        proxy, position = "bottomright", colors = x$couleurs,
-        labels = x$libelles, opacity = 1, layerId = "legend_evt",
-        title = i18n$t(if (x$couche == "essence") "evt_couche_essences"
-                       else "evt_couche_evenements"))
-    })
+    shiny::observeEvent(
+      list(input$couche, input$opacity, app_state$language), {
+        x <- couche_affichee_r()
+        proxy <- leaflet::leafletProxy("map") |>
+          leaflet::clearGroup("evt") |> leaflet::removeControl("legend_evt")
+        if (is.null(x)) return()
+        affichage_ko(!.events_couche_carte(proxy, x, opacite(), i18n_r())$ok)
+      }, ignoreInit = TRUE)
 
     shiny::observeEvent(input$map_click, {
       carte <- carte_r(); c0 <- input$map_click
@@ -264,9 +306,28 @@ mod_monitoring_events_server <- function(id, app_state) {
     })
 
     output$avertissements <- shiny::renderUI({
-      if (is.null(carte_r())) return(NULL)
+      carte <- carte_r()
+      if (is.null(carte)) return(NULL)
       i18n <- i18n_r()
+      s <- surfaces_r()
+      hors <- events_hors_carte(carte$raster, ugf_r(), s)
+      x <- couche_affichee_r()
+      alerte <- function(texte) {
+        htmltools::div(class = "alert alert-warning py-2 mb-2", texte)
+      }
       htmltools::tagList(
+        # Sous 0,05 ha : bruit de l'estimation de couverture.
+        if (!is.null(ugf_r()) && hors >= 0.05) {
+          alerte(sprintf(i18n$t("evt_hors_carte"),
+                         .events_nombre(hors, i18n, 2L)))
+        },
+        if (isTRUE(affichage_ko())) alerte(i18n$t("evt_affichage_impossible")),
+        if (!is.null(x) && x$reduit) {
+          alerte(sprintf(i18n$t("evt_reduit"),
+                         round(terra::res(x$raster)[1])))
+        },
+        if (events_source_inconnue(path_r(), events_codes_presents(
+          carte$raster, "evenement"))) alerte(i18n$t("evt_source_coupes")),
         htmltools::p(class = "small text-muted mt-2 mb-1",
                      bsicons::bs_icon("exclamation-triangle", class = "me-1"),
                      i18n$t("evt_non_verifie")),
