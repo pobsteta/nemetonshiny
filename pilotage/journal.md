@@ -848,3 +848,12 @@ pour les classes de groupe.
 - Rectification de la ligne précédente sur R CMD check : la cause n'était pas le compte de tours. `tests/testthat/helper-fixtures.R` remplace `promises::future_promise` par une promesse vide, le worker n'était jamais lancé sous testthat. Ma reproduction hors testthat ne pouvait pas le voir, et mes passages « verts » en local sautaient le test (`skip_on_cran`, sans `NOT_CRAN`).
 - Le test tourne désormais dans un sous-processus R (`callr`) sans ce fichier d'aide.
 - Projet supprimé pendant le chargement : `carhab_couche()` exige que le dossier du projet existe avant d'écrire.
+
+## 2026-12-30 — mission 373 b (agent dev), choix tranchés
+
+- Source des coupes par projet (`metadata$coupes_source`), SUFOSAT par défaut.
+- Pas de réordonnancement de « Tout calculer » : le premier consommateur (T3,
+  puis ICD) calcule la carte radar, les suivants la reprennent (même jour).
+- nemetonsar en échec : ICD en erreur, T3 à `NA` avec message ; jamais SUFOSAT.
+- Seconde version de l'ICD calculée dans l'étape ICD (`cache/evenements/icd`),
+  sans alertes ni ingestion ; version de l'étape `sante_icd` portée à 2.

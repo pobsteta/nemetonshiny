@@ -65,3 +65,31 @@ test_that("RECONFORT : zone pas choisie, base injoignable, emprise absente", {
   expect_equal(.reconfort_avis_emprise(.reconfort_aoi("1", proj)$cas),
                "reconfort_emprise_manquante")
 })
+
+test_that("un arret demande ailleurs clot aussi la chaine", {
+  withr::local_options(nemeton.app_options = list(language = "fr"))
+  proj <- withr::local_tempdir()
+  app_state <- shiny::reactiveValues(
+    language = "fr", current_project = list(id = "p", path = proj),
+    project_id = "p")
+  suppressWarnings(shiny::testServer(
+    mod_pipeline_server, args = list(app_state = app_state), {
+      session$setInputs(scope = "indicateurs", profil = "generalist")
+      session$setInputs(start = 1)
+      expect_true(app_state$pipeline_running)
+      app_state$cancel_computation <- Sys.time()
+      session$flushReact()
+      expect_false(app_state$pipeline_running)
+      expect_null(app_state$pipeline_request)
+      expect_true(pipeline_is_done(rv$state))
+    }))
+})
+
+test_that("l'arret est lu entre deux telechargements, sans etre une erreur", {
+  expect_null(.arret_telechargement(NULL))
+  expect_null(.arret_telechargement(function() FALSE))
+  vu <- tryCatch(
+    tryCatch(.arret_telechargement(function() TRUE), error = function(e) "avale"),
+    nmt_annule = function(e) "arret")
+  expect_equal(vu, "arret")
+})

@@ -910,7 +910,7 @@ start_computation <- function(project_id,
     state$current_task <- "download_start"
     report_progress(state)
 
-    layers <- download_layers_for_parcels(
+    layers <- tryCatch(download_layers_for_parcels(
       parcels = parcels,
       project_path = project_path,
       progress_callback = function(layer_progress) {
@@ -941,7 +941,13 @@ start_computation <- function(project_id,
       annule = function() is_cancelled(project_id),
       date_vol_connue = projet_for_ug$metadata$lidar_date_vol %||%
         projet_for_ug$metadata$chm_info$date_vol
-    )
+    ), nmt_annule = function(e) NULL)
+    if (is.null(layers)) {
+      state$status <- COMPUTE_STATUS$CANCELLED
+      state$current_task <- "cancelled"
+      report_progress(state)
+      return(list(success = FALSE, state = state, cancelled = TRUE))
+    }
 
     # La date du vol reste dans la fiche, quelle que soit la source retenue.
     if (!is.null(layers$date_vol)) {
@@ -1747,6 +1753,14 @@ build_lst_layer <- function(cfg, project_path, aoi, crs = 2154) {
 #' @return nemeton_layers object with downloaded data.
 #'
 #' @noRd
+.arret_telechargement <- function(annule) {
+  if (is.function(annule) && isTRUE(annule())) {
+    stop(structure(class = c("nmt_annule", "condition"),
+                   list(message = "download cancelled", call = NULL)))
+  }
+  invisible(NULL)
+}
+
 download_layers_for_parcels <- function(parcels,
                                         project_path,
                                         progress_callback = NULL,
@@ -1815,6 +1829,7 @@ download_layers_for_parcels <- function(parcels,
 
   # Download raster sources
   for (source_name in names(DATA_SOURCES$rasters)) {
+    .arret_telechargement(annule)
     source <- DATA_SOURCES$rasters[[source_name]]
 
     # Get translated source name
@@ -1843,6 +1858,7 @@ download_layers_for_parcels <- function(parcels,
 
       if (is.null(raster_data)) {
         raster_data <- download_raster_source(
+          annule = annule,
           source_name = source_name,
           source_config = source,
           bbox = bbox_buffered,
@@ -1914,6 +1930,7 @@ download_layers_for_parcels <- function(parcels,
 
   # Download vector sources
   for (source_name in names(DATA_SOURCES$vectors)) {
+    .arret_telechargement(annule)
     source <- DATA_SOURCES$vectors[[source_name]]
 
     # Get translated source name
@@ -1978,6 +1995,7 @@ download_layers_for_parcels <- function(parcels,
   pc_sources <- DATA_SOURCES$point_clouds %||% list()
 
   for (source_name in names(pc_sources)) {
+    .arret_telechargement(annule)
     source <- pc_sources[[source_name]]
 
     translation_key <- source_translation_keys[[source_name]] %||% source_name
@@ -1995,6 +2013,7 @@ download_layers_for_parcels <- function(parcels,
     tryCatch({
       if (source$source == "ign_lidar_hd") {
         pc_files <- download_ign_lidar_hd(
+          annule = annule,
           bbox = bbox_buffered,
           cache_dir = cache_dir,
           product = source$product %||% "nuage",
@@ -2071,6 +2090,7 @@ download_layers_for_parcels <- function(parcels,
       }
       lidar_out <- tryCatch(
         download_chm_lidar_hd(parcels, cache_dir,
+          annule = annule,
                               progress_callback = progress_callback),
         error = function(e) {
           cli::cli_warn("LiDAR HD CHM fetch failed: {e$message}")
@@ -2686,7 +2706,7 @@ download_chm_lasr_from_copc <- function(parcels, cache_dir,
 #'
 #' @noRd
 download_chm_lidar_hd <- function(parcels, cache_dir,
-                                  progress_callback = NULL) {
+                                  progress_callback = NULL, annule = NULL) {
   if (!requireNamespace("happign", quietly = TRUE)) {
     stop("Package 'happign' is not installed")
   }
@@ -2708,7 +2728,7 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
   cli::cli_alert_info("Fetching IGN LiDAR HD MNH tiles (direct measurement)...")
   mnh <- tryCatch(
     download_ign_lidar_hd(bbox, cache_dir, product = "mnh",
-                         progress_callback = progress_callback),
+                         progress_callback = progress_callback, annule = annule),
     error = function(e) {
       cli::cli_alert_warning("LiDAR HD MNH fetch failed: {e$message}")
       NULL
@@ -2777,7 +2797,7 @@ download_raster_source <- function(source_name,
                                    source_config,
                                    bbox,
                                    cache_dir,
-                                   progress_callback = NULL) {
+                                   progress_callback = NULL, annule = NULL) {
 
   cache_file <- file.path(cache_dir, paste0(source_name, ".tif"))
 
@@ -2812,7 +2832,7 @@ download_raster_source <- function(source_name,
       bbox = bbox,
       cache_dir = dirname(cache_file),
       product = source_config$product %||% "mnh",
-      progress_callback = progress_callback
+      progress_callback = progress_callback, annule = annule
     ),
     {
       cli::cli_warn("Unknown raster source: {source_config$source}")
@@ -4324,7 +4344,8 @@ build_s2_ndvi_layer <- function(cache_dir, aoi = NULL, max_scenes = 12L) {
 download_ign_lidar_hd <- function(bbox,
                                   cache_dir,
                                   product = c("mnh", "mnt", "mns", "nuage"),
-                                  progress_callback = NULL) {
+                                  progress_callback = NULL,
+                                  annule = NULL) {
   product <- match.arg(product)
 
   # WFS layer names for each product (source: inst/datasources/FR.json)
@@ -4471,6 +4492,7 @@ download_ign_lidar_hd <- function(bbox,
   ordre <- if (is.na(sonde)) seq_len(n_tiles) else c(sonde, setdiff(seq_len(n_tiles), sonde))
 
   for (k in seq_along(ordre)) {
+    .arret_telechargement(annule)
     i <- ordre[k]
     url <- download_urls[i]
     tile_file <- file.path(cache_subdir, tile_names[i])
