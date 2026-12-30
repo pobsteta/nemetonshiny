@@ -36,6 +36,16 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
+<h3 id="lessence-des-ugf-arrive-aux-itinéraires-mission-2026-12-8-9000">L’essence des UGF arrive aux itinéraires (mission 413)<a class="anchor" aria-label="anchor" href="#lessence-des-ugf-arrive-aux-itin%C3%A9raires-mission-2026-12-8-9000"></a></h3>
+<p>Jusqu’ici, faute d’essence, 8 itinéraires sur 12 restaient en « donnée manquante ».</p>
+<ul><li>L’essence vient de la BD Forêt déjà en cache (celle qui couvre la plus grande part de l’UGF, code IFN ESPAR donné par le cœur). « Feuillus », « Conifères » ou « Mixte » ne donnent pas d’essence. Aucun téléchargement ni recalcul.</li>
+<li>Nouveau sous-onglet « Essences des UGF » : choix pour une ou plusieurs UGF, gardé avec le projet (<code>data/itin_essences.json</code>), prioritaire et réversible.</li>
+<li>Une classe de groupe (« Chênes décidus », « Sapin, épicéa ») ne donne qu’une essence « retenue, à confirmer », comptée à part ; les itinéraires qu’une autre espèce du groupe accepterait sortent « à trancher ». Sous 20 % de l’UGF couverts, l’essence reste manquante.</li>
+<li>La carte des essences, si elle existe, propose une essence et sa part de l’UGF, en nommant l’espèce avant l’acceptation ; jamais appliquée seule. « Accepter toutes les propositions » laisse les classes de groupe à trancher.</li>
+<li>« Essence manquante » (pente, desserte, etc. de même) au lieu de « Donnée manquante pour trancher » ; le bandeau compte les UGF avec essence et dit d’où elle vient.</li>
+<li>La ligne incomplète n’est plus colorée en entier : un filet à gauche.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="un-test-passe-tous-les-messages-en-revue-mission-2026-12-8-9000">Un test passe tous les messages en revue (mission 412)<a class="anchor" aria-label="anchor" href="#un-test-passe-tous-les-messages-en-revue-mission-2026-12-8-9000"></a></h3>
 <ul><li>Un inventaire rapide contrôle toutes les traductions : français et anglais présents et distincts, mêmes <code>%s</code>/<code>{…}</code>, clés appelées existantes, libellés cités entre guillemets existants ; aucun nouveau texte écrit en dur.</li>
 <li>Corrigé : deux messages renvoyaient à un bouton « Enregistrer ce projet comme zone de suivi » qui n’existe pas (c’est « Générer les zones de suivi ») ; l’option « Compléter la normale avec les pixels voisins », le panneau « Affiner la reGénération avec l’IA » et la case « Forcer… » sont cités par leur vrai nom.</li>
