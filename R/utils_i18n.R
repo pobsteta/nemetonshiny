@@ -5586,6 +5586,8 @@ TRANSLATIONS <- list(
     en = "%s: %s"),
   p4p_par_an = list(fr = "%s/an",
     en = "%s/yr"),
+  reconfort_emprise_base = list(fr = "Base de suivi injoignable : couche RECONFORT non affich\u00e9e.",
+    en = "Monitoring database unreachable: RECONFORT layer not shown."),
   reconfort_emprise_manquante = list(fr = "Emprise de la zone de suivi introuvable : couche RECONFORT non affich\u00e9e.",
     en = "Monitoring zone footprint not found: RECONFORT layer not shown."),
   p4_onglet_rendement = list(fr = "Rendement net et risque de ruine",
@@ -9670,6 +9672,8 @@ TRANSLATIONS <- list(
     fr = "Coupes retir\u00e9es d'apr\u00e8s : %s",
     en = "Clear-cuts removed using: %s"
   ),
+  evt_onglet_carte = list(fr = "Carte", en = "Map"),
+  evt_onglet_tableau = list(fr = "Tableau", en = "Table"),
   evt_licence_sufosat = list(
     fr = "SUFOSAT, CC BY-NC 4.0 : usage non commercial",
     en = "SUFOSAT, CC BY-NC 4.0: non-commercial use only"

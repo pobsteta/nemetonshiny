@@ -42,3 +42,26 @@ test_that("un echec nemetonsar est dit, sans repli sur SUFOSAT", {
   expect_match(err, "nemetonsar en")
   expect_false(grepl("secret", err))
 })
+
+test_that("Evenements a deux sous-onglets, la carte en premier", {
+  ui <- as.character(mod_monitoring_events_ui("e", "fr"))
+  expect_match(ui, 'data-value="carte"')
+  expect_match(ui, 'data-value="tableau"')
+  expect_lt(regexpr('data-value="carte"', ui), regexpr('data-value="tableau"', ui))
+  expect_match(ui, "e-notes")
+})
+
+test_that("RECONFORT : zone pas choisie, base injoignable, emprise absente", {
+  proj <- list(path = tempdir())
+  expect_null(.reconfort_avis_emprise(.reconfort_aoi(NULL, proj)$cas))
+  expect_null(.reconfort_avis_emprise(.reconfort_aoi("", proj)$cas))
+  testthat::local_mocked_bindings(
+    get_monitoring_db_connection = function(...) NULL)
+  expect_equal(.reconfort_aoi("1", proj)$cas, "base")
+  testthat::local_mocked_bindings(
+    get_monitoring_db_connection = function(...) 1,
+    close_monitoring_db_connection = function(...) NULL,
+    get_monitoring_zone_aoi = function(...) NULL)
+  expect_equal(.reconfort_avis_emprise(.reconfort_aoi("1", proj)$cas),
+               "reconfort_emprise_manquante")
+})

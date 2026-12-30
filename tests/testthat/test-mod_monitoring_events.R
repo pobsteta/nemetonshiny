@@ -104,7 +104,7 @@ test_that("le module : projet sans carte, puis carte presente", {
     x <- session$returned$couche()
     expect_equal(x$codes, c(0:9))
     expect_match(output$tableau$html, "Coupe probable")
-    expect_match(output$avertissements$html, "rien n&#39;a|rien n'a")
+    expect_match(output$notes$html, "rien n&#39;a|rien n'a")
     expect_false(grepl("SUFOSAT, CC BY-NC", output$avertissements$html))
 
     session$setInputs(couche = "essence")
@@ -215,11 +215,11 @@ test_that("les libelles du fichier sont echappes a l'ecran", {
 test_that("la surface des UGF hors de la carte est dite", {
   proj <- evt_projet_avec_carte()
   evt_module(proj, ugf = evt_ugf(xmax = 800200), {
-    expect_match(output$avertissements$html,
+    expect_match(output$notes$html,
                  "0,20 ha de vos UGF ne sont pas couverts par cette carte")
   })
   evt_module(proj, {
-    expect_false(grepl("pas couverts", output$avertissements$html))
+    expect_false(grepl("pas couverts", output$notes$html))
   })
 })
 

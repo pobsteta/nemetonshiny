@@ -21,12 +21,21 @@ mod_monitoring_events_ui <- function(id, lang = "fr") {
         shiny::uiOutput(ns("controls"))
       ),
       shiny::uiOutput(ns("vide")),
-      shiny::uiOutput(ns("sources")),
-      leaflet::leafletOutput(ns("map"), height = "55vh"),
-      shiny::uiOutput(ns("attributions")),
-      shiny::uiOutput(ns("avertissements")),
-      shiny::uiOutput(ns("clic")),
-      shiny::uiOutput(ns("tableau"))
+      # Deux sous-onglets : la carte garde son widget (et son zoom) au retour.
+      bslib::navset_underline(
+        id = ns("sous_onglet"),
+        bslib::nav_panel(
+          i18n$t("evt_onglet_carte"), value = "carte",
+          shiny::uiOutput(ns("sources")),
+          shiny::uiOutput(ns("avertissements")),
+          leaflet::leafletOutput(ns("map"), height = "calc(100vh - 300px)"),
+          shiny::uiOutput(ns("clic")),
+          shiny::uiOutput(ns("attributions"))),
+        bslib::nav_panel(
+          i18n$t("evt_onglet_tableau"), value = "tableau",
+          shiny::uiOutput(ns("notes")),
+          shiny::uiOutput(ns("tableau")))
+      )
     )
   )
 }
@@ -371,6 +380,9 @@ mod_monitoring_events_server <- function(id, app_state) {
       i18n <- i18n_r()
       if (is.null(carte_r())) return(NULL)
       htmltools::tagList(
+        # Couche et opacite : seulement avec la carte.
+        shiny::conditionalPanel(
+          sprintf("input['%s'] != 'tableau'", session$ns("sous_onglet")),
         shiny::radioButtons(
           session$ns("couche"), i18n$t("evt_couche_lbl"),
           choiceNames = list(i18n$t("evt_couche_evenements"),
@@ -378,7 +390,7 @@ mod_monitoring_events_server <- function(id, app_state) {
           choiceValues = list("evenement", "essence"),
           selected = shiny::isolate(couche_r())),
         shiny::sliderInput(session$ns("opacity"), i18n$t("evt_opacite"),
-                           min = 0, max = 1, value = 0.8, step = 0.05),
+                           min = 0, max = 1, value = 0.8, step = 0.05)),
         shiny::downloadButton(session$ns("export"), i18n$t("evt_exporter"),
                               class = "btn-outline-primary btn-sm w-100"))
     })
@@ -493,12 +505,6 @@ mod_monitoring_events_server <- function(id, app_state) {
         htmltools::div(class = "alert alert-warning py-2 mb-2", texte)
       }
       htmltools::tagList(
-        # Sous le seuil (0,02 % de la surface, plancher 0,05 ha) : bruit de
-        # l'estimation de couverture.
-        if (!is.null(ugf_r()) && hors >= events_seuil_hors(ugf_r())) {
-          alerte(sprintf(i18n$t("evt_hors_carte"),
-                         .events_nombre(hors, i18n, 2L)))
-        },
         if (isTRUE(affichage_ko())) alerte(i18n$t("evt_affichage_impossible")),
         if (!is.null(x) && x$reduit) {
           alerte(sprintf(i18n$t("evt_reduit"),
@@ -506,13 +512,28 @@ mod_monitoring_events_server <- function(id, app_state) {
         },
         if (events_source_inconnue(path_r(), events_codes_presents(
           carte$raster, "evenement"))) alerte(i18n$t("evt_source_coupes")),
-        htmltools::p(class = "small text-muted mt-2 mb-1",
-                     bsicons::bs_icon("exclamation-triangle", class = "me-1"),
-                     i18n$t("evt_non_verifie")),
-        htmltools::p(class = "small text-muted mb-1", i18n$t("evt_reserves")),
         if (events_cite_sufosat(path_r())) htmltools::div(
           class = "alert alert-warning py-2 mb-2",
           i18n$t("evt_licence_sufosat")))
+    })
+
+    output$notes <- shiny::renderUI({
+      carte <- carte_r()
+      if (is.null(carte)) return(NULL)
+      i18n <- i18n_r()
+      hors <- events_hors_carte(carte$raster, ugf_r(), surfaces_r())
+      htmltools::tagList(
+        # Sous le seuil (0,02 % de la surface, plancher 0,05 ha) : bruit de
+        # l'estimation de couverture.
+        if (!is.null(ugf_r()) && hors >= events_seuil_hors(ugf_r())) {
+          htmltools::div(class = "alert alert-warning py-2 mb-2",
+                         sprintf(i18n$t("evt_hors_carte"),
+                                 .events_nombre(hors, i18n, 2L)))
+        },
+        htmltools::p(class = "small text-muted mt-2 mb-1",
+                     bsicons::bs_icon("exclamation-triangle", class = "me-1"),
+                     i18n$t("evt_non_verifie")),
+        htmltools::p(class = "small text-muted mb-1", i18n$t("evt_reserves")))
     })
 
     surfaces_r <- shiny::reactive({
