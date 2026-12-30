@@ -836,3 +836,9 @@ trancher » : choix prudent de l'orchestrateur, soumis à Pascal, isolé dans
 classe « X ou Y » de la carte n'a pas d'espèce par défaut. Ce qui précède
 remplace le « libellé générique » et le « Accepter toutes » de l'entrée ci-dessus
 pour les classes de groupe.
+
+## 2026-12-30 — Mission 422, ajout : CarHab sous les UGF
+
+- Choix (délégation) : les polygones de CarHab vont dans le panneau existant `nemetonRaster` (zIndex 250), pas dans un panneau de plus.
+- Les autres cartes ne sont pas modifiées ; les couches posées après les UGF sont listées dans la PR.
+- R CMD check rouge : le test du vrai worker comptait 600 tours de `run_now()` au lieu de mesurer le temps ; avec le paquet installé le worker répond, ce n'était pas un défaut du code.

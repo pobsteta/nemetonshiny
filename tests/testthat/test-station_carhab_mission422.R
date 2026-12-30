@@ -161,3 +161,50 @@ test_that("le vrai worker rend un compte rendu (cache, sans reseau)", {
   # L'ecriture par renommage garde le format du cache (GeoJSON).
   expect_match(readLines(.carhab_cache(dir)$geo, n = 1L, warn = FALSE), "^\\{")
 })
+
+# Ajout : les polygones de CarHab se posent SOUS les contours d'UGF.
+
+.c422_panneaux <- function(x) {
+  # Panneau de chaque `addPolygons` d'une carte, nomme par son groupe.
+  appels <- Filter(function(a) identical(a$method, "addPolygons"), x$calls)
+  stats::setNames(
+    lapply(appels, function(a) a$args[[4]]$pane %||% "overlayPane"),
+    vapply(appels, function(a) a$args[[3]], character(1)))
+}
+
+test_that("CarHab : panneau sous celui des UGF, au rendu comme au proxy", {
+  s <- .c422_ugf()
+  s$code_physio <- "A1"; s$nom_physio <- "Foret"; s$cd_hab <- "H1"
+  d <- list(ok = TRUE, id = "carhab", sf = sf::st_transform(s, 4326))
+  m <- station_couche_sur_carte(leaflet::leaflet(), d, 0.7, get_i18n("fr"))
+  expect_identical(.c422_panneaux(m$x)$station, "nemetonRaster")
+
+  dir <- withr::local_tempdir()
+  carhab_couche(file.path(dir, "p1"), c(845000, 6686000, 847000, 6688000),
+                reader = function(url) {
+                  p <- .c422_ugf()
+                  p$id_polygone_carhab <- 1L; p$code_physio <- "A1"
+                  p$nom_physio <- "Foret"; p$cd_hab <- "H1"
+                  p
+                })
+  testthat::local_mocked_bindings(
+    get_project_path = function(id) file.path(dir, id),
+    .station_ugf_projet = function(project_id) .c422_ugf(),
+    station_relance_finaliser = function(...) NULL,
+    project_is_readonly = function(app_state) FALSE,
+    .package = "nemetonshiny")
+  st <- shiny::reactiveValues(language = "fr", project_id = "p1", current_project = list())
+  shiny::testServer(mod_station_server, args = list(app_state = st), {
+    session$flushReact()
+    expect_identical(couche_r(), "carhab")
+    carte <- jsonlite::fromJSON(output$map, simplifyVector = FALSE)$x
+    p <- .c422_panneaux(carte)
+    expect_identical(p$station, "nemetonRaster")
+    expect_identical(p$UGF, "overlayPane")     # zIndex 400, au-dessus de 250
+    # Le clic rend toujours la valeur.
+    pt <- sf::st_coordinates(sf::st_transform(sf::st_sfc(
+      sf::st_point(c(845600, 6686300)), crs = 2154), 4326))
+    session$setInputs(map_click = list(lng = pt[[1]], lat = pt[[2]]))
+    expect_match(output$clic$html, "Foret")
+  })
+})
