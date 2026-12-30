@@ -28,7 +28,7 @@ mod_monitoring_events_ui <- function(id, lang = "fr") {
           i18n$t("evt_onglet_carte"), value = "carte",
           shiny::uiOutput(ns("sources")),
           shiny::uiOutput(ns("avertissements")),
-          leaflet::leafletOutput(ns("map"), height = "calc(100vh - 300px)"),
+          leaflet::leafletOutput(ns("map"), height = "calc(100vh - 380px)"),
           shiny::uiOutput(ns("clic")),
           shiny::uiOutput(ns("attributions"))),
         bslib::nav_panel(
@@ -350,12 +350,12 @@ mod_monitoring_events_server <- function(id, app_state) {
         htmltools::p(class = "small text-muted mb-1",
                      sprintf(i18n$t("evt_calculee_le"), s$date)),
         lapply(seq_len(nrow(d)), function(i) htmltools::div(
-          class = "alert alert-warning py-2 mb-2",
+          class = "alert alert-warning small py-1 mb-1",
           htmltools::tags$strong(i18n$t(paste0("evt_src_", d$source[i]))), " : ",
           i18n$t(paste0("evt_code_", d$code[i])), " ",
           i18n$t(paste0("evt_sans_", d$source[i])))),
         if (isTRUE(b$nb > 0)) htmltools::div(
-          class = "alert alert-warning py-2 mb-2",
+          class = "alert alert-warning small py-1 mb-1",
           sprintf(i18n$t("evt_bascule"), b$date, as.integer(b$nb))))
     })
 

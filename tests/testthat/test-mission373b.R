@@ -93,3 +93,62 @@ test_that("l'arret est lu entre deux telechargements, sans etre une erreur", {
     nmt_annule = function(e) "arret")
   expect_equal(vu, "arret")
 })
+
+test_that("ICD : une seule source a la fois, seconde version pour Evenements", {
+  withr::with_tempdir({
+    bd <- file.path(getwd(), "bd.gpkg")
+    sf::st_write(sf::st_sf(geometry = sf::st_sfc(sf::st_point(c(0, 0)), crs = 2154)),
+                 bd, quiet = TRUE)
+    r <- terra::rast(nrows = 2, ncols = 2, vals = 2025001)
+    for (f in c("d.tif", "p.tif", "n.tif")) terra::writeRaster(r, f)
+    appels <- list()
+    testthat::local_mocked_bindings(
+      run_icd_decoloration = function(...) {
+        appels[[length(appels) + 1L]] <<- list(...)
+        list(status = "cancelled")
+      }, .package = "nemeton")
+    testthat::local_mocked_bindings(
+      .coupes_nemetonsar_dates = function(...) "n.tif")
+    lancer <- function(source) {
+      appels <<- list()
+      .icd_enfant(NULL, 1L, getwd(), getwd(), nemeton::icd_poids_defaut(), bd,
+                  sufosat_dates_path = "d.tif", sufosat_proba_path = "p.tif",
+                  coupes = list(source = source, project_path = getwd()))
+    }
+    lancer("nemetonsar")
+    expect_length(appels, 1L)
+    expect_null(appels[[1]]$sufosat_dates)
+    expect_false(is.null(appels[[1]]$nemetonsar_dates))
+    lancer("sufosat")
+    expect_false(is.null(appels[[1]]$sufosat_dates))
+    expect_null(appels[[1]]$nemetonsar_dates)
+  })
+})
+
+test_that("ICD SUFOSAT reussi : la version Evenements ne telecharge rien", {
+  withr::with_tempdir({
+    bd <- file.path(getwd(), "bd.gpkg")
+    sf::st_write(sf::st_sf(geometry = sf::st_sfc(sf::st_point(c(0, 0)), crs = 2154)),
+                 bd, quiet = TRUE)
+    r <- terra::rast(nrows = 2, ncols = 2, vals = 2025001)
+    for (f in c("d.tif", "p.tif", "n.tif")) terra::writeRaster(r, f)
+    appels <- list()
+    testthat::local_mocked_bindings(
+      run_icd_decoloration = function(...) {
+        appels[[length(appels) + 1L]] <<- list(...)
+        list(status = "success", poids = nemeton::icd_poids_defaut(),
+             annees = 2025L, coupes_retirees = TRUE, source_coupes = "sufosat")
+      }, .package = "nemeton")
+    testthat::local_mocked_bindings(
+      .coupes_nemetonsar_dates = function(...) "n.tif")
+    .icd_enfant(NULL, 1L, getwd(), file.path(getwd(), "res"),
+                nemeton::icd_poids_defaut(), bd,
+                sufosat_dates_path = "d.tif", sufosat_proba_path = "p.tif",
+                coupes = list(source = "sufosat", project_path = getwd()))
+    expect_length(appels, 2L)
+    expect_false(appels[[2]]$ingest)
+    expect_false(appels[[2]]$write_alerts)
+    expect_null(appels[[2]]$sufosat_dates)
+    expect_false(is.null(appels[[2]]$nemetonsar_dates))
+  })
+})
