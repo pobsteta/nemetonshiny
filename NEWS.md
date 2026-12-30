@@ -1,5 +1,22 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## L'essence des UGF arrive aux itinéraires (mission 413)
+
+Jusqu'ici, faute d'essence, 8 itinéraires sur 12 restaient en « donnée manquante ».
+
+- L'essence vient de la BD Forêt déjà en cache (celle qui couvre la plus grande
+  part de l'UGF, code IFN ESPAR donné par le cœur). « Feuillus », « Conifères »
+  ou « Mixte » ne donnent pas d'essence. Aucun téléchargement ni recalcul.
+- Nouveau sous-onglet « Essences des UGF » : choix pour une ou plusieurs UGF,
+  gardé avec le projet (`data/itin_essences.json`), prioritaire et réversible.
+- La carte des essences, si elle existe, propose une essence et sa part de
+  l'UGF, à accepter une par une ou toutes ; jamais appliquée seule. Une classe
+  double (« Sapin ou épicéa ») demande de trancher.
+- « Essence manquante » (pente, desserte, etc. de même) au lieu de « Donnée
+  manquante pour trancher » ; le bandeau compte les UGF avec essence et dit
+  d'où elle vient.
+- La ligne incomplète n'est plus colorée en entier : un filet à gauche.
+
 ## Un test passe tous les messages en revue (mission 412)
 
 * Un inventaire rapide contrôle toutes les traductions : français et anglais

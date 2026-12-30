@@ -269,8 +269,10 @@ ITIN_RAISONS <- c("station_insuffisante", "hors_ser", "essence_absente",
 #' @return Liste `pente`, `desserte` (numeric ou `NULL`), `protections` (`sf` ou
 #'   `NULL`).
 #' @noRd
-.itin_donnees_projet <- function(project_path, ids, geom, deja = list()) {
-  sortie <- list(pente = NULL, desserte = NULL, protections = NULL)
+.itin_donnees_projet <- function(project_path, ids, geom, deja = list(),
+                                 ser = NULL) {
+  sortie <- list(pente = NULL, desserte = NULL, protections = NULL,
+                 bdforet = NULL, carte = NULL)
   if (is.null(project_path) || !nzchar(project_path) || is.null(geom) ||
       !dir.exists(project_path)) {
     return(sortie)
@@ -319,6 +321,16 @@ ITIN_RAISONS <- c("station_insuffisante", "hors_ser", "essence_absente",
     sortie$desserte <- colonne("desserte", if (is.null(sig)) NULL else paste(sig, sig_ugf),
                                function() .itin_desserte_ugf(ugf, d$lignes))
   }
+  if (is.null(ser)) ser <- rep(NA_character_, nrow(ugf))
+  f_bd <- .itin_bdforet_fichier(project_path)
+  sortie$bdforet <- colonne("bdforet", if (is.null(f_bd)) NULL else
+    paste(.itin_sig_fichier(f_bd), sig_ugf, paste(ser, collapse = ","),
+          tryCatch(as.character(utils::packageVersion("nemeton")), error = function(e) "")),
+    function() .itin_essences_bdforet(f_bd, ugf, ser))
+  f_carte <- .itin_carte_fichier(project_path)
+  sortie$carte <- colonne("carte", if (is.null(f_carte)) NULL else
+    paste(.itin_sig_fichier(f_carte), sig_ugf),
+    function() .itin_essences_carte(f_carte, ugf))
   if (modifie) {
     tryCatch({
       dir.create(dirname(f_cache), recursive = TRUE, showWarnings = FALSE)
@@ -378,7 +390,11 @@ itineraires_calculer <- function(project, profil, catalogue = NULL) {
   tryCatch({
     if (is.null(catalogue)) catalogue <- nemeton::itineraires_catalogue()
     deja <- list(pente = u$unites$pente_pct, desserte = u$unites$desserte_m)
-    dp <- .itin_donnees_projet(project$path, u$unites$unit_id, u$geometrie, deja)
+    dp <- .itin_donnees_projet(project$path, u$unites$unit_id, u$geometrie, deja,
+                               u$unites$ser)
+    essences <- .itin_essences_resoudre(project$path, u$unites, u$geometrie,
+                                        bd = dp$bdforet, carte = dp$carte)
+    u$unites$essence <- essences$essence
     # Une valeur du projet prime UGF par UGF ; le cache complete les NA.
     complete <- function(projet, cache) {
       if (is.null(cache)) return(projet)
@@ -405,7 +421,7 @@ itineraires_calculer <- function(project, profil, catalogue = NULL) {
       admissibles = adm))
     list(statut = "ok", admissibles = adm, comparaison = cmp,
          catalogue = catalogue, desserte = u$desserte, donnees = donnees,
-         unites = u$unites)
+         unites = u$unites, essences = essences)
   }, error = function(e) {
     vide("erreur", message = conditionMessage(e))
   })
@@ -542,6 +558,12 @@ itineraires_table_admissibles <- function(adm, catalogue, i18n) {
     k <- .itin_cle_raison(r)
     if (is.na(k)) "" else i18n$t(k)
   }, character(1), USE.NAMES = FALSE)
+  if ("detail" %in% names(adm)) {
+    quoi <- sub("^missing: ", "", adm$detail)
+    cles <- paste0("itin_manque_", quoi)
+    precis <- which(adm$raison %in% "donnee_manquante" & cles %in% names(TRANSLATIONS))
+    raison[precis] <- vapply(cles[precis], i18n$t, character(1), USE.NAMES = FALSE)
+  }
   detail <- if ("detail" %in% names(adm)) {
     essences <- .itin_essences_noms()
     sers <- .itin_ser_noms()

@@ -2408,6 +2408,110 @@ TRANSLATIONS <- list(
     fr = "fournie",
     en = "supplied"
   ),
+  itin_don_fournies = list(
+    fr = "fournies",
+    en = "supplied"
+  ),
+  itin_h_essences = list(
+    fr = "Essences des UGF",
+    en = "UGF species"
+  ),
+  itin_col_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  itin_col_source = list(
+    fr = "Source",
+    en = "Source"
+  ),
+  itin_col_carte = list(
+    fr = "Carte des essences",
+    en = "Species map"
+  ),
+  itin_src_bdforet = list(
+    fr = "BD For\u00eat",
+    en = "BD For\u00eat"
+  ),
+  itin_src_projet = list(
+    fr = "projet",
+    en = "project"
+  ),
+  itin_src_choix = list(
+    fr = "choix",
+    en = "your choice"
+  ),
+  itin_src_carte = list(
+    fr = "carte confirm\u00e9e",
+    en = "confirmed map"
+  ),
+  itin_ess_compte = list(
+    fr = "Essence : %d UGF sur %d",
+    en = "Species: %d of %d UGFs"
+  ),
+  itin_ess_how = list(
+    fr = "Choisissez les autres dans \u00ab Essences des UGF \u00bb",
+    en = "Choose the others under \"UGF species\""
+  ),
+  itin_ess_proposee = list(
+    fr = "propos\u00e9e par la carte des essences, \u00e0 confirmer",
+    en = "suggested by the species map, to be confirmed"
+  ),
+  itin_ess_accepter = list(
+    fr = "Accepter",
+    en = "Accept"
+  ),
+  itin_ess_trancher = list(
+    fr = "Trancher",
+    en = "Decide"
+  ),
+  itin_ess_appliquer = list(
+    fr = "Appliquer l\u2019essence",
+    en = "Apply species"
+  ),
+  itin_ess_retirer = list(
+    fr = "Retirer mon choix",
+    en = "Remove my choice"
+  ),
+  itin_ess_tout = list(
+    fr = "Accepter toutes les propositions",
+    en = "Accept all suggestions"
+  ),
+  itin_ess_rien = list(
+    fr = "S\u00e9lectionnez au moins une UGF, et une essence pour l\u2019appliquer.",
+    en = "Select at least one UGF, and a species to apply it."
+  ),
+  itin_ess_rien_tout = list(
+    fr = "Aucune proposition \u00e0 accepter pour les UGF sans essence.",
+    en = "No suggestion to accept for UGFs without a species."
+  ),
+  itin_ess_echec = list(
+    fr = "Le choix n\u2019a pas pu \u00eatre enregistr\u00e9 dans le projet.",
+    en = "The choice could not be saved in the project."
+  ),
+  itin_manque_essence = list(
+    fr = "Essence manquante",
+    en = "Species missing"
+  ),
+  itin_manque_P2 = list(
+    fr = "Station (P2) manquante",
+    en = "Site index (P2) missing"
+  ),
+  itin_manque_ser = list(
+    fr = "Sylvo\u00e9cor\u00e9gion manquante",
+    en = "Sylvoecoregion missing"
+  ),
+  itin_manque_pente = list(
+    fr = "Pente manquante",
+    en = "Slope missing"
+  ),
+  itin_manque_desserte = list(
+    fr = "Distance de desserte manquante",
+    en = "Skidding distance missing"
+  ),
+  itin_manque_protected_areas = list(
+    fr = "Aires prot\u00e9g\u00e9es manquantes",
+    en = "Protected areas missing"
+  ),
   itin_don_manque = list(
     fr = "manquante (les itin\u00e9raires qui l'exigent restent en \u00ab donn\u00e9e manquante \u00bb)",
     en = "missing (itineraries that require it stay as missing data)"
