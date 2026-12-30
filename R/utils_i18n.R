@@ -1683,6 +1683,15 @@ TRANSLATIONS <- list(
   station_aff_carhab_titre = list(fr = "Habitat CarHab", en = "CarHab habitat"),
   station_aff_carhab_mention = list(fr = "CarHab \u2014 source : %s ; licence : %s ; mill\u00e9sime : fiche de m\u00e9tadonn\u00e9es du %s (livrables d\u00e9partementaux de juin 2024, \u00e9tude 309), t\u00e9l\u00e9charg\u00e9 le %s (heure de Paris). Affichage seulement, jamais utilis\u00e9 dans un calcul.", en = "CarHab \u2014 source: %s; licence: %s; vintage: metadata record of %s (departmental deliveries of June 2024, study 309), downloaded on %s (Paris time). Display only, never used in a computation."),
   station_aff_charger_carhab = list(fr = "Charger CarHab", en = "Load CarHab"),
+  station_aff_carhab_chargement = list(fr = "Chargement\u2026", en = "Loading\u2026"),
+  station_aff_carhab_en_cours = list(fr = "Chargement de CarHab en cours\u2026",
+                                     en = "Loading CarHab\u2026"),
+  station_aff_carhab_projet_absent = list(
+    fr = "Le projet n'existe plus : CarHab n'a pas \u00e9t\u00e9 enregistr\u00e9.",
+    en = "The project no longer exists: CarHab was not saved."),
+  station_aff_carhab_deja = list(
+    fr = "CarHab est d\u00e9j\u00e0 en cours de chargement pour ce projet.",
+    en = "CarHab is already loading for this project."),
   station_aff_carhab_charge = list(fr = "CarHab charg\u00e9 et mis en cache dans le projet.", en = "CarHab loaded and cached in the project."),
   station_carte_non_validee = list(fr = "Carte non valid\u00e9e", en = "Unvalidated map"),
   station_groupe_station = list(fr = "Station", en = "Site"),

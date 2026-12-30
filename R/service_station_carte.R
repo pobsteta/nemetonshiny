@@ -161,7 +161,8 @@ station_couche_sur_carte <- function(map, d, opacite, i18n) {
       m <- leaflet::addPolygons(
         map, data = s, group = "station", weight = 1, color = "#555555",
         fillColor = pal$fill, fillOpacity = opacite,
-        options = leaflet::pathOptions(interactive = FALSE))
+        # Sous les UGF (overlayPane, 400) : meme panneau que les rasters.
+        options = leaflet::pathOptions(interactive = FALSE, pane = "nemetonRaster"))
       return(leaflet::addLegend(
         m, position = "bottomright", layerId = "station_legende",
         colors = pal$couleurs, labels = htmltools::htmlEscape(pal$libelles),

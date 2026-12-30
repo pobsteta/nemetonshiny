@@ -150,15 +150,72 @@ carhab_couche <- function(project_path, bbox_2154, reader = sf::read_sf,
   out <- out[!duplicated(out$id_polygone_carhab), ]
   if (is.na(sf::st_crs(out))) out <- sf::st_set_crs(out, 2154)
   out <- sf::st_transform(out, 4326)
+  # Projet supprime pendant le telechargement : on ne recree pas son dossier.
+  if (!dir.exists(project_path)) return(list(ok = FALSE, raison = "projet_absent"))
   dir.create(ch$dir, recursive = TRUE, showWarnings = FALSE)
-  sf::write_sf(out, ch$geo, delete_dsn = TRUE)
+  # Ecriture a cote puis renommage : un arret en cours de route ne laisse
+  # jamais un cache tronque. L'ancienne fiche part avant la nouvelle couche.
+  tmp_geo <- tempfile("carhab_", tmpdir = ch$dir,
+                      fileext = paste0(".", tools::file_ext(ch$geo)))
+  tmp_meta <- tempfile("carhab_", tmpdir = ch$dir, fileext = ".json")
+  on.exit(unlink(c(tmp_geo, tmp_meta)), add = TRUE)
+  sf::write_sf(out, tmp_geo, layer = tools::file_path_sans_ext(basename(ch$geo)))
   jsonlite::write_json(list(
     millesime = CARHAB_FICHE_DATE,
     telecharge_le = format(as.POSIXct(Sys.time(), tz = "Europe/Paris"), "%Y-%m-%dT%H:%M:%S%z",
                            tz = "Europe/Paris"),
     licence = CARHAB_LICENCE, source = CARHAB_SOURCE, typename = CARHAB_TYPENAME,
-    bbox_2154 = unname(as.numeric(bbox_2154))), ch$meta, auto_unbox = TRUE)
+    bbox_2154 = unname(as.numeric(bbox_2154))), tmp_meta, auto_unbox = TRUE)
+  unlink(ch$meta)
+  if (!file.rename(tmp_geo, ch$geo) || !file.rename(tmp_meta, ch$meta)) {
+    cli::cli_abort("Cannot write the CarHab cache in {.path {ch$dir}}.")
+  }
   lire(FALSE)
+}
+
+# Projets dont CarHab se charge, toutes sessions du processus confondues.
+.carhab_chargements <- new.env(parent = emptyenv())
+
+#' Un chargement CarHab est-il en cours pour ce projet ?
+#' @noRd
+carhab_en_cours <- function(project_path) {
+  exists(normalizePath(project_path, mustWork = FALSE), envir = .carhab_chargements,
+         inherits = FALSE)
+}
+
+#' Charge CarHab hors de la session
+#'
+#' Point d'entree commun au bouton << Charger CarHab >> et, a venir, a l'etape
+#' Station de << Tout calculer >> (mission 415).
+#' @return Une promesse de `list(ok, raison)` (voir `carhab_couche()`), ou `NULL`
+#'   si ce projet se charge deja.
+#' @noRd
+carhab_lancer <- function(project_path, bbox_2154) {
+  if (carhab_en_cours(project_path)) return(NULL)
+  cle <- normalizePath(project_path, mustWork = FALSE)
+  assign(cle, TRUE, envir = .carhab_chargements)
+  p <- tryCatch(.carhab_worker(project_path, bbox_2154),
+                error = function(e) promises::promise_reject(e))
+  promises::finally(p, function() rm(list = cle, envir = .carhab_chargements))
+}
+
+#' Le telechargement dans un worker `future` (patron de `mod_accessibility`)
+#' @noRd
+.carhab_worker <- function(project_path, bbox_2154) {
+  if (!inherits(future::plan(), c("multisession", "multicore", "cluster"))) {
+    .ensure_async_plan()
+  }
+  dev_path <- tryCatch(
+    if (isTRUE(pkgload::is_dev_package("nemetonshiny"))) find.package("nemetonshiny"),
+    error = function(e) NULL)
+  app_opts <- getOption("nemeton.app_options")
+  promises::future_promise({
+    if (!is.null(dev_path)) pkgload::load_all(dev_path, quiet = TRUE)
+    options(nemeton.app_options = app_opts)
+    r <- utils::getFromNamespace("carhab_couche", "nemetonshiny")(project_path, bbox_2154)
+    # La couche reste sur disque : seul le compte rendu revient a la session.
+    list(ok = r$ok, raison = r$raison)
+  }, seed = TRUE)
 }
 
 #' Emprise Lambert-93 d'un objet sf/SpatRaster (avec marge)
@@ -183,6 +240,7 @@ station_affichage_raison <- function(raison, i18n) {
     pas_de_couche = "station_aff_pas_couche",
     illisible = "station_aff_illisible",
     pas_en_cache = "station_aff_carhab_pas_cache",
+    projet_absent = "station_aff_carhab_projet_absent",
     service_indisponible = "station_aff_carhab_hors_ligne",
     emprise_trop_grande = "station_aff_carhab_trop_grande",
     pas_d_ugf = "station_aff_pas_ugf",

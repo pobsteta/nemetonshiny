@@ -809,6 +809,13 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Choix : 4 textes en dur sans mot à traduire ou abréviations restent figés dans `tests/testthat/fixtures/textes_en_dur.txt`.
 - Limite : aucun test général ne voit un texte qui dit autre chose que ce que fait le code.
 
+## 2026-12-30 — Mission 422 : voir le chargement de CarHab
+
+- Choix (délégation) : pas de `bslib::input_task_button`, il se lie à une tâche par session et bloquerait le bouton d'un autre projet ; bouton ordinaire grisé selon l'état du projet affiché.
+- Choix : une `ExtendedTask` par clic ; la fonction de lancement commune est `carhab_lancer()` (pour la 415).
+- Choix : après un changement de projet, l'avis « en cours » reste affiché et le résultat est préfixé du nom du projet de départ.
+- Choix : le verrou « un seul chargement par projet » vaut pour le processus R, pas entre plusieurs instances de l'application.
+
 ## 2026-12-30 — Mission 413 : l'essence des UGF arrive aux itinéraires
 
 Choix tranchés par l'agent `dev` (délégation du 2026-11-18), tous réversibles :
@@ -829,3 +836,15 @@ trancher » : choix prudent de l'orchestrateur, soumis à Pascal, isolé dans
 classe « X ou Y » de la carte n'a pas d'espèce par défaut. Ce qui précède
 remplace le « libellé générique » et le « Accepter toutes » de l'entrée ci-dessus
 pour les classes de groupe.
+
+## 2026-12-30 — Mission 422, ajout : CarHab sous les UGF
+
+- Choix (délégation) : les polygones de CarHab vont dans le panneau existant `nemetonRaster` (zIndex 250), pas dans un panneau de plus.
+- Les autres cartes ne sont pas modifiées ; les couches posées après les UGF sont listées dans la PR.
+- R CMD check rouge : le test du vrai worker comptait 600 tours de `run_now()` au lieu de mesurer le temps ; avec le paquet installé le worker répond, ce n'était pas un défaut du code.
+
+## 2026-12-30 — Mission 422, relecture : le test du vrai worker
+
+- Rectification de la ligne précédente sur R CMD check : la cause n'était pas le compte de tours. `tests/testthat/helper-fixtures.R` remplace `promises::future_promise` par une promesse vide, le worker n'était jamais lancé sous testthat. Ma reproduction hors testthat ne pouvait pas le voir, et mes passages « verts » en local sautaient le test (`skip_on_cran`, sans `NOT_CRAN`).
+- Le test tourne désormais dans un sous-processus R (`callr`) sans ce fichier d'aide.
+- Projet supprimé pendant le chargement : `carhab_couche()` exige que le dossier du projet existe avant d'écrire.
