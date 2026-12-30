@@ -27,6 +27,8 @@ mod_station_server <- function(id, app_state) {
     i18n_r <- shiny::reactive(get_i18n(app_state$language %||% "fr"))
     station_tic <- shiny::reactiveVal(0L)
     clic_r <- shiny::reactiveVal(NULL)
+    # Projets dont CarHab se charge depuis cette session : id -> nom.
+    carhab_r <- shiny::reactiveVal(list())
 
     rafraichir <- function() {
       station_tic(shiny::isolate(station_tic()) + 1L)
@@ -120,9 +122,7 @@ mod_station_server <- function(id, app_state) {
         shiny::actionButton(ns("station_importer"), i18n$t("station_importer"),
                             class = "btn-outline-primary btn-sm"),
         shiny::uiOutput(ns("station_relance")),
-        shiny::actionButton(ns("charger_carhab"), i18n$t("station_aff_charger_carhab"),
-                            icon = bsicons::bs_icon("layers"),
-                            class = "btn-outline-secondary btn-sm mt-2"),
+        shiny::uiOutput(ns("bouton_carhab")),
         htmltools::hr()
       )
     })
@@ -167,12 +167,63 @@ mod_station_server <- function(id, app_state) {
       })
     })
 
+    # Bouton a part : son etat suit le projet affiche, sans re-rendre le
+    # panneau (le fichier choisi serait perdu). Pas d'`input_task_button` : il
+    # se lie a UNE tache par session, ce qui bloquerait l'autre projet.
+    output$bouton_carhab <- shiny::renderUI({
+      i18n <- i18n_r()
+      charge <- isTRUE(app_state$project_id %in% names(carhab_r()))
+      bouton <- shiny::actionButton(
+        ns("charger_carhab"),
+        i18n$t(if (charge) "station_aff_carhab_chargement" else "station_aff_charger_carhab"),
+        icon = if (charge) htmltools::tags$i(
+          class = "spinner-border spinner-border-sm", role = "status")
+          else bsicons::bs_icon("layers"),
+        class = "btn-outline-secondary btn-sm mt-2")
+      if (charge) htmltools::tagAppendAttributes(bouton, disabled = NA) else bouton
+    })
+
+    # Avis sans duree, en bas a droite, un par projet en cours.
+    avis_carhab <- function(pid, i18n) {
+      shiny::showNotification(
+        i18n$t("station_aff_carhab_en_cours"), id = paste0("carhab_", pid),
+        duration = NULL, closeButton = FALSE, type = "message")
+    }
+    shiny::observeEvent(i18n_r(), {
+      for (pid in names(carhab_r())) avis_carhab(pid, i18n_r())
+    }, ignoreInit = TRUE)
+
+    carhab_fini <- function(pid, tache) {
+      i18n <- i18n_r()
+      nom <- carhab_r()[[pid]]
+      carhab_r(carhab_r()[setdiff(names(carhab_r()), pid)])
+      shiny::removeNotification(paste0("carhab_", pid))
+      ici <- identical(pid, app_state$project_id)
+      # Arrive apres un changement de projet : l'avis nomme le projet.
+      dire <- function(texte, ...) {
+        shiny::showNotification(if (ici) texte else paste0(nom, " : ", texte), ...)
+      }
+      r <- tryCatch(tache$result(), error = function(e) e)
+      if (inherits(r, "error")) {
+        dire(station_message_erreur(r, i18n), type = "error", duration = 15)
+      } else if (isTRUE(r$ok)) {
+        dire(i18n$t("station_aff_carhab_charge"), type = "message")
+        if (ici) rafraichir()
+      } else {
+        dire(station_affichage_raison(r$raison, i18n), type = "warning", duration = 15)
+      }
+    }
+
     shiny::observeEvent(input$charger_carhab, {
       i18n <- i18n_r()
       if (deny_if_readonly(app_state, i18n)) return()
       pid <- app_state$project_id
       pp <- pp_r()
       if (is.null(pid) || is.null(pp)) return()
+      if (carhab_en_cours(pp)) {
+        shiny::showNotification(i18n$t("station_aff_carhab_deja"), type = "warning")
+        return()
+      }
       # Emprise = UGF du projet (jamais les parcelles de la commune)
       ugf <- tryCatch(.station_ugf_projet(pid), error = function(e) e)
       if (inherits(ugf, "error")) {
@@ -184,14 +235,16 @@ mod_station_server <- function(id, app_state) {
         shiny::showNotification(station_affichage_raison("pas_d_ugf", i18n), type = "warning")
         return()
       }
-      shiny::showNotification(i18n$t("station_aff_charger_carhab"), type = "message")
-      r <- carhab_couche(pp, emp)
-      if (isTRUE(r$ok)) {
-        shiny::showNotification(i18n$t("station_aff_carhab_charge"), type = "message")
-        rafraichir()
-      } else {
-        shiny::showNotification(station_affichage_raison(r$raison, i18n), type = "warning")
-      }
+      nom <- app_state$current_project$metadata$name %||% pid
+      carhab_r(c(carhab_r(), stats::setNames(list(nom), pid)))
+      avis_carhab(pid, i18n)
+      tache <- shiny::ExtendedTask$new(function(chemin, bbox) carhab_lancer(chemin, bbox))
+      tache$invoke(pp, emp)
+      suivi <- shiny::observe({
+        if (tache$status() %in% c("initial", "running")) return()
+        suivi$destroy()
+        shiny::isolate(carhab_fini(pid, tache))
+      })
     })
 
     # Relance du calcul de station (mission 317) : jamais automatique, bouton

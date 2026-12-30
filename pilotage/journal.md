@@ -808,3 +808,10 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Choix : les clés jamais appelées sont listées dans `pilotage/rapports/412-cles-jamais-appelees.md`, rien n'est supprimé.
 - Choix : 4 textes en dur sans mot à traduire ou abréviations restent figés dans `tests/testthat/fixtures/textes_en_dur.txt`.
 - Limite : aucun test général ne voit un texte qui dit autre chose que ce que fait le code.
+
+## 2026-12-30 — Mission 422 : voir le chargement de CarHab
+
+- Choix (délégation) : pas de `bslib::input_task_button`, il se lie à une tâche par session et bloquerait le bouton d'un autre projet ; bouton ordinaire grisé selon l'état du projet affiché.
+- Choix : une `ExtendedTask` par clic ; la fonction de lancement commune est `carhab_lancer()` (pour la 415).
+- Choix : après un changement de projet, l'avis « en cours » reste affiché et le résultat est préfixé du nom du projet de départ.
+- Choix : le verrou « un seul chargement par projet » vaut pour le processus R, pas entre plusieurs instances de l'application.

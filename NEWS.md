@@ -1,5 +1,15 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Le chargement de CarHab se voit et ne fige plus l'application (mission 422)
+
+* « Charger CarHab » télécharge hors de la session : l'application reste
+  utilisable.
+* Dès le clic, un avis « Chargement de CarHab en cours… » reste en bas à droite
+  et le bouton est grisé (« Chargement… ») jusqu'à la réussite ou l'échec, dit
+  avec sa raison.
+* Un changement de projet ne bloque pas l'autre projet ; un même projet ne se
+  charge pas deux fois ; le cache CarHab n'est plus jamais à moitié écrit.
+
 ## Un test passe tous les messages en revue (mission 412)
 
 * Un inventaire rapide contrôle toutes les traductions : français et anglais
