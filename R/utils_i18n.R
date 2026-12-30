@@ -9658,6 +9658,18 @@ TRANSLATIONS <- list(
     fr = "\u00ab Coupe probable \u00bb et \u00ab \u00e0 v\u00e9rifier \u00bb ne sont pas compt\u00e9es avec les coupes rases. \u00ab D\u00e9p\u00e9rissement non suivi \u00bb ne veut pas dire \u00ab rien signal\u00e9 \u00bb.",
     en = "\u201cProbable cut\u201d and \u201cto be checked\u201d are not counted with clear cuts. \u201cDieback not monitored\u201d does not mean \u201cnothing reported\u201d."
   ),
+  coupes_source = list(
+    fr = "Source des coupes (T3 et ICD)",
+    en = "Clear-cut source (T3 and ICD)"
+  ),
+  coupes_source_sufosat = list(
+    fr = "SUFOSAT (par d\u00e9faut) \u2014 CC BY-NC 4.0",
+    en = "SUFOSAT (default) \u2014 CC BY-NC 4.0"
+  ),
+  icd_coupes_source = list(
+    fr = "Coupes retir\u00e9es d'apr\u00e8s : %s",
+    en = "Clear-cuts removed using: %s"
+  ),
   evt_licence_sufosat = list(
     fr = "SUFOSAT, CC BY-NC 4.0 : usage non commercial",
     en = "SUFOSAT, CC BY-NC 4.0: non-commercial use only"

@@ -1097,7 +1097,23 @@ start_computation <- function(project_id,
     # (normalize_indicator, like R5) - the app never re-inverts. window_years /
     # min_proba are the user's UI parameters, forwarded to the indicator.
     sufosat_cfg <- projet_for_ug$metadata$sufosat
-    if (project_sufosat_enabled(projet_for_ug$metadata) &&
+    coupes_nsar <- project_coupes_source(projet_for_ug$metadata) == "nemetonsar"
+    if (coupes_nsar &&
+        "indicateur_t3_coupes_rases" %in% effective_indicators) {
+      # Carte radar partagee avec l'ICD et les Evenements. En echec : T3 reste
+      # NA et l'erreur est dite, SUFOSAT ne prend pas la place.
+      state$current_task <- "nemetonsar"
+      report_progress(state)
+      tryCatch({
+        layers$nemetonsar <- list(
+          dates = terra::rast(.coupes_nemetonsar_dates(project_path,
+                                                       projet_for_ug$parcels)),
+          reference_year = as.integer(format(Sys.Date(), "%Y")))
+      }, error = function(e) {
+        state$errors <<- c(state$errors, list(conditionMessage(e)))
+      })
+    }
+    if (!coupes_nsar && project_sufosat_enabled(projet_for_ug$metadata) &&
         "indicateur_t3_coupes_rases" %in% effective_indicators) {
       state$current_task <- "sufosat"
       report_progress(state)
@@ -5319,6 +5335,10 @@ compute_single_indicator <- function(indicator, parcels, layers) {
     # or Theia fetch failed) -> sufosat_dates stays NULL and
     # indicateur_t3_coupes_rases returns NA per unit - no regression, no
     # re-inversion (the core inverts T3 in normalize_indicator).
+    if ("nemetonsar_dates" %in% func_args && !is.null(layers$nemetonsar)) {
+      args$nemetonsar_dates <- layers$nemetonsar$dates
+      args$reference_year <- layers$nemetonsar$reference_year
+    }
     if ("sufosat_dates" %in% func_args && !is.null(layers$sufosat)) {
       args$sufosat_dates <- layers$sufosat$dates
     }

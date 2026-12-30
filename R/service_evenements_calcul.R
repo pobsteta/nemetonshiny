@@ -77,6 +77,9 @@
   }
   v <- lire("app_icd.json")
   if (!is.null(v)) {
+    src <- tryCatch(jsonlite::read_json(file.path(zone, "app_icd.json"))$source_coupes,
+                    error = function(e) NULL, warning = function(w) NULL)
+    if (isTRUE(src %in% c("nemetonsar", "aucune"))) v <- FALSE
     # Raster refait apres son temoin : on ne sait plus ce qu'il contient.
     return(isTRUE(v) ||
              isTRUE(file.mtime(icd) > file.mtime(file.path(zone, "app_icd.json"))))
@@ -268,6 +271,14 @@ events_entrees <- function(project) {
     project$path, .source_s2_declaree("icd", src)))
   ecarte <- !is.null(icd) &&
     .evt_icd_sufosat(icd, project$path, project$metadata)
+  if (ecarte) {
+    # Seconde version (coupes nemetonsar), si elle suit l'ICD affiche.
+    v2 <- .evt_icd_raster(.icd_evenements_dir(project$path))
+    if (!is.null(v2) && isTRUE(file.mtime(v2) >= file.mtime(icd))) {
+      icd <- v2
+      ecarte <- FALSE
+    }
+  }
   list(ok = TRUE, path = project$path, aoi = aoi, s2_dir = s2,
        icd = if (!ecarte) icd, icd_ecarte = ecarte)
 }

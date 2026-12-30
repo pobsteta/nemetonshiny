@@ -146,6 +146,7 @@ mod_sources_config_ui <- function(id) {
     shiny::uiOutput(ns("intro")),
     bslib::layout_columns(
       col_widths = c(6, 6),
+      shiny::uiOutput(ns("coupes_source_ui")),
       shiny::uiOutput(ns("sufosat_block")),
       shiny::uiOutput(ns("lst_block"))
     ),
@@ -297,6 +298,26 @@ mod_sources_config_server <- function(id, app_state) {
           ns("sufosat_save"), i18n$t("sufosat_save"),
           class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
       )
+    })
+
+    # Source des coupes pour T3 et l'ICD (mission 373 b).
+    output$coupes_source_ui <- shiny::renderUI({
+      i18n <- i18n_r()
+      proj <- app_state$current_project
+      if (is.null(proj)) return(NULL)
+      shiny::radioButtons(
+        ns("coupes_source"), i18n$t("coupes_source"),
+        choiceNames = list(i18n$t("coupes_source_sufosat"), "nemetonsar"),
+        choiceValues = list("sufosat", "nemetonsar"),
+        selected = project_coupes_source(proj$metadata))
+    })
+    shiny::observeEvent(input$coupes_source, {
+      proj <- app_state$current_project
+      if (is.null(proj) ||
+          identical(input$coupes_source, project_coupes_source(proj$metadata))) return()
+      if (deny_if_readonly(app_state)) return()
+      set_project_coupes_source(proj$id, input$coupes_source)
+      .refresh_project(proj$id, "sufosat")
     })
 
     shiny::observeEvent(input$sufosat_save, {

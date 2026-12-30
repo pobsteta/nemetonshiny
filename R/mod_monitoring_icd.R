@@ -359,6 +359,15 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
       if (isFALSE(icd_coupes_retirees(rd, z)))
         htmltools::p(class = "small text-muted mb-0",
                      i18n_r()$t("icd_coupes_non_retirees"))
+      else {
+        src <- icd_source_coupes(rd, z)
+        nom <- switch(if (is.na(src)) "" else src,
+                      sufosat = "SUFOSAT (CC BY-NC 4.0)",
+                      nemetonsar = "nemetonsar")
+        if (!is.null(nom)) htmltools::p(
+          class = "small text-muted mb-0",
+          sprintf(i18n_r()$t("icd_coupes_source"), nom))
+      }
     }
 
     # Pixels sans ICD : combien et pourquoi.

@@ -154,7 +154,7 @@
                                 "tenements.gpkg", "commune.gpkg")
 
 .INDICATEURS_METADATA_LUES <- c("sufosat", "lst_urbain", "foret_ancienne",
-                                "production_ifn", "onf_params")
+                                "production_ifn", "onf_params", "coupes_source")
 
 #' @noRd
 .cle_etape_indicateurs <- function(project_path, metadata = list()) {
