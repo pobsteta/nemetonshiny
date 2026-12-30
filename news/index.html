@@ -36,6 +36,14 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <div class="section level3">
+<h3 id="le-chargement-de-carhab-se-voit-et-ne-fige-plus-lapplication-mission-2026-12-8-9000">Le chargement de CarHab se voit et ne fige plus l’application (mission 422)<a class="anchor" aria-label="anchor" href="#le-chargement-de-carhab-se-voit-et-ne-fige-plus-lapplication-mission-2026-12-8-9000"></a></h3>
+<ul><li>« Charger CarHab » télécharge hors de la session : l’application reste utilisable.</li>
+<li>Dès le clic, un avis « Chargement de CarHab en cours… » reste en bas à droite et le bouton est grisé (« Chargement… ») jusqu’à la réussite ou l’échec, dit avec sa raison.</li>
+<li>Un changement de projet ne bloque pas l’autre projet ; un même projet ne se charge pas deux fois ; le cache CarHab n’est plus jamais à moitié écrit.</li>
+<li>Un projet supprimé pendant le chargement n’a pas son dossier recréé.</li>
+<li>Corrigé : les polygones de CarHab s’affichent sous les contours d’UGF, et non plus par-dessus.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="lessence-des-ugf-arrive-aux-itinéraires-mission-2026-12-8-9000">L’essence des UGF arrive aux itinéraires (mission 413)<a class="anchor" aria-label="anchor" href="#lessence-des-ugf-arrive-aux-itin%C3%A9raires-mission-2026-12-8-9000"></a></h3>
 <p>Jusqu’ici, faute d’essence, 8 itinéraires sur 12 restaient en « donnée manquante ».</p>
 <ul><li>L’essence vient de la BD Forêt déjà en cache (celle qui couvre la plus grande part de l’UGF, code IFN ESPAR donné par le cœur). « Feuillus », « Conifères » ou « Mixte » ne donnent pas d’essence. Aucun téléchargement ni recalcul.</li>

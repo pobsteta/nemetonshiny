@@ -2,6 +2,20 @@
 
 ## nemetonshiny 2026.12.8.9000 (développement)
 
+### Le chargement de CarHab se voit et ne fige plus l’application (mission 422)
+
+- « Charger CarHab » télécharge hors de la session : l’application reste
+  utilisable.
+- Dès le clic, un avis « Chargement de CarHab en cours… » reste en bas à
+  droite et le bouton est grisé (« Chargement… ») jusqu’à la réussite ou
+  l’échec, dit avec sa raison.
+- Un changement de projet ne bloque pas l’autre projet ; un même projet
+  ne se charge pas deux fois ; le cache CarHab n’est plus jamais à
+  moitié écrit.
+- Un projet supprimé pendant le chargement n’a pas son dossier recréé.
+- Corrigé : les polygones de CarHab s’affichent sous les contours d’UGF,
+  et non plus par-dessus.
+
 ### L’essence des UGF arrive aux itinéraires (mission 413)
 
 Jusqu’ici, faute d’essence, 8 itinéraires sur 12 restaient en « donnée
