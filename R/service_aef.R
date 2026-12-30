@@ -308,7 +308,7 @@ aef_annee <- function(project_path = NULL, raster = NULL) {
       warnings = c(avertissements, list(list(
         type = "warning", source = "AlphaEarth",
         key = "aef_fetch_echec", args = list(msg),
-        message = paste0("Embedding AlphaEarth non disponible: ", msg),
+        message = paste0("Signature AlphaEarth non disponible: ", msg),
         time = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
       )))))
   }

@@ -1282,9 +1282,9 @@ mod_ug_server <- function(id, app_state) {
                 ug_sf$onf_foret_nom[i] %||% ug_sf$onf_foret_id[i])))
             } else ""
             sprintf(
-              "<b>%s</b>%s<br>%d tenement(s) | %s ha%s",
+              "<b>%s</b>%s<br>%s | %s ha%s",
               htmltools::htmlEscape(ug_sf$label[i]), groupe_str,
-              ug_sf$n_tenements[i],
+              sprintf(i18n()$t("ug_map_summary_count"), ug_sf$n_tenements[i]),
               format(round(ug_sf$surface_m2[i] / 10000, 2), nsmall = 2),
               onf_str
             )
@@ -1781,7 +1781,7 @@ mod_ug_server <- function(id, app_state) {
       htmltools::tagList(
         shiny::tags$span(
           class = "badge bg-warning",
-          sprintf("%d tenement(s)", n_sel)
+          sprintf(i18n()$t("ug_map_summary_count"), n_sel)
         ),
         shiny::br(),
         shiny::tags$small(
@@ -2128,7 +2128,8 @@ mod_ug_server <- function(id, app_state) {
             shiny::br(),
             shiny::tags$span(
               class = "text-muted",
-              sprintf("%s ha | %d tenement(s)", surface_ha, listing$n_tenements[sel])
+              paste0(surface_ha, " ha | ",
+                     sprintf(i18n()$t("ug_map_summary_count"), listing$n_tenements[sel]))
             ),
             if (!is.na(listing$groupe[sel])) {
               shiny::tags$span(
@@ -2178,7 +2179,7 @@ mod_ug_server <- function(id, app_state) {
           shiny::p(
             class = "text-muted",
             sprintf(
-              "Surface totale : %s ha",
+              i18n()$t("ug_surface_totale"),
               round(sum(listing$surface_m2[sel], na.rm = TRUE) / 10000, 2)
             )
           )

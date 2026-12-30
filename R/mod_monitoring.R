@@ -1658,7 +1658,7 @@ mod_monitoring_server <- function(id, app_state) {
         shiny::showNotification(
           sprintf("%s : %s",
                   i18n$t("monitoring_register_error"),
-                  "BD For\u00eat GPKG illisible"),
+                  i18n$t("bdforet_gpkg_illisible")),
           type = "error", duration = 8
         )
         return(invisible(FALSE))

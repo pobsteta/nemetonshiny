@@ -800,3 +800,11 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Restauration lente : on attend tant que la tâche tourne (10 min au plus) avant de lever les drapeaux.
 - Restes de la 387 : faits après la fusion de la 387 dans `main` en cours de mission.
 - Station : un seul des fichiers `tenements.gpkg` / `ugs.json` = anomalie (ils sont écrits ensemble, `service_project.R`) : le manquant est nommé. Le test de la 382 qui attendait « pas d'UGF » dans ce cas a été changé.
+
+## 2026-12-30 — Mission 412 : inventaire des textes affichés
+
+- Choix (délégation) : « embedding » remplacé par « signature » aussi en anglais ; les clés internes et la citation du jeu de données « Satellite Embedding » (attribution) sont gardées.
+- Choix : les guillemets qui citent un état ou une notion (et non un bouton) sont listés dans `tests/testthat/helper-inventaire-textes.R`.
+- Choix : les clés jamais appelées sont listées dans `pilotage/rapports/412-cles-jamais-appelees.md`, rien n'est supprimé.
+- Choix : 4 textes en dur sans mot à traduire ou abréviations restent figés dans `tests/testthat/fixtures/textes_en_dur.txt`.
+- Limite : aucun test général ne voit un texte qui dit autre chose que ce que fait le code.

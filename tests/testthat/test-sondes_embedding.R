@@ -219,7 +219,7 @@ test_that("sans embedding : message, aucun appel au coeur, pas de table", {
   i18n <- nemetonshiny:::get_i18n("fr")
   st <- .sd_state(.sd_projet(FALSE))
   shiny::testServer(nemetonshiny:::mod_sondes_embedding_server, args = list(app_state = st), {
-    expect_match(output$intro$html, "Aucun embedding AlphaEarth pour ce projet", fixed = TRUE)
+    expect_match(output$intro$html, "Aucune signature AlphaEarth pour ce projet", fixed = TRUE)
     session$setInputs(run = 1L)
     .sd_attendre(session, 5L)
     expect_false(appele)

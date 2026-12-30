@@ -1,5 +1,24 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+## Un test passe tous les messages en revue (mission 412)
+
+* Un inventaire rapide contrôle toutes les traductions : français et anglais
+  présents et distincts, mêmes `%s`/`{…}`, clés appelées existantes, libellés
+  cités entre guillemets existants ; aucun nouveau texte écrit en dur.
+* Corrigé : deux messages renvoyaient à un bouton « Enregistrer ce projet comme
+  zone de suivi » qui n'existe pas (c'est « Générer les zones de suivi ») ;
+  l'option « Compléter la normale avec les pixels voisins », le panneau
+  « Affiner la reGénération avec l'IA » et la case « Forcer… » sont cités par
+  leur vrai nom.
+* Corrigé : l'échec d'écriture du plan d'échantillonnage n'annonce plus qu'il
+  bloque la création des zones de suivi (elles partent des UGF).
+* Corrigé : plus d'anglais dans la version française (tendance FAST, indice de
+  stress, fragments, tènements) ni de français dans l'anglaise (surface totale,
+  erreurs de parcelles et de BD Forêt).
+* Le test voit aussi les guillemets droits, les textes des branches `if`, les
+  textes à trou montrés sans arguments et « tenement » sans accent (corrigé).
+* « embedding » devient « signature » dans tous les textes montrés.
+
 ## Boutons à droite dans Synthèse, « Itinéraires » lisible (mission 388)
 
 * « Rendement et plan d'actions » a deux sous-onglets : rendement net et risque

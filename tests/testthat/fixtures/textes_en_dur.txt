@@ -1,0 +1,17 @@
+mod_accessibility.R	bottomleft
+mod_accessibility.R	bottomleft
+mod_accessibility.R	bottomright
+mod_action_plan.R	bottomright
+mod_monitoring.R	NDVI %.2f · NBR %.2f · NDMI %.2f · %d j
+mod_monitoring.R	register
+mod_monitoring.R	run
+mod_pipeline.R	open
+mod_pipeline.R	open
+mod_placette_3d.R	placette
+mod_sampling.R	BD Forêt v2
+mod_search.R	departement
+mod_search.R	departement
+mod_synthesis.R	%d UGF / %d %s
+mod_ug.R	%s (sect. %s, n°%s) — %s m²
+mod_ug.R	GeoJSON / Shapefile / GeoPackage
+mod_validation_sampling.R	persist
