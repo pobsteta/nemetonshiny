@@ -153,7 +153,8 @@ carhab_couche <- function(project_path, bbox_2154, reader = sf::read_sf,
   dir.create(ch$dir, recursive = TRUE, showWarnings = FALSE)
   # Ecriture a cote puis renommage : un arret en cours de route ne laisse
   # jamais un cache tronque. L'ancienne fiche part avant la nouvelle couche.
-  tmp_geo <- tempfile("carhab_", tmpdir = ch$dir, fileext = ".gpkg")
+  tmp_geo <- tempfile("carhab_", tmpdir = ch$dir,
+                      fileext = paste0(".", tools::file_ext(ch$geo)))
   tmp_meta <- tempfile("carhab_", tmpdir = ch$dir, fileext = ".json")
   on.exit(unlink(c(tmp_geo, tmp_meta)), add = TRUE)
   sf::write_sf(out, tmp_geo, layer = tools::file_path_sans_ext(basename(ch$geo)))

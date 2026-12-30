@@ -158,4 +158,6 @@ test_that("le vrai worker rend un compte rendu (cache, sans reseau)", {
   }
   expect_null(e)
   expect_true(r$ok)
+  # L'ecriture par renommage garde le format du cache (GeoJSON).
+  expect_match(readLines(.carhab_cache(dir)$geo, n = 1L, warn = FALSE), "^\\{")
 })
