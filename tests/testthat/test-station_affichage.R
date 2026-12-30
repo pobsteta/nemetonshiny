@@ -41,6 +41,7 @@ test_that("type_station.tif : codes lus du livrable actif (sans libelles)", {
 
 test_that("CarHab : telecharge une fois, puis cache du projet sans reseau", {
   withr::with_tempdir({
+    dir.create("p")   # le dossier du projet
     appels <- 0L
     rd <- function(url) { appels <<- appels + 1L; sf::read_sf(.fixture_carhab()) |> sf::st_set_crs(2154) }
     bb <- c(845000, 6686000, 847000, 6688000)
@@ -77,6 +78,7 @@ test_that("CarHab : hors ligne -> message, pas d'erreur, rien ecrit", {
 
 test_that("CarHab : pagination et dedoublonnage", {
   withr::with_tempdir({
+    dir.create("p")   # le dossier du projet
     n <- 0L
     # la doublure echoue (au lieu de boucler) si la garde ne coupe pas la pagination
     rd <- function(url) { n <<- n + 1L; if (n > 5L) stop("pagination sans fin"); sf::read_sf(.fixture_carhab()) |> sf::st_set_crs(2154) }
@@ -147,6 +149,7 @@ test_that("CarHab : plafond de pages -> emprise trop grande, rien ecrit", {
 
 test_that("CarHab : le cache est refait si l'emprise a change", {
   withr::with_tempdir({
+    dir.create("p")   # le dossier du projet
     n <- 0L
     rd <- function(url) { n <<- n + 1L; sf::read_sf(.fixture_carhab()) |> sf::st_set_crs(2154) }
     bb <- c(845000, 6686000, 847000, 6688000)

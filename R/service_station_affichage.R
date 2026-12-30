@@ -150,6 +150,8 @@ carhab_couche <- function(project_path, bbox_2154, reader = sf::read_sf,
   out <- out[!duplicated(out$id_polygone_carhab), ]
   if (is.na(sf::st_crs(out))) out <- sf::st_set_crs(out, 2154)
   out <- sf::st_transform(out, 4326)
+  # Projet supprime pendant le telechargement : on ne recree pas son dossier.
+  if (!dir.exists(project_path)) return(list(ok = FALSE, raison = "projet_absent"))
   dir.create(ch$dir, recursive = TRUE, showWarnings = FALSE)
   # Ecriture a cote puis renommage : un arret en cours de route ne laisse
   # jamais un cache tronque. L'ancienne fiche part avant la nouvelle couche.
@@ -238,6 +240,7 @@ station_affichage_raison <- function(raison, i18n) {
     pas_de_couche = "station_aff_pas_couche",
     illisible = "station_aff_illisible",
     pas_en_cache = "station_aff_carhab_pas_cache",
+    projet_absent = "station_aff_carhab_projet_absent",
     service_indisponible = "station_aff_carhab_hors_ligne",
     emprise_trop_grande = "station_aff_carhab_trop_grande",
     pas_d_ugf = "station_aff_pas_ugf",

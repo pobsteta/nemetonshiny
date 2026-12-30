@@ -1686,6 +1686,9 @@ TRANSLATIONS <- list(
   station_aff_carhab_chargement = list(fr = "Chargement\u2026", en = "Loading\u2026"),
   station_aff_carhab_en_cours = list(fr = "Chargement de CarHab en cours\u2026",
                                      en = "Loading CarHab\u2026"),
+  station_aff_carhab_projet_absent = list(
+    fr = "Le projet n'existe plus : CarHab n'a pas \u00e9t\u00e9 enregistr\u00e9.",
+    en = "The project no longer exists: CarHab was not saved."),
   station_aff_carhab_deja = list(
     fr = "CarHab est d\u00e9j\u00e0 en cours de chargement pour ce projet.",
     en = "CarHab is already loading for this project."),

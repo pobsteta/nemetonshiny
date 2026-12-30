@@ -842,3 +842,9 @@ pour les classes de groupe.
 - Choix (délégation) : les polygones de CarHab vont dans le panneau existant `nemetonRaster` (zIndex 250), pas dans un panneau de plus.
 - Les autres cartes ne sont pas modifiées ; les couches posées après les UGF sont listées dans la PR.
 - R CMD check rouge : le test du vrai worker comptait 600 tours de `run_now()` au lieu de mesurer le temps ; avec le paquet installé le worker répond, ce n'était pas un défaut du code.
+
+## 2026-12-30 — Mission 422, relecture : le test du vrai worker
+
+- Rectification de la ligne précédente sur R CMD check : la cause n'était pas le compte de tours. `tests/testthat/helper-fixtures.R` remplace `promises::future_promise` par une promesse vide, le worker n'était jamais lancé sous testthat. Ma reproduction hors testthat ne pouvait pas le voir, et mes passages « verts » en local sautaient le test (`skip_on_cran`, sans `NOT_CRAN`).
+- Le test tourne désormais dans un sous-processus R (`callr`) sans ce fichier d'aide.
+- Projet supprimé pendant le chargement : `carhab_couche()` exige que le dossier du projet existe avant d'écrire.

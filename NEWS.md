@@ -9,6 +9,7 @@
   avec sa raison.
 * Un changement de projet ne bloque pas l'autre projet ; un même projet ne se
   charge pas deux fois ; le cache CarHab n'est plus jamais à moitié écrit.
+* Un projet supprimé pendant le chargement n'a pas son dossier recréé.
 * Corrigé : les polygones de CarHab s'affichent sous les contours d'UGF, et
   non plus par-dessus.
 

@@ -142,24 +142,58 @@ test_that("ecriture interrompue : pas de cache a moitie ecrit", {
 
 test_that("le vrai worker rend un compte rendu (cache, sans reseau)", {
   testthat::skip_on_cran()
+  testthat::skip_if_not_installed("callr")
   dir <- withr::local_tempdir()
   bb <- c(845000, 6686000, 847000, 6688000)
   carhab_couche(dir, bb, reader = function(url) sf::st_sf(
     id_polygone_carhab = 1L, geometry = sf::st_geometry(.c422_ugf())))
-  withr::local_options(future.rng.onMisuse = "ignore")
-  ancien <- future::plan()
-  withr::defer(future::plan(ancien))
-  future::plan(future::multisession, workers = 2)
-  r <- NULL; e <- NULL
-  promises::then(carhab_lancer(dir, bb), function(v) r <<- v, function(err) e <<- err)
-  # Echeance en temps reel : en suite complete, des rappels en attente font
-  # rendre `run_now()` aussitot et epuisent un simple compte de tours.
-  fin <- Sys.time() + 180
-  while (is.null(r) && is.null(e) && Sys.time() < fin) later::run_now(0.1)
-  expect_null(e)
+  # Sous-processus : ici `helper-fixtures.R` remplace `future_promise`, et aucun
+  # worker ne serait lance.
+  r <- callr::r(
+    function(chemin, dev, dir, bb) {
+      if (dev) pkgload::load_all(chemin, quiet = TRUE, helpers = FALSE)
+      else loadNamespace("nemetonshiny", lib.loc = dirname(chemin))
+      future::plan(future::multisession, workers = 2)
+      on.exit(future::plan(future::sequential))
+      r <- NULL
+      promises::then(
+        utils::getFromNamespace("carhab_lancer", "nemetonshiny")(dir, bb),
+        function(v) r <<- v, function(e) r <<- list(erreur = conditionMessage(e)))
+      fin <- Sys.time() + 120
+      while (is.null(r) && Sys.time() < fin) later::run_now(0.1)
+      r
+    },
+    args = list(chemin = find.package("nemetonshiny"),
+                dev = pkgload::is_dev_package("nemetonshiny"), dir = dir, bb = bb),
+    libpath = .libPaths(), timeout = 180,
+    env = c(callr::rcmd_safe_env(), TESTTHAT = "false"))
+  expect_null(r$erreur)
   expect_true(r$ok)
   # L'ecriture par renommage garde le format du cache (GeoJSON).
   expect_match(readLines(.carhab_cache(dir)$geo, n = 1L, warn = FALSE), "^\\{")
+})
+
+test_that("page rechargee ou seconde fenetre : deja en cours, sans second telechargement", {
+  .c422_run(function(session, st, vu, fin, bouton, output) {
+    # Lance par une session precedente du meme processus.
+    carhab_lancer(get_project_path("p1"), 1:4)
+    vu$lances <- list()
+    session$setInputs(charger_carhab = 1)
+    expect_length(vu$lances, 0)
+    expect_identical(.c422_txt(vu)[length(vu$avis)],
+                     get_i18n("fr")$t("station_aff_carhab_deja"))
+  })
+})
+
+test_that("projet supprime pendant le chargement : son dossier n'est pas recree", {
+  dir <- file.path(withr::local_tempdir(), "p1")
+  dir.create(dir)
+  r <- carhab_couche(dir, c(845000, 6686000, 847000, 6688000), reader = function(url) {
+    unlink(dir, recursive = TRUE)
+    sf::st_sf(id_polygone_carhab = 1L, geometry = sf::st_geometry(.c422_ugf()))
+  })
+  expect_identical(r$raison, "projet_absent")
+  expect_false(dir.exists(dir))
 })
 
 # Ajout : les polygones de CarHab se posent SOUS les contours d'UGF.
@@ -180,6 +214,7 @@ test_that("CarHab : panneau sous celui des UGF, au rendu comme au proxy", {
   expect_identical(.c422_panneaux(m$x)$station, "nemetonRaster")
 
   dir <- withr::local_tempdir()
+  dir.create(file.path(dir, "p1"))
   carhab_couche(file.path(dir, "p1"), c(845000, 6686000, 847000, 6688000),
                 reader = function(url) {
                   p <- .c422_ugf()
