@@ -704,7 +704,7 @@ test_that("la mention de reference relative : deux valeurs relatives, pas defaut
 
 test_that("le statut skipped_reference_too_small dit 15 UGF couvertes", {
   expect_match(get_i18n("fr")$t("n5_skipped_reference_too_small"),
-               "Moins de 15 UGF couvertes par l'embedding", fixed = TRUE)
+               "Moins de 15 UGF couvertes par la signature", fixed = TRUE)
   expect_match(get_i18n("en")$t("n5_skipped_reference_too_small"),
                "Fewer than 15 units covered", fixed = TRUE)
 })
