@@ -1,0 +1,4 @@
+mod_monitoring.R	NDVI %.2f · NBR %.2f · NDMI %.2f · %d j
+mod_sampling.R	BD Forêt v2
+mod_synthesis.R	%d UGF / %d %s
+mod_ug.R	%s (sect. %s, n°%s) — %s m²

@@ -467,7 +467,7 @@ mod_project_server <- function(id, app_state, selected_parcels,
       if (!inherits(parcels, "sf")) {
         cli::cli_alert_danger("Parcels are not sf objects! Class: {paste(class(parcels), collapse=', ')}")
         shiny::showNotification(
-          "Erreur: les parcelles ne sont pas au format spatial",
+          i18n$t("parcelles_non_spatiales"),
           type = "error"
         )
         return()

@@ -25,6 +25,26 @@ TRANSLATIONS <- list(
   ),
 
   # ============================================================
+  # Textes sortis du code (mission 412)
+  # ============================================================
+  bdforet_gpkg_illisible = list(
+    fr = "BD For\u00eat GPKG illisible",
+    en = "Unreadable BD For\u00eat GPKG"
+  ),
+  parcelles_non_spatiales = list(
+    fr = "Erreur : les parcelles ne sont pas au format spatial",
+    en = "Error: the parcels are not in a spatial format"
+  ),
+  tfv_colonne_absente = list(
+    fr = "Colonne TFV introuvable. Colonnes pr\u00e9sentes : %s",
+    en = "TFV column not found. Columns present: %s"
+  ),
+  ug_surface_totale = list(
+    fr = "Surface totale : %s ha",
+    en = "Total area: %s ha"
+  ),
+
+  # ============================================================
   # Navigation
   # ============================================================
   tab_atlas = list(fr = "Atlas", en = "Atlas"),
@@ -2836,8 +2856,8 @@ TRANSLATIONS <- list(
   # N5, distance a la reference (spec 064) : causes nommees d'un N5 vide
   # (`n5_status`), meme mecanique que `r5_skipped_*` (cle `<code>_<statut>`).
   n5_skipped_no_embedding = list(
-    fr = "Aucun embedding de mod\u00e8le de fondation fourni : N5 n'a pas pu \u00eatre calcul\u00e9.",
-    en = "No foundation-model embedding supplied: N5 could not be computed."
+    fr = "Aucune signature de mod\u00e8le de fondation fournie : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "No foundation-model signature supplied: N5 could not be computed."
   ),
   n5_skipped_no_reference = list(
     fr = "Aucune r\u00e9f\u00e9rence peu perturb\u00e9e disponible sur cette emprise : N5 n'a pas pu \u00eatre calcul\u00e9.",
@@ -2846,8 +2866,8 @@ TRANSLATIONS <- list(
   # Le 15 est celui de `min_reference` du coeur (defaut) ; la cle n est pas
   # formatee par l appelant (`<code>_<statut>`), il est donc ecrit en dur ici.
   n5_skipped_reference_too_small = list(
-    fr = "Moins de 15 UGF couvertes par l'embedding : la r\u00e9f\u00e9rence est trop petite et N5 n'a pas pu \u00eatre calcul\u00e9.",
-    en = "Fewer than 15 units covered by the embedding: the reference is too small and N5 could not be computed."
+    fr = "Moins de 15 UGF couvertes par la signature : la r\u00e9f\u00e9rence est trop petite et N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "Fewer than 15 units covered by the signature: the reference is too small and N5 could not be computed."
   ),
   # N5 : reference relative (mission 299b), `%d` = min_reference lu du coeur.
   n5_reference_foret_ancienne = list(
@@ -2863,8 +2883,8 @@ TRANSLATIONS <- list(
     en = "Score not comparable from one project to another."
   ),
   n5_skipped_no_coverage = list(
-    fr = "L'embedding ne couvre pas ces unit\u00e9s : N5 n'a pas pu \u00eatre calcul\u00e9.",
-    en = "The embedding does not cover these units: N5 could not be computed."
+    fr = "La signature ne couvre pas ces unit\u00e9s : N5 n'a pas pu \u00eatre calcul\u00e9.",
+    en = "The signature does not cover these units: N5 could not be computed."
   ),
   n5_skipped_reference_unusable = list(
     fr = "La couche \u00ab for\u00eat ancienne \u00bb est inutilisable sur cette emprise (g\u00e9om\u00e9trie invalide) : N5 n'a pas pu \u00eatre calcul\u00e9.",
@@ -2872,8 +2892,8 @@ TRANSLATIONS <- list(
   ),
   # N5 calcule : la famille N compte un indicateur de plus que sans embedding.
   n5_calculated = list(
-    fr = "N5 est calcul\u00e9 \u00e0 partir d'un embedding : la famille N compte un indicateur de plus, son score peut donc diff\u00e9rer d'un calcul fait sans embedding.",
-    en = "N5 is computed from an embedding: the N family counts one more indicator, so its score may differ from a run made without an embedding."
+    fr = "N5 est calcul\u00e9 \u00e0 partir d'une signature : la famille N compte un indicateur de plus, son score peut donc diff\u00e9rer d'un calcul fait sans signature.",
+    en = "N5 is computed from a signature: the N family counts one more indicator, so its score may differ from a run made without a signature."
   ),
   # B4 / L3 : methode de calcul, affichee a cote de la valeur (spec 064).
   methode_calcul_fmt = list(
@@ -2894,12 +2914,12 @@ TRANSLATIONS <- list(
   ),
   # Badge NDP augmente : embedding de modele de fondation (`embedding_ml`).
   augmented_embedding_ml_badge = list(
-    fr = "Embedding ML",
-    en = "ML embedding"
+    fr = "Signature ML",
+    en = "ML signature"
   ),
   augmented_embedding_ml_tooltip = list(
-    fr = "ML = Machine Learning. Un embedding de mod\u00e8le de fondation (AlphaEarth, MAESTRO ou ForPT) a \u00e9t\u00e9 fourni : B4, L3 et N5 peuvent \u00eatre calcul\u00e9s \u00e0 partir de lui. NDP augment\u00e9 par rapport aux donn\u00e9es publiques de base.",
-    en = "ML = Machine Learning. A foundation-model embedding (AlphaEarth, MAESTRO or ForPT) was supplied: B4, L3 and N5 can be computed from it. Augmented NDP compared to baseline public data."
+    fr = "ML = Machine Learning. Une signature de mod\u00e8le de fondation (AlphaEarth, MAESTRO ou ForPT) a \u00e9t\u00e9 fournie : B4, L3 et N5 peuvent \u00eatre calcul\u00e9s \u00e0 partir d'elle. NDP augment\u00e9 par rapport aux donn\u00e9es publiques de base.",
+    en = "ML = Machine Learning. A foundation-model signature (AlphaEarth, MAESTRO or ForPT) was supplied: B4, L3 and N5 can be computed from it. Augmented NDP compared to baseline public data."
   ),
   # Causes nommees d'un R5 vide (`r5_status`, spec 008). Meme mecanique que
   # `a5_skipped_no_lst` : la cle est `<code>_<status>`.
@@ -3652,8 +3672,8 @@ TRANSLATIONS <- list(
     en = "Documentary sources"
   ),
   rag_no_sources_note = list(
-    fr = "Perspective g\u00e9n\u00e9r\u00e9e sans sources documentaires : le corpus de connaissances est indisponible ou vide (base PostgreSQL/pgvector non configur\u00e9e ou cl\u00e9 d'embedding absente \u2014 le RAG n'est pas disponible sur une base locale SQLite).",
-    en = "Perspective generated without documentary sources: the knowledge corpus is unavailable or empty (no PostgreSQL/pgvector database configured or no embedding key \u2014 the RAG is not available on a local SQLite database)."
+    fr = "Perspective g\u00e9n\u00e9r\u00e9e sans sources documentaires : le corpus de connaissances est indisponible ou vide (base PostgreSQL/pgvector non configur\u00e9e ou cl\u00e9 Mistral pour les signatures absente \u2014 le RAG n'est pas disponible sur une base locale SQLite).",
+    en = "Perspective generated without documentary sources: the knowledge corpus is unavailable or empty (no PostgreSQL/pgvector database configured or no Mistral key for text signatures \u2014 the RAG is not available on a local SQLite database)."
   ),
   rag_toggle_label = list(
     fr = "Inclure les sources documentaires",
@@ -4284,20 +4304,20 @@ TRANSLATIONS <- list(
     en = "T2: loading the FORMS-T canopy-height series..."
   ),
   task_aef_embedding = list(
-    fr = "AlphaEarth : r\u00e9cup\u00e9ration de l'embedding annuel (N5, B4, L3)...",
-    en = "AlphaEarth: fetching the annual embedding (N5, B4, L3)..."
+    fr = "AlphaEarth : r\u00e9cup\u00e9ration de la signature annuelle (N5, B4, L3)...",
+    en = "AlphaEarth: fetching the annual signature (N5, B4, L3)..."
   ),
   aef_section = list(
-    fr = "Embedding AlphaEarth (N5, B4, L3)",
-    en = "AlphaEarth embedding (N5, B4, L3)"
+    fr = "Signature AlphaEarth (N5, B4, L3)",
+    en = "AlphaEarth signature (N5, B4, L3)"
   ),
   aef_enable = list(
-    fr = "R\u00e9cup\u00e9rer l'embedding AlphaEarth au calcul",
-    en = "Fetch the AlphaEarth embedding at computation"
+    fr = "R\u00e9cup\u00e9rer la signature AlphaEarth au calcul",
+    en = "Fetch the AlphaEarth signature at computation"
   ),
   aef_hint = list(
-    fr = "Mod\u00e8le de fondation (Google DeepMind, 64 dimensions, 10 m), ann\u00e9e la plus r\u00e9cente disponible sur l'emprise. Active N5 (distance \u00e0 la r\u00e9f\u00e9rence) et le mode embedding de B4 et L3 (si Sentinel-2 / biodivMapR n'est pas disponible). T\u00e9l\u00e9chargement d'environ 1 Mo par km\u00b2 (mesur\u00e9 : 15 Mo et 20 s pour 18 km\u00b2), gard\u00e9 dans le projet.",
-    en = "Foundation model (Google DeepMind, 64 dimensions, 10 m), latest year available over the extent. Enables N5 (distance to reference) and the embedding mode of B4 and L3 (when Sentinel-2 / biodivMapR is unavailable). Download of about 1 MB per km\u00b2 (measured: 15 MB and 20 s for 18 km\u00b2), kept in the project."
+    fr = "Mod\u00e8le de fondation (Google DeepMind, 64 dimensions, 10 m), ann\u00e9e la plus r\u00e9cente disponible sur l'emprise. Active N5 (distance \u00e0 la r\u00e9f\u00e9rence) et le mode signature de B4 et L3 (si Sentinel-2 / biodivMapR n'est pas disponible). T\u00e9l\u00e9chargement d'environ 1 Mo par km\u00b2 (mesur\u00e9 : 15 Mo et 20 s pour 18 km\u00b2), gard\u00e9 dans le projet.",
+    en = "Foundation model (Google DeepMind, 64 dimensions, 10 m), latest year available over the extent. Enables N5 (distance to reference) and the signature mode of B4 and L3 (when Sentinel-2 / biodivMapR is unavailable). Download of about 1 MB per km\u00b2 (measured: 15 MB and 20 s for 18 km\u00b2), kept in the project."
   ),
   aef_save = list(fr = "Enregistrer", en = "Save"),
   aef_saved = list(
@@ -4309,8 +4329,8 @@ TRANSLATIONS <- list(
     en = "N5 needs AlphaEarth: install the alphaearthnemeton package (pobsteta/alphaearthnemeton) to enable this source."
   ),
   aef_active = list(
-    fr = "Activ\u00e9 \u2014 N5 calcul\u00e9, B4 et L3 en mode embedding si Sentinel-2 est absent",
-    en = "Enabled \u2014 N5 computed, B4 and L3 in embedding mode if Sentinel-2 is absent"
+    fr = "Activ\u00e9 \u2014 N5 calcul\u00e9, B4 et L3 en mode signature si Sentinel-2 est absent",
+    en = "Enabled \u2014 N5 computed, B4 and L3 in signature mode if Sentinel-2 is absent"
   ),
   aef_none = list(
     fr = "Non activ\u00e9 \u2014 N5 absent, B4 et L3 inchang\u00e9s",
@@ -4325,16 +4345,16 @@ TRANSLATIONS <- list(
     en = "AlphaEarth year used: %s"
   ),
   aef_annee_n5 = list(
-    fr = "N5 : embedding AlphaEarth de l'ann\u00e9e %s.",
-    en = "N5: AlphaEarth embedding of year %s."
+    fr = "N5 : signature AlphaEarth de l'ann\u00e9e %s.",
+    en = "N5: AlphaEarth signature of year %s."
   ),
   aef_annee_etiq = list(
     fr = "AlphaEarth %s",
     en = "AlphaEarth %s"
   ),
   aef_fetch_echec = list(
-    fr = "Embedding AlphaEarth non disponible, N5 non calcul\u00e9 : %s",
-    en = "AlphaEarth embedding unavailable, N5 not computed: %s"
+    fr = "Signature AlphaEarth non disponible, N5 non calcul\u00e9 : %s",
+    en = "AlphaEarth signature unavailable, N5 not computed: %s"
   ),
   task_production_ifn = list(
     fr = "Production IFN : localisation des sylvo\u00e9cor\u00e9gions et production du massif...",
@@ -5459,8 +5479,8 @@ TRANSLATIONS <- list(
   sd_title = list(fr = "Ce que les mod\u00e8les voient",
                   en = "What the models see"),
   sd_intro = list(
-    fr = "Pour chaque indicateur d\u00e9j\u00e0 calcul\u00e9, mesure ce qu'un mod\u00e8le de fondation (AlphaEarth) en retrouve, par une r\u00e9gression de l'embedding moyen de chaque UGF vers l'indicateur, lue en validation crois\u00e9e spatiale. Calcul \u00e0 la demande, sur l'embedding d\u00e9j\u00e0 acquis au dernier calcul : rien n'est t\u00e9l\u00e9charg\u00e9.",
-    en = "For each indicator already computed, measures how much a foundation model (AlphaEarth) recovers of it, by regressing the mean embedding of each unit on the indicator, read with spatial cross-validation. Computed on request, on the embedding already acquired by the last computation: nothing is downloaded."),
+    fr = "Pour chaque indicateur d\u00e9j\u00e0 calcul\u00e9, mesure ce qu'un mod\u00e8le de fondation (AlphaEarth) en retrouve, par une r\u00e9gression de la signature moyenne de chaque UGF vers l'indicateur, lue en validation crois\u00e9e spatiale. Calcul \u00e0 la demande, sur la signature d\u00e9j\u00e0 acquise au dernier calcul : rien n'est t\u00e9l\u00e9charg\u00e9.",
+    en = "For each indicator already computed, measures how much a foundation model (AlphaEarth) recovers of it, by regressing the mean signature of each unit on the indicator, read with spatial cross-validation. Computed on request, on the signature already acquired by the last computation: nothing is downloaded."),
   sd_run = list(fr = "Sonder les indicateurs", en = "Probe the indicators"),
   sd_busy = list(fr = "Calcul en cours...", en = "Computing..."),
   sd_running = list(fr = "Sondes des indicateurs en cours...", en = "Probing the indicators..."),
@@ -5476,12 +5496,12 @@ TRANSLATIONS <- list(
   sd_no_data = list(fr = "Aucun indicateur calcul\u00e9 pour ce projet : rien \u00e0 sonder.",
                     en = "No computed indicators for this project: nothing to probe."),
   sd_no_embedding = list(
-    fr = "Aucun embedding AlphaEarth pour ce projet : activez la source dans Sources & param\u00e8tres, puis relancez le calcul des indicateurs.",
-    en = "No AlphaEarth embedding for this project: switch the source on in Sources & parameters, then run the indicator computation again."),
-  sd_source_fmt = list(fr = "Embedding utilis\u00e9 : AlphaEarth, ann\u00e9e %s.",
-                       en = "Embedding used: AlphaEarth, year %s."),
-  sd_perime = list(fr = "Les indicateurs ou l'embedding ont chang\u00e9 depuis le calcul : relancez-le.",
-                   en = "The indicators or the embedding changed since the computation: run it again."),
+    fr = "Aucune signature AlphaEarth pour ce projet : activez la source dans Sources & param\u00e8tres, puis relancez le calcul des indicateurs.",
+    en = "No AlphaEarth signature for this project: switch the source on in Sources & parameters, then run the indicator computation again."),
+  sd_source_fmt = list(fr = "Signature utilis\u00e9e : AlphaEarth, ann\u00e9e %s.",
+                       en = "Signature used: AlphaEarth, year %s."),
+  sd_perime = list(fr = "Les indicateurs ou la signature ont chang\u00e9 depuis le calcul : relancez-le.",
+                   en = "The indicators or the signature changed since the computation: run it again."),
   sd_col_indicateur = list(fr = "Indicateur", en = "Indicator"),
   sd_col_famille = list(fr = "Famille", en = "Family"),
   sd_col_n = list(fr = "UGF", en = "Units"),
@@ -5999,8 +6019,8 @@ TRANSLATIONS <- list(
     en = "%d plots generated (%d base, %d replacement)"
   ),
   sampling_persist_failed = list(
-    fr = "Impossible d'enregistrer le plan d'\u00e9chantillonnage sur disque : %s. Le bouton \u00ab Enregistrer ce projet comme zone de suivi \u00bb restera inactif tant que le fichier samples.gpkg n'existe pas.",
-    en = "Failed to persist the sampling plan to disk: %s. The \"Register this project as a monitoring zone\" button will stay disabled until samples.gpkg exists."
+    fr = "Impossible d'enregistrer le plan d'\u00e9chantillonnage sur disque : %s.",
+    en = "Failed to persist the sampling plan to disk: %s."
   ),
   sampling_method_note = list(
     fr = "Candidats tir\u00e9s sur une grille r\u00e9guli\u00e8re (50 m par d\u00e9faut) filtr\u00e9e par le masque for\u00eat (BD For\u00eat v2 \u2014 couverture \u2265 70 %). M\u00e9thode de s\u00e9lection, dans l'ordre : GRTS stratifi\u00e9 (CHM + MNT + BD For\u00eat requis), sinon LPM2 spatialement \u00e9quilibr\u00e9 (BalancedSampling), sinon tirage al\u00e9atoire.",
@@ -6270,8 +6290,8 @@ TRANSLATIONS <- list(
     en = "Zones present \u2014 but none matches this project"
   ),
   monitoring_zone_orphan_body = list(
-    fr = "La base contient %d zone(s), mais aucune n'est rattach\u00e9e au projet charg\u00e9. Sympt\u00f4me typique d'un wipe par les tests c\u0153ur (incident villards 2026-05-31). Clique sur \u00ab Enregistrer ce projet comme zone de suivi \u00bb dans la barre lat\u00e9rale pour recr\u00e9er la zone de suivi en un clic.",
-    en = "The monitoring DB contains %d zone(s), but none is linked to the loaded project. Typical symptom of a wipe by core tests (villards incident 2026-05-31). Click \u00ab Register this project as a monitoring zone \u00bb in the sidebar to recreate the monitoring zone in one click."
+    fr = "La base contient %d zone(s), mais aucune n'est rattach\u00e9e au projet charg\u00e9. Sympt\u00f4me typique d'un wipe par les tests c\u0153ur (incident villards 2026-05-31). Clique sur \u00ab G\u00e9n\u00e9rer les zones de suivi \u00bb dans la barre lat\u00e9rale pour recr\u00e9er la zone de suivi en un clic.",
+    en = "The monitoring DB contains %d zone(s), but none is linked to the loaded project. Typical symptom of a wipe by core tests (villards incident 2026-05-31). Click \u00ab Generate monitoring zones \u00bb in the sidebar to recreate the monitoring zone in one click."
   ),
   monitoring_date_range = list(
     fr = "P\u00e9riode d'observation",
@@ -7812,7 +7832,7 @@ TRANSLATIONS <- list(
   ),
   # --- Plan de validation FAST branche sur le trend (spec 025) ----------
   validation_source_fast_trend = list(
-    fr = "FAST trend (NDRE)",
+    fr = "Tendance FAST (NDRE)",
     en = "FAST trend (NDRE)"
   ),
   validation_trend_index_label = list(
@@ -7981,7 +8001,7 @@ TRANSLATIONS <- list(
     en = "Include low and medium classes"
   ),
   monitoring_alert_popup_class       = list(fr = "Classe",        en = "Class"),
-  monitoring_alert_popup_stress      = list(fr = "Stress index",  en = "Stress index"),
+  monitoring_alert_popup_stress      = list(fr = "Indice de stress",  en = "Stress index"),
   monitoring_alert_popup_date        = list(fr = "Date",          en = "Date"),
   monitoring_alert_popup_status      = list(fr = "Statut",        en = "Status"),
   monitoring_alert_popup_disturbance = list(fr = "Type",          en = "Type"),
@@ -8112,8 +8132,8 @@ TRANSLATIONS <- list(
     en = "Full rebuild"
   ),
   rag_fresh_confirm = list(
-    fr = "La reconstruction supprime les embeddings existants avant de r\u00e9-ing\u00e9rer le corpus. Confirmer ?",
-    en = "Rebuilding deletes existing embeddings before re-ingesting the corpus. Confirm?"
+    fr = "La reconstruction supprime les signatures existantes avant de r\u00e9-ing\u00e9rer le corpus. Confirmer ?",
+    en = "Rebuilding deletes existing signatures before re-ingesting the corpus. Confirm?"
   ),
   rag_fresh_confirm_yes = list(fr = "Reconstruire", en = "Rebuild"),
   rag_fresh_confirm_cancel = list(fr = "Annuler", en = "Cancel"),
@@ -8123,8 +8143,8 @@ TRANSLATIONS <- list(
     en = "No import running."
   ),
   rag_no_api_key = list(
-    fr = "Cl\u00e9 d'embedding Mistral absente (NEMETON_MISTRAL_API_KEY). L'import est d\u00e9sactiv\u00e9.",
-    en = "Mistral embedding key missing (NEMETON_MISTRAL_API_KEY). Import is disabled."
+    fr = "Cl\u00e9 Mistral pour les signatures absente (NEMETON_MISTRAL_API_KEY). L'import est d\u00e9sactiv\u00e9.",
+    en = "Mistral key for text signatures missing (NEMETON_MISTRAL_API_KEY). Import is disabled."
   ),
   rag_api_key_console = list(
     fr = "Obtenir une cl\u00e9 sur la console Mistral",
@@ -8193,7 +8213,7 @@ TRANSLATIONS <- list(
   rag_col_action = list(fr = "Action", en = "Action"),
   rag_col_reason = list(fr = "Raison", en = "Reason"),
   rag_col_mode = list(fr = "Mode", en = "Mode"),
-  rag_col_n_chunks = list(fr = "Chunks", en = "Chunks"),
+  rag_col_n_chunks = list(fr = "Fragments", en = "Chunks"),
   rag_col_document_id = list(fr = "ID document", en = "Document ID"),
   rag_col_duration_sec = list(fr = "Dur\u00e9e (s)", en = "Duration (s)"),
 
@@ -8733,7 +8753,7 @@ TRANSLATIONS <- list(
   regen_comment_label = list(fr = "Commentaire", en = "Comment"),
   regen_comment_placeholder = list(fr = "Notes de r\u00e9g\u00e9n\u00e9ration, pr\u00e9conisations, conseil IA ins\u00e9r\u00e9\u2026", en = "Regeneration notes, recommendations, inserted AI advice\u2026"),
   regen_comment_insert_ai = list(fr = "Ins\u00e9rer le conseil IA dans les UGF s\u00e9lectionn\u00e9es", en = "Insert AI advice into selected UGFs"),
-  regen_comment_no_advice = list(fr = "G\u00e9n\u00e9rez d'abord un conseil IA (panneau \u00ab Affiner \u00bb).", en = "Generate an AI advice first (Refine panel)."),
+  regen_comment_no_advice = list(fr = "G\u00e9n\u00e9rez d'abord un conseil IA (panneau \u00ab Affiner la reG\u00e9n\u00e9ration avec l'IA \u00bb).", en = "Generate an AI advice first (\u00ab Refine regeneration with AI \u00bb panel)."),
   regen_comment_inserted_fmt = list(fr = "Conseil IA ins\u00e9r\u00e9 dans %d UGF.", en = "AI advice inserted into %d UGF(s)."),
   regen_ndp_model = list(
     fr = "Indices mod\u00e9lis\u00e9s (mod\u00e8le m\u00e9caniste, non mesur\u00e9s terrain) : fiables en classement relatif, prudents en valeur absolue.",
@@ -9097,8 +9117,8 @@ TRANSLATIONS <- list(
     en = "Force recomputing the ticked steps"
   ),
   pipeline_scope_aide = list(
-    fr = "D\u00e9cochez les \u00e9tapes \u00e0 ne pas refaire : seules les \u00e9tapes coch\u00e9es sont lanc\u00e9es, et \u00ab Forcer \u00bb ne s'applique qu'\u00e0 elles.",
-    en = "Untick the steps you do not want to redo: only the ticked steps run, and \u201cForce\u201d applies to them only."
+    fr = "D\u00e9cochez les \u00e9tapes \u00e0 ne pas refaire : seules les \u00e9tapes coch\u00e9es sont lanc\u00e9es, et \u00ab Forcer le recalcul des \u00e9tapes coch\u00e9es \u00bb ne s'applique qu'\u00e0 elles.",
+    en = "Untick the steps you do not want to redo: only the ticked steps run, and \u201cForce recomputing the ticked steps\u201d applies to them only."
   ),
   pipeline_indicateurs_seuls = list(
     fr = "Indicateurs seulement",
@@ -9803,8 +9823,8 @@ TRANSLATIONS <- list(
     en = "For pixels with fewer than 4 reference years: normal drawn from at least 20 pixels of the same species within 300 m. Usually no effect if the project has at least 4 years of images. This rule is not in the method note."
   ),
   icd_repli_modifie = list(
-    fr = "Option \u00ab normale des voisins \u00bb modifi\u00e9e depuis ce calcul : la carte est celle du dernier calcul, relancez le calcul de l'ICD.",
-    en = "\u201cNeighbour normal\u201d option changed since this computation: the map is that of the last run, run the ICD again."
+    fr = "Option \u00ab Compl\u00e9ter la normale avec les pixels voisins \u00bb modifi\u00e9e depuis ce calcul : la carte est celle du dernier calcul, relancez le calcul de l'ICD.",
+    en = "\u201cComplete the normal with neighbouring pixels\u201d option changed since this computation: the map is that of the last run, run the ICD again."
   ),
   icd_normale_voisins = list(
     fr = "Normale tir\u00e9e des pixels voisins (r\u00e8gle hors note de m\u00e9thode)",
