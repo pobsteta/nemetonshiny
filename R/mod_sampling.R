@@ -630,7 +630,7 @@ mod_sampling_server <- function(id, app_state) {
           htmltools::tags$li(
             htmltools::tags$strong(main),
             if (!is.null(r)) sprintf(
-              " \u2014 %.2f ha, contexte : %s%s",
+              i18n$t("sampling_tfv_contexte"),
               ha, r$context_key,
               if (!is.na(alt)) paste0(" (alt : ", alt, ")") else ""
             ) else sprintf(" \u2014 %.2f ha", ha)

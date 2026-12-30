@@ -27,6 +27,10 @@ TRANSLATIONS <- list(
   # ============================================================
   # Textes sortis du code (mission 412)
   # ============================================================
+  sampling_tfv_contexte = list(
+    fr = " \u2014 %.2f ha, contexte : %s%s",
+    en = " \u2014 %.2f ha, context: %s%s"
+  ),
   bdforet_gpkg_illisible = list(
     fr = "BD For\u00eat GPKG illisible",
     en = "Unreadable BD For\u00eat GPKG"
@@ -1451,7 +1455,7 @@ TRANSLATIONS <- list(
   ),
   marculus_choix_rien = list(
     fr = "Aucune action choisie : cliquez sur \u00ab T\u00e9l\u00e9charger vers Marculus \u00bb et cochez les actions \u00e0 envoyer.",
-    en = "No action chosen: click \"Download to Marculus\" and tick the actions to send."
+    en = "No action chosen: click \"Download for Marculus\" and tick the actions to send."
   ),
   marculus_choix_tout = list(fr = "Tout cocher", en = "Tick all"),
   marculus_choix_aucun = list(fr = "Tout d\u00e9cocher", en = "Untick all"),
@@ -5538,16 +5542,16 @@ TRANSLATIONS <- list(
   ug_select_one = list(fr = "S\u00e9lectionnez une seule UG.", en = "Select exactly one UG."),
   ug_select_one_to_split = list(fr = "S\u00e9lectionnez une seule UG \u00e0 dissocier.", en = "Select exactly one UG to split."),
   ug_select_at_least_2 = list(fr = "S\u00e9lectionnez au moins 2 UG \u00e0 regrouper.", en = "Select at least 2 UGs to merge."),
-  ug_cannot_split_single = list(fr = "Impossible de dissocier une UG avec un seul tenement.", en = "Cannot split a UG with only one tenement."),
+  ug_cannot_split_single = list(fr = "Impossible de dissocier une UG avec un seul t\u00e8nement.", en = "Cannot split a UG with only one tenement."),
   ug_section_title = list(fr = "Unit\u00e9s de Gestion Foresti\u00e8res", en = "Forest Management Units"),
   ug_composition_title = list(fr = "Composition cadastrale", en = "Cadastral Composition"),
   ug_map_tab = list(fr = "Carte", en = "Map"),
   ug_table_tab = list(fr = "Tableau", en = "Table"),
-  ug_map_click_hint = list(fr = "Cliquez sur les tenements de la carte pour les s\u00e9lectionner, puis cr\u00e9ez une UG.", en = "Click on tenements on the map to select them, then create a UG."),
+  ug_map_click_hint = list(fr = "Cliquez sur les t\u00e8nements de la carte pour les s\u00e9lectionner, puis cr\u00e9ez une UG.", en = "Click on tenements on the map to select them, then create a UG."),
   ug_create_from_map = list(fr = "Cr\u00e9er une UGF depuis la s\u00e9lection", en = "Create UGF from selection"),
   ug_create_btn = list(fr = "Cr\u00e9er l'UG", en = "Create UG"),
-  ug_create_confirm = list(fr = "Cr\u00e9er une UG avec %d tenement(s) s\u00e9lectionn\u00e9(s) ?", en = "Create a UG with %d selected tenement(s)?"),
-  ug_map_select_tenements_first = list(fr = "S\u00e9lectionnez des tenements sur la carte d'abord.", en = "Select tenements on the map first."),
+  ug_create_confirm = list(fr = "Cr\u00e9er une UG avec %d t\u00e8nement(s) s\u00e9lectionn\u00e9(s) ?", en = "Create a UG with %d selected tenement(s)?"),
+  ug_map_select_tenements_first = list(fr = "S\u00e9lectionnez des t\u00e8nements sur la carte d'abord.", en = "Select tenements on the map first."),
   ug_clear_selection = list(fr = "Effacer la s\u00e9lection", en = "Clear selection"),
   ug_import_split = list(fr = "Importer un d\u00e9coupage", en = "Import subdivision"),
   ug_export_split = list(fr = "Exporter le d\u00e9coupage", en = "Export subdivision"),
@@ -5951,11 +5955,11 @@ TRANSLATIONS <- list(
   ug_split_apply = list(fr = "Appliquer le d\u00e9coupage", en = "Apply subdivision"),
   ug_split_no_file = list(fr = "Veuillez s\u00e9lectionner un fichier.", en = "Please select a file."),
   ug_split_empty_file = list(fr = "Le fichier import\u00e9 ne contient aucun polygone.", en = "The imported file contains no polygons."),
-  ug_split_success = list(fr = "Parcelle %s d\u00e9coup\u00e9e en %d tenements", en = "Parcel %s subdivided into %d tenements"),
+  ug_split_success = list(fr = "Parcelle %s d\u00e9coup\u00e9e en %d t\u00e8nements", en = "Parcel %s subdivided into %d tenements"),
   ug_split_error = list(fr = "Erreur lors du d\u00e9coupage :", en = "Subdivision error:"),
   ug_import_running = list(fr = "Import du d\u00e9coupage en cours", en = "Import in progress"),
   ug_no_split_to_undo = list(fr = "Aucune parcelle n'a \u00e9t\u00e9 d\u00e9coup\u00e9e.", en = "No parcel has been subdivided."),
-  ug_undo_split_hint = list(fr = "Cette action restaure un tenement unique pour la parcelle s\u00e9lectionn\u00e9e.", en = "This action restores a single tenement for the selected parcel."),
+  ug_undo_split_hint = list(fr = "Cette action restaure un t\u00e8nement unique pour la parcelle s\u00e9lectionn\u00e9e.", en = "This action restores a single tenement for the selected parcel."),
   ug_undo_split_success = list(fr = "D\u00e9coupage annul\u00e9 pour la parcelle %s", en = "Subdivision undone for parcel %s"),
   ug_draw_split_title = list(fr = "D\u00e9couper avec les formes dessin\u00e9es", en = "Split using drawn shapes"),
   ug_draw_split_desc = list(fr = "Vous avez dessin\u00e9 %d forme(s) sur la carte. S\u00e9lectionnez la parcelle \u00e0 d\u00e9couper.", en = "You drew %d shape(s) on the map. Select the parcel to subdivide."),
@@ -5968,10 +5972,10 @@ TRANSLATIONS <- list(
   ug_poly_split_no_hit = list(fr = "Le polygone dessin\u00e9 ne traverse aucun t\u00e8nement.", en = "The drawn polygon does not intersect any tenement."),
   ug_poly_split_success = list(fr = "T\u00e8nements d\u00e9coup\u00e9s avec succ\u00e8s", en = "Tenements successfully split"),
   ug_move_to = list(fr = "D\u00e9placer la s\u00e9lection vers une UGF", en = "Move selection to a UGF"),
-  ug_move_desc = list(fr = "D\u00e9placer %d tenement(s) s\u00e9lectionn\u00e9(s) vers une UG existante.", en = "Move %d selected tenement(s) to an existing UG."),
+  ug_move_desc = list(fr = "D\u00e9placer %d t\u00e8nement(s) s\u00e9lectionn\u00e9(s) vers une UG existante.", en = "Move %d selected tenement(s) to an existing UG."),
   ug_move_target = list(fr = "UG de destination", en = "Target UG"),
   ug_move_confirm = list(fr = "D\u00e9placer", en = "Move"),
-  ug_move_success = list(fr = "%d tenement(s) d\u00e9plac\u00e9(s) vers l'UG \u00ab %s \u00bb", en = "%d tenement(s) moved to UG '%s'"),
+  ug_move_success = list(fr = "%d t\u00e8nement(s) d\u00e9plac\u00e9(s) vers l'UG \u00ab %s \u00bb", en = "%d tenement(s) moved to UG '%s'"),
 
   # ============================================================
   # Sampling / QField (E5.a)
@@ -7857,7 +7861,7 @@ TRANSLATIONS <- list(
   ),
   validation_trend_params_note = list(
     fr = "Mois de saison, ann\u00e9es min. et seuil \u03b1 sont repris de l'onglet \u00ab Alertes FAST \u00bb (mode Tendance).",
-    en = "Season months, min. years and \u03b1 threshold are taken from the \"Alertes FAST\" tab (Trend mode)."
+    en = "Season months, min. years and \u03b1 threshold are taken from the \"FAST alerts\" tab (Trend mode)."
   ),
   validation_trend_min_obs_label = list(
     fr = "Observations min. / an",

@@ -43,7 +43,8 @@ inv_citations_hors_libelle <- c(
   "missing data", "ancient forest", "better", "pulls", "quality", "in forest",
   "absence of trees", "proposed", "not specified", "inside", "outside",
   "likely cut", "Likely cut", "to check", "Dieback not monitored",
-  "nothing reported", "Stems to count", "no trees", "Probable cut",
+  "nothing reported", "RSQLite", "traversable", # paquet R, valeurs d'etat
+  "not defendable", "probable cut", "Stems to count", "no trees", "Probable cut",
   "to be checked", "chained hazards"
 )
 
@@ -91,10 +92,12 @@ inv_citations <- function(dict, admis = inv_citations_hors_libelle) {
     x <- tolower(gsub("[\u00a0\u202f]", " ", x))
     trimws(sub("[ .:\u2026!?]+$", "", trimws(x)))
   }
-  motif <- "\u00ab[^\u00ab\u00bb]+\u00bb|\u201c[^\u201c\u201d]+\u201d"
+  motif <- "\u00ab[^\u00ab\u00bb]+\u00bb|\u201c[^\u201c\u201d]+\u201d|\"[^\"]+\""
   fautes <- character()
   for (lang in c("fr", "en")) {
-    txt <- inv_texte(dict, lang)
+    # sans les balises : leurs attributs ont des guillemets droits
+    txt <- stats::setNames(gsub("<[^<>]*>", " ", inv_texte(dict, lang)),
+                           names(dict))
     libelles <- normal(txt)
     for (k in names(dict)) {
       for (m in regmatches(txt[[k]], gregexpr(motif, txt[[k]]))[[1]]) {
@@ -108,6 +111,12 @@ inv_citations <- function(dict, admis = inv_citations_hors_libelle) {
     }
   }
   fautes
+}
+
+inv_tenement <- function(dict) {
+  # `{...}` retire : un nom de variable n'est pas du texte montre
+  fr <- gsub("\\{[^{}]*\\}", " ", inv_texte(dict, "fr"))
+  names(dict)[grepl("tenement", fr, ignore.case = TRUE)]
 }
 
 inv_mot_banni <- function(dict) {
@@ -243,48 +252,91 @@ inv_jamais_appelees <- function(codes, dict) {
                     logical(1))]
 }
 
-# Textes ecrits en dur dans les fonctions d'affichage (argument direct, ou
-# morceau d'un paste()/sprintf() direct). Rend "fichier<TAB>texte".
+# Textes ecrits en dur dans les fonctions d'affichage (argument direct, branches
+# d'un `if`, morceaux d'un paste()/sprintf()/glue()). Rend "fichier<TAB>texte".
+# `HTML()` n'est pas lu : son contenu melange balises et texte.
 inv_fonctions_affichage <- c(
   "showNotification", "modalDialog", "modalButton", "actionButton",
   "actionLink", "downloadButton", "p", "h1", "h2", "h3", "h4", "h5", "h6",
-  "div", "span", "strong", "em", "small", "li", "label", "helpText",
-  "card_header", "nav_panel", "checkboxInput", "selectInput", "textInput",
-  "numericInput", "radioButtons", "validate", "need", "tooltip", "popover",
-  "withProgress", "incProgress", "setProgress", "accordion_panel", "value_box",
-  "addLegend", "updateActionButton", "updateSelectInput"
+  "div", "span", "strong", "em", "small", "li", "label", "a", "tagList",
+  "helpText", "card_header", "nav_panel", "checkboxInput",
+  "checkboxGroupInput", "selectInput", "textInput", "textAreaInput",
+  "numericInput", "sliderInput", "dateInput", "fileInput", "input_switch",
+  "radioButtons", "validate", "need", "tooltip", "popover", "withProgress",
+  "incProgress", "setProgress", "accordion_panel", "value_box", "addLegend",
+  "updateActionButton", "updateSelectInput"
 )
+
+# Appels d'affichage d'un code, `tags$*` compris (hors script et style).
+inv_affichages <- function(code) {
+  p <- inv_parcours(code)
+  balise <- vapply(p$appels, function(x) {
+    f <- x[[1]]
+    is.call(f) && identical(f[[1]], quote(`$`)) && identical(f[[2]], quote(tags))
+  }, logical(1))
+  p$appels[(p$noms %in% inv_fonctions_affichage | balise) &
+             !p$noms %in% c("script", "style")]
+}
+
+inv_args_montres <- function(x) {
+  args <- inv_args(x)
+  noms <- names(args) %||% rep("", length(args))
+  args[noms %in% c("", "label", "title", "placeholder", "message", "detail",
+                   "ui")]
+}
+
+# Les valeurs que peut prendre un argument.
+inv_morceaux <- function(a, fonctions) {
+  if (is.call(a) && identical(a[[1]], quote(`if`))) {
+    branches <- as.list(a)[-(1:2)]
+  } else if (is.call(a) && inv_nom_appel(a) %in% fonctions) {
+    branches <- inv_args(a)
+  } else {
+    return(list(a))
+  }
+  unlist(lapply(branches, inv_morceaux, fonctions), recursive = FALSE)
+}
 
 inv_textes_en_dur <- function(codes) {
   trouves <- character()
   est_texte <- function(s) {
     grepl("[[:alpha:]]{3}", s) &&
-      grepl("[[:alpha:]\u2019'] +[[:alpha:]]|^[[:upper:]][[:lower:]]{2}|[^ -~]", s)
+      grepl(paste0("[[:alpha:]\u2019'] +[[:alpha:]]|^[[:upper:]][[:lower:]]{2}",
+                   "|^[[:lower:]]{3,}$|[^ -~]"), s)
   }
   for (fichier in names(codes)) {
-    p <- inv_parcours(codes[[fichier]])
-    for (x in p$appels[p$noms %in% inv_fonctions_affichage]) {
-      args <- inv_args(x)
-      noms <- names(args) %||% rep("", length(args))
-      args <- args[noms %in% c("", "label", "title", "placeholder", "message",
-                               "detail", "ui")]
-      for (a in args) {
-        morceaux <- if (is.call(a) &&
-                        inv_nom_appel(a) %in% c("paste", "paste0", "sprintf")) {
-          inv_args(a)
-        } else {
-          list(a)
-        }
-        for (s in morceaux) {
+    for (x in inv_affichages(codes[[fichier]])) {
+      for (a in inv_args_montres(x)) {
+        for (s in inv_morceaux(a, c("paste", "paste0", "sprintf", "glue"))) {
           if (is.character(s) && length(s) == 1L && est_texte(s)) {
             trouves <- c(trouves, paste0(fichier, "\t",
-                                          encodeString(enc2utf8(s))))
+                                         encodeString(enc2utf8(s))))
           }
         }
       }
     }
   }
   sort(trouves, method = "radix")
+}
+
+# `i18n$t("cle")` sans argument, montre tel quel, pour un texte a trou.
+inv_trous_bruts <- function(codes, dict) {
+  fautes <- character()
+  for (fichier in names(codes)) {
+    for (x in inv_affichages(codes[[fichier]])) {
+      for (a in inv_args_montres(x)) {
+        for (s in inv_morceaux(a, c("paste", "paste0"))) {
+          if (inv_est_t(s) && length(s) == 2L && is.character(s[[2]]) &&
+              s[[2]] %in% names(dict) &&
+              sum(lengths(inv_formats(paste(dict[[s[[2]]]]$fr,
+                                            collapse = "")))) > 0) {
+            fautes <- c(fautes, paste(fichier, s[[2]]))
+          }
+        }
+      }
+    }
+  }
+  unique(fautes)
 }
 
 # Ce qui depasse la liste figee, occurrences comprises.

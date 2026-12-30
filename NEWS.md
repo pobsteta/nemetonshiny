@@ -15,6 +15,8 @@
 * Corrigé : plus d'anglais dans la version française (tendance FAST, indice de
   stress, fragments, tènements) ni de français dans l'anglaise (surface totale,
   erreurs de parcelles et de BD Forêt).
+* Le test voit aussi les guillemets droits, les textes des branches `if`, les
+  textes à trou montrés sans arguments et « tenement » sans accent (corrigé).
 * « embedding » devient « signature » dans tous les textes montrés.
 
 ## Boutons à droite dans Synthèse, « Itinéraires » lisible (mission 388)

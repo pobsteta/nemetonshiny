@@ -1,6 +1,6 @@
 # Clés de traduction jamais appelées (mission 412)
 
-Listées, non supprimées. Une clé construite dynamiquement autrement que par préfixe peut y figurer à tort.
+Clés **sans appel littéral trouvé** ; des clés sont construites par le code (`r5_appl_*`, `a5_appl_*`) : ne rien supprimer sur cette seule liste.
 
 - profil_no_project
 - profil_no_desserte
