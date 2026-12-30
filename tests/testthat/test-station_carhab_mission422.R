@@ -152,10 +152,10 @@ test_that("le vrai worker rend un compte rendu (cache, sans reseau)", {
   future::plan(future::multisession, workers = 2)
   r <- NULL; e <- NULL
   promises::then(carhab_lancer(dir, bb), function(v) r <<- v, function(err) e <<- err)
-  for (i in 1:600) {
-    if (!is.null(r) || !is.null(e)) break
-    later::run_now(0.1)
-  }
+  # Echeance en temps reel : en suite complete, des rappels en attente font
+  # rendre `run_now()` aussitot et epuisent un simple compte de tours.
+  fin <- Sys.time() + 180
+  while (is.null(r) && is.null(e) && Sys.time() < fin) later::run_now(0.1)
   expect_null(e)
   expect_true(r$ok)
   # L'ecriture par renommage garde le format du cache (GeoJSON).
