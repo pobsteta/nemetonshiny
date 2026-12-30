@@ -136,6 +136,10 @@ test_that("ICD SUFOSAT reussi : la version Evenements ne telecharge rien", {
     testthat::local_mocked_bindings(
       run_icd_decoloration = function(...) {
         appels[[length(appels) + 1L]] <<- list(...)
+        # Comme le coeur en source Theia : dossier suffixe.
+        an <- file.path(paste0(list(...)$result_dir, "_theia"), "annuel")
+        dir.create(an, recursive = TRUE, showWarnings = FALSE)
+        file.create(file.path(an, "2025.tif"))
         list(status = "success", poids = nemeton::icd_poids_defaut(),
              annees = 2025L, coupes_retirees = TRUE, source_coupes = "sufosat")
       }, .package = "nemeton")
@@ -150,5 +154,6 @@ test_that("ICD SUFOSAT reussi : la version Evenements ne telecharge rien", {
     expect_false(appels[[2]]$write_alerts)
     expect_null(appels[[2]]$sufosat_dates)
     expect_false(is.null(appels[[2]]$nemetonsar_dates))
+    expect_false(is.null(.evt_icd_raster(.icd_evenements_dir(getwd()))))
   })
 })

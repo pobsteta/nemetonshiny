@@ -482,7 +482,9 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
     tryCatch({
       nd <- terra::rast(.coupes_nemetonsar_dates(coupes$project_path,
                                                  coupes$aoi))
-      v2 <- lancer(dest, NULL, NULL, list(nemetonsar_dates = nd,
+      # Le coeur suffixe le dossier selon la source Sentinel-2 (`_theia`) :
+      # tout reste sous `dest`.
+      v2 <- lancer(file.path(dest, "icd"), NULL, NULL, list(nemetonsar_dates = nd,
                                           ingest = FALSE, write_alerts = FALSE))
       if (!identical(v2$status, "success")) unlink(dest, recursive = TRUE)
       cli::cli_alert_info(
