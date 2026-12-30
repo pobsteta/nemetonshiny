@@ -4,6 +4,32 @@
 # cache. La carte des essences propose seulement. Rien n'est telecharge, aucun
 # indicateur n'est modifie ; la conversion en code ESPAR est celle du coeur.
 
+# Sous cette part de l'UGF couverte par la classe BD Foret dominante, aucune
+# essence n'est deduite pour l'UGF entiere.
+ITIN_PART_MIN_BDFORET <- 0.20
+
+# Table des groupes BD Foret du coeur (libelle -> especes membres), lue comme
+# `ser.csv` : aucune liste d'especes n'est recopiee dans l'application.
+.itin_groupes <- function() {
+  f <- system.file("extdata", "bdforet_essence_espar.csv", package = "nemeton")
+  if (!nzchar(f)) return(NULL)
+  t <- tryCatch(utils::read.csv2(f, colClasses = "character", encoding = "UTF-8"),
+                error = function(e) NULL)
+  if (is.null(t) || !all(c("libelle_bdforet", "membres") %in% names(t))) return(NULL)
+  stats::setNames(lapply(strsplit(trimws(t$membres), "[[:space:]]+"),
+                         function(v) v[nzchar(v)]),
+                  tolower(trimws(t$libelle_bdforet)))
+}
+
+# « Sapin ou epicea » (carte) et « Sapin, epicea » (BD Foret) : meme groupe.
+.itin_cle_groupe <- function(libelle) tolower(trimws(gsub(" ou ", ", ", libelle)))
+
+# Especes du groupe ; NULL si la table du coeur est indisponible.
+.itin_membres <- function(libelle, groupes = .itin_groupes()) {
+  if (is.null(groupes)) return(NULL)
+  groupes[[.itin_cle_groupe(libelle)]] %||% character()
+}
+
 .itin_essences_fichier <- function(project_path) {
   file.path(project_path, "data", "itin_essences.json")
 }
@@ -94,21 +120,22 @@
   .itin_premier_fichier(file.path(project_path, "cache", "layers"), "bdforet.gpkg")
 }
 
-# Par UGF : list(espar, part). Un libelle generique (« Feuillus », « Mixte »)
-# forme son propre groupe : s'il domine, l'UGF n'a pas d'essence.
+# Par UGF : list(espar, libelle, part). La classe BD Foret qui couvre la plus
+# grande part de l'UGF ; generique ou sous le seuil = pas d'essence.
 .itin_essences_bdforet <- function(fichier, ugf, ser) {
   tryCatch({
     bd <- sf::st_read(fichier, quiet = TRUE)
     col <- intersect(c("essence", "tfv", "lib_fv", "libelle"), tolower(names(bd)))[1]
     if (is.na(col) || !nrow(bd)) return(NULL)
     libelles <- as.character(bd[[names(bd)[match(col, tolower(names(bd)))]]])
-    codes <- function(j, i) {
-      code <- .itin_espar(libelles[j], ser[i])
-      ifelse(is.na(code), paste0("~", libelles[j]), code)
-    }
-    lapply(.itin_dominant(bd, codes, ugf), function(d) {
-      if (is.null(d) || startsWith(d$groupe, "~")) list(espar = NA_character_, part = NA_real_)
-      else list(espar = d$groupe, part = d$part)
+    dom <- .itin_dominant(bd, function(j, i) libelles[j], ugf)
+    lapply(seq_along(dom), function(i) {
+      vide <- list(espar = NA_character_, libelle = NA_character_, part = NA_real_)
+      d <- dom[[i]]
+      if (is.null(d) || d$part < ITIN_PART_MIN_BDFORET) return(vide)
+      code <- .itin_espar(d$groupe, ser[i])
+      if (length(code) != 1L || is.na(code)) return(vide)
+      list(espar = code, libelle = d$groupe, part = d$part)
     })
   }, error = function(e) {
     cli::cli_warn("BD For\u00eat species unavailable: {conditionMessage(e)}")
@@ -148,6 +175,14 @@
                   source = rep(NA_character_, n), part = rep(NA_real_, n),
                   carte_label = rep(NA_character_, n), carte_part = rep(NA_real_, n))
   e$carte_codes <- rep(list(character()), n)
+  # Essence « retenue » dans un groupe : jamais presentee comme connue.
+  e$a_confirmer <- rep(FALSE, n)
+  e$bd_libelle <- rep(NA_character_, n)
+  e$membres <- rep(list(character()), n)
+  # Carte : espece enregistree en un clic (NA = a trancher), classe de groupe.
+  e$carte_retenu <- rep(NA_character_, n)
+  e$carte_groupe <- rep(FALSE, n)
+  groupes <- .itin_groupes()
   ser <- if ("ser" %in% names(unites)) unites$ser else rep(NA_character_, n)
   a_disque <- !is.null(project_path) && nzchar(project_path) && dir.exists(project_path)
   if (a_disque && !is.null(geom)) {
@@ -170,22 +205,71 @@
     if (length(bd) == n && !is.na(bd[[i]]$espar)) {
       poser(i, bd[[i]]$espar, "bdforet")
       e$part[i] <- bd[[i]]$part
+      e$bd_libelle[i] <- bd[[i]]$libelle
+      m <- .itin_membres(bd[[i]]$libelle, groupes)
+      # Sans la table du coeur, tout reste a confirmer.
+      e$a_confirmer[i] <- is.null(m) || length(m) > 1L
+      if (!is.null(m)) e$membres[[i]] <- m
+    }
+    sur <- function(code, source) {
+      poser(i, code, source)
+      e$part[i] <<- NA_real_
+      e$a_confirmer[i] <<- FALSE
     }
     if ("essence" %in% names(unites) && !is.na(unites$essence[i]) &&
         nzchar(unites$essence[i])) {
-      poser(i, unites$essence[i], "projet")
-      e$part[i] <- NA_real_
+      sur(unites$essence[i], "projet")
     }
     c0 <- choix[[e$unit_id[i]]]
     if (!is.null(c0$espar)) {
-      poser(i, c0$espar, if (identical(c0$origine, "carte")) "carte" else "choix")
-      e$part[i] <- NA_real_
+      sur(c0$espar, if (isTRUE(c0$origine %in% c("carte", "bdforet"))) c0$origine
+                    else "choix")
     }
     if (length(carte) == n && !is.na(carte[[i]]$label)) {
       e$carte_label[i] <- carte[[i]]$label
       e$carte_part[i] <- carte[[i]]$part
-      e$carte_codes[[i]] <- .itin_essence_candidats(carte[[i]]$label, ser[i], noms)
+      label <- carte[[i]]$label
+      m <- .itin_membres(label, groupes)
+      if (length(m) > 1L) {
+        e$carte_codes[[i]] <- m
+        e$carte_groupe[i] <- TRUE
+        # Deux essences reunies par « ou » : pas d'espece par defaut.
+        if (!grepl(" ou ", label, fixed = TRUE)) {
+          e$carte_retenu[i] <- .itin_espar(gsub(" ou ", ", ", label), ser[i])[1]
+        }
+      } else {
+        codes <- .itin_essence_candidats(label, ser[i], noms)
+        e$carte_codes[[i]] <- codes
+        if (length(codes) == 1L) e$carte_retenu[i] <- codes
+      }
     }
   }
   e
+}
+
+# Choix prudent de l'orchestrateur (mission 413), soumis a Pascal, isole ici :
+# tant que l'essence d'un groupe n'est pas confirmee, un itineraire exclu pour
+# l'essence qu'une autre espece du groupe accepterait est « a trancher ».
+# `evaluer(essences)` rejoue le coeur avec d'autres essences par UGF.
+.itin_a_trancher <- function(adm, essences, evaluer) {
+  adm$a_trancher <- rep(FALSE, nrow(adm))
+  adm$especes <- rep("", nrow(adm))
+  idx <- which(essences$a_confirmer & lengths(essences$membres) > 1L)
+  exclus <- which(adm$admissible %in% FALSE & adm$raison %in% "essence_absente")
+  if (!length(idx) || !length(exclus)) return(adm)
+  cle <- paste(adm$unit_id, adm$itineraire)
+  for (k in seq_len(max(lengths(essences$membres[idx])))) {
+    ess <- essences$essence
+    code <- vapply(essences$membres, function(m) m[k], character(1))
+    utiles <- idx[!is.na(code[idx])]
+    ess[utiles] <- code[utiles]
+    alt <- evaluer(ess)
+    ok <- alt$admissible[match(cle, paste(alt$unit_id, alt$itineraire))]
+    for (j in intersect(exclus, which(ok %in% TRUE))) {
+      adm$a_trancher[j] <- TRUE
+      espece <- code[match(adm$unit_id[j], essences$unit_id)]
+      adm$especes[j] <- trimws(paste(adm$especes[j], espece))
+    }
+  }
+  adm
 }

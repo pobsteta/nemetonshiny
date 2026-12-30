@@ -9,9 +9,13 @@ Jusqu'ici, faute d'essence, 8 itinéraires sur 12 restaient en « donnée manqua
   ou « Mixte » ne donnent pas d'essence. Aucun téléchargement ni recalcul.
 - Nouveau sous-onglet « Essences des UGF » : choix pour une ou plusieurs UGF,
   gardé avec le projet (`data/itin_essences.json`), prioritaire et réversible.
+- Une classe de groupe (« Chênes décidus », « Sapin, épicéa ») ne donne qu'une
+  essence « retenue, à confirmer », comptée à part ; les itinéraires qu'une
+  autre espèce du groupe accepterait sortent « à trancher ». Sous 20 % de
+  l'UGF couverts, l'essence reste manquante.
 - La carte des essences, si elle existe, propose une essence et sa part de
-  l'UGF, à accepter une par une ou toutes ; jamais appliquée seule. Une classe
-  double (« Sapin ou épicéa ») demande de trancher.
+  l'UGF, en nommant l'espèce avant l'acceptation ; jamais appliquée seule.
+  « Accepter toutes les propositions » laisse les classes de groupe à trancher.
 - « Essence manquante » (pente, desserte, etc. de même) au lieu de « Donnée
   manquante pour trancher » ; le bandeau compte les UGF avec essence et dit
   d'où elle vient.

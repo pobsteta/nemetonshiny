@@ -119,22 +119,40 @@ mod_itineraires_ui <- function(id) {
 }
 
 
-# L'essence, comptee en UGF, avec sa provenance ; visible sans clic.
+# L'essence, comptee en UGF : connues (avec provenance), a confirmer, manquantes.
 .itin_bandeau_essences <- function(essences, i18n) {
   if (is.null(essences) || !nrow(essences)) return(NULL)
-  n <- sum(!is.na(essences$essence))
+  total <- nrow(essences)
+  conf <- if (is.null(essences$a_confirmer)) rep(FALSE, total) else essences$a_confirmer
+  connue <- !is.na(essences$essence) & !conf
+  n <- sum(connue)
+  manque <- sum(is.na(essences$essence))
   sources <- c("bdforet", "projet", "choix", "carte")
-  compte <- vapply(sources, function(s) sum(essences$source %in% s), integer(1))
-  detail <- paste(sprintf("%s : %d",
-                          vapply(paste0("itin_src_", sources[compte > 0L]), i18n$t,
-                                 character(1)), compte[compte > 0L]), collapse = " ; ")
-  texte <- sprintf(i18n$t("itin_ess_compte"), n, nrow(essences))
-  if (n > 0L) texte <- sprintf("%s (%s)", texte, detail)
-  complet <- n == nrow(essences)
+  compte <- vapply(sources, function(s) sum(essences$source[connue] %in% s), integer(1))
+  texte <- sprintf(i18n$t("itin_ess_compte"), n, total)
+  if (n > 0L) {
+    texte <- sprintf("%s (%s)", texte, paste(sprintf("%s : %d",
+      vapply(paste0("itin_src_", sources[compte > 0L]), i18n$t, character(1)),
+      compte[compte > 0L]), collapse = " ; "))
+  }
+  if (any(conf)) texte <- paste(texte, sprintf(i18n$t("itin_ess_nb_confirmer"), sum(conf)), sep = " ; ")
+  if (manque > 0L) texte <- paste(texte, sprintf(i18n$t("itin_ess_nb_manque"), manque), sep = " ; ")
+  complet <- n == total
   htmltools::div(
     class = paste("alert small py-1 px-2 mb-1",
                   if (complet) "alert-success" else "alert-secondary"),
     if (complet) texte else paste0(texte, ". ", i18n$t("itin_ess_how")))
+}
+
+
+# Libelle d'une classe (carte ou BD Foret) dans la langue de l'ecran ; inconnu :
+# tel quel.
+.itin_classe_libelle <- function(libelle, i18n) {
+  cles <- grep("^itin_cl_", names(TRANSLATIONS), value = TRUE)
+  fr <- vapply(cles, function(k) TRANSLATIONS[[k]]$fr, character(1))
+  k <- cles[match(.itin_cle_groupe(libelle), .itin_cle_groupe(fr))]
+  if (length(k) != 1L || is.na(k) || identical(i18n$language, "fr")) libelle
+  else i18n$t(k)
 }
 
 
@@ -158,27 +176,43 @@ mod_itineraires_ui <- function(id) {
   ugf <- .itin_nommer(data.frame(ugf = e$unit_id), noms)$ugf
   lignes <- lapply(seq_len(nrow(e)), function(i) {
     codes <- e$carte_codes[[i]]
-    # Rien a confirmer quand l'UGF porte deja l'essence proposee, ou quand une
-    # classe double a deja ete tranchee.
-    a_confirmer <- if (length(codes) == 1L) !identical(codes, e$essence[i]) else
-      !e$source[i] %in% c("choix", "carte")
+    retenu <- e$carte_retenu[i]
+    conf <- e$a_confirmer[i]
+    # Rien a proposer quand l'essence confirmee est deja l'une de la classe.
+    a_proposer <- conf || is.na(e$essence[i]) ||
+      !(e$source[i] %in% c("choix", "carte", "bdforet") && e$essence[i] %in% codes)
+    if (!conf && !e$carte_groupe[i] && identical(codes, e$essence[i])) a_proposer <- FALSE
     carte <- if (!is.na(e$carte_label[i])) {
       htmltools::tagList(
-        sprintf("%s%s", e$carte_label[i], pct(e$carte_part[i])),
-        if (a_confirmer) htmltools::tagList(
+        sprintf("%s%s", .itin_classe_libelle(e$carte_label[i], i18n), pct(e$carte_part[i])),
+        if (a_proposer) htmltools::tagList(
           " \u2014 ", htmltools::tags$em(i18n$t("itin_ess_proposee")),
-          if (length(codes) == 1L) {
-            bouton("ess_accepter", e$unit_id[i], i18n$t("itin_ess_accepter"))
-          } else if (length(codes) > 1L) {
+          if (!is.na(retenu)) {
+            bouton("ess_accepter", e$unit_id[i],
+                   sprintf(i18n$t("itin_ess_accepter"), nom(retenu)))
+          },
+          if (length(codes) > 1L) {
             bouton("ess_trancher", e$unit_id[i], i18n$t("itin_ess_trancher"))
           }))
     }
+    essence <- if (is.na(e$essence[i])) {
+      i18n$t("itin_manque_essence")
+    } else if (conf) {
+      htmltools::tagList(
+        sprintf(i18n$t("itin_ess_retenu"),
+                .itin_classe_libelle(e$bd_libelle[i], i18n), pct(e$part[i]),
+                nom(e$essence[i])),
+        bouton("ess_confirmer", e$unit_id[i], i18n$t("itin_ess_confirmer")),
+        if (length(e$membres[[i]]) > 1L) {
+          bouton("ess_trancher_bd", e$unit_id[i], i18n$t("itin_ess_trancher"))
+        })
+    } else paste0(nom(e$essence[i]), pct(e$part[i]))
     htmltools::tags$tr(
-      class = if (is.na(e$essence[i])) "itin-manque",
+      class = if (is.na(e$essence[i]) || conf) "itin-manque",
       htmltools::tags$td(ugf[i]),
-      htmltools::tags$td(if (is.na(e$essence[i])) i18n$t("itin_manque_essence")
-                         else paste0(nom(e$essence[i]), pct(e$part[i]))),
-      htmltools::tags$td(if (!is.na(e$source[i])) i18n$t(paste0("itin_src_", e$source[i]))),
+      htmltools::tags$td(essence),
+      htmltools::tags$td(if (conf) i18n$t("itin_src_a_confirmer")
+                         else if (!is.na(e$source[i])) i18n$t(paste0("itin_src_", e$source[i]))),
       htmltools::tags$td(carte))
   })
   htmltools::div(
@@ -329,15 +363,23 @@ mod_itineraires_server <- function(id, app_state) {
       if (!is.null(codes)) esp <- esp[intersect(codes, names(esp))]
       c(stats::setNames("", ""), stats::setNames(names(esp), unname(esp))[order(esp)])
     }
-    remplir <- function(ugf = character(), codes = NULL) {
+    remplir <- function(ugf = character()) {
       shiny::updateSelectizeInput(session, "ess_ugf", choices = saisie(), selected = ugf)
-      shiny::updateSelectizeInput(session, "ess_code", choices = liste_essences(codes),
-                                  selected = "")
     }
+    # Liste reduite a la classe tant qu'un « Trancher » est en cours, sinon complete.
+    choix_essences <- shiny::reactive(liste_essences(arbitrage()$codes))
+    shiny::observeEvent(choix_essences(), {
+      shiny::updateSelectizeInput(session, "ess_code", choices = choix_essences(),
+                                  selected = "")
+    })
     shiny::observeEvent(saisie(), {
       arbitrage(NULL)
       remplir()
     })
+    shiny::observeEvent(input$ess_ugf, {
+      a <- arbitrage()
+      if (!is.null(a) && !identical(input$ess_ugf, a$ugf)) arbitrage(NULL)
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
     ecrire <- function(ids, espar, origine = "choix") {
       if (deny_if_readonly(app_state, i18n_r())) return(invisible())
@@ -354,10 +396,10 @@ mod_itineraires_server <- function(id, app_state) {
         shiny::showNotification(i18n_r()$t("itin_ess_rien"), type = "warning")
         return()
       }
-      # « Trancher » une classe double de la carte = la carte confirmee.
+      # « Trancher » une classe = la source (carte ou BD Foret) confirmee.
       a <- arbitrage()
       origine <- if (!is.null(a) && identical(ids, a$ugf) && code %in% a$codes) {
-        "carte"
+        a$origine
       } else "choix"
       ecrire(ids, code, origine)
       arbitrage(NULL)
@@ -375,27 +417,35 @@ mod_itineraires_server <- function(id, app_state) {
     }
     shiny::observeEvent(input$ess_accepter, {
       l <- ligne(input$ess_accepter)
-      if (nrow(l) == 1L && length(l$carte_codes[[1]]) == 1L) {
-        ecrire(l$unit_id, l$carte_codes[[1]], "carte")
+      if (nrow(l) == 1L && !is.na(l$carte_retenu)) {
+        ecrire(l$unit_id, l$carte_retenu, "carte")
       }
     })
-    shiny::observeEvent(input$ess_trancher, {
-      l <- ligne(input$ess_trancher)
-      if (nrow(l) != 1L) return()
-      arbitrage(list(ugf = l$unit_id, codes = l$carte_codes[[1]]))
-      remplir(l$unit_id, l$carte_codes[[1]])
+    shiny::observeEvent(input$ess_confirmer, {
+      l <- ligne(input$ess_confirmer)
+      if (nrow(l) == 1L && l$a_confirmer) ecrire(l$unit_id, l$essence, "bdforet")
     })
-    # Tout accepter : seulement les UGF sans essence et sans ambiguite.
+    trancher <- function(id, colonne, origine) {
+      l <- ligne(id)
+      if (nrow(l) != 1L) return()
+      arbitrage(list(ugf = l$unit_id, codes = l[[colonne]][[1]], origine = origine))
+      remplir(l$unit_id)
+    }
+    shiny::observeEvent(input$ess_trancher,
+                        trancher(input$ess_trancher, "carte_codes", "carte"))
+    shiny::observeEvent(input$ess_trancher_bd,
+                        trancher(input$ess_trancher_bd, "membres", "bdforet"))
+    # Tout accepter : les UGF sans essence, hors classes de groupe.
     shiny::observeEvent(input$ess_tout, {
       e <- resultat()$essences
       if (is.null(e)) return()
-      e <- e[is.na(e$essence) & lengths(e$carte_codes) == 1L, , drop = FALSE]
+      e <- e[is.na(e$essence) & !e$carte_groupe & !is.na(e$carte_retenu), , drop = FALSE]
       if (!nrow(e)) {
         shiny::showNotification(i18n_r()$t("itin_ess_rien_tout"), type = "message")
         return()
       }
-      for (code in unique(unlist(e$carte_codes))) {
-        ecrire(e$unit_id[unlist(e$carte_codes) == code], code, "carte")
+      for (code in unique(e$carte_retenu)) {
+        ecrire(e$unit_id[e$carte_retenu == code], code, "carte")
       }
     })
   })

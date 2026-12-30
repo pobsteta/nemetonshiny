@@ -135,3 +135,132 @@ test_that("module : accepter toutes les propositions ne remplit que les UGF sans
     })
   })
 })
+
+# Reprise apres relecture : classes de groupe, seuil, ecran.
+.projet413g <- function(dir, id = "g413") {
+  dir.create(file.path(dir, "cache", "layers"), recursive = TRUE)
+  # A = chenes decidus 90 % ; B = hetre 10 % seulement ; C = hetre 100 %.
+  sf::st_write(.couche413(list(c(0, 90), c(100, 110), c(200, 300)),
+                          c("Ch\u00eanes d\u00e9cidus", "H\u00eatre", "H\u00eatre")),
+               file.path(dir, "cache", "layers", "bdforet.gpkg"), quiet = TRUE)
+  d <- file.path(dir, "cache", "evenements", "aef", "essences")
+  dir.create(d, recursive = TRUE)
+  sf::st_write(.couche413(list(c(100, 200)), "Ch\u00eanes d\u00e9cidus"),
+               file.path(d, "essences_2024_polygones.gpkg"), quiet = TRUE)
+  ugf <- .couche413(list(c(0, 100), c(100, 200), c(200, 300)), rep("x", 3))
+  list(id = id, path = dir,
+       indicators_sf = sf::st_sf(ug_id = c("A", "B", "C"),
+                                 geometry = sf::st_geometry(ugf)))
+}
+
+test_that("un libelle de groupe est « a confirmer » ; sous 20 % = manquante", {
+  skip_si_essences()
+  withr::with_tempdir({
+    e <- .res413(.projet413g(getwd()))
+    expect_equal(e$a_confirmer, c(TRUE, FALSE, FALSE))
+    expect_equal(e$bd_libelle[1], "Ch\u00eanes d\u00e9cidus")
+    expect_true(length(e$membres[[1]]) > 1L && e$essence[1] %in% e$membres[[1]])
+    expect_true(is.na(e$essence[2]))
+    expect_true(e$carte_groupe[2])
+    expect_false(is.na(e$carte_retenu[2]))
+    i18n <- nemetonshiny:::get_i18n("fr")
+    b <- paste(as.character(nemetonshiny:::.itin_bandeau_essences(e, i18n)), collapse = "")
+    expect_match(b, "1 UGF sur 3")
+    expect_match(b, "\u00e0 confirmer : 1")
+    expect_match(b, "manquante : 1")
+    h <- as.character(nemetonshiny:::.itin_bloc_essences(
+      list(statut = "ok", essences = e), i18n))
+    expect_match(h, "Ch\u00eanes d\u00e9cidus \\(90 %\\) \u00b7 BD For\u00eat, retenu : ")
+    nom <- nemetonshiny:::.itin_essences_noms()[[e$carte_retenu[2]]]
+    expect_match(h, paste("Accepter :", nom))
+    en <- as.character(nemetonshiny:::.itin_bloc_essences(
+      list(statut = "ok", essences = e), nemetonshiny:::get_i18n("en")))
+    expect_match(en, "Deciduous oaks")
+  })
+})
+
+test_that("exclu pour la seule espece retenue dans le groupe = « a trancher »", {
+  ess <- data.frame(unit_id = c("A", "C"), essence = c("03", "09"),
+                    a_confirmer = c(TRUE, FALSE))
+  ess$membres <- list(c("02", "03"), "09")
+  # Le coeur simule : « x » n'accepte que le pedoncule (02), « y » que 62.
+  evaluer <- function(e) {
+    d <- expand.grid(itineraire = c("x", "y"), unit_id = ess$unit_id,
+                     stringsAsFactors = FALSE)
+    veut <- c(x = "02", y = "62")[d$itineraire]
+    d$admissible <- unname(e[match(d$unit_id, ess$unit_id)] == veut)
+    d$raison <- ifelse(d$admissible, NA, "essence_absente")
+    d
+  }
+  adm <- nemetonshiny:::.itin_a_trancher(evaluer(ess$essence), ess, evaluer)
+  expect_equal(adm$a_trancher, c(TRUE, FALSE, FALSE, FALSE))
+  t_fr <- nemetonshiny:::itineraires_table_admissibles(adm, list(),
+                                                       nemetonshiny:::get_i18n("fr"))
+  expect_equal(t_fr$etat[1], "\u00c0 trancher")
+})
+
+.module413 <- function(app_state, code) {
+  testthat::skip_if_not(nemetonshiny:::.itin_noyau_disponible())
+  eval(substitute(shiny::testServer(nemetonshiny:::mod_itineraires_server,
+                                    args = list(app_state = app_state), code)),
+       list(app_state = app_state), parent.frame())
+}
+
+test_that("module : accepter en bloc laisse les groupes ; trancher puis autre UGF", {
+  skip_si_essences()
+  withr::with_tempdir({
+    app_state <- shiny::reactiveValues(current_project = .projet413g(getwd()),
+                                       language = "fr")
+    .module413(app_state, {
+      session$setInputs(profil = "profil_gestionnaire_expert")
+      complete <- length(choix_essences())
+      session$setInputs(ess_tout = 1)
+      expect_true(is.na(resultat()$essences$essence[2]))
+      session$setInputs(ess_trancher_bd = "A")
+      expect_lt(length(choix_essences()), complete)
+      session$setInputs(ess_ugf = "A", ess_code = "02", ess_appliquer = 1)
+      expect_equal(resultat()$essences$source[1], "bdforet")
+      expect_false(resultat()$essences$a_confirmer[1])
+      expect_length(choix_essences(), complete)
+      session$setInputs(ess_trancher = "B")
+      expect_lt(length(choix_essences()), complete)
+      session$setInputs(ess_ugf = "C")
+      expect_length(choix_essences(), complete)
+    })
+  })
+})
+
+test_that("module : lecture seule, rien n'est ecrit", {
+  skip_si_essences()
+  withr::with_tempdir({
+    app_state <- shiny::reactiveValues(current_project = .projet413g(getwd()),
+                                       language = "fr", readonly = TRUE)
+    .module413(app_state, {
+      session$setInputs(profil = "profil_gestionnaire_expert")
+      session$setInputs(ess_confirmer = "A", ess_accepter = "B")
+      session$setInputs(ess_ugf = "C", ess_code = "62", ess_appliquer = 1)
+      session$setInputs(ess_retirer = 1)
+    })
+    expect_false(file.exists(file.path("data", "itin_essences.json")))
+  })
+})
+
+test_that("module : changer de projet oublie l'arbitrage et ecrit dans le bon projet", {
+  skip_si_essences()
+  withr::with_tempdir({
+    p1 <- .projet413g(file.path(getwd(), "p1"), "p1")
+    p2 <- .projet413g(file.path(getwd(), "p2"), "p2")
+    app_state <- shiny::reactiveValues(current_project = p1, language = "fr")
+    .module413(app_state, {
+      session$setInputs(profil = "profil_gestionnaire_expert")
+      complete <- length(choix_essences())
+      session$setInputs(ess_trancher_bd = "A")
+      app_state$current_project <- p2
+      session$flushReact()
+      expect_length(choix_essences(), complete)
+      session$setInputs(ess_confirmer = "A")
+    })
+    expect_false(file.exists(file.path(p1$path, "data", "itin_essences.json")))
+    expect_true(file.exists(file.path(p2$path, "data", "itin_essences.json")))
+  })
+})

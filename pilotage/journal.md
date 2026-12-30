@@ -819,3 +819,13 @@ remplit que les UGF sans essence et sans classe double ; la carte lue est la
 plus récente `essences_AAAA_polygones.gpkg` (lissée) ; choix gardés par
 identifiant d'UGF dans `data/itin_essences.json` (un redécoupage qui réemploie
 un identifiant reprendrait le choix : à vérifier par l'utilisateur).
+
+## 2026-12-30 — Mission 413, reprise après relecture de la PR #461
+
+Une essence tirée d'une classe de groupe est « à confirmer » (liste des groupes
+lue dans la table du cœur `bdforet_essence_espar.csv`). Itinéraire « à
+trancher » : choix prudent de l'orchestrateur, soumis à Pascal, isolé dans
+`.itin_a_trancher()`. Seuil BD Forêt : 20 % (`ITIN_PART_MIN_BDFORET`). Une
+classe « X ou Y » de la carte n'a pas d'espèce par défaut. Ce qui précède
+remplace le « libellé générique » et le « Accepter toutes » de l'entrée ci-dessus
+pour les classes de groupe.

@@ -923,3 +923,4 @@ table.dataTable td.action-comment-trigger:hover {
    (mission 413). #9A6B00 sur blanc : 4,7:1 (seuil non textuel : 3:1). */
 .itin-page tr.itin-manque > td:first-child { box-shadow: inset 4px 0 0 #9A6B00; }
 .itin-page .itin-saisie .form-group { margin-bottom: 1rem; }
+.itin-page .itin-defile .btn { font-size: 0.75rem; padding: 0 0.4rem; min-height: 0; line-height: 1.5; }
