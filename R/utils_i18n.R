@@ -2408,6 +2408,230 @@ TRANSLATIONS <- list(
     fr = "fournie",
     en = "supplied"
   ),
+  itin_don_fournies = list(
+    fr = "fournies",
+    en = "supplied"
+  ),
+  itin_h_essences = list(
+    fr = "Essences des UGF",
+    en = "UGF species"
+  ),
+  itin_col_essence = list(
+    fr = "Essence",
+    en = "Species"
+  ),
+  itin_col_source = list(
+    fr = "Source",
+    en = "Source"
+  ),
+  itin_col_carte = list(
+    fr = "Carte des essences",
+    en = "Species map"
+  ),
+  itin_src_bdforet = list(
+    fr = "BD For\u00eat",
+    en = "BD For\u00eat"
+  ),
+  itin_src_projet = list(
+    fr = "projet",
+    en = "project"
+  ),
+  itin_src_choix = list(
+    fr = "choix",
+    en = "your choice"
+  ),
+  itin_src_carte = list(
+    fr = "carte confirm\u00e9e",
+    en = "confirmed map"
+  ),
+  itin_ess_compte = list(
+    fr = "Essence : %d UGF sur %d",
+    en = "Species: %d of %d UGFs"
+  ),
+  itin_ess_how = list(
+    fr = "Choisissez les autres dans \u00ab Essences des UGF \u00bb",
+    en = "Choose the others under \"UGF species\""
+  ),
+  itin_ess_proposee = list(
+    fr = "propos\u00e9e par la carte des essences, \u00e0 confirmer",
+    en = "suggested by the species map, to be confirmed"
+  ),
+  itin_ess_accepter = list(
+    fr = "Accepter : %s",
+    en = "Accept: %s"
+  ),
+  itin_ess_trancher = list(
+    fr = "Trancher",
+    en = "Decide"
+  ),
+  itin_ess_appliquer = list(
+    fr = "Appliquer l\u2019essence",
+    en = "Apply species"
+  ),
+  itin_ess_retirer = list(
+    fr = "Retirer mon choix",
+    en = "Remove my choice"
+  ),
+  itin_ess_tout = list(
+    fr = "Accepter toutes les propositions",
+    en = "Accept all suggestions"
+  ),
+  itin_ess_rien = list(
+    fr = "S\u00e9lectionnez au moins une UGF, et une essence pour l\u2019appliquer.",
+    en = "Select at least one UGF, and a species to apply it."
+  ),
+  itin_ess_rien_tout = list(
+    fr = "Aucune proposition \u00e0 accepter pour les UGF sans essence.",
+    en = "No suggestion to accept for UGFs without a species."
+  ),
+  itin_ess_echec = list(
+    fr = "Le choix n\u2019a pas pu \u00eatre enregistr\u00e9 dans le projet.",
+    en = "The choice could not be saved in the project."
+  ),
+  itin_manque_essence = list(
+    fr = "Essence manquante",
+    en = "Species missing"
+  ),
+  itin_manque_P2 = list(
+    fr = "Station (P2) manquante",
+    en = "Site index (P2) missing"
+  ),
+  itin_manque_ser = list(
+    fr = "Sylvo\u00e9cor\u00e9gion manquante",
+    en = "Sylvoecoregion missing"
+  ),
+  itin_manque_pente = list(
+    fr = "Pente manquante",
+    en = "Slope missing"
+  ),
+  itin_manque_desserte = list(
+    fr = "Distance de desserte manquante",
+    en = "Skidding distance missing"
+  ),
+  itin_manque_protected_areas = list(
+    fr = "Aires prot\u00e9g\u00e9es manquantes",
+    en = "Protected areas missing"
+  ),
+  itin_ess_confirmer = list(
+    fr = "Confirmer",
+    en = "Confirm"
+  ),
+  itin_ess_retenu = list(
+    fr = "%s%s \u00b7 BD For\u00eat, retenu : %s, \u00e0 confirmer",
+    en = "%s%s \u00b7 BD For\u00eat, assumed: %s, to be confirmed"
+  ),
+  itin_ess_nb_confirmer = list(
+    fr = "\u00e0 confirmer : %d",
+    en = "to be confirmed: %d"
+  ),
+  itin_ess_nb_manque = list(
+    fr = "manquante : %d",
+    en = "missing: %d"
+  ),
+  itin_src_a_confirmer = list(
+    fr = "\u00e0 confirmer",
+    en = "to be confirmed"
+  ),
+  itin_etat_trancher = list(
+    fr = "\u00c0 trancher",
+    en = "To be decided"
+  ),
+  itin_r_a_trancher = list(
+    fr = "D\u00e9pend de l\u2019essence, \u00e0 confirmer",
+    en = "Depends on the species, to be confirmed"
+  ),
+  itin_d_a_trancher = list(
+    fr = "Accept\u00e9 pour : %s",
+    en = "Accepted for: %s"
+  ),
+  itin_cl_arbousier = list(
+    fr = "Arbousier",
+    en = "Strawberry tree"
+  ),
+  itin_cl_aulne = list(
+    fr = "Aulne",
+    en = "Alder"
+  ),
+  itin_cl_bouleau = list(
+    fr = "Bouleau",
+    en = "Birch"
+  ),
+  itin_cl_cedre = list(
+    fr = "C\u00e8dre",
+    en = "Cedar"
+  ),
+  itin_cl_charme = list(
+    fr = "Charme",
+    en = "Hornbeam"
+  ),
+  itin_cl_chataignier = list(
+    fr = "Ch\u00e2taignier",
+    en = "Sweet chestnut"
+  ),
+  itin_cl_chenes_decidus = list(
+    fr = "Ch\u00eanes d\u00e9cidus",
+    en = "Deciduous oaks"
+  ),
+  itin_cl_chenes_verts = list(
+    fr = "Ch\u00eanes sempervirents",
+    en = "Evergreen oaks"
+  ),
+  itin_cl_douglas = list(
+    fr = "Douglas",
+    en = "Douglas fir"
+  ),
+  itin_cl_frene = list(
+    fr = "Fr\u00eane",
+    en = "Ash"
+  ),
+  itin_cl_hetre = list(
+    fr = "H\u00eatre",
+    en = "Beech"
+  ),
+  itin_cl_meleze = list(
+    fr = "M\u00e9l\u00e8ze",
+    en = "Larch"
+  ),
+  itin_cl_peupleraie = list(
+    fr = "Peupleraie",
+    en = "Poplar plantation"
+  ),
+  itin_cl_peuplier = list(
+    fr = "Peuplier",
+    en = "Poplar"
+  ),
+  itin_cl_pin_crochets = list(
+    fr = "Pin \u00e0 crochets ou pin cembro",
+    en = "Mountain pine or Swiss stone pine"
+  ),
+  itin_cl_pin_alep = list(
+    fr = "Pin d'Alep",
+    en = "Aleppo pine"
+  ),
+  itin_cl_pin_laricio = list(
+    fr = "Pin laricio ou pin noir",
+    en = "Corsican or black pine"
+  ),
+  itin_cl_pin_maritime = list(
+    fr = "Pin maritime",
+    en = "Maritime pine"
+  ),
+  itin_cl_pin_sylvestre = list(
+    fr = "Pin sylvestre",
+    en = "Scots pine"
+  ),
+  itin_cl_robinier = list(
+    fr = "Robinier",
+    en = "Black locust"
+  ),
+  itin_cl_sapin_epicea = list(
+    fr = "Sapin ou \u00e9pic\u00e9a",
+    en = "Fir or spruce"
+  ),
+  itin_cl_saule = list(
+    fr = "Saule",
+    en = "Willow"
+  ),
   itin_don_manque = list(
     fr = "manquante (les itin\u00e9raires qui l'exigent restent en \u00ab donn\u00e9e manquante \u00bb)",
     en = "missing (itineraries that require it stay as missing data)"

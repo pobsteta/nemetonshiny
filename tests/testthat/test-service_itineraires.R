@@ -118,7 +118,7 @@ test_that("sans desserte, la ligne reste avec « donnee manquante »", {
   d <- tab[tab$itineraire == "Libelle x desserte", ]
   expect_equal(nrow(d), 2L)
   expect_true(all(d$statut == "manquant"))
-  expect_true(all(d$raison == i18n$t("itin_r_donnee_manquante")))
+  expect_true(all(d$raison == i18n$t("itin_manque_desserte")))
   expect_true(all(d$etat == i18n$t("itin_etat_manque")))
   html <- .html(res)
   expect_match(html, i18n$t("itin_don_how_desserte"), fixed = TRUE)
