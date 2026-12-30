@@ -10,6 +10,27 @@
 * Un changement de projet ne bloque pas l'autre projet ; un même projet ne se
   charge pas deux fois ; le cache CarHab n'est plus jamais à moitié écrit.
 
+## L'essence des UGF arrive aux itinéraires (mission 413)
+
+Jusqu'ici, faute d'essence, 8 itinéraires sur 12 restaient en « donnée manquante ».
+
+- L'essence vient de la BD Forêt déjà en cache (celle qui couvre la plus grande
+  part de l'UGF, code IFN ESPAR donné par le cœur). « Feuillus », « Conifères »
+  ou « Mixte » ne donnent pas d'essence. Aucun téléchargement ni recalcul.
+- Nouveau sous-onglet « Essences des UGF » : choix pour une ou plusieurs UGF,
+  gardé avec le projet (`data/itin_essences.json`), prioritaire et réversible.
+- Une classe de groupe (« Chênes décidus », « Sapin, épicéa ») ne donne qu'une
+  essence « retenue, à confirmer », comptée à part ; les itinéraires qu'une
+  autre espèce du groupe accepterait sortent « à trancher ». Sous 20 % de
+  l'UGF couverts, l'essence reste manquante.
+- La carte des essences, si elle existe, propose une essence et sa part de
+  l'UGF, en nommant l'espèce avant l'acceptation ; jamais appliquée seule.
+  « Accepter toutes les propositions » laisse les classes de groupe à trancher.
+- « Essence manquante » (pente, desserte, etc. de même) au lieu de « Donnée
+  manquante pour trancher » ; le bandeau compte les UGF avec essence et dit
+  d'où elle vient.
+- La ligne incomplète n'est plus colorée en entier : un filet à gauche.
+
 ## Un test passe tous les messages en revue (mission 412)
 
 * Un inventaire rapide contrôle toutes les traductions : français et anglais

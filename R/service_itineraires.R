@@ -269,8 +269,10 @@ ITIN_RAISONS <- c("station_insuffisante", "hors_ser", "essence_absente",
 #' @return Liste `pente`, `desserte` (numeric ou `NULL`), `protections` (`sf` ou
 #'   `NULL`).
 #' @noRd
-.itin_donnees_projet <- function(project_path, ids, geom, deja = list()) {
-  sortie <- list(pente = NULL, desserte = NULL, protections = NULL)
+.itin_donnees_projet <- function(project_path, ids, geom, deja = list(),
+                                 ser = NULL) {
+  sortie <- list(pente = NULL, desserte = NULL, protections = NULL,
+                 bdforet = NULL, carte = NULL)
   if (is.null(project_path) || !nzchar(project_path) || is.null(geom) ||
       !dir.exists(project_path)) {
     return(sortie)
@@ -319,6 +321,16 @@ ITIN_RAISONS <- c("station_insuffisante", "hors_ser", "essence_absente",
     sortie$desserte <- colonne("desserte", if (is.null(sig)) NULL else paste(sig, sig_ugf),
                                function() .itin_desserte_ugf(ugf, d$lignes))
   }
+  if (is.null(ser)) ser <- rep(NA_character_, nrow(ugf))
+  f_bd <- .itin_bdforet_fichier(project_path)
+  sortie$bdforet <- colonne("bdforet", if (is.null(f_bd)) NULL else
+    paste("v2", .itin_sig_fichier(f_bd), sig_ugf, paste(ser, collapse = ","),
+          tryCatch(as.character(utils::packageVersion("nemeton")), error = function(e) "")),
+    function() .itin_essences_bdforet(f_bd, ugf, ser))
+  f_carte <- .itin_carte_fichier(project_path)
+  sortie$carte <- colonne("carte", if (is.null(f_carte)) NULL else
+    paste(.itin_sig_fichier(f_carte), sig_ugf),
+    function() .itin_essences_carte(f_carte, ugf))
   if (modifie) {
     tryCatch({
       dir.create(dirname(f_cache), recursive = TRUE, showWarnings = FALSE)
@@ -378,7 +390,11 @@ itineraires_calculer <- function(project, profil, catalogue = NULL) {
   tryCatch({
     if (is.null(catalogue)) catalogue <- nemeton::itineraires_catalogue()
     deja <- list(pente = u$unites$pente_pct, desserte = u$unites$desserte_m)
-    dp <- .itin_donnees_projet(project$path, u$unites$unit_id, u$geometrie, deja)
+    dp <- .itin_donnees_projet(project$path, u$unites$unit_id, u$geometrie, deja,
+                               u$unites$ser)
+    essences <- .itin_essences_resoudre(project$path, u$unites, u$geometrie,
+                                        bd = dp$bdforet, carte = dp$carte)
+    u$unites$essence <- essences$essence
     # Une valeur du projet prime UGF par UGF ; le cache complete les NA.
     complete <- function(projet, cache) {
       if (is.null(cache)) return(projet)
@@ -393,19 +409,25 @@ itineraires_calculer <- function(project, profil, catalogue = NULL) {
                  desserte = isTRUE(u$desserte),
                  protection = !is.null(dp$protections))
     # Les aires protegees exigent des unites `sf` (le coeur les recoupe).
-    unites_core <- if (!is.null(dp$protections) && !is.null(u$geometrie)) {
-      sf::st_sf(u$unites, geometry = u$geometrie)
-    } else u$unites
-    adm <- suppressMessages(nemeton::itineraires_admissibles(
-      unites_core, catalogue = catalogue, protected_areas = dp$protections,
-      colonnes = list(id = "unit_id", p2 = "P2", ser = "ser", essence = "essence",
-                      pente = "pente_pct", desserte = "desserte_m")))
+    evaluer <- function(ess) {
+      unites <- u$unites
+      unites$essence <- ess
+      if (!is.null(dp$protections) && !is.null(u$geometrie)) {
+        unites <- sf::st_sf(unites, geometry = u$geometrie)
+      }
+      suppressMessages(nemeton::itineraires_admissibles(
+        unites, catalogue = catalogue, protected_areas = dp$protections,
+        colonnes = list(id = "unit_id", p2 = "P2", ser = "ser", essence = "essence",
+                        pente = "pente_pct", desserte = "desserte_m")))
+    }
+    adm <- evaluer(u$unites$essence)
     cmp <- suppressMessages(nemeton::comparer_itineraires(
       u$unites, poids = nemeton::profils_poids(profil), catalogue = catalogue,
       admissibles = adm))
+    adm <- .itin_a_trancher(adm, essences, evaluer)
     list(statut = "ok", admissibles = adm, comparaison = cmp,
          catalogue = catalogue, desserte = u$desserte, donnees = donnees,
-         unites = u$unites)
+         unites = u$unites, essences = essences)
   }, error = function(e) {
     vide("erreur", message = conditionMessage(e))
   })
@@ -535,13 +557,23 @@ itineraires_table_admissibles <- function(adm, catalogue, i18n) {
   if (is.null(adm) || nrow(adm) == 0L) return(NULL)
   statut <- ifelse(is.na(adm$admissible), "manquant",
                    ifelse(adm$admissible, "admissible", "exclu"))
+  trancher <- if ("a_trancher" %in% names(adm)) adm$a_trancher %in% TRUE else
+    rep(FALSE, nrow(adm))
+  statut[trancher] <- "trancher"
   etat <- vapply(statut, function(s) i18n$t(switch(s,
+    trancher = "itin_etat_trancher",
     admissible = "itin_etat_adm", exclu = "itin_etat_exclu",
     manquant = "itin_etat_manque")), character(1), USE.NAMES = FALSE)
   raison <- vapply(adm$raison, function(r) {
     k <- .itin_cle_raison(r)
     if (is.na(k)) "" else i18n$t(k)
   }, character(1), USE.NAMES = FALSE)
+  if ("detail" %in% names(adm)) {
+    quoi <- sub("^missing: ", "", adm$detail)
+    cles <- paste0("itin_manque_", quoi)
+    precis <- which(adm$raison %in% "donnee_manquante" & cles %in% names(TRANSLATIONS))
+    raison[precis] <- vapply(cles[precis], i18n$t, character(1), USE.NAMES = FALSE)
+  }
   detail <- if ("detail" %in% names(adm)) {
     essences <- .itin_essences_noms()
     sers <- .itin_ser_noms()
@@ -549,6 +581,14 @@ itineraires_table_admissibles <- function(adm, catalogue, i18n) {
       itineraires_detail_traduit(adm$raison[i], adm$detail[i], i18n, essences, sers)
     }, character(1))
   } else rep("", nrow(adm))
+  if (any(trancher)) {
+    noms_ess <- .itin_essences_noms()
+    raison[trancher] <- i18n$t("itin_r_a_trancher")
+    detail[trancher] <- vapply(strsplit(adm$especes[trancher], " "), function(cd) {
+      n <- unname(noms_ess[cd])
+      sprintf(i18n$t("itin_d_a_trancher"), paste(ifelse(is.na(n), cd, n), collapse = ", "))
+    }, character(1))
+  }
   data.frame(ugf = as.character(adm$unit_id),
              itineraire = .itin_libelle(catalogue, adm$itineraire, i18n$language),
              etat = etat, raison = raison, detail = detail,

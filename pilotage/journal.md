@@ -815,3 +815,24 @@ Choix tranchés par l'agent (les plus prudents et réversibles) :
 - Choix : une `ExtendedTask` par clic ; la fonction de lancement commune est `carhab_lancer()` (pour la 415).
 - Choix : après un changement de projet, l'avis « en cours » reste affiché et le résultat est préfixé du nom du projet de départ.
 - Choix : le verrou « un seul chargement par projet » vaut pour le processus R, pas entre plusieurs instances de l'application.
+
+## 2026-12-30 — Mission 413 : l'essence des UGF arrive aux itinéraires
+
+Choix tranchés par l'agent `dev` (délégation du 2026-11-18), tous réversibles :
+priorité choix ou carte confirmée > colonne `essence` déjà portée > BD Forêt ; un
+libellé générique qui couvre la plus grande part = pas d'essence, même si une
+essence nommée occupe une part moindre ; « Accepter toutes les propositions » ne
+remplit que les UGF sans essence et sans classe double ; la carte lue est la
+plus récente `essences_AAAA_polygones.gpkg` (lissée) ; choix gardés par
+identifiant d'UGF dans `data/itin_essences.json` (un redécoupage qui réemploie
+un identifiant reprendrait le choix : à vérifier par l'utilisateur).
+
+## 2026-12-30 — Mission 413, reprise après relecture de la PR #461
+
+Une essence tirée d'une classe de groupe est « à confirmer » (liste des groupes
+lue dans la table du cœur `bdforet_essence_espar.csv`). Itinéraire « à
+trancher » : choix prudent de l'orchestrateur, soumis à Pascal, isolé dans
+`.itin_a_trancher()`. Seuil BD Forêt : 20 % (`ITIN_PART_MIN_BDFORET`). Une
+classe « X ou Y » de la carte n'a pas d'espèce par défaut. Ce qui précède
+remplace le « libellé générique » et le « Accepter toutes » de l'entrée ci-dessus
+pour les classes de groupe.
