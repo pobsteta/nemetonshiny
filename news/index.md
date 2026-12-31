@@ -2,6 +2,11 @@
 
 ## nemetonshiny 2026.12.8.9000 (développement)
 
+- **T3 et l’ICD refaits quand nemetonsar change** (mission 431). Après
+  une mise à jour de nemetonsar, les résultats calculés avec les
+  anciennes dates de coupe sont signalés « à refaire : dates de coupe
+  améliorées » et « Tout calculer » les refait. Un résultat sans version
+  notée est à refaire une fois. SUFOSAT ne change pas.
 - **Une étape sans résultat n’est plus « ok »** (mission 430). Dans «
   Tout calculer », le gel tardif, le bilan hydrique et la carte
   climatique restés vides sont en échec, avec la raison ; les étapes
