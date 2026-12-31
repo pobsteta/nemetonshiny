@@ -36,6 +36,8 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <ul><li>
+<strong>Une étape sans résultat n’est plus « ok »</strong> (mission 430). Dans « Tout calculer », le gel tardif, le bilan hydrique et la carte climatique restés vides sont en échec, avec la raison ; les étapes suivantes continuent et la relance les refait. La carte climatique est en échec dès qu’une des trois sources est en panne, même si les autres cartes sont là.</li>
+<li>
 <strong>Coupes : nemetonsar par défaut</strong> (mission 426). Un projet sans choix enregistré utilise nemetonsar pour T3 et l’ICD ; SUFOSAT reste disponible et un choix enregistré est respecté. Un T3 ou un ICD déjà calculé avec SUFOSAT par défaut est « à refaire » une fois, et l’écran dit pourquoi.</li>
 <li>
 <strong>Feux retirés comme dans SUFOSAT</strong> : T3 et l’ICD écartent les objets brûlés à 75 % ou plus d’après EFFIS (règle de <code>nemetonsar</code>). La carte « Événements » reste brute. EFFIS en panne : « feux non retirés » est dit, et le calcul est refait ensuite. Un feu nouveau fait refaire T3 et l’ICD. En panne, les derniers feux connus sont gardés et datés. L’application n’interroge EFFIS que pendant un calcul, dans un processus tué à 60 s. Écart à la règle de <code>nemetonsar</code>, à porter dans le paquet : un objet brûlé est aussi retiré d’après l’année la plus représentée parmi ses pixels.</li>
