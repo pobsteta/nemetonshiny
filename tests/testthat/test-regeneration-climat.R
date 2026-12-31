@@ -588,3 +588,31 @@ test_that("the regen_climat step is skipped without a project", {
     expect_identical(as$pipeline_answer$step_id, "regen_climat")
   })
 })
+
+test_that("regen_climat : SAFRAN en panne met l'etape en echec malgre les autres cartes, sans sa cle", {
+  skip_if_not_installed("shiny"); skip_if_not_installed("sf"); skip_if_not_installed("terra")
+  withr::local_options(nemetonshiny.analyse_inline = TRUE)
+  pp <- withr::local_tempdir()
+  as <- shiny::reactiveValues(current_project = list(id = "p1", path = pp,
+                                                     indicators_sf = .climat_units()))
+  .climat_mocks_app()
+  testthat::local_mocked_bindings(
+    run_regeneration_climat = function(units, project_path, source, rayon_km, periode) {
+      if (identical(source, "safran")) stop("serveur muet")
+      .climat_ecrire_cache(project_path, source, rayon_km, periode)
+      list(series = list(status = "ok"), carte = list(status = "ok"))
+    },
+    .package = "nemetonshiny")
+  shiny::testServer(nemetonshiny:::mod_regeneration_server, args = list(app_state = as), {
+    session$setInputs(climat_onglet = "eobs", climat_rayon_km = 25,
+                      climat_periode = "libre", climat_periode_libre = c(2006, 2020))
+    as$pipeline_request <- .climat_req()
+    session$flushReact()
+    .climat_attendre(session, 80L)
+    expect_identical(as$pipeline_answer$status, "error")
+    expect_match(as$pipeline_answer$message, "\u00e0 relancer", fixed = TRUE)
+    expect_match(as$pipeline_answer$message, "CHELSA : calcul\u00e9e", fixed = TRUE)
+    expect_null(nemetonshiny:::.etape_lire_cle(
+      nemetonshiny:::.regen_etape_cache_dir(pp), "regen_climat_safran"))
+  })
+})

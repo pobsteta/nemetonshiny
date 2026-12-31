@@ -380,8 +380,14 @@
       return(pipeline_answer(app_state, p$req, "skipped",
                              sprintf(i18n$t("pipeline_skip_etape_a_jour"), min(dates))))
     }
-    pipeline_answer(app_state, p$req, if (any(reussies)) "ok" else "error",
-                    paste(msg, collapse = " \u00b7 "))
+    # Une carte restee vide sur une panne (serveur muet, erreur) met l'etape en
+    # echec, meme si les autres sont la : sa cle n'est pas posee, la relance la
+    # refait. Hors couverture et donnees insuffisantes ne se relancent pas.
+    panne <- !any(reussies) || any(vapply(p$bilan, function(b)
+      b$statut %in% c("erreur", "indisponible"), logical(1)))
+    pipeline_answer(app_state, p$req, if (panne) "error" else "ok",
+                    paste(c(if (panne) i18n$t("pipeline_climat_vide"), msg),
+                          collapse = " \u00b7 "))
   }
 
   .pipeline_suite <- function() {

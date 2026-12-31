@@ -159,6 +159,25 @@
   !is.list(res) || !identical(res$r7_status, "calculated")
 }
 
+# Une tache reussie peut ne RIEN avoir produit (serveur meteo en panne) : cle
+# i18n de la raison, ou NULL si le resultat attendu est la. " Tout calculer "
+# marque alors l'etape en echec (non bloquant).
+#' @noRd
+.regen_gel_vide <- function(res) {
+  jours <- if (is.list(res)) res$units[["r7_gel_days"]]
+  vide <- .etape_regen_gel_degrade(res) ||
+    (!is.null(jours) && !any(is.finite(suppressWarnings(as.numeric(jours)))))
+  if (!vide) return(NULL)
+  if (is.list(res) && isFALSE(res$tmin_available)) "pipeline_gel_sans_meteo"
+  else "pipeline_gel_vide"
+}
+
+# Bilan hydrique : seul "biljou" dans `cached` dit qu'il a ete produit.
+#' @noRd
+.regen_moteur_vide <- function(res) {
+  if (is.list(res) && "biljou" %in% res$cached) NULL else "pipeline_bilan_vide"
+}
+
 # Annees gardees avec la cle de regen_annees, ou NULL.
 #' @noRd
 .etape_regen_annees_gardees <- function(cache_dir) {

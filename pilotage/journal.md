@@ -900,3 +900,13 @@ pour les classes de groupe.
   prochain calcul qui tourne.
 - Règle des feux : seconde passe sur l'année la plus représentée (version « 2 »
   dans l'empreinte), à porter dans nemetonsar.
+
+## 2026-12-31 — Mission 430 : une étape sans résultat n'est plus « ok »
+
+Choix tranchés (délégation du 2026-11-18, réversibles) :
+
+- bilan hydrique : « produit » = `biljou` écrit par le moteur, quelle que soit la
+  cause de l'absence (serveur, clé CDS, moteur non installé) ;
+- carte climatique : échec dès qu'une source est en erreur ou indisponible ;
+  « hors couverture » et « données insuffisantes » seuls ne comptent pas ;
+- source SAFRAN non affichée : la 429 (nemeton) n'est pas fusionnée.
