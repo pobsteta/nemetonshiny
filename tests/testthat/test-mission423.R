@@ -64,14 +64,17 @@ test_that("un meme indice a la meme couleur quels que soient l'essence et le pro
       .package = "leaflet")
     shiny::testServer(mod_regeneration_server,
       args = list(app_state = shiny::reactiveValues(current_project = proj)), {
+        # premier flush : la restauration du cache passe avant le resultat.
+        session$setInputs(map_layer = "indice_priorite_regen")
         res <- units
         res$indice_priorite_regen <- vals
         rv$result <- res
-        session$setInputs(map_layer = "indice_priorite_regen")
+        session$flushReact()
       })
     list(fill = vu$fill, values = vu$values)
   }
   a <- couleurs(c(40, 55))
+  expect_length(a$fill, 2L)
   b <- couleurs(c(10, 40, 95))
   expect_equal(a$fill[1], b$fill[2])
   expect_equal(a$values, c(0, 100))
