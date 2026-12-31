@@ -874,3 +874,17 @@ pour les classes de groupe.
 
 - Le défilement est porté par le bloc de l’aide « Essence à tester », plus par la
   classe `popover-lg` (elle doublait la barre des aides du radar).
+
+## 2026-12-31 — mission 426 : choix tranchés (délégation du 2026-11-18)
+
+- « Activer les coupes rases » coupe T3 quelle que soit la source. Sans cela, un
+  projet qui l'avait décochée aurait vu T3 revenir avec le nouveau défaut. Seul
+  changement : un projet nemetonsar choisi ET décoché ne calcule plus T3.
+- La règle des feux est celle de `nemetonsar`, appelée par sa fonction interne
+  `run_feu` (celle de `nemetonsar_run(effis = )`), pour ne rien recopier. Elle
+  n'est pas exportée : à demander au paquet.
+- La carte radar reste brute ; T3 et l'ICD lisent une copie des dates.
+- EFFIS est interrogé au plus une fois par heure et par projet, avec une minute
+  au plus (la clé « à jour » est aussi calculée par la session Shiny).
+- EFFIS en panne : un T3 déjà débarrassé des feux n'est pas remplacé.
+- La version « Événements » de l'ICD (quand SUFOSAT est choisi) reste brute.

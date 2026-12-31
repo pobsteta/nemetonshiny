@@ -1,5 +1,17 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+- **Coupes : nemetonsar par défaut** (mission 426). Un projet sans choix
+  enregistré utilise nemetonsar pour T3 et l'ICD ; SUFOSAT reste disponible et
+  un choix enregistré est respecté. Un T3 ou un ICD déjà calculé avec SUFOSAT
+  par défaut est « à refaire » une fois, et l'écran dit pourquoi.
+- **Feux retirés comme dans SUFOSAT** : T3 et l'ICD écartent les objets brûlés
+  à 75 % ou plus d'après EFFIS (règle de `nemetonsar`). La carte
+  « Événements » reste brute. EFFIS en panne : « feux non retirés » est dit, et
+  le calcul est refait ensuite. Un feu nouveau fait refaire T3 et l'ICD.
+- **Un seul bloc « Coupes (T3 et ICD) »** dans « Sources & paramètres », avec un
+  bouton « Enregistrer » ; rien ne s'enregistre au clic. Le seuil de
+  probabilité n'apparaît qu'avec SUFOSAT. « Activer les coupes rases dans T3 »
+  vaut désormais aussi avec nemetonsar.
 - **reGénération, « Essence à tester »** (mission 423) : aide du « i » réécrite
   en paragraphes (ce que la liste teste, ce que la carte montre) ; « Sans
   essence précise (défaut) » ; l'indice de priorité est peint sur une échelle
