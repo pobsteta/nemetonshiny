@@ -1501,6 +1501,15 @@ mod_regeneration_server <- function(id, app_state) {
     # sortie cachee (tmin_*.tif) : interpolation Tmin journaliere -> indicateur R7.
     frost_task <- shiny::ExtendedTask$new(
       function(units, project_path, cfg, dev_path, app_opts) {
+        # Tests : en processus (doublures visibles), meme sequence d'etats.
+        if (isTRUE(getOption("nemetonshiny.analyse_inline"))) {
+          return(promises::promise(function(resolve, reject) {
+            .later_sur(function() {
+              tryCatch(resolve(run_regeneration_frost(units, project_path, cfg)),
+                       error = function(e) reject(e))
+            })
+          }))
+        }
         if (requireNamespace("future", quietly = TRUE)) {
           plan_classes <- class(future::plan())
           if (!any(c("multisession", "multicore", "cluster") %in% plan_classes)) {
@@ -2324,14 +2333,23 @@ mod_regeneration_server <- function(id, app_state) {
       eobs_pipeline_req(NULL)
     })
 
+    # Reponse d'une etape a " Tout calculer " : tache en erreur, ou reussie mais
+    # sans resultat (`vide`) -> echec avec sa raison ; la chaine continue.
+    .repondre_etape <- function(req, st, task, vide) {
+      if (!identical(st, "success")) {
+        return(pipeline_answer(app_state, req, "error",
+                               pipeline_task_error(task, i18n$t("error"))))
+      }
+      cle <- vide(tryCatch(task$result(), error = function(e) NULL))
+      pipeline_answer(app_state, req, if (is.null(cle)) "ok" else "error",
+                      if (is.null(cle)) .message_annees() else i18n$t(cle))
+    }
+
     shiny::observe({
       st <- frost_task$status()
       req <- shiny::isolate(gel_pipeline_req())
       if (is.null(req) || !st %in% c("success", "error")) return()
-      pipeline_answer(app_state, req,
-                      if (identical(st, "success")) "ok" else "error",
-                      if (identical(st, "success")) .message_annees()
-                      else pipeline_task_error(frost_task, i18n$t("error")))
+      .repondre_etape(req, st, frost_task, .regen_gel_vide)
       gel_pipeline_req(NULL)
     })
 
@@ -2376,10 +2394,7 @@ mod_regeneration_server <- function(id, app_state) {
       }
       req_pipeline <- shiny::isolate(pipeline_req())
       if (st %in% c("success", "error") && !is.null(req_pipeline)) {
-        pipeline_answer(app_state, req_pipeline,
-                        if (identical(st, "success")) "ok" else "error",
-                        if (identical(st, "success")) .message_annees()
-                        else pipeline_task_error(engine_task, i18n$t("error")))
+        .repondre_etape(req_pipeline, st, engine_task, .regen_moteur_vide)
         pipeline_req(NULL)
       }
       if (identical(st, "success") && !.est_projet_courant(app_state, rv$engine_pid)) {

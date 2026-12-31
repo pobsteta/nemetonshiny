@@ -1155,6 +1155,8 @@ for (.statut in c("computing", "downloading", "pending")) {
       lance <- new.env()
       lance$n <- 0L
       lance$recalculer <- NA
+      suivi <- new.env()
+      suivi$fini <- FALSE
       # Aucun processus enfant, telechargement ni connexion : le corps de la
       # tache (`promises::future_promise({...})`, qui recharge le paquet puis
       # lance le vrai calcul) n'est JAMAIS evalue ; on compte seulement l'appel.
@@ -1181,9 +1183,12 @@ for (.statut in c("computing", "downloading", "pending")) {
                progress = 0, progress_max = 12)
         },
         save_progress_state = function(project_id, state, ...) invisible(NULL),
-        # Etat terminal : la boucle de suivi s'arrete d'elle-meme.
+        # Non terminal jusqu'aux verifications : sur une machine lente, la
+        # boucle de suivi (`later`, 0,5 s) peut passer avant elles. Un etat
+        # terminal remettrait alors `computation_running` a FALSE.
         read_progress_state = function(project_id) {
-          list(project_id = project_id, status = "cancelled")
+          list(project_id = project_id,
+               status = if (suivi$fini) "cancelled" else "computing")
         },
         .ensure_async_plan = function(...) invisible(NULL),
         mod_search_server = mock_search_server,
@@ -1216,6 +1221,16 @@ for (.statut in c("computing", "downloading", "pending")) {
               expect_true(isTRUE(as$computation_running))
               expect_identical(computing_project_id(), "proj_perime")
               expect_identical(lance$n, 1L)
+
+              # Etat terminal : la boucle de suivi s'arrete d'elle-meme et ne
+              # laisse aucune tache `later` au test suivant.
+              suivi$fini <- TRUE
+              limite <- Sys.time() + 30
+              while (!is.null(shiny::isolate(computing_project_id())) &&
+                     Sys.time() < limite) {
+                suppressWarnings(later::run_now(timeoutSecs = 1))
+              }
+              expect_null(shiny::isolate(computing_project_id()))
             }
           ))
         }

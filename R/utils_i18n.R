@@ -9302,6 +9302,22 @@ TRANSLATIONS <- list(
     fr = "reG\u00e9n\u00e9ration \u2014 temp\u00e9rature moyenne E-OBS",
     en = "Regeneration \u2014 E-OBS mean temperature"
   ),
+  pipeline_gel_sans_meteo = list(
+    fr = "Serveur m\u00e9t\u00e9o indisponible : gel non calcul\u00e9, \u00e0 relancer",
+    en = "Weather server unavailable: frost not computed, run again"
+  ),
+  pipeline_gel_vide = list(
+    fr = "Gel non calcul\u00e9, \u00e0 relancer",
+    en = "Frost not computed, run again"
+  ),
+  pipeline_bilan_vide = list(
+    fr = "Donn\u00e9es m\u00e9t\u00e9o indisponibles : bilan hydrique non calcul\u00e9, \u00e0 relancer",
+    en = "Weather data unavailable: water balance not computed, run again"
+  ),
+  pipeline_climat_vide = list(
+    fr = "Carte climatique non calcul\u00e9e en entier, \u00e0 relancer",
+    en = "Climate map not fully computed, run again"
+  ),
   pipeline_step_regen_gel = list(
     fr = "reG\u00e9n\u00e9ration \u2014 risque de gel tardif (R7)",
     en = "Regeneration \u2014 late frost risk (R7)"

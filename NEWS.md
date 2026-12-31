@@ -1,5 +1,10 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+- **Une étape sans résultat n'est plus « ok »** (mission 430). Dans « Tout
+  calculer », le gel tardif, le bilan hydrique et la carte climatique restés
+  vides sont en échec, avec la raison ; les étapes suivantes continuent et la
+  relance les refait. La carte climatique est en échec dès qu'une des trois
+  sources est en panne, même si les autres cartes sont là.
 - **Coupes : nemetonsar par défaut** (mission 426). Un projet sans choix
   enregistré utilise nemetonsar pour T3 et l'ICD ; SUFOSAT reste disponible et
   un choix enregistré est respecté. Un T3 ou un ICD déjà calculé avec SUFOSAT
