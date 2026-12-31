@@ -36,6 +36,12 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
 <ul><li>
+<strong>Coupes : nemetonsar par défaut</strong> (mission 426). Un projet sans choix enregistré utilise nemetonsar pour T3 et l’ICD ; SUFOSAT reste disponible et un choix enregistré est respecté. Un T3 ou un ICD déjà calculé avec SUFOSAT par défaut est « à refaire » une fois, et l’écran dit pourquoi.</li>
+<li>
+<strong>Feux retirés comme dans SUFOSAT</strong> : T3 et l’ICD écartent les objets brûlés à 75 % ou plus d’après EFFIS (règle de <code>nemetonsar</code>). La carte « Événements » reste brute. EFFIS en panne : « feux non retirés » est dit, et le calcul est refait ensuite. Un feu nouveau fait refaire T3 et l’ICD. En panne, les derniers feux connus sont gardés et datés. L’application n’interroge EFFIS que pendant un calcul, dans un processus tué à 60 s. Écart à la règle de <code>nemetonsar</code>, à porter dans le paquet : un objet brûlé est aussi retiré d’après l’année la plus représentée parmi ses pixels.</li>
+<li>
+<strong>Un seul bloc « Coupes (T3 et ICD) »</strong> dans « Sources &amp; paramètres », avec un bouton « Enregistrer » ; rien ne s’enregistre au clic. Le seuil de probabilité n’apparaît qu’avec SUFOSAT. « Activer les coupes rases dans T3 » vaut désormais aussi avec nemetonsar.</li>
+<li>
 <strong>reGénération, « Essence à tester »</strong> (mission 423) : aide du « i » réécrite en paragraphes (ce que la liste teste, ce que la carte montre) ; « Sans essence précise (défaut) » ; l’indice de priorité est peint sur une échelle fixe de 0 à 100 (carte et légende), les autres couches gardent la leur.</li>
 <li>Le code BD Forêt dominant est apporté aux UGF pour la liste. Le groupe de tête s’appelle « Même groupe que les peuplements en place » : <code>nemeton</code> classe par grande famille et y met aussi des essences absentes de la région ; l’app ne filtre pas.</li>
 <li>T3 : « Source des coupes : … » sous la carte (l’ICD garde « Coupes retirées d’après : … »).</li>
