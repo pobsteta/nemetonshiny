@@ -593,7 +593,7 @@ test_that("un enfant ICD encore vivant empeche un second lancement", {
 })
 
 test_that("le couple SUFOSAT du cache part avec le calcul", {
-  proj <- list(path = withr::local_tempdir(), id = "p", metadata = list())
+  proj <- list(path = withr::local_tempdir(), id = "p", metadata = list(coupes_source = "sufosat"))
   bd <- file.path(proj$path, "bd.gpkg")
   suf <- list(dates = "d.tif", proba = "p.tif")
   testthat::local_mocked_bindings(

@@ -171,7 +171,17 @@
   # recalcule (cote prudent).
   donnees <- lapply(.INDICATEURS_FICHIERS_DATA, function(f)
     .etape_identite_fichier(file.path(data_dir, f)) %||% "absent")
-  .etape_cle(list(
+  # nemetonsar : la source effective (et non le seul choix enregistre) et les
+  # feux connus entrent dans la cle (mission 426).
+  coupes <- if (project_coupes_source(metadata) == "nemetonsar" &&
+                project_sufosat_enabled(metadata)) {
+    p <- file.path(data_dir, "parcels.gpkg")
+    aoi <- if (file.exists(p)) tryCatch(suppressWarnings(
+      sf::st_read(p, quiet = TRUE)), error = function(e) NULL)
+    list(source = "nemetonsar",
+         feux = if (!is.null(aoi)) .coupes_feux_cle(project_path, aoi))
+  }
+  .etape_cle(c(if (!is.null(coupes)) list(coupes = coupes), list(
     donnees = donnees,
     # Couches de premier niveau + nuage LiDAR : les sous-dossiers des moteurs
     # sante (`fordead_*`, `icd_*`...) sont des SORTIES d'autres etapes.
@@ -186,7 +196,7 @@
     metadonnees = metadata[intersect(.INDICATEURS_METADATA_LUES, names(metadata))],
     chm = chm,
     versions = .etape_versions_moteurs(),
-    logique = .etape_version_logique("indicateurs")))
+    logique = .etape_version_logique("indicateurs"))))
 }
 
 #' @noRd

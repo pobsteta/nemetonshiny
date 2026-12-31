@@ -1,9 +1,3 @@
-test_that("SUFOSAT reste la source des coupes par defaut", {
-  expect_equal(project_coupes_source(NULL), "sufosat")
-  expect_equal(project_coupes_source(list(coupes_source = "autre")), "sufosat")
-  expect_equal(project_coupes_source(list(coupes_source = "nemetonsar")), "nemetonsar")
-})
-
 test_that("le temoin garde la source des coupes et l'oublie avant un nouveau calcul", {
   withr::with_tempdir({
     rd <- file.path(getwd(), "icd")
@@ -170,10 +164,10 @@ test_that("reprise 1 : T3 d'une autre source (ou inconnue) est perime", {
   col <- "indicateur_t3_coupes_rases"
   nsar <- list(coupes_source = "nemetonsar")
   expect_equal(.coupes_stale(res, col, nsar), col)
-  expect_length(.coupes_stale(res, col, list()), 0L)
+  expect_length(.coupes_stale(res, col, list(coupes_source = "sufosat")), 0L)
   res$.t3_source <- "nemetonsar"
   expect_length(.coupes_stale(res, col, nsar), 0L)
-  expect_equal(.coupes_stale(res, col, list()), col)
+  expect_equal(.coupes_stale(res, col, list(coupes_source = "sufosat")), col)
 })
 
 test_that("reprise 1 : source du temoin inconnue = ICD ecarte", {
@@ -198,6 +192,7 @@ test_that("reprise 1 : la source de T3 est lue du coeur et dite a l'ecran", {
 test_that("reprise 1 : T3 lit nemetonsar, transmet dates et fenetre, dit la periode", {
   testthat::local_mocked_bindings(
     .coupes_nemetonsar_dates = function(...) "d.tif",
+    .coupes_feux = function(...) data.frame(),
     .coupes_lire_dates = identity)
   meta <- list(coupes_source = "nemetonsar", sufosat = list(window_years = 10))
   x <- .coupes_couche_t3(meta, "p", NULL, annee = 2026L)
@@ -206,7 +201,7 @@ test_that("reprise 1 : T3 lit nemetonsar, transmet dates et fenetre, dit la peri
                        x$couche)
   expect_equal(a, list(nemetonsar_dates = "d.tif", window_years = 10,
                        reference_year = 2026L))
-  expect_null(.coupes_couche_t3(list(), "p", NULL))
+  expect_null(.coupes_couche_t3(list(coupes_source = "sufosat"), "p", NULL))
   testthat::local_mocked_bindings(
     .coupes_nemetonsar_dates = function(...) stop("panne"))
   y <- .coupes_couche_t3(meta, "p", NULL, annee = 2026L)

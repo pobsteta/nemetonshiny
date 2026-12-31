@@ -1847,20 +1847,15 @@ TRANSLATIONS <- list(
     fr = "D\u00e9termine les libell\u00e9s et codes de la liste d\u00e9roulante 'groupe/zone' des UGF (ONF, CRPF, OFB, autre).",
     en = "Defines the labels and codes of the UGF 'group/zone' dropdown (ONF, CRPF, OFB, other)."
   ),
-  sufosat_section = list(fr = "Coupes rases (SUFOSAT)", en = "Clear-cuts (SUFOSAT)"),
   sufosat_enable = list(
-    fr = "Activer la d\u00e9tection des coupes rases (T3)",
-    en = "Enable clear-cut detection (T3)"
+    fr = "Activer les coupes rases dans T3",
+    en = "Enable clear-cuts in T3"
   ),
   sufosat_window = list(
     fr = "Fen\u00eatre de r\u00e9cence (ann\u00e9es)",
     en = "Recency window (years)"
   ),
   sufosat_min_proba = list(fr = "Seuil de probabilit\u00e9", en = "Probability threshold"),
-  sufosat_hint = list(
-    fr = "D\u00e9tection nationale des coupes rases par radar Sentinel-1 (CNES/CESBIO). Indicateur invers\u00e9 : plus de coupe = score plus bas.",
-    en = "National clear-cut detection from Sentinel-1 radar (CNES/CESBIO). Inverted indicator: more cutting = lower score."
-  ),
   sufosat_save = list(fr = "Enregistrer", en = "Save"),
   sufosat_saved = list(
     fr = "Coupes rases : pr\u00e9f\u00e9rence enregistr\u00e9e",
@@ -4828,8 +4823,8 @@ TRANSLATIONS <- list(
     )
   ),
   sources_config_intro = list(
-    fr = "Sources Theia optionnelles du projet courant, activ\u00e9es par d\u00e9faut. Elles n\u00e9cessitent des identifiants Theia valides ; hors couverture, l'indicateur correspondant reste vide sans faire \u00e9chouer le calcul.",
-    en = "Optional Theia sources for the current project, enabled by default. They require valid Theia credentials; outside coverage the matching indicator stays empty without failing the computation."
+    fr = "Sources optionnelles du projet courant. Les sources Theia demandent des identifiants Theia valides (pas nemetonsar) ; hors couverture, l'indicateur correspondant reste vide sans faire \u00e9chouer le calcul.",
+    en = "Optional sources for the current project. Theia sources require valid Theia credentials (nemetonsar does not); outside coverage the matching indicator stays empty without failing the computation."
   ),
   sources_need_project = list(
     fr = "Ouvrez ou cr\u00e9ez un projet pour configurer ces sources.",
@@ -9712,21 +9707,57 @@ TRANSLATIONS <- list(
     fr = "\u00ab Coupe probable \u00bb et \u00ab \u00e0 v\u00e9rifier \u00bb ne sont pas compt\u00e9es avec les coupes rases. \u00ab D\u00e9p\u00e9rissement non suivi \u00bb ne veut pas dire \u00ab rien signal\u00e9 \u00bb.",
     en = "\u201cProbable cut\u201d and \u201cto be checked\u201d are not counted with clear cuts. \u201cDieback not monitored\u201d does not mean \u201cnothing reported\u201d."
   ),
+  coupes_defaut_nsar = list(
+    fr = "La source par d\u00e9faut est d\u00e9sormais nemetonsar (SUFOSAT ne couvre pas 2026).",
+    en = "The default source is now nemetonsar (SUFOSAT does not cover 2026)."
+  ),
+  coupes_feux_connus_au = list(
+    fr = "EFFIS indisponible : feux connus au %s.",
+    en = "EFFIS unavailable: fires known on %s."
+  ),
+  icd_coupes_malgre_decoche = list(
+    fr = "Les coupes de nemetonsar sont retir\u00e9es de l'ICD, m\u00eame avec \u00ab Activer les coupes rases dans T3 \u00bb d\u00e9coch\u00e9e.",
+    en = "The nemetonsar cuts are removed from the ICD even with 'Enable clear-cuts in T3' unchecked."
+  ),
+  coupes_section = list(
+    fr = "Coupes (T3 et ICD)",
+    en = "Clear-cuts (T3 and ICD)"
+  ),
+  coupes_hint = list(
+    fr = "D\u00e9tection des coupes rases par radar Sentinel-1. T3 est invers\u00e9 : plus de coupe = score plus bas.",
+    en = "Clear-cut detection from Sentinel-1 radar. T3 is inverted: more cutting = lower score."
+  ),
+  coupes_enable_hint = list(
+    fr = "D\u00e9coch\u00e9e : T3 n'est pas calcul\u00e9. Avec SUFOSAT, l'ICD ne retire alors plus les coupes ; avec nemetonsar, il les retire toujours.",
+    en = "Unchecked: T3 is not computed. With SUFOSAT the ICD then no longer removes cuts; with nemetonsar it still does."
+  ),
+  coupes_feux_non_retires = list(
+    fr = "Feux non retir\u00e9s (EFFIS indisponible) : relancez le calcul.",
+    en = "Fires not removed (EFFIS unavailable): run the computation again."
+  ),
+  t3_a_refaire = list(
+    fr = "\u00c0 refaire : ces valeurs ne tiennent pas compte des coupes de nemetonsar. Relancez le calcul.",
+    en = "To redo: these values do not use the nemetonsar cuts. Run the computation again."
+  ),
+  icd_a_refaire = list(
+    fr = "\u00c0 refaire : cet ICD ne retire pas les coupes de nemetonsar. Relancez l'ICD.",
+    en = "To redo: this ICD does not remove the nemetonsar cuts. Run the ICD again."
+  ),
   coupes_source = list(
-    fr = "Source des coupes (T3 et ICD)",
-    en = "Clear-cut source (T3 and ICD)"
+    fr = "Source des coupes",
+    en = "Clear-cut source"
   ),
   coupes_source_feu = list(
-    fr = "Avec nemetonsar, une surface br\u00fbl\u00e9e peut \u00eatre compt\u00e9e comme une coupe dans T3 et retir\u00e9e de l'ICD.",
-    en = "With nemetonsar, a burnt area may be counted as a clear-cut in T3 and removed from the ICD."
+    fr = "nemetonsar commence en 2019 ; le premier calcul prend quelques minutes par projet, avec t\u00e9l\u00e9chargement. Les objets br\u00fbl\u00e9s \u00e0 75 % ou plus d'apr\u00e8s EFFIS (ann\u00e9e de la d\u00e9tection ou pr\u00e9c\u00e9dente) ne sont pas compt\u00e9s comme coupes, comme dans SUFOSAT ; un objet br\u00fbl\u00e9 l'est aussi quand l'ann\u00e9e la plus repr\u00e9sent\u00e9e parmi ses pixels est celle du feu ou la suivante, m\u00eame si sa date m\u00e9diane la pr\u00e9c\u00e8de (\u00e9cart \u00e0 la r\u00e8gle de nemetonsar). EFFIS ne recense que les feux d'une certaine taille : un petit feu peut encore passer pour une coupe. Une surface br\u00fbl\u00e9e non compt\u00e9e comme coupe reste dans l'ICD, o\u00f9 elle peut ressortir comme fortement d\u00e9color\u00e9e.",
+    en = "nemetonsar starts in 2019; the first run takes a few minutes per project, with downloads. Objects burnt over 75% or more according to EFFIS (detection year or the year before) are not counted as clear-cuts, as in SUFOSAT; a burnt object is also left out when the most frequent year among its pixels is the fire year or the next one, even if its median date is earlier (a departure from the nemetonsar rule). EFFIS only records fires above a certain size: a small fire may still pass for a clear-cut. A burnt area not counted as a cut stays in the ICD, where it may show as strongly discoloured."
   ),
   evt_attr_coupes_icd = list(
     fr = "D\u00e9p\u00e9rissement (ICD) : coupes retir\u00e9es d'apr\u00e8s %s",
     en = "Dieback (ICD): clear-cuts removed using %s"
   ),
   coupes_source_sufosat = list(
-    fr = "SUFOSAT (par d\u00e9faut) \u2014 CC BY-NC 4.0",
-    en = "SUFOSAT (default) \u2014 CC BY-NC 4.0"
+    fr = "SUFOSAT \u2014 CC BY-NC 4.0",
+    en = "SUFOSAT \u2014 CC BY-NC 4.0"
   ),
   t3_coupes_source = list(
     fr = "Source des coupes : %s",
@@ -10128,8 +10159,8 @@ TRANSLATIONS <- list(
     en = "ICD %s"
   ),
   icd_coupes_non_retirees = list(
-    fr = "Coupes rases non retir\u00e9es : aucune couche SUFOSAT n'a servi \u00e0 ce calcul.",
-    en = "Clear-cuts not removed: no SUFOSAT layer was used for this computation."
+    fr = "Aucune coupe n'a \u00e9t\u00e9 retir\u00e9e de cet ICD.",
+    en = "No clear-cut was removed from this ICD."
   ),
   icd_repli_lbl = list(
     fr = "Compl\u00e9ter la normale avec les pixels voisins",

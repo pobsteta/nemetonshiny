@@ -1944,7 +1944,8 @@ clear_project_foret_ancienne <- function(project_id) {
 #' @return Logical scalar.
 #' @noRd
 project_sufosat_enabled <- function(metadata) {
-  isTRUE(metadata$sufosat$enabled %||% TRUE)
+  s <- metadata$sufosat
+  isTRUE((if (is.list(s)) s$enabled) %||% TRUE)
 }
 
 

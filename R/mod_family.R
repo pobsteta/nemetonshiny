@@ -216,7 +216,8 @@ mod_family_server <- function(id, family_code, app_state) {
           # T2 mesure sur FORMS-T (spec 060) : un T2 de 92 se lit "8 % du
           # couvert perdu". Memes colonnes annexes, meme sf enrichi.
           t2_forms_t_banner(enriched_sf(), ind_cols[i], i18n),
-          t3_source_banner(enriched_sf(), ind_cols[i], i18n),
+          t3_source_banner(enriched_sf(), ind_cols[i], i18n,
+                           app_state$current_project$metadata),
           # T4 vitalite dynamique (spec 068) : accroissement observe / attendu
           # et la reference sur laquelle le score est centre.
           t4_vitalite_banner(enriched_sf(), ind_cols[i], i18n),
