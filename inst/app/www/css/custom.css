@@ -787,12 +787,6 @@ html[data-shiny-busy] .bslib-card::after {
   max-width: min(450px, 92vw);
 }
 
-/* Aide longue : defile dans la bulle plutot que de sortir de l'ecran. */
-.popover.popover-lg .popover-body {
-  max-height: 45vh;
-  overflow-y: auto;
-}
-
 /* ============================================================
    Shiny notifications — bottom-right (v0.32.0)
    ============================================================

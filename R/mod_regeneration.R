@@ -439,7 +439,9 @@
 
 # Aide du " i " de la liste " Essence a tester ", en paragraphes courts.
 .regen_species_help <- function(i18n) {
-  htmltools::tagList(lapply(
+  # Zone defilante propre a cette aide (comme les autres aides longues) : une
+  # regle CSS sur `.popover-lg` doublait la barre des aides du radar.
+  htmltools::div(style = "max-height: min(450px, calc(45vh - 25px)); overflow-y: auto;", lapply(
     c("usage", "sans", "avec", "carte", "exclu"),
     function(k) {
       key <- paste0("regen_species_aide_", k)
@@ -683,10 +685,10 @@ mod_regeneration_ui <- function(id) {
       # persistes par projet - meme mouvement que les seuils du Suivi sanitaire
       # (v0.126.2). Ils y gagnent surtout de ne plus etre a portee de clic : un
       # `lai_max` saisi par reflexe annule un PAI LiDAR calcule en 57 min, sans
-      # aucun signal. Le type de peuplement, l'essence cible et le mode de run
+      # aucun signal. Le type de peuplement, l'essence a tester et le mode de run
       # restent ici : eux se changent d'un essai a l'autre.
       #
-      # L'" Essence cible " vit a droite de la carte (sous " Couche affichee ")
+      # L'" Essence a tester " vit a droite de la carte (sous " Couche affichee ")
       # car elle met a jour la choroplethe en direct ; le " Buffer contexte
       # regional " vit dans l'onglet carte " Contexte regional (E-OBS) ".
       shiny::uiOutput(ns("params_recap")),
@@ -844,16 +846,16 @@ mod_regeneration_ui <- function(id) {
                       layer_tt(i18n$t("regen_map_bivariee"), i18n$t("regen_map_bivariee_info")),
                       layer_tt(i18n$t("regen_map_essence"), i18n$t("regen_map_essence_info"))),
                     selected = "indice_priorite_regen"),
-                  # Essence cible : re-priorise la choroplethe en direct (sans
+                  # Essence a tester : re-priorise la choroplethe en direct (sans
                   # relancer l'analyse). N'affecte QUE la couche " Indice de
                   # priorite " - masquee pour les autres couches (conditionalPanel).
                   shiny::conditionalPanel(
                     condition = "input.map_layer == 'indice_priorite_regen'", ns = ns,
                     htmltools::tags$hr(class = "my-2"),
-                    # Les essences PRESENTES sur les UGF (BDforet v2, optgroup en
+                    # Les essences du MEME GROUPE que les peuplements en place (BDforet v2, optgroup en
                     # tete) sont affichees EN GRAS pour distinguer d'emblee la
                     # frontiere avec les essences d'adaptation. Le render selectize
-                    # met en gras toute option dont l'optgroup == libelle " presentes ".
+                    # met en gras toute option dont l'optgroup == libelle de ce groupe.
                     shiny::selectizeInput(ns("species"),
                       # " i " dans un <label> : sans in_label, le clic ouvrirait
                       # aussi la liste, par-dessus l'aide.
@@ -1106,9 +1108,9 @@ mod_regeneration_server <- function(id, app_state) {
     }, ignoreNULL = FALSE)
 
     # Populate the optional target-species selector from the core
-    # (nemeton::regen_species_choices). Reactif a l'AOI : les essences presentes
-    # sur les parcelles (BD Foret v2 -> classe via map_tfv_to_species_class) sont
-    # listees en tete (groupe " presentes "), puis les essences d'adaptation.
+    # (nemeton::regen_species_choices). Reactif a l'AOI : les essences
+    # du meme groupe que les peuplements en place (code BD Foret joint aux UGF,
+    # classe via map_tfv_to_species_class) en tete, puis les essences d'adaptation.
     shiny::observe({
       units <- tryCatch(units_sf(), error = function(e) NULL)
       # Le code BD Foret n'est joint QUE pour la liste : l'ajouter a `units_sf()`
@@ -1291,7 +1293,7 @@ mod_regeneration_server <- function(id, app_state) {
       analysis_task$invoke(units, project_path, cfg, .dev_pkg_path, get_app_options())
     }
 
-    # --- Essence cible : mise a jour LIVE de la choroplethe ----------------
+    # --- Essence a tester : mise a jour LIVE de la choroplethe ----------------
     # L'essence n'alimente que la derniere etape (indice de priorite). Sur un
     # resultat deja analyse, on re-priorise en place - sans rejouer l'analyse
     # complete (donc sans R3/topographie LiDAR) - pour que la carte reflete

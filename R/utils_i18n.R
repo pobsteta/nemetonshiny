@@ -8973,8 +8973,8 @@ TRANSLATIONS <- list(
     en = "Difference in maximum sub-canopy temperature (0.5 m above ground) between heatwave and average summers, in \u00b0C (microclimf model, LiDAR HD structure). High value = canopy poorly protecting seedlings during heatwaves."
   ),
   regen_map_legend_fixe = list(
-    fr = "L\u00e9gende (en bas \u00e0 droite de la carte) : de 0 \u00e0 100, vert = peu menac\u00e9e, rouge = tr\u00e8s menac\u00e9e. L'\u00e9chelle est fixe : les cartes se comparent d'une essence et d'un projet \u00e0 l'autre.",
-    en = "Legend (bottom-right of the map): from 0 to 100, green = little at risk, red = highly at risk. The scale is fixed: maps can be compared across species and projects."
+    fr = "L\u00e9gende (en bas \u00e0 droite de la carte) : de 0 \u00e0 100, vert = UGF peu menac\u00e9e, rouge = UGF tr\u00e8s menac\u00e9e. L'\u00e9chelle est fixe : les cartes se comparent d'une essence et d'un projet \u00e0 l'autre.",
+    en = "Legend (bottom-right of the map): from 0 to 100, green = management unit little at risk, red = highly at risk. The scale is fixed: maps can be compared across species and projects."
   ),
   regen_map_legend_scale = list(
     fr = "L\u00e9gende (en bas \u00e0 droite de la carte) : rouge = valeur \u00e9lev\u00e9e, donc situation critique ; vert = situation favorable. Le d\u00e9grad\u00e9 est born\u00e9 aux valeurs minimale et maximale des unit\u00e9s affich\u00e9es \u2014 les couleurs sont relatives au projet, pas absolues.",

@@ -869,3 +869,8 @@ pour les classes de groupe.
   l'ajouter à `units_sf()` aurait changé les clés des étapes déjà calculées.
 - L'aide reste une bulle `info_popover_in_label` (patron de l'app), bornée à la
   largeur de l'écran, avec défilement.
+
+## 2026-12-31 — mission 423, reprise 1
+
+- Le défilement est porté par le bloc de l’aide « Essence à tester », plus par la
+  classe `popover-lg` (elle doublait la barre des aides du radar).

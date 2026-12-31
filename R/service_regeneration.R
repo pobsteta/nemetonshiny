@@ -176,7 +176,7 @@ run_regeneration <- function(units, cfg = list(), precomputed = NULL,
 
 #' Re-rank the priority index for a new target species - cheap, live
 #'
-#' The target species (`Essence cible`) only feeds the LAST step of
+#' The species to test only feeds the LAST step of
 #' `run_regeneration()` - `nemeton::indice_priorite_regen()` - which re-derives
 #' `indice_priorite_regen` / `rang_sensibilite` from columns already present in an
 #' analysed result (`sensibilite`, `regen_hydrique`, ...). Re-running the whole

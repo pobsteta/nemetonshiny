@@ -40,11 +40,16 @@ test_that("l'interface porte le titre, l'aide en paragraphes et la legende fixe"
   expect_no_match(html, "(option)", fixed = TRUE)
   expect_match(html, i18n$t("regen_species_aide_exclu"), fixed = TRUE)
   expect_match(html, "les cartes se comparent d", fixed = TRUE)
-  expect_equal(length(.regen_species_help(i18n)[[1]]), 5L)
+  aide <- .regen_species_help(i18n)
+  expect_equal(length(aide$children[[1]]), 5L)
+  # le defilement est porte par l'aide, pas par toutes les bulles popover-lg.
+  expect_match(aide$attribs$style, "overflow-y: auto", fixed = TRUE)
+  css <- paste(readLines(system.file("app/www/css/custom.css", package = "nemetonshiny")), collapse = "\n")
+  expect_no_match(css, "popover-lg[^{}]*\\{[^}]*(max-height|overflow)")
 })
 
 test_that("un meme indice a la meme couleur quels que soient l'essence et le projet", {
-  couleurs <- function(vals) {
+  couleurs <- function(vals, col = "indice_priorite_regen") {
     proj <- .m423_project()
     units <- proj$indicators_sf[rep(1, length(vals)), ]
     units$ug_id <- paste0("u", seq_along(vals))
@@ -65,9 +70,9 @@ test_that("un meme indice a la meme couleur quels que soient l'essence et le pro
     shiny::testServer(mod_regeneration_server,
       args = list(app_state = shiny::reactiveValues(current_project = proj)), {
         # premier flush : la restauration du cache passe avant le resultat.
-        session$setInputs(map_layer = "indice_priorite_regen")
+        session$setInputs(map_layer = col)
         res <- units
-        res$indice_priorite_regen <- vals
+        res[[col]] <- vals
         rv$result <- res
         session$flushReact()
       })
@@ -79,10 +84,8 @@ test_that("un meme indice a la meme couleur quels que soient l'essence et le pro
   expect_equal(a$fill[1], b$fill[2])
   expect_equal(a$values, c(0, 100))
   expect_equal(b$values, c(0, 100))
-})
-
-test_that("les autres couches gardent leur echelle", {
-  expect_equal(.regen_map_scale("njstress", c(3, 8)), c(3, 8))
+  # les autres couches restent relatives aux unites affichees (observateur).
+  expect_equal(couleurs(c(3, 8), "njstress")$values, c(3, 8))
 })
 
 test_that("le code BD Foret dominant est apporte aux UGF", {
