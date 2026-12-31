@@ -1313,8 +1313,18 @@ test_that("le rapport nomme les annees du repli quand E-OBS a ete saute", {
   # utiliser avant de lancer.
   expect_length(grep("annees_rapport\\(\\.annees_du_run\\(", code), 2L)
 
-  # Et les DEUX repondent avec ce message au lieu d'un `NULL` muet.
-  expect_length(grep('identical\\(st, "success"\\)\\) \\.message_annees\\(\\)', code), 2L)
+  # Et les DEUX repondent avec ce message au lieu d'un `NULL` muet : toutes
+  # deux passent par `.repondre_etape()`, qui le rend quand l'etape reussit
+  # (mission 430). Le comportement du gel : test-pipeline_etape_vide.R.
+  expect_true(grepl(paste0(
+    '(?s)\\.repondre_etape <- function\\(req, st, task, vide\\) \\{\\s*',
+    'if \\(!identical\\(st, "success"\\)\\).*?',
+    'if \\(is\\.null\\(cle\\)\\) "ok" else "error",\\s*',
+    'if \\(is\\.null\\(cle\\)\\) \\.message_annees\\(\\) else'), src, perl = TRUE))
+  expect_length(grep(
+    "\\.repondre_etape\\(req, st, frost_task, \\.regen_gel_vide\\)", code), 1L)
+  expect_length(grep(
+    "\\.repondre_etape\\(req_pipeline, st, engine_task, \\.regen_moteur_vide\\)", code), 1L)
 
   # `detectees` ne peut valoir TRUE que si les deux annees viennent d'E-OBS :
   # une seule des deux suffirait a laisser passer un repli silencieux.

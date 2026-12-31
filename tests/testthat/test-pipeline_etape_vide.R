@@ -63,5 +63,8 @@ test_that("regen_gel : tache bonne -> ok, cle posee", {
   .vide_gel(function(units, project_path, cfg) {
     units$r7_gel_days <- 2
     list(units = units, r7_status = "calculated", tmin_available = TRUE)
-  }, list(status = "ok"))
+  }, list(status = "ok",
+          # Annees non detectees par E-OBS : la reponse " ok " les nomme.
+          message = sprintf(nemetonshiny:::get_i18n("fr")$t("pipeline_regen_annees_defaut"),
+                            "2018", "2022")))
 })
