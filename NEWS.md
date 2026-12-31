@@ -8,6 +8,10 @@
   à 75 % ou plus d'après EFFIS (règle de `nemetonsar`). La carte
   « Événements » reste brute. EFFIS en panne : « feux non retirés » est dit, et
   le calcul est refait ensuite. Un feu nouveau fait refaire T3 et l'ICD.
+  En panne, les derniers feux connus sont gardés et datés. L'application
+  n'interroge EFFIS que pendant un calcul, dans un processus tué à 60 s.
+  Écart à la règle de `nemetonsar`, à porter dans le paquet : un objet brûlé
+  est aussi retiré d'après l'année la plus représentée parmi ses pixels.
 - **Un seul bloc « Coupes (T3 et ICD) »** dans « Sources & paramètres », avec un
   bouton « Enregistrer » ; rien ne s'enregistre au clic. Le seuil de
   probabilité n'apparaît qu'avec SUFOSAT. « Activer les coupes rases dans T3 »

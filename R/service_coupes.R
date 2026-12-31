@@ -25,7 +25,8 @@ set_project_coupes_source <- function(project_id, source) {
     stop("nemetonsar indisponible / not available: ", ko, call. = FALSE)
   }
   dir <- file.path(events_travail_dir(project_path), "radar")
-  tryCatch(.evt_radar(aoi, dir, forcer = FALSE),
+  tryCatch(.coupes_avec_verrou(project_path,
+                               .evt_radar(aoi, dir, forcer = FALSE)),
            error = function(e) {
              stop("Carte nemetonsar en \u00e9chec / nemetonsar map failed: ",
                   .evt_expurger(conditionMessage(e)), call. = FALSE)
@@ -44,55 +45,114 @@ set_project_coupes_source <- function(project_id, source) {
 
 .FEUX_PANNE <- "feux non retir\u00e9s"
 
-.coupes_moteur_feux <- function(aoi) alphaearthnemeton::effis_fires(aoi)
-
-.coupes_marque_panne <- function(project_path) {
-  file.path(events_travail_dir(project_path), "feux_non_retires")
+# EFFIS dans un processus a part, tue a son delai : un service muet ne doit ni
+# figer ni arreter le processus qui calcule (`setTimeLimit` le tuait).
+.coupes_moteur_feux <- function(aoi) {
+  callr::r(function(aoi, url) {
+    if (is.null(url)) alphaearthnemeton::effis_fires(aoi)
+    else alphaearthnemeton::effis_fires(aoi, url = url)
+  }, args = list(aoi = aoi, url = getOption("nemetonshiny.effis_url")),
+  timeout = getOption("nemetonshiny.effis_delai", 60))
 }
 
-# Feux connus d'EFFIS sur l'emprise, gardes une heure dans le projet. NULL : EFFIS
-# en panne (zero feu connu rend un tableau vide, ce n'est pas une panne).
-.coupes_feux <- function(project_path, aoi, ttl_s = 3600) {
-  cle <- tryCatch(.etape_empreinte_emprise(aoi), error = function(e) NULL)
-  f <- if (length(project_path) == 1L && dir.exists(project_path)) {
-    file.path(events_travail_dir(project_path), "feux.rds")
-  }
-  if (!is.null(f) && file.exists(f) &&
-      difftime(Sys.time(), file.mtime(f), units = "secs") < ttl_s) {
-    vu <- tryCatch(readRDS(f), error = function(e) NULL)
-    if (identical(vu$cle, cle)) return(vu$feux)
-  }
-  if (is.null(aoi)) return(NULL)
-  # Appele aussi par la session Shiny (cles " a jour ") : jamais plus d'une minute.
-  feux <- tryCatch({
-    setTimeLimit(elapsed = 60, transient = TRUE)
-    on.exit(setTimeLimit(), add = TRUE)
-    .coupes_moteur_feux(aoi)
-  }, error = function(e) {
+.coupes_moteur_feux_sur <- function(aoi) {
+  tryCatch(.coupes_moteur_feux(aoi), error = function(e) {
     cli::cli_alert_warning("EFFIS: {(.evt_expurger(conditionMessage(e)))}")
     NULL
   })
-  if (!is.null(feux) && !is.null(f)) {
-    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
-    saveRDS(list(cle = cle, feux = feux), f)
+}
+
+# Meme cle quelle que soit l'ecriture de l'emprise : Lambert-93, au metre.
+.coupes_feux_emprise <- function(aoi) {
+  tryCatch({
+    g <- sf::st_transform(sf::st_geometry(aoi), 2154)
+    rlang::hash(sort(vapply(g, function(x) {
+      paste(round(unlist(x, use.names = FALSE)), collapse = " ")
+    }, "")))
+  }, error = function(e) NULL)
+}
+
+.coupes_feux_cache <- function(project_path, cle) {
+  if (length(project_path) != 1L || !dir.exists(project_path)) return(NULL)
+  f <- file.path(events_travail_dir(project_path), "feux.rds")
+  vu <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
+  if (identical(vu$cle, cle)) vu
+}
+
+# Les derniers feux connus, dates (`connus_au`) si EFFIS est en panne depuis.
+.coupes_feux_connus <- function(vu) {
+  feux <- vu$feux
+  if (!is.null(feux) && !is.null(vu$panne_le)) {
+    attr(feux, "connus_au") <- format(vu$recu_le, "%Y-%m-%d")
   }
   feux
 }
 
+# Lecture seule, pour la session Shiny : jamais d'appel a EFFIS. NULL : inconnus.
+.coupes_feux_lire <- function(project_path, aoi) {
+  .coupes_feux_connus(.coupes_feux_cache(project_path,
+                                         .coupes_feux_emprise(aoi)))
+}
+
+# Pour les calculs : interroge EFFIS au besoin (une heure ; dix minutes apres une
+# panne). NULL : en panne et rien de connu. Zero feu n'est pas une panne.
+.coupes_feux <- function(project_path, aoi, ttl_s = 3600, ttl_panne_s = 600) {
+  if (is.null(aoi)) return(NULL)
+  cle <- .coupes_feux_emprise(aoi)
+  vu <- .coupes_feux_cache(project_path, cle)
+  age <- function(t) as.numeric(difftime(Sys.time(), t, units = "secs"))
+  if (!is.null(vu$panne_le)) {
+    if (age(vu$panne_le) < ttl_panne_s) return(.coupes_feux_connus(vu))
+  } else if (!is.null(vu$recu_le) && age(vu$recu_le) < ttl_s) {
+    return(vu$feux)
+  }
+  feux <- .coupes_moteur_feux_sur(aoi)
+  vu <- if (is.null(feux)) {
+    list(cle = cle, feux = vu$feux, recu_le = vu$recu_le, panne_le = Sys.time())
+  } else {
+    list(cle = cle, feux = feux, recu_le = Sys.time())
+  }
+  if (length(project_path) == 1L && dir.exists(project_path)) {
+    dir.create(events_travail_dir(project_path), recursive = TRUE,
+               showWarnings = FALSE)
+    saveRDS(vu, file.path(events_travail_dir(project_path), "feux.rds"))
+  }
+  .coupes_feux_connus(vu)
+}
+
+# Version de la regle des feux : la changer refait T3 et l'ICD.
+.FEUX_REGLE <- "2"
+
 .coupes_feux_empreinte <- function(feux) {
   if (is.null(feux)) return(.FEUX_PANNE)
   if (!nrow(feux)) return("aucun_feu")
-  rlang::hash(sort(paste(feux$annee, sf::st_as_text(sf::st_geometry(feux)))))
+  rlang::hash(c(.FEUX_REGLE, sort(paste(
+    feux$annee, sf::st_as_text(sf::st_geometry(feux))))))
 }
 
-# Entree de cle " a jour " : une panne ne doit jamais rendre l'etape a jour.
+# Entree de cle " a jour " : les derniers feux connus, jamais l'heure ; une panne
+# ne change donc rien.
 .coupes_feux_cle <- function(project_path, aoi) {
-  e <- .coupes_feux_empreinte(.coupes_feux(project_path, aoi))
-  marque <- .coupes_marque_panne(project_path)
-  if (identical(e, .FEUX_PANNE) || isTRUE(file.exists(marque))) {
-    e <- paste(e, format(Sys.time(), "%Y-%m-%d %H:%M:%OS6"))
+  .coupes_feux_empreinte(.coupes_feux_lire(project_path, aoi))
+}
+
+# La carte radar est partagee avec " Evenements " : meme verrou, en attendant.
+.coupes_avec_verrou <- function(project_path, code) {
+  if (!dir.exists(project_path)) return(code)
+  id <- paste0("coupes-", Sys.getpid())
+  tenu <- file.path(.evt_verrou(project_path), "id")
+  if (file.exists(tenu) && identical(readLines(tenu), id)) return(code)
+  attente <- getOption("nemetonshiny.coupes_attente", 1800)
+  debut <- Sys.time()
+  while (!.evt_reserver(project_path, id = id)) {
+    if (difftime(Sys.time(), debut, units = "secs") >= attente) {
+      stop("Carte radar occup\u00e9e par un autre calcul, relancez plus tard / ",
+           "radar map busy with another run, retry later.", call. = FALSE)
+    }
+    Sys.sleep(min(2, attente))
   }
-  e
+  on.exit(.evt_liberer(project_path, id), add = TRUE)
+  code
 }
 
 # `dates.tif` sans les objets brules ; la carte radar n'est pas modifiee.
@@ -103,9 +163,26 @@ set_project_coupes_source <- function(project_id, source) {
   if (!file.exists(table)) return(dates_path)  # aucun objet detecte
   # Fonction interne de nemetonsar : celle que joue `nemetonsar_run(effis = )`.
   run_feu <- utils::getFromNamespace("run_feu", "nemetonsar")
-  feu <- run_feu(objets, as.data.frame(terra::vect(table)), terra::vect(feux),
-                 "annee", nemetonsar::parametres_sufosat())
-  retires <- feu$identifiant[feu$retire]
+  tab <- as.data.frame(terra::vect(table))
+  brules <- terra::vect(feux)
+  retirer <- function(t) {
+    feu <- run_feu(objets, t, brules, "annee", nemetonsar::parametres_sufosat())
+    feu$identifiant[feu$retire]
+  }
+  # Ecart a la regle de nemetonsar (a porter dans le paquet) : une seconde passe
+  # avec l'annee la plus representee parmi les pixels (egalite : la plus
+  # recente), la date mediane pouvant preceder le feu.
+  an <- terra::values(terra::rast(dates_path))[, 1] %/% 1000
+  id <- terra::values(terra::rast(objets))[, 1]
+  ok <- !is.na(an) & an > 0 & !is.na(id)
+  mode <- tapply(an[ok], id[ok], function(a) {
+    n <- tabulate(a)
+    max(which(n == max(n)))
+  })
+  modal <- tab
+  i <- match(modal$identifiant, names(mode))
+  modal$date_mediane[!is.na(i)] <- mode[i[!is.na(i)]] * 1000 + 1
+  retires <- union(retirer(tab), retirer(modal))
   if (!length(retires)) return(dates_path)
   dest <- file.path(dirname(radar), "coupes")
   dir.create(dest, recursive = TRUE, showWarnings = FALSE)
@@ -117,12 +194,25 @@ set_project_coupes_source <- function(project_id, source) {
   out
 }
 
-# Dates des coupes lues par T3 et l'ICD : `list(dates, feux)`.
-.coupes_dates_sans_feux <- function(project_path, aoi) {
-  dates <- .coupes_nemetonsar_dates(project_path, aoi)
-  feux <- .coupes_feux(project_path, aoi)
-  if (!is.null(feux) && nrow(feux)) dates <- .coupes_masquer_feux(dates, feux)
-  list(dates = dates, feux = .coupes_feux_empreinte(feux))
+# Dates des coupes lues par T3 et l'ICD : `list(dates, feux, connus_au)`. Lues
+# sous le verrou et copiees, pour survivre a un recalcul de la carte.
+# `retirer = FALSE` : carte brute (version " Evenements " de l'ICD).
+.coupes_dates_sans_feux <- function(project_path, aoi, retirer = TRUE) {
+  feux <- if (retirer) .coupes_feux(project_path, aoi)
+  dates <- .coupes_avec_verrou(project_path, {
+    brut <- .coupes_nemetonsar_dates(project_path, aoi)
+    lu <- if (!is.null(feux) && nrow(feux)) {
+      .coupes_masquer_feux(brut, feux)
+    } else brut
+    if (identical(lu, brut) && basename(dirname(brut)) == "radar") {
+      lu <- file.path(dirname(dirname(brut)), "coupes", "dates_brutes.tif")
+      dir.create(dirname(lu), recursive = TRUE, showWarnings = FALSE)
+      file.copy(brut, lu, overwrite = TRUE)
+    }
+    lu
+  })
+  list(dates = dates, feux = .coupes_feux_empreinte(feux),
+       connus_au = attr(feux, "connus_au"))
 }
 
 # Seconde version de l'ICD, coupes retirees par nemetonsar, pour la seule carte
@@ -156,7 +246,8 @@ set_project_coupes_source <- function(project_id, source) {
   fenetre <- as.integer(metadata$sufosat$window_years %||% 5)
   lu <- tryCatch({
     x <- .coupes_dates_sans_feux(project_path, parcels)
-    list(dates = .coupes_lire_dates(x$dates), feux = x$feux)
+    list(dates = .coupes_lire_dates(x$dates), feux = x$feux,
+         connus_au = x$connus_au)
   }, error = function(e) e)
   if (inherits(lu, "error")) {
     return(list(couche = NULL, avis = .erreur_coupes(conditionMessage(lu))))
@@ -169,14 +260,14 @@ set_project_coupes_source <- function(project_id, source) {
       debut, fenetre, debut, fenetre),
     if (identical(lu$feux, .FEUX_PANNE)) paste0(
       "EFFIS indisponible : feux non retir\u00e9s / EFFIS unavailable: ",
-      "fires not removed."))
-  marque <- .coupes_marque_panne(project_path)
-  if (identical(lu$feux, .FEUX_PANNE)) {
-    if (dir.exists(dirname(marque))) file.create(marque)
-  } else unlink(marque)
+      "fires not removed."),
+    if (!is.null(lu$connus_au)) sprintf(paste0(
+      "EFFIS indisponible : feux connus au %s / EFFIS unavailable: fires known ",
+      "on %s."), lu$connus_au, lu$connus_au))
   list(
     couche = list(dates = lu$dates, window_years = fenetre,
-                  reference_year = annee, feux = lu$feux),
+                  reference_year = annee, feux = lu$feux,
+                  connus_au = lu$connus_au),
     avis = if (length(avis)) .erreur_coupes(paste(avis, collapse = " ")))
 }
 
@@ -202,11 +293,18 @@ set_project_coupes_source <- function(project_id, source) {
       project_sufosat_enabled(metadata)) {
     avant <- unique(stats::na.omit(as.character(results[[".t3_feux"]])))
     maintenant <- .coupes_feux_empreinte(.coupes_feux(project_path, parcels))
-    # EFFIS en panne : on ne remplace pas un T3 debarrasse des feux.
-    perime <- !length(avant) || identical(avant, .FEUX_PANNE) ||
-      (maintenant != .FEUX_PANNE && !identical(avant, maintenant))
+    # EFFIS en panne sans rien de connu : rien n'est refait.
+    perime <- maintenant != .FEUX_PANNE && !identical(avant, maintenant)
   }
   if (perime) col else character(0)
+}
+
+# Feux du dernier T3, gardes avec ses valeurs.
+.coupes_noter_t3 <- function(results, source, couche) {
+  nsar <- identical(source, "nemetonsar")
+  results$.t3_feux <- if (nsar) couche$feux
+  results$.t3_feux_du <- if (nsar) couche$connus_au
+  results
 }
 
 # Source de T3, dite sous la carte de l'indicateur.
@@ -216,16 +314,24 @@ t3_source_banner <- function(data, ind_col, i18n, metadata = NULL) {
   src <- unique(stats::na.omit(as.character(data[[".t3_source"]])))
   noms <- c(sufosat = "SUFOSAT (CC BY-NC 4.0)", nemetonsar = "nemetonsar")
   src <- src[src %in% names(noms)]
-  if (!length(src)) return(NULL)
-  alerte <- function(cle) htmltools::p(class = "small text-warning mb-1",
-                                       i18n$t(cle))
+  alerte <- function(texte) htmltools::p(class = "small text-warning mb-1",
+                                         texte)
+  # Source inconnue : T3 calcule par une version qui ne la notait pas.
+  inconnue <- is.null(data[[".t3_source"]]) && any(!is.na(data[[ind_col]]))
+  refaire <- !is.null(metadata) &&
+    project_coupes_source(metadata) == "nemetonsar" &&
+    ("sufosat" %in% src || inconnue)
+  if (!length(src) && !refaire) return(NULL)
+  du <- unique(stats::na.omit(as.character(data[[".t3_feux_du"]])))
   htmltools::tagList(
-    htmltools::p(class = "small text-muted mb-1",
-                 sprintf(i18n$t("t3_coupes_source"),
-                         paste(noms[src], collapse = ", "))),
-    if (!is.null(metadata) && "sufosat" %in% src &&
-        project_coupes_source(metadata) == "nemetonsar")
-      alerte("t3_a_refaire"),
+    if (length(src)) htmltools::p(
+      class = "small text-muted mb-1",
+      sprintf(i18n$t("t3_coupes_source"), paste(noms[src], collapse = ", "))),
+    if (refaire) alerte(i18n$t("t3_a_refaire")),
+    if (refaire && is.null(metadata$coupes_source))
+      alerte(i18n$t("coupes_defaut_nsar")),
     if ("nemetonsar" %in% src && .FEUX_PANNE %in% data[[".t3_feux"]])
-      alerte("coupes_feux_non_retires"))
+      alerte(i18n$t("coupes_feux_non_retires")),
+    if ("nemetonsar" %in% src && length(du))
+      alerte(sprintf(i18n$t("coupes_feux_connus_au"), du[1])))
 }

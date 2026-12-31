@@ -5172,7 +5172,9 @@ compute_all_indicators <- function(parcels,
       if (ind == "indicateur_t3_coupes_rases") {
         src <- attr(values, "nemeton_coupes_source")
         results$.t3_source <- if (length(src) == nrow(results)) src
-        results$.t3_feux <- layers$nemetonsar$feux
+        results <- .coupes_noter_t3(
+          results, if (!is.null(layers$nemetonsar)) "nemetonsar",
+          layers$nemetonsar)
       }
       old_st <- .indicator_status_col(ind)
       if (!is.null(old_st)) results[[old_st]] <- NULL

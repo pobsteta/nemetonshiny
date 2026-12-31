@@ -9707,6 +9707,18 @@ TRANSLATIONS <- list(
     fr = "\u00ab Coupe probable \u00bb et \u00ab \u00e0 v\u00e9rifier \u00bb ne sont pas compt\u00e9es avec les coupes rases. \u00ab D\u00e9p\u00e9rissement non suivi \u00bb ne veut pas dire \u00ab rien signal\u00e9 \u00bb.",
     en = "\u201cProbable cut\u201d and \u201cto be checked\u201d are not counted with clear cuts. \u201cDieback not monitored\u201d does not mean \u201cnothing reported\u201d."
   ),
+  coupes_defaut_nsar = list(
+    fr = "La source par d\u00e9faut est d\u00e9sormais nemetonsar (SUFOSAT ne couvre pas 2026).",
+    en = "The default source is now nemetonsar (SUFOSAT does not cover 2026)."
+  ),
+  coupes_feux_connus_au = list(
+    fr = "EFFIS indisponible : feux connus au %s.",
+    en = "EFFIS unavailable: fires known on %s."
+  ),
+  icd_coupes_malgre_decoche = list(
+    fr = "Les coupes de nemetonsar sont retir\u00e9es de l'ICD, m\u00eame avec \u00ab Activer les coupes rases dans T3 \u00bb d\u00e9coch\u00e9e.",
+    en = "The nemetonsar cuts are removed from the ICD even with 'Enable clear-cuts in T3' unchecked."
+  ),
   coupes_section = list(
     fr = "Coupes (T3 et ICD)",
     en = "Clear-cuts (T3 and ICD)"
@@ -9724,20 +9736,20 @@ TRANSLATIONS <- list(
     en = "Fires not removed (EFFIS unavailable): run the computation again."
   ),
   t3_a_refaire = list(
-    fr = "\u00c0 refaire : ces valeurs viennent de SUFOSAT ; la source par d\u00e9faut est d\u00e9sormais nemetonsar (SUFOSAT ne couvre pas 2026). Relancez le calcul.",
-    en = "To redo: these values come from SUFOSAT; the default source is now nemetonsar (SUFOSAT does not cover 2026). Run the computation again."
+    fr = "\u00c0 refaire : ces valeurs ne tiennent pas compte des coupes de nemetonsar. Relancez le calcul.",
+    en = "To redo: these values do not use the nemetonsar cuts. Run the computation again."
   ),
   icd_a_refaire = list(
-    fr = "\u00c0 refaire : cet ICD retire les coupes de SUFOSAT ; la source par d\u00e9faut est d\u00e9sormais nemetonsar (SUFOSAT ne couvre pas 2026). Relancez l'ICD.",
-    en = "To redo: this ICD removes SUFOSAT cuts; the default source is now nemetonsar (SUFOSAT does not cover 2026). Run the ICD again."
+    fr = "\u00c0 refaire : cet ICD ne retire pas les coupes de nemetonsar. Relancez l'ICD.",
+    en = "To redo: this ICD does not remove the nemetonsar cuts. Run the ICD again."
   ),
   coupes_source = list(
     fr = "Source des coupes",
     en = "Clear-cut source"
   ),
   coupes_source_feu = list(
-    fr = "nemetonsar commence en 2019 ; le premier calcul prend quelques minutes par projet, avec t\u00e9l\u00e9chargement. Les objets br\u00fbl\u00e9s \u00e0 75 % ou plus d'apr\u00e8s EFFIS (ann\u00e9e de la d\u00e9tection ou pr\u00e9c\u00e9dente) ne sont pas compt\u00e9s comme coupes, comme dans SUFOSAT. EFFIS ne recense que les feux d'une certaine taille : un petit feu peut encore passer pour une coupe. Une surface br\u00fbl\u00e9e non compt\u00e9e comme coupe reste dans l'ICD, o\u00f9 elle peut ressortir comme fortement d\u00e9color\u00e9e.",
-    en = "nemetonsar starts in 2019; the first run takes a few minutes per project, with downloads. Objects burnt over 75% or more according to EFFIS (detection year or the year before) are not counted as clear-cuts, as in SUFOSAT. EFFIS only records fires above a certain size: a small fire may still pass for a clear-cut. A burnt area not counted as a cut stays in the ICD, where it may show as strongly discoloured."
+    fr = "nemetonsar commence en 2019 ; le premier calcul prend quelques minutes par projet, avec t\u00e9l\u00e9chargement. Les objets br\u00fbl\u00e9s \u00e0 75 % ou plus d'apr\u00e8s EFFIS (ann\u00e9e de la d\u00e9tection ou pr\u00e9c\u00e9dente) ne sont pas compt\u00e9s comme coupes, comme dans SUFOSAT ; un objet br\u00fbl\u00e9 l'est aussi quand l'ann\u00e9e la plus repr\u00e9sent\u00e9e parmi ses pixels est celle du feu ou la suivante, m\u00eame si sa date m\u00e9diane la pr\u00e9c\u00e8de (\u00e9cart \u00e0 la r\u00e8gle de nemetonsar). EFFIS ne recense que les feux d'une certaine taille : un petit feu peut encore passer pour une coupe. Une surface br\u00fbl\u00e9e non compt\u00e9e comme coupe reste dans l'ICD, o\u00f9 elle peut ressortir comme fortement d\u00e9color\u00e9e.",
+    en = "nemetonsar starts in 2019; the first run takes a few minutes per project, with downloads. Objects burnt over 75% or more according to EFFIS (detection year or the year before) are not counted as clear-cuts, as in SUFOSAT; a burnt object is also left out when the most frequent year among its pixels is the fire year or the next one, even if its median date is earlier (a departure from the nemetonsar rule). EFFIS only records fires above a certain size: a small fire may still pass for a clear-cut. A burnt area not counted as a cut stays in the ICD, where it may show as strongly discoloured."
   ),
   evt_attr_coupes_icd = list(
     fr = "D\u00e9p\u00e9rissement (ICD) : coupes retir\u00e9es d'apr\u00e8s %s",
@@ -10147,8 +10159,8 @@ TRANSLATIONS <- list(
     en = "ICD %s"
   ),
   icd_coupes_non_retirees = list(
-    fr = "Coupes rases non retir\u00e9es : aucune couche SUFOSAT n'a servi \u00e0 ce calcul.",
-    en = "Clear-cuts not removed: no SUFOSAT layer was used for this computation."
+    fr = "Aucune coupe n'a \u00e9t\u00e9 retir\u00e9e de cet ICD.",
+    en = "No clear-cut was removed from this ICD."
   ),
   icd_repli_lbl = list(
     fr = "Compl\u00e9ter la normale avec les pixels voisins",

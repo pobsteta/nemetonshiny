@@ -4726,9 +4726,10 @@ mod_monitoring_server <- function(id, app_state) {
         .etape_dossier_non_vide(.icd_result_dir(
           proj_cle$path, .source_s2_declaree("icd", src_cle))) &&
           # ICD calcule sans les feux (EFFIS en panne) : a refaire.
-          !identical(icd_feux(.icd_result_dir(
+          !(identical(icd_feux(.icd_result_dir(
             proj_cle$path, .source_s2_declaree("icd", src_cle)),
-            zid_pipeline), .FEUX_PANNE))) {
+            zid_pipeline), .FEUX_PANNE) &&
+            !is.null(.coupes_feux_lire(proj_cle$path, proj_cle$parcels))))) {
         return()
       }
       sante_icd_pipeline_req(req)

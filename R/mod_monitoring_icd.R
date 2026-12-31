@@ -356,25 +356,23 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
     .note_coupes <- function() {
       rd <- result_dir_r(); z <- zone_r()
       if (is.null(rd) || is.na(z)) return(NULL)
-      if (isFALSE(icd_coupes_retirees(rd, z)))
-        htmltools::p(class = "small text-muted mb-0",
-                     i18n_r()$t("icd_coupes_non_retirees"))
-      else {
-        src <- icd_source_coupes(rd, z)
-        nom <- switch(if (is.na(src)) "" else src,
-                      sufosat = "SUFOSAT (CC BY-NC 4.0)",
-                      nemetonsar = "nemetonsar")
-        alerte <- function(cle) htmltools::p(class = "small text-warning mb-0",
-                                             i18n_r()$t(cle))
-        if (!is.null(nom)) htmltools::tagList(
-          htmltools::p(class = "small text-muted mb-0",
-                       sprintf(i18n_r()$t("icd_coupes_source"), nom)),
-          if (identical(src, "sufosat") && project_coupes_source(
-            app_state$current_project$metadata) == "nemetonsar")
-            alerte("icd_a_refaire"),
-          if (identical(icd_feux(rd, z), .FEUX_PANNE))
-            alerte("coupes_feux_non_retires"))
-      }
+      src <- icd_source_coupes(rd, z)
+      nom <- switch(if (is.na(src)) "" else src,
+                    sufosat = "SUFOSAT (CC BY-NC 4.0)",
+                    nemetonsar = "nemetonsar")
+      du <- unlist(.icd_lire_temoin(rd, z)$feux_du)
+      ligne <- function(classe, texte) htmltools::p(
+        class = paste("small mb-0", classe), texte)
+      htmltools::tagList(
+        if (isFALSE(icd_coupes_retirees(rd, z))) {
+          ligne("text-muted", i18n_r()$t("icd_coupes_non_retirees"))
+        } else if (!is.null(nom)) {
+          ligne("text-muted", sprintf(i18n_r()$t("icd_coupes_source"), nom))
+        },
+        lapply(.icd_notes_coupes(rd, z, app_state$current_project$metadata),
+               function(cle) ligne("text-warning", i18n_r()$t(cle))),
+        if (!is.null(du)) ligne("text-warning", sprintf(
+          i18n_r()$t("coupes_feux_connus_au"), du)))
     }
 
     # Pixels sans ICD : combien et pourquoi.

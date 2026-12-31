@@ -87,14 +87,14 @@ test_that("EFFIS en panne : dit, T3 rendu, refait ensuite ; zero feu n'est pas u
     expect_match(x$avis$message, "feux non retir")
     r <- data.frame(.t3_source = "nemetonsar", .t3_feux = .FEUX_PANNE)
     col <- "indicateur_t3_coupes_rases"
-    expect_equal(.coupes_stale(r, col, list(), getwd(), aoi), col)
+    expect_length(.coupes_stale(r, col, list(), getwd(), aoi), 0L)
     expect_match(paste(as.character(t3_source_banner(r, col, get_i18n("fr"))),
                        collapse = ""), "Feux non retir")
-    expect_false(identical(.coupes_feux_cle(getwd(), aoi),
-                           .coupes_feux_cle(getwd(), aoi)))
+    unlink("cache", recursive = TRUE)  # panne oubliee : EFFIS est revenu
 
     testthat::local_mocked_bindings(
       .coupes_moteur_feux = function(...) .feux(2024L)[0, ])
+    expect_equal(.coupes_stale(r, col, list(), getwd(), aoi), col)
     y <- .coupes_couche_t3(list(), getwd(), aoi, annee = 2026L)
     expect_equal(y$couche$feux, "aucun_feu")
     expect_null(y$avis)
@@ -104,7 +104,8 @@ test_that("EFFIS en panne : dit, T3 rendu, refait ensuite ; zero feu n'est pas u
 
 test_that("un feu ajoute par EFFIS fait refaire T3 et change la cle", {
   feux <- .feux(2024L)[1, ]
-  testthat::local_mocked_bindings(.coupes_feux = function(...) feux)
+  testthat::local_mocked_bindings(.coupes_feux = function(...) feux,
+                                  .coupes_feux_lire = function(...) feux)
   col <- "indicateur_t3_coupes_rases"
   r <- data.frame(.t3_source = "nemetonsar",
                   .t3_feux = .coupes_feux_empreinte(feux))

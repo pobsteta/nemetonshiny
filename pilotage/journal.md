@@ -888,3 +888,15 @@ pour les classes de groupe.
   au plus (la clé « à jour » est aussi calculée par la session Shiny).
 - EFFIS en panne : un T3 déjà débarrassé des feux n'est pas remplacé.
 - La version « Événements » de l'ICD (quand SUFOSAT est choisi) reste brute.
+
+## 2026-12-31 — mission 426, reprise 1 (ajouts, correctifs des lignes ci-dessus)
+
+- Décochage des coupes : « seul changement » était inexact. Avec le nouveau
+  défaut, l'ICD d'un projet décoché retire désormais les coupes de nemetonsar ;
+  c'est voulu et dit à l'écran.
+- EFFIS en panne : les derniers feux connus sont gardés (et datés) ; « un T3
+  sans feux n'est pas remplacé » n'était pas vrai pour toute la chaîne avant.
+- La session ne lit que le cache des feux : un feu nouveau n'est vu qu'au
+  prochain calcul qui tourne.
+- Règle des feux : seconde passe sur l'année la plus représentée (version « 2 »
+  dans l'empreinte), à porter dans nemetonsar.
