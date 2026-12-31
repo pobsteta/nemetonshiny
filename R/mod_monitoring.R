@@ -4717,8 +4717,7 @@ mod_monitoring_server <- function(id, app_state) {
           project_icd_poids(proj_cle$metadata),
           .icd_bdforet_path(proj_cle$path),
           if (project_coupes_source(proj_cle$metadata) == "nemetonsar")
-            list(source = "nemetonsar", feux = list(
-              .coupes_feux_cle(proj_cle$path, proj_cle$parcels)))
+            .icd_cle_coupes(proj_cle$path, proj_cle$parcels, proj_cle$metadata)
           else .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
           .etape_derniere_scene(proj_cle$parcels, source_s2 = src_cle,
                                 methode = "icd"), src_cle,

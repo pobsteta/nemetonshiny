@@ -207,7 +207,8 @@ icd_repli_obsolete <- function(result_dir, zone_id, actif) {
 .icd_ecrire_temoin <- function(result_dir, zone_id, poids, annees,
                                annee_provisoire, coupes_retirees = NA,
                                repli_voisins = FALSE, source_coupes = NULL,
-                               feux = NULL, feux_du = NULL) {
+                               feux = NULL, feux_du = NULL,
+                               version_coupes = NULL) {
   p <- .icd_temoin_path(result_dir, zone_id)
   if (is.null(p)) return(invisible(FALSE))
   idx <- .icd_indices_noms()
@@ -224,6 +225,7 @@ icd_repli_obsolete <- function(result_dir, zone_id, actif) {
            source_coupes = if (length(source_coupes) == 1L &&
                                !is.na(source_coupes)) source_coupes,
            feux = feux,
+           version_coupes = version_coupes,
            feux_du = feux_du,
            calcule_le = format(Sys.time(), "%Y-%m-%dT%H:%M:%S")),
       p, auto_unbox = TRUE, pretty = TRUE)
@@ -236,7 +238,8 @@ icd_repli_obsolete <- function(result_dir, zone_id, actif) {
   if (is.null(p) || !file.exists(p)) return(invisible(FALSE))
   tryCatch({
     t <- jsonlite::read_json(p)
-    t$coupes_retirees <- t$source_coupes <- t$feux <- t$feux_du <- NULL
+    t$coupes_retirees <- t$source_coupes <- t$feux <- t$feux_du <-
+      t$version_coupes <- NULL
     jsonlite::write_json(t, p, auto_unbox = TRUE, pretty = TRUE)
     invisible(TRUE)
   }, error = function(e) invisible(FALSE))
@@ -254,6 +257,16 @@ icd_feux <- function(result_dir, zone_id) {
   if (is.null(s)) NA_character_ else as.character(s)[1]
 }
 
+# Part « coupes » de la cle d'etape de l'ICD sous nemetonsar. La version est
+# emballee dans une liste : `.cle_etape_sante_icd()` lit une chaine comme un
+# chemin de fichier.
+.icd_cle_coupes <- function(project_path, parcels, metadata) {
+  c(list(source = "nemetonsar",
+         feux = list(.coupes_feux_cle(project_path, parcels))),
+    if (project_sufosat_enabled(metadata))
+      list(version = list(.evt_version("nemetonsar"))))
+}
+
 # Alertes sur les coupes du dernier ICD (cles i18n).
 .icd_notes_coupes <- function(result_dir, zone_id, metadata) {
   t <- .icd_lire_temoin(result_dir, zone_id)
@@ -263,7 +276,11 @@ icd_feux <- function(result_dir, zone_id) {
   src <- paste(unlist(t$source_coupes), collapse = "")
   # Ni nemetonsar ni ses feux au temoin : SUFOSAT, rien, ou version anterieure.
   refaire <- nsar && !identical(src, "nemetonsar") && !length(t$feux)
+  ameliorees <- nsar && identical(src, "nemetonsar") &&
+    project_sufosat_enabled(metadata) &&
+    .coupes_version_perimee(t$version_coupes)
   c(if (refaire) "icd_a_refaire",
+    if (ameliorees) "coupes_dates_ameliorees",
     if (refaire && is.null(metadata$coupes_source)) "coupes_defaut_nsar",
     if (identical(src, "nemetonsar") && !project_sufosat_enabled(metadata))
       "icd_coupes_malgre_decoche",
@@ -499,7 +516,8 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
       annee_provisoire = as.integer(format(Sys.Date(), "%Y")),
       coupes_retirees = isTRUE(res$coupes_retirees),
       repli_voisins = repli_voisins, source_coupes = res$source_coupes,
-      feux = if (nsar) lu$feux, feux_du = if (nsar) lu$connus_au)
+      feux = if (nsar) lu$feux, feux_du = if (nsar) lu$connus_au,
+      version_coupes = if (nsar) .evt_version("nemetonsar"))
   }
   # SUFOSAT affiche : la carte " Evenements" (sans SUFOSAT) a sa propre version.
   if (identical(res$status, "success") && !is.null(sd) && !is.null(coupes)) {

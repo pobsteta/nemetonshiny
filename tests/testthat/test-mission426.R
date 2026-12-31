@@ -85,7 +85,8 @@ test_that("EFFIS en panne : dit, T3 rendu, refait ensuite ; zero feu n'est pas u
     expect_equal(x$couche$dates, "d.tif")
     expect_equal(x$couche$feux, .FEUX_PANNE)
     expect_match(x$avis$message, "feux non retir")
-    r <- data.frame(.t3_source = "nemetonsar", .t3_feux = .FEUX_PANNE)
+    r <- data.frame(.t3_source = "nemetonsar", .t3_feux = .FEUX_PANNE,
+                    .t3_version = .evt_version("nemetonsar"))
     col <- "indicateur_t3_coupes_rases"
     expect_length(.coupes_stale(r, col, list(), getwd(), aoi), 0L)
     expect_match(paste(as.character(t3_source_banner(r, col, get_i18n("fr"))),
@@ -108,6 +109,7 @@ test_that("un feu ajoute par EFFIS fait refaire T3 et change la cle", {
                                   .coupes_feux_lire = function(...) feux)
   col <- "indicateur_t3_coupes_rases"
   r <- data.frame(.t3_source = "nemetonsar",
+                  .t3_version = .evt_version("nemetonsar"),
                   .t3_feux = .coupes_feux_empreinte(feux))
   expect_length(.coupes_stale(r, col, list(), "p", .feux(2024L)), 0L)
   avant <- .coupes_feux_cle("p", NULL)

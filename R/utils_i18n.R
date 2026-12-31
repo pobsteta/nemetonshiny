@@ -9755,6 +9755,10 @@ TRANSLATIONS <- list(
     fr = "\u00c0 refaire : ces valeurs ne tiennent pas compte des coupes de nemetonsar. Relancez le calcul.",
     en = "To redo: these values do not use the nemetonsar cuts. Run the computation again."
   ),
+  coupes_dates_ameliorees = list(
+    fr = "\u00c0 refaire : dates de coupe am\u00e9lior\u00e9es (nemetonsar mis \u00e0 jour). Relancez le calcul.",
+    en = "To redo: improved cut dates (nemetonsar was updated). Run the computation again."
+  ),
   icd_a_refaire = list(
     fr = "\u00c0 refaire : cet ICD ne retire pas les coupes de nemetonsar. Relancez l'ICD.",
     en = "To redo: this ICD does not remove the nemetonsar cuts. Run the ICD again."
