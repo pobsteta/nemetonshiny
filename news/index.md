@@ -2,6 +2,17 @@
 
 ## nemetonshiny 2026.12.8.9000 (développement)
 
+- **reGénération, « Essence à tester »** (mission 423) : aide du « i »
+  réécrite en paragraphes (ce que la liste teste, ce que la carte
+  montre) ; « Sans essence précise (défaut) » ; l’indice de priorité est
+  peint sur une échelle fixe de 0 à 100 (carte et légende), les autres
+  couches gardent la leur.
+- Le code BD Forêt dominant est apporté aux UGF pour la liste. Le groupe
+  de tête s’appelle « Même groupe que les peuplements en place » :
+  `nemeton` classe par grande famille et y met aussi des essences
+  absentes de la région ; l’app ne filtre pas.
+- T3 : « Source des coupes : … » sous la carte (l’ICD garde « Coupes
+  retirées d’après : … »).
 - **Source des coupes au choix** (mission 373 b) : SUFOSAT (par défaut,
   mêmes chiffres) ou nemetonsar, pour T3 et l’ICD (réglages des
   sources). La carte radar est celle d’« Événements ». Un échec de
