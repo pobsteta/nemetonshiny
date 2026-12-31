@@ -257,7 +257,7 @@ icd_feux <- function(result_dir, zone_id) {
   if (is.null(s)) NA_character_ else as.character(s)[1]
 }
 
-# Part « coupes » de la cle d'etape de l'ICD sous nemetonsar. La version est
+# Part "coupes" de la cle d'etape de l'ICD sous nemetonsar. La version est
 # emballee dans une liste : `.cle_etape_sante_icd()` lit une chaine comme un
 # chemin de fichier.
 .icd_cle_coupes <- function(project_path, parcels, metadata) {
