@@ -857,3 +857,15 @@ pour les classes de groupe.
 - nemetonsar en échec : ICD en erreur, T3 à `NA` avec message ; jamais SUFOSAT.
 - Seconde version de l'ICD calculée dans l'étape ICD (`cache/evenements/icd`),
   sans alertes ni ingestion ; version de l'étape `sante_icd` portée à 2.
+
+## 2026-12-31 — mission 423 (agent dev), choix tranchés
+
+- Défaut de `nemeton` : `regen_species_choices()` déclare « présentes » toutes les
+  essences de la classe du code TFV (dont des essences absentes de la région).
+  Pas de filtre dans l'app ; à resserrer dans le cœur.
+- En attendant, le groupe est nommé « Même groupe que les peuplements en place »
+  (une clé i18n, réversible) : « Présentes sur la zone » aurait été faux.
+- Un seul code TFV par UGF (le plus étendu), joint pour la liste seulement :
+  l'ajouter à `units_sf()` aurait changé les clés des étapes déjà calculées.
+- L'aide reste une bulle `info_popover_in_label` (patron de l'app), bornée à la
+  largeur de l'écran, avec défilement.

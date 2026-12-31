@@ -8548,8 +8548,14 @@ TRANSLATIONS <- list(
   regen_resolution = list(fr = "R\u00e9solution microclimat", en = "Microclimate resolution"),
   regen_res_2m = list(fr = "2 m (d\u00e9faut)", en = "2 m (default)"),
   regen_res_5m = list(fr = "5 m", en = "5 m"),
-  regen_species_target = list(fr = "Essence cible (option)", en = "Target species (optional)"),
-  regen_species_generic = list(fr = "G\u00e9n\u00e9rique (d\u00e9faut)", en = "Generic (default)"),
+  regen_species_target = list(
+    fr = "Essence \u00e0 tester",
+    en = "Species to test"
+  ),
+  regen_species_generic = list(
+    fr = "Sans essence pr\u00e9cise (d\u00e9faut)",
+    en = "No particular species (default)"
+  ),
   regen_run = list(fr = "Lancer l'analyse", en = "Run analysis"),
   regen_running = list(fr = "Analyse reG\u00e9n\u00e9ration en cours\u2026", en = "reGeneration analysis running\u2026"),
   regen_restore_loading = list(fr = "Chargement des cartes reG\u00e9n\u00e9ration\u2026", en = "Loading reGeneration maps\u2026"),
@@ -8717,8 +8723,50 @@ TRANSLATIONS <- list(
   regen_auto_none = list(fr = "D\u00e9tection E-OBS indisponible \u2014 saisir les ann\u00e9es manuellement.", en = "E-OBS detection unavailable \u2014 enter the years manually."),
   regen_auto_running = list(fr = "D\u00e9tection E-OBS en cours (t\u00e9l\u00e9chargement CDS) \u2014 cela peut prendre un moment\u2026", en = "E-OBS detection running (CDS download) \u2014 this can take a while\u2026"),
   regen_lai_tip = list(fr = "Laisser vide : le LAI max est estim\u00e9 automatiquement depuis le PAI du nuage LiDAR HD. Renseigner une valeur pour forcer.", en = "Leave empty: max LAI is auto-estimated from the HD LiDAR point-cloud PAI. Set a value to override."),
-  regen_species_tip = list(fr = "Essences param\u00e9trables par le mod\u00e8le (table du c\u0153ur). Les essences pr\u00e9sentes sur la zone (BD For\u00eat v2) sont list\u00e9es en t\u00eate ; les autres essences d'adaptation suivent.", en = "Species the model can parametrise (core table). Species present on the area (BD For\u00eat v2) are listed first; other adaptation species follow."),
-  regen_species_group_present = list(fr = "Pr\u00e9sentes sur la zone", en = "Present on the area"),
+  regen_species_aide_usage_titre = list(
+    fr = "O\u00f9 cette essence serait-elle le plus en difficult\u00e9 ?",
+    en = "Where would this species struggle most?"
+  ),
+  regen_species_aide_usage = list(
+    fr = "Choisissez une essence : la carte montre les UGF o\u00f9 son installation serait la plus menac\u00e9e. La liste ne conseille pas d'essence.",
+    en = "Pick a species: the map shows the management units where establishing it would be most at risk. The list does not recommend any species."
+  ),
+  regen_species_aide_sans_titre = list(
+    fr = "Sans essence pr\u00e9cise :",
+    en = "No particular species:"
+  ),
+  regen_species_aide_sans = list(
+    fr = "l'indice r\u00e9unit l'exposition \u00e0 la chaleur et le manque d'eau.",
+    en = "the index combines heat exposure and water shortage."
+  ),
+  regen_species_aide_avec_titre = list(
+    fr = "Avec une essence :",
+    en = "With a species:"
+  ),
+  regen_species_aide_avec = list(
+    fr = "l'indice monte l\u00e0 o\u00f9 la chaleur ou la s\u00e9cheresse de l'air, en canicule, d\u00e9passe ce qu'elle supporte. Il ne baisse jamais. Le choix s'applique \u00e0 toutes les UGF du projet.",
+    en = "the index rises where heatwave temperature or air dryness exceeds what it can stand. It never goes down. The choice applies to every management unit of the project."
+  ),
+  regen_species_aide_carte_titre = list(
+    fr = "Lire la carte :",
+    en = "Reading the map:"
+  ),
+  regen_species_aide_carte = list(
+    fr = "de 0 \u00e0 100. Vert : peu menac\u00e9e ; rouge : tr\u00e8s menac\u00e9e. L'\u00e9chelle est la m\u00eame pour toutes les essences et tous les projets : les cartes se comparent.",
+    en = "from 0 to 100. Green: little at risk; red: highly at risk. The scale is the same for every species and every project, so maps can be compared."
+  ),
+  regen_species_aide_exclu_titre = list(
+    fr = "Non compt\u00e9 dans la tol\u00e9rance de l'essence :",
+    en = "Not counted in the species tolerance:"
+  ),
+  regen_species_aide_exclu = list(
+    fr = "le sol, le froid et le gibier.",
+    en = "soil, cold and game browsing."
+  ),
+  regen_species_group_present = list(
+    fr = "M\u00eame groupe que les peuplements en place",
+    en = "Same group as the current stands"
+  ),
   regen_species_group_adaptation = list(fr = "Essences d'adaptation", en = "Adaptation species"),
   regen_report_section = list(fr = "reG\u00e9n\u00e9ration \u2014 vuln\u00e9rabilit\u00e9 climatique", en = "reGeneration \u2014 climate vulnerability"),
   regen_report_intro = list(fr = "Unit\u00e9s de gestion les plus sensibles au stress climatique (exposition microclimatique \u00d7 stress hydrique), class\u00e9es par rang de sensibilit\u00e9. Indices mod\u00e9lis\u00e9s : prudents en valeur absolue, fiables en classement relatif.", en = "Management units most sensitive to climate stress (microclimatic exposure by water stress), ranked by sensitivity. Modelled indices: cautious in absolute value, reliable in relative ranking."),
@@ -8923,6 +8971,10 @@ TRANSLATIONS <- list(
   regen_map_dtmax_info = list(
     fr = "\u00c9cart de temp\u00e9rature maximale sous couvert (\u00e0 0,5 m du sol) entre les \u00e9t\u00e9s caniculaires et les \u00e9t\u00e9s moyens, en \u00b0C (mod\u00e8le microclimf, structure LiDAR HD). Valeur \u00e9lev\u00e9e = la canop\u00e9e prot\u00e8ge mal les semis pendant la canicule.",
     en = "Difference in maximum sub-canopy temperature (0.5 m above ground) between heatwave and average summers, in \u00b0C (microclimf model, LiDAR HD structure). High value = canopy poorly protecting seedlings during heatwaves."
+  ),
+  regen_map_legend_fixe = list(
+    fr = "L\u00e9gende (en bas \u00e0 droite de la carte) : de 0 \u00e0 100, vert = peu menac\u00e9e, rouge = tr\u00e8s menac\u00e9e. L'\u00e9chelle est fixe : les cartes se comparent d'une essence et d'un projet \u00e0 l'autre.",
+    en = "Legend (bottom-right of the map): from 0 to 100, green = little at risk, red = highly at risk. The scale is fixed: maps can be compared across species and projects."
   ),
   regen_map_legend_scale = list(
     fr = "L\u00e9gende (en bas \u00e0 droite de la carte) : rouge = valeur \u00e9lev\u00e9e, donc situation critique ; vert = situation favorable. Le d\u00e9grad\u00e9 est born\u00e9 aux valeurs minimale et maximale des unit\u00e9s affich\u00e9es \u2014 les couleurs sont relatives au projet, pas absolues.",
@@ -9675,6 +9727,10 @@ TRANSLATIONS <- list(
   coupes_source_sufosat = list(
     fr = "SUFOSAT (par d\u00e9faut) \u2014 CC BY-NC 4.0",
     en = "SUFOSAT (default) \u2014 CC BY-NC 4.0"
+  ),
+  t3_coupes_source = list(
+    fr = "Source des coupes : %s",
+    en = "Clear-cut source: %s"
   ),
   icd_coupes_source = list(
     fr = "Coupes retir\u00e9es d'apr\u00e8s : %s",

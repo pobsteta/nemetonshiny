@@ -364,6 +364,40 @@ regen_fetch_eobs_tg <- function(ugf, project_path, year_window = 10L) {
   .regen_fetch_eobs_var(ugf, project_path, "tg", year_window)
 }
 
+#' Attach the dominant BD Foret v2 TFV code to each management unit
+#'
+#' Reads `<project>/cache/layers/bdforet.gpkg` (written by the project compute)
+#' and adds `code_tfv`: the code covering the largest area of each unit. Units
+#' are returned unchanged when the layer is missing or unreadable.
+#'
+#' @noRd
+regen_units_bdforet <- function(units, project_path) {
+  if (!inherits(units, "sf") || is.null(project_path) ||
+      "code_tfv" %in% names(units)) return(units)
+  gpkg <- file.path(project_path, "cache", "layers", "bdforet.gpkg")
+  if (!file.exists(gpkg)) return(units)
+  tryCatch({
+    bd <- sf::st_read(gpkg, quiet = TRUE)
+    col <- intersect(c("code_tfv", "CODE_TFV", "tfv_code", "codetfv"), names(bd))
+    if (!length(col)) return(units)
+    u <- sf::st_sf(i = seq_len(nrow(units)),
+      geometry = sf::st_make_valid(sf::st_geometry(sf::st_transform(units, 2154))))
+    bd <- sf::st_sf(code = as.character(bd[[col[[1]]]]),
+      geometry = sf::st_make_valid(sf::st_geometry(sf::st_transform(bd, 2154))))
+    x <- suppressWarnings(sf::st_intersection(u, bd))
+    x$area <- as.numeric(sf::st_area(x))
+    x <- sf::st_drop_geometry(x)[x$area > 0, , drop = FALSE]
+    if (!nrow(x)) return(units)
+    x <- stats::aggregate(area ~ i + code, data = x, FUN = sum)
+    x <- x[order(x$i, -x$area), ]
+    units$code_tfv <- x$code[match(seq_len(nrow(units)), x$i)]
+    units
+  }, error = function(e) {
+    cli::cli_warn("BD For\u00eat codes not attached to the units: {conditionMessage(e)}")
+    units
+  })
+}
+
 #' Target-species option list for the reGeneration selector
 #'
 #' @description
