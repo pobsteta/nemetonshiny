@@ -910,7 +910,7 @@ start_computation <- function(project_id,
     state$current_task <- "download_start"
     report_progress(state)
 
-    layers <- download_layers_for_parcels(
+    layers <- tryCatch(download_layers_for_parcels(
       parcels = parcels,
       project_path = project_path,
       progress_callback = function(layer_progress) {
@@ -941,7 +941,13 @@ start_computation <- function(project_id,
       annule = function() is_cancelled(project_id),
       date_vol_connue = projet_for_ug$metadata$lidar_date_vol %||%
         projet_for_ug$metadata$chm_info$date_vol
-    )
+    ), nmt_annule = function(e) NULL)
+    if (is.null(layers)) {
+      state$status <- COMPUTE_STATUS$CANCELLED
+      state$current_task <- "cancelled"
+      report_progress(state)
+      return(list(success = FALSE, state = state, cancelled = TRUE))
+    }
 
     # La date du vol reste dans la fiche, quelle que soit la source retenue.
     if (!is.null(layers$date_vol)) {
@@ -1097,7 +1103,19 @@ start_computation <- function(project_id,
     # (normalize_indicator, like R5) - the app never re-inverts. window_years /
     # min_proba are the user's UI parameters, forwarded to the indicator.
     sufosat_cfg <- projet_for_ug$metadata$sufosat
-    if (project_sufosat_enabled(projet_for_ug$metadata) &&
+    coupes_nsar <- project_coupes_source(projet_for_ug$metadata) == "nemetonsar"
+    if (coupes_nsar &&
+        "indicateur_t3_coupes_rases" %in% effective_indicators) {
+      # Carte radar partagee avec l'ICD et les Evenements. En echec : T3 reste
+      # NA et l'erreur est dite, SUFOSAT ne prend pas la place.
+      state$current_task <- "nemetonsar"
+      report_progress(state)
+      nsar <- .coupes_couche_t3(projet_for_ug$metadata, project_path,
+                                projet_for_ug$parcels)
+      layers$nemetonsar <- nsar$couche
+      if (!is.null(nsar$avis)) state$errors <- c(state$errors, list(nsar$avis))
+    }
+    if (!coupes_nsar && project_sufosat_enabled(projet_for_ug$metadata) &&
         "indicateur_t3_coupes_rases" %in% effective_indicators) {
       state$current_task <- "sufosat"
       report_progress(state)
@@ -1212,7 +1230,7 @@ start_computation <- function(project_id,
         state$indicators_failed <<- ind_progress$failed
         state$indicators_status <<- ind_progress$status
         state$current_task <<- ind_progress$current
-        state$errors <<- ind_progress$errors
+        state$errors <<- .garder_erreurs_coupes(state$errors, ind_progress$errors)
         # Track skipped indicators (already computed)
         if (!is.null(ind_progress$skipped)) {
           state$indicators_skipped <<- ind_progress$skipped
@@ -1731,6 +1749,14 @@ build_lst_layer <- function(cfg, project_path, aoi, crs = 2154) {
 #' @return nemeton_layers object with downloaded data.
 #'
 #' @noRd
+.arret_telechargement <- function(annule) {
+  if (is.function(annule) && isTRUE(annule())) {
+    stop(structure(class = c("nmt_annule", "condition"),
+                   list(message = "download cancelled", call = NULL)))
+  }
+  invisible(NULL)
+}
+
 download_layers_for_parcels <- function(parcels,
                                         project_path,
                                         progress_callback = NULL,
@@ -1799,6 +1825,7 @@ download_layers_for_parcels <- function(parcels,
 
   # Download raster sources
   for (source_name in names(DATA_SOURCES$rasters)) {
+    .arret_telechargement(annule)
     source <- DATA_SOURCES$rasters[[source_name]]
 
     # Get translated source name
@@ -1827,6 +1854,7 @@ download_layers_for_parcels <- function(parcels,
 
       if (is.null(raster_data)) {
         raster_data <- download_raster_source(
+          annule = annule,
           source_name = source_name,
           source_config = source,
           bbox = bbox_buffered,
@@ -1898,6 +1926,7 @@ download_layers_for_parcels <- function(parcels,
 
   # Download vector sources
   for (source_name in names(DATA_SOURCES$vectors)) {
+    .arret_telechargement(annule)
     source <- DATA_SOURCES$vectors[[source_name]]
 
     # Get translated source name
@@ -1962,6 +1991,7 @@ download_layers_for_parcels <- function(parcels,
   pc_sources <- DATA_SOURCES$point_clouds %||% list()
 
   for (source_name in names(pc_sources)) {
+    .arret_telechargement(annule)
     source <- pc_sources[[source_name]]
 
     translation_key <- source_translation_keys[[source_name]] %||% source_name
@@ -1979,6 +2009,7 @@ download_layers_for_parcels <- function(parcels,
     tryCatch({
       if (source$source == "ign_lidar_hd") {
         pc_files <- download_ign_lidar_hd(
+          annule = annule,
           bbox = bbox_buffered,
           cache_dir = cache_dir,
           product = source$product %||% "nuage",
@@ -2055,6 +2086,7 @@ download_layers_for_parcels <- function(parcels,
       }
       lidar_out <- tryCatch(
         download_chm_lidar_hd(parcels, cache_dir,
+          annule = annule,
                               progress_callback = progress_callback),
         error = function(e) {
           cli::cli_warn("LiDAR HD CHM fetch failed: {e$message}")
@@ -2670,7 +2702,7 @@ download_chm_lasr_from_copc <- function(parcels, cache_dir,
 #'
 #' @noRd
 download_chm_lidar_hd <- function(parcels, cache_dir,
-                                  progress_callback = NULL) {
+                                  progress_callback = NULL, annule = NULL) {
   if (!requireNamespace("happign", quietly = TRUE)) {
     stop("Package 'happign' is not installed")
   }
@@ -2692,7 +2724,7 @@ download_chm_lidar_hd <- function(parcels, cache_dir,
   cli::cli_alert_info("Fetching IGN LiDAR HD MNH tiles (direct measurement)...")
   mnh <- tryCatch(
     download_ign_lidar_hd(bbox, cache_dir, product = "mnh",
-                         progress_callback = progress_callback),
+                         progress_callback = progress_callback, annule = annule),
     error = function(e) {
       cli::cli_alert_warning("LiDAR HD MNH fetch failed: {e$message}")
       NULL
@@ -2761,7 +2793,7 @@ download_raster_source <- function(source_name,
                                    source_config,
                                    bbox,
                                    cache_dir,
-                                   progress_callback = NULL) {
+                                   progress_callback = NULL, annule = NULL) {
 
   cache_file <- file.path(cache_dir, paste0(source_name, ".tif"))
 
@@ -2796,7 +2828,7 @@ download_raster_source <- function(source_name,
       bbox = bbox,
       cache_dir = dirname(cache_file),
       product = source_config$product %||% "mnh",
-      progress_callback = progress_callback
+      progress_callback = progress_callback, annule = annule
     ),
     {
       cli::cli_warn("Unknown raster source: {source_config$source}")
@@ -4308,7 +4340,8 @@ build_s2_ndvi_layer <- function(cache_dir, aoi = NULL, max_scenes = 12L) {
 download_ign_lidar_hd <- function(bbox,
                                   cache_dir,
                                   product = c("mnh", "mnt", "mns", "nuage"),
-                                  progress_callback = NULL) {
+                                  progress_callback = NULL,
+                                  annule = NULL) {
   product <- match.arg(product)
 
   # WFS layer names for each product (source: inst/datasources/FR.json)
@@ -4455,6 +4488,7 @@ download_ign_lidar_hd <- function(bbox,
   ordre <- if (is.na(sonde)) seq_len(n_tiles) else c(sonde, setdiff(seq_len(n_tiles), sonde))
 
   for (k in seq_along(ordre)) {
+    .arret_telechargement(annule)
     i <- ordre[k]
     url <- download_urls[i]
     tile_file <- file.path(cache_subdir, tile_names[i])
@@ -4942,6 +4976,10 @@ compute_all_indicators <- function(parcels,
         }
       }
 
+      computed_indicators <- setdiff(computed_indicators, .coupes_stale(
+        existing_results, computed_indicators,
+        load_project(project_id)$metadata))
+
       if (length(computed_indicators) > 0) {
         cli::cli_alert_info(
           "Found {length(computed_indicators)} already computed indicator(s), skipping..."
@@ -5130,6 +5168,10 @@ compute_all_indicators <- function(parcels,
       # du mode CHM (`p2_status = "indice_station_m"`) au mode IFN, qui n'a
       # pas de statut, serait sinon normalise avec le plafond en metres
       # (nemeton >= 0.207.0, ecart n. 17).
+      if (ind == "indicateur_t3_coupes_rases") {
+        src <- attr(values, "nemeton_coupes_source")
+        results$.t3_source <- if (length(src) == nrow(results)) src
+      }
       old_st <- .indicator_status_col(ind)
       if (!is.null(old_st)) results[[old_st]] <- NULL
       if (!is.null(st_name) && !is.null(st_vals) &&
@@ -5230,6 +5272,9 @@ compute_all_indicators <- function(parcels,
     attr(vals, "nemeton_status") <- as.character(result[[status_col]])
     attr(vals, "nemeton_status_name") <- status_col
   }
+  if (length(result[["t3_source"]]) == length(vals)) {
+    attr(vals, "nemeton_coupes_source") <- as.character(result[["t3_source"]])
+  }
 
   vals
 }
@@ -5325,6 +5370,7 @@ compute_single_indicator <- function(indicator, parcels, layers) {
     if ("sufosat_proba" %in% func_args && !is.null(layers$sufosat)) {
       args$sufosat_proba <- layers$sufosat$proba
     }
+    args <- .coupes_args_t3(args, func_args, layers$nemetonsar)
     if ("window_years" %in% func_args && !is.null(layers$sufosat$window_years)) {
       args$window_years <- layers$sufosat$window_years
     }

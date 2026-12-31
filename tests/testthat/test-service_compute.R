@@ -4936,7 +4936,7 @@ test_that("download_raster_source dispatches to download_ign_lidar_hd", {
     cache_dir <- getwd()
 
     with_mocked_bindings(
-      download_ign_lidar_hd = function(bbox, cache_dir, product, progress_callback) {
+      download_ign_lidar_hd = function(bbox, cache_dir, product, progress_callback, annule = NULL) {
         r <- terra::rast(nrows = 5, ncols = 5, xmin = 0, xmax = 1, ymin = 0, ymax = 1,
                          crs = "EPSG:4326")
         terra::values(r) <- runif(25, 0, 30)

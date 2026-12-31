@@ -206,7 +206,7 @@ icd_repli_obsolete <- function(result_dir, zone_id, actif) {
 # le coeur dans le resultat du run.
 .icd_ecrire_temoin <- function(result_dir, zone_id, poids, annees,
                                annee_provisoire, coupes_retirees = NA,
-                               repli_voisins = FALSE) {
+                               repli_voisins = FALSE, source_coupes = NULL) {
   p <- .icd_temoin_path(result_dir, zone_id)
   if (is.null(p)) return(invisible(FALSE))
   idx <- .icd_indices_noms()
@@ -220,10 +220,29 @@ icd_repli_obsolete <- function(result_dir, zone_id, actif) {
            annee_provisoire = as.integer(annee_provisoire),
            coupes_retirees = if (is.na(coupes_retirees)) NULL else isTRUE(coupes_retirees),
            repli_voisins = isTRUE(repli_voisins),
+           source_coupes = if (length(source_coupes) == 1L &&
+                               !is.na(source_coupes)) source_coupes,
            calcule_le = format(Sys.time(), "%Y-%m-%dT%H:%M:%S")),
       p, auto_unbox = TRUE, pretty = TRUE)
     invisible(TRUE)
   }, error = function(e) invisible(FALSE))
+}
+
+.icd_oublier_coupes <- function(result_dir, zone_id) {
+  p <- .icd_temoin_path(result_dir, zone_id)
+  if (is.null(p) || !file.exists(p)) return(invisible(FALSE))
+  tryCatch({
+    t <- jsonlite::read_json(p)
+    t$coupes_retirees <- t$source_coupes <- NULL
+    jsonlite::write_json(t, p, auto_unbox = TRUE, pretty = TRUE)
+    invisible(TRUE)
+  }, error = function(e) invisible(FALSE))
+}
+
+# Source des coupes retirees au dernier calcul, NA si inconnue.
+icd_source_coupes <- function(result_dir, zone_id) {
+  s <- .icd_lire_temoin(result_dir, zone_id)$source_coupes
+  if (is.null(s)) NA_character_ else as.character(s)[1]
 }
 
 .icd_lire_temoin <- function(result_dir, zone_id) {
@@ -407,7 +426,7 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
                         bdforet_path, sufosat_dates_path = NULL,
                         sufosat_proba_path = NULL, progress_callback = NULL,
                         cancel_path = NULL, source_s2 = NULL,
-                        repli_voisins = FALSE) {
+                        repli_voisins = FALSE, coupes = NULL) {
   bd <- tryCatch(sf::st_read(bdforet_path, quiet = TRUE),
                  error = function(e) NULL)
   if (is.null(bd) || !nrow(bd)) {
@@ -426,13 +445,25 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
   # allumee ici aussi : le repli direct (sans enfant plafonne) ne la recoit pas.
   # `repli_voisins` n'est transmis que s'il est demande : sans l'option, l'appel
   # au coeur est inchange.
-  res <- .s2_avec_dossiers(do.call(nemeton::run_icd_decoloration, c(list(
-    con = con, zone_id = as.integer(zone_id), cache_dir = cache_dir,
-    result_dir = result_dir, poids = poids, bdforet = bd,
-    sufosat_dates = sd, sufosat_proba = sp,
-    progress_callback = progress_callback, cancel_path = cancel_path),
-    if (isTRUE(repli_voisins)) list(repli_voisins = TRUE),
-    .source_s2_args(source_s2, "icd"))))
+  # `coupes` = list(source, project_path, aoi). Avec nemetonsar, SUFOSAT n'est
+  # pas transmis ; un echec radar arrete le calcul (pas de repli silencieux).
+  nsar <- identical(coupes$source, "nemetonsar")
+  if (nsar) {
+    sd <- sp <- NULL
+    nd <- terra::rast(.coupes_nemetonsar_dates(coupes$project_path, coupes$aoi))
+  }
+  lancer <- function(result_dir, sd, sp, extra) {
+    .s2_avec_dossiers(do.call(nemeton::run_icd_decoloration, c(list(
+      con = con, zone_id = as.integer(zone_id), cache_dir = cache_dir,
+      result_dir = result_dir, poids = poids, bdforet = bd,
+      sufosat_dates = sd, sufosat_proba = sp,
+      progress_callback = progress_callback, cancel_path = cancel_path),
+      extra, if (isTRUE(repli_voisins)) list(repli_voisins = TRUE),
+      .source_s2_args(source_s2, "icd"))))
+  }
+  # Un echec ne doit pas laisser dire ce qu'on avait retire la fois d'avant.
+  .icd_oublier_coupes(result_dir, zone_id)
+  res <- lancer(result_dir, sd, sp, if (nsar) list(nemetonsar_dates = nd))
   if (identical(res$status, "error")) {
     stop(res$message %||% "ICD run failed", call. = FALSE)
   }
@@ -441,7 +472,27 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
       .icd_dossier_effectif(result_dir, res, source_s2), zone_id, res$poids, res$annees,
       annee_provisoire = as.integer(format(Sys.Date(), "%Y")),
       coupes_retirees = isTRUE(res$coupes_retirees),
-      repli_voisins = repli_voisins)
+      repli_voisins = repli_voisins, source_coupes = res$source_coupes)
+  }
+  # SUFOSAT affiche : la carte " Evenements" (sans SUFOSAT) a sa propre version.
+  if (identical(res$status, "success") && !is.null(sd) && !is.null(coupes)) {
+    dest <- .icd_evenements_dir(coupes$project_path)
+    unlink(dest, recursive = TRUE)
+    t0 <- Sys.time()
+    tryCatch({
+      nd <- terra::rast(.coupes_nemetonsar_dates(coupes$project_path,
+                                                 coupes$aoi))
+      # Le coeur suffixe le dossier selon la source Sentinel-2 (`_theia`) :
+      # tout reste sous `dest`.
+      v2 <- lancer(file.path(dest, "icd"), NULL, NULL, list(nemetonsar_dates = nd,
+                                          ingest = FALSE, write_alerts = FALSE))
+      if (!identical(v2$status, "success")) unlink(dest, recursive = TRUE)
+      cli::cli_alert_info(
+        "ICD Evenements : {round(as.numeric(difftime(Sys.time(), t0, units = 'secs')))} s")
+    }, error = function(e) {
+      unlink(dest, recursive = TRUE)
+      cli::cli_alert_warning("ICD Evenements : {conditionMessage(e)}")
+    })
   }
   res
 }
@@ -460,7 +511,8 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
                           bdforet_path, sufosat = NULL, progress_path = NULL,
                           cancel_path = NULL, marker_path = NULL,
                           log_path = NULL, plafonne = .icd_plafond_possible(),
-                          source_s2 = NULL, repli_voisins = FALSE) {
+                          source_s2 = NULL, repli_voisins = FALSE,
+                          coupes = NULL) {
   args <- list(zone_id = zone_id, cache_dir = cache_dir, result_dir = result_dir,
                poids = poids, bdforet_path = bdforet_path,
                sufosat_dates_path = sufosat$dates,
@@ -468,6 +520,7 @@ icd_coupes_retirees <- function(result_dir, zone_id) {
   # Mission 109 : la source est TOUJOURS passee au coeur.
   args$source_s2 <- .source_s2_declaree("icd", source_s2)
   if (isTRUE(repli_voisins)) args$repli_voisins <- TRUE
+  args$coupes <- coupes
   if (isTRUE(plafonne)) {
     return(.run_capped(
       fun = ".icd_enfant", package = "nemetonshiny", args = args,
@@ -507,7 +560,8 @@ run_icd_async <- function() {
                                    bdforet_path = NULL, sufosat = NULL,
                                    db_url = "", progress_path = NULL,
                                    cancel_path = NULL, marker_path = NULL,
-                                   source_s2 = NULL, repli_voisins = FALSE) {
+                                   source_s2 = NULL, repli_voisins = FALSE,
+                                   coupes = NULL) {
     if (requireNamespace("future", quietly = TRUE)) {
       plan_classes <- class(future::plan())
       is_parallel <- any(c("multisession", "multicore", "cluster") %in% plan_classes)
@@ -528,6 +582,7 @@ run_icd_async <- function() {
         sufosat = sufosat, progress_path = progress_path,
         cancel_path = cancel_path, marker_path = marker_path,
         source_s2 = source_s2, repli_voisins = repli_voisins,
+        coupes = coupes,
         log_path = .child_log_path(dirname(progress_path %||% "."), "icd"))
     }, seed = TRUE)
   })

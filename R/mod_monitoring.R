@@ -4664,7 +4664,8 @@ mod_monitoring_server <- function(id, app_state) {
         bdforet_path = bd,
         # Coupes rases : couple SUFOSAT deja en cache du projet, sinon rien (le
         # coeur et l'ecran disent alors que les coupes ne sont pas retirees).
-        sufosat = .icd_sufosat_chemins(proj$path, proj$metadata),
+        sufosat = if (project_coupes_source(proj$metadata) == "sufosat")
+          .icd_sufosat_chemins(proj$path, proj$metadata),
         db_url = .resolve_monitoring_db_url(proj),
         progress_path = ppath, cancel_path = flag,
         marker_path = .moteur_sante_marker_path(
@@ -4672,7 +4673,9 @@ mod_monitoring_server <- function(id, app_state) {
           .source_s2_declaree("icd", project_source_s2(proj$metadata)),
           creer = TRUE),
         source_s2 = project_source_s2(proj$metadata),
-        repli_voisins = project_icd_repli(proj$metadata))
+        repli_voisins = project_icd_repli(proj$metadata),
+        coupes = list(source = project_coupes_source(proj$metadata),
+                      project_path = proj$path, aoi = proj$parcels))
       invisible(TRUE)
     }
 
@@ -4713,7 +4716,9 @@ mod_monitoring_server <- function(id, app_state) {
           .etape_cache_dir(proj_cle$path), proj_cle$parcels, zid_pipeline,
           project_icd_poids(proj_cle$metadata),
           .icd_bdforet_path(proj_cle$path),
-          .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
+          if (project_coupes_source(proj_cle$metadata) == "nemetonsar")
+            list(source = "nemetonsar")
+          else .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
           .etape_derniere_scene(proj_cle$parcels, source_s2 = src_cle,
                                 methode = "icd"), src_cle,
           repli_voisins = project_icd_repli(proj_cle$metadata)),

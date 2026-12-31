@@ -1,5 +1,22 @@
 # nemetonshiny 2026.12.8.9000 (développement)
 
+- **Source des coupes au choix** (mission 373 b) : SUFOSAT (par défaut, mêmes
+  chiffres) ou nemetonsar, pour T3 et l'ICD (réglages des sources). La carte
+  radar est celle d'« Événements ». Un échec de nemetonsar est dit, sans repli
+  sur SUFOSAT. Cœur `nemeton (>= 2026.12.28)`.
+- **Événements** : avec un ICD dont les coupes viennent de SUFOSAT, une seconde
+  version (coupes nemetonsar, mêmes images) sert à la carte. Deux sous-onglets,
+  « Carte » et « Tableau ».
+- Avec nemetonsar : un échec est dit sans faire tomber l'application ; T3 d'une
+  autre source est recalculé et suit la fenêtre réglée ; la source de T3 est
+  affichée ; un ICD de source inconnue est écarté d'« Événements » ;
+  `ATTRIBUTIONS.txt` nomme la source des coupes de l'ICD. Une surface brûlée
+  peut être comptée comme une coupe (dit à côté du choix).
+- RECONFORT : plus d'avis d'emprise introuvable tant que la zone n'est pas
+  choisie ; base injoignable dite à part.
+- Un arrêt demandé depuis le bloc de progression ou l'onglet Santé clôt aussi
+  « Tout calculer » ; les téléchargements s'arrêtent entre deux sources ou dalles.
+
 ## Le chargement de CarHab se voit et ne fige plus l'application (mission 422)
 
 * « Charger CarHab » télécharge hors de la session : l'application reste

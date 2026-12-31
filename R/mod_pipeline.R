@@ -361,6 +361,16 @@ mod_pipeline_server <- function(id, app_state) {
     # ------------------------------------------------------------------
     # Arret manuel
     # ------------------------------------------------------------------
+    # Un arret demande ailleurs (bloc de progression, onglet Sante) arrete
+    # aussi la chaine : elle restait " running ", avis compris (mission 373 b).
+    shiny::observeEvent(app_state$cancel_computation, {
+      if (is.null(rv$state) || pipeline_is_done(rv$state)) return()
+      .arreter_moteur_regen(rv$state)
+      .poser_etat(pipeline_cancel(rv$state))
+      app_state$pipeline_request <- NULL
+      .cloturer()
+    }, ignoreInit = TRUE)
+
     shiny::observeEvent(input$cancel, {
       i18n <- i18n_r()
       if (is.null(rv$state)) return()

@@ -428,7 +428,7 @@ mod_progress_server <- function(id, compute_state, app_state) {
       # Error toast: show errors in the same fixed toast (warning style)
       n_errors <- length(state$errors)
       if (n_errors > tracking$last_error_count) {
-        last_err <- state$errors[[n_errors]]
+        last_err <- .erreur_en_liste(state$errors[[n_errors]])
         prefix <- if (!is.null(last_err$indicator)) {
           paste0(last_err$indicator, ": ")
         } else if (!is.null(last_err$source)) {

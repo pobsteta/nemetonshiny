@@ -220,16 +220,21 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
     # zone picked in the dropdown (`_tot` / `_res` / `_feu` / `_mix`). The
     # result rasters are clipped to it before display (parity FORDEAD). NULL
     # when unresolved -> no clip (full raster shown).
-    aoi_r <- shiny::reactive({
-      zone <- zone_id_r()
-      if (is.null(zone) || !isTRUE(nzchar(zone))) return(NULL)
-      proj <- app_state$current_project
-      if (is.null(proj) || is.null(proj$path)) return(NULL)
-      con <- get_monitoring_db_connection(project = proj, read_only = TRUE)
-      if (is.null(con)) return(NULL)
-      on.exit(close_monitoring_db_connection(con), add = TRUE)
-      tryCatch(get_monitoring_zone_aoi(con, as.integer(zone)),
-               error = function(e) NULL)
+    aoi_etat_r <- shiny::reactive({
+      .reconfort_aoi(zone_id_r(), app_state$current_project)
+    })
+    aoi_r <- shiny::reactive(aoi_etat_r()$aoi)
+
+    # L'avis suit l'etat : retire des que l'emprise arrive ou que le projet
+    # change ; rien tant que la zone n'est pas choisie.
+    shiny::observe({
+      etat <- aoi_etat_r()
+      id <- session$ns("emprise_manquante")
+      shiny::removeNotification(id, session = session)
+      cle <- .reconfort_avis_emprise(etat$cas)
+      if (is.null(cle) || is.null(raster_manifest_r())) return()
+      shiny::showNotification(i18n_r()$t(cle), id = id, type = "warning",
+                              duration = 10, session = session)
     })
 
     # ----- UGF overlay (parite FORDEAD / FAST) --------------------------
@@ -506,12 +511,7 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
       aoi <- aoi_r()
       # Mission 388 : sans emprise, le coeur rendrait l'image NON decoupee avec
       # un avis en console. On ne lit rien et on le dit a l'ecran.
-      if (is.null(aoi)) {
-        shiny::showNotification(i18n_r()$t("reconfort_emprise_manquante"),
-                                id = session$ns("emprise_manquante"),
-                                type = "warning", duration = 10)
-        return(NULL)
-      }
+      if (is.null(aoi)) return(NULL)
       # spec 008 sect.4 - Ne lire QUE la couche affichee. Les couches sont
       # EXCLUSIVES (radioButtons) : lire les trois pour n'en peindre qu'une
       # masquait et materialisait deux rasters pleins pour rien, que le cache du
@@ -901,4 +901,27 @@ mod_monitoring_reconfort_map_server <- function(id, app_state, zone_id_r,
     # emplacement/style que FORDEAD (parite). NULL si l'AOI est irresolue.
     invisible(list(validity = validity_r))
   })
+}
+
+# Emprise de la zone de suivi et raison de son absence : "attente" (zone ou
+# projet pas encore la), "base" (injoignable), "absente", "ok".
+.reconfort_aoi <- function(zone, proj) {
+  rien <- function(cas) list(aoi = NULL, cas = cas)
+  if (is.null(zone) || !isTRUE(nzchar(zone)) || is.null(proj$path)) {
+    return(rien("attente"))
+  }
+  con <- tryCatch(get_monitoring_db_connection(project = proj, read_only = TRUE),
+                  error = function(e) NULL)
+  if (is.null(con)) return(rien("base"))
+  on.exit(close_monitoring_db_connection(con), add = TRUE)
+  aoi <- tryCatch(get_monitoring_zone_aoi(con, as.integer(zone)),
+                  error = function(e) e)
+  if (inherits(aoi, "error")) return(rien("base"))
+  if (is.null(aoi)) return(rien("absente"))
+  list(aoi = aoi, cas = "ok")
+}
+
+.reconfort_avis_emprise <- function(cas) {
+  switch(cas, base = "reconfort_emprise_base",
+         absente = "reconfort_emprise_manquante")
 }

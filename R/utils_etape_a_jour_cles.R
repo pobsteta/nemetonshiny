@@ -37,7 +37,7 @@ ETAPE_VERSION_LOGIQUE <- list(
   sante_fast = 1L,
   sante_fordead = 1L,
   sante_reconfort = 1L,
-  sante_icd = 1L,
+  sante_icd = 2L,  # mission 373 b : seconde version pour Evenements
   sante_evenements = 1L,
   ia_synthese = 1L,
   ia_plan = 1L
