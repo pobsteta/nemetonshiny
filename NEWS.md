@@ -7,6 +7,11 @@
 - **Événements** : avec un ICD dont les coupes viennent de SUFOSAT, une seconde
   version (coupes nemetonsar, mêmes images) sert à la carte. Deux sous-onglets,
   « Carte » et « Tableau ».
+- Avec nemetonsar : un échec est dit sans faire tomber l'application ; T3 d'une
+  autre source est recalculé et suit la fenêtre réglée ; la source de T3 est
+  affichée ; un ICD de source inconnue est écarté d'« Événements » ;
+  `ATTRIBUTIONS.txt` nomme la source des coupes de l'ICD. Une surface brûlée
+  peut être comptée comme une coupe (dit à côté du choix).
 - RECONFORT : plus d'avis d'emprise introuvable tant que la zone n'est pas
   choisie ; base injoignable dite à part.
 - Un arrêt demandé depuis le bloc de progression ou l'onglet Santé clôt aussi

@@ -157,3 +157,115 @@ test_that("ICD SUFOSAT reussi : la version Evenements ne telecharge rien", {
     expect_false(is.null(.evt_icd_raster(.icd_evenements_dir(getwd()))))
   })
 })
+
+test_that("reprise 1 : erreur des coupes lisible et gardee", {
+  e <- .erreur_coupes("panne")
+  expect_equal(.erreur_en_liste(e), e)
+  expect_equal(.erreur_en_liste("vieille chaine")$message, "vieille chaine")
+  expect_equal(.garder_erreurs_coupes(list("x", e), list()), list(e))
+})
+
+test_that("reprise 1 : T3 d'une autre source (ou inconnue) est perime", {
+  res <- data.frame(indicateur_t3_coupes_rases = 0)
+  col <- "indicateur_t3_coupes_rases"
+  nsar <- list(coupes_source = "nemetonsar")
+  expect_equal(.coupes_stale(res, col, nsar), col)
+  expect_length(.coupes_stale(res, col, list()), 0L)
+  res$.t3_source <- "nemetonsar"
+  expect_length(.coupes_stale(res, col, nsar), 0L)
+  expect_equal(.coupes_stale(res, col, list()), col)
+})
+
+test_that("reprise 1 : source du temoin inconnue = ICD ecarte", {
+  withr::with_tempdir({
+    dir.create("z/annuel", recursive = TRUE)
+    file.create("z/annuel/2025.tif")
+    writeLines("{\"annees\":2025}", "z/app_icd.json")
+    Sys.setFileTime("z/annuel/2025.tif", Sys.time() - 60)
+    expect_true(.evt_icd_sufosat("z/annuel/2025.tif", getwd(),
+                                 list(sufosat = list(enabled = FALSE))))
+  })
+})
+
+test_that("reprise 1 : la source de T3 est lue du coeur et dite a l'ecran", {
+  v <- .capture_status_attr(1, data.frame(t3_status = "ok", t3_source = "nemetonsar"))
+  expect_equal(attr(v, "nemeton_coupes_source"), "nemetonsar")
+  b <- t3_source_banner(data.frame(.t3_source = "nemetonsar"),
+                        "indicateur_t3_coupes_rases_norm", get_i18n("fr"))
+  expect_match(as.character(b), "nemetonsar")
+})
+
+test_that("reprise 1 : T3 lit nemetonsar, transmet dates et fenetre, dit la periode", {
+  testthat::local_mocked_bindings(
+    .coupes_nemetonsar_dates = function(...) "d.tif",
+    .coupes_lire_dates = identity)
+  meta <- list(coupes_source = "nemetonsar", sufosat = list(window_years = 10))
+  x <- .coupes_couche_t3(meta, "p", NULL, annee = 2026L)
+  expect_match(x$avis$message, "2019")
+  a <- .coupes_args_t3(list(), c("nemetonsar_dates", "window_years", "reference_year"),
+                       x$couche)
+  expect_equal(a, list(nemetonsar_dates = "d.tif", window_years = 10,
+                       reference_year = 2026L))
+  expect_null(.coupes_couche_t3(list(), "p", NULL))
+  testthat::local_mocked_bindings(
+    .coupes_nemetonsar_dates = function(...) stop("panne"))
+  y <- .coupes_couche_t3(meta, "p", NULL, annee = 2026L)
+  expect_null(y$couche)
+  expect_equal(y$avis$source, "coupes")
+})
+
+test_that("reprise 1 : ICD nemetonsar en echec, le coeur n'est pas appele", {
+  withr::with_tempdir({
+    sf::st_write(sf::st_sf(geometry = sf::st_sfc(sf::st_point(c(0, 0)), crs = 2154)),
+                 "bd.gpkg", quiet = TRUE)
+    n <- 0L
+    testthat::local_mocked_bindings(
+      run_icd_decoloration = function(...) { n <<- n + 1L; list(status = "cancelled") },
+      .package = "nemeton")
+    testthat::local_mocked_bindings(
+      .coupes_nemetonsar_dates = function(...) stop("panne nsar"))
+    expect_error(
+      .icd_enfant(NULL, 1L, getwd(), getwd(), nemeton::icd_poids_defaut(), "bd.gpkg",
+                  coupes = list(source = "nemetonsar", project_path = getwd())),
+      "panne nsar")
+    expect_equal(n, 0L)
+  })
+})
+
+test_that("reprise 1 : le reglage est enregistre et entre dans la cle des indicateurs", {
+  vu <- NULL
+  testthat::local_mocked_bindings(
+    get_project_path = function(...) "p",
+    update_project_metadata = function(id, x, ...) vu <<- x)
+  set_project_coupes_source("p", "nemetonsar")
+  expect_equal(vu, list(coupes_source = "nemetonsar"))
+  withr::with_tempdir({
+    dir.create("data")
+    writeLines("x", "data/parcels.gpkg")
+    a <- .cle_etape_indicateurs(getwd(), list(lst_urbain = 1))
+    b <- .cle_etape_indicateurs(getwd(), list(lst_urbain = 1, coupes_source = "nemetonsar"))
+    expect_false(is.null(a))
+    expect_false(identical(a, b))
+  })
+})
+
+test_that("reprise 1 : l'arret interrompt la boucle des sources", {
+  n <- 0L
+  testthat::local_mocked_bindings(
+    download_raster_source = function(...) { n <<- n + 1L; NULL },
+    download_vector_source = function(...) NULL,
+    download_ign_lidar_hd = function(...) NULL)
+  p <- sf::st_sf(geometry = sf::st_as_sfc(
+    "POLYGON((5 47,5.01 47,5.01 47.01,5 47))", crs = 4326))
+  vu <- withr::with_tempdir(tryCatch(
+    download_layers_for_parcels(p, getwd(), annule = function() n >= 1L),
+    nmt_annule = function(e) "arret"))
+  expect_equal(vu, "arret")
+  expect_equal(n, 1L)
+})
+
+test_that("reprise 1 : l'export Evenements nomme la source des coupes de l'ICD", {
+  expect_match(.evt_ligne_coupes_icd("nemetonsar"), "nemetonsar")
+  expect_match(.evt_ligne_coupes_icd("sufosat")[1], "CC BY-NC")
+  expect_null(.evt_ligne_coupes_icd(NULL))
+})

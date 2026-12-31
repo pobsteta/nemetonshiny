@@ -305,11 +305,12 @@ mod_sources_config_server <- function(id, app_state) {
       i18n <- i18n_r()
       proj <- app_state$current_project
       if (is.null(proj)) return(NULL)
-      shiny::radioButtons(
+      htmltools::tagList(shiny::radioButtons(
         ns("coupes_source"), i18n$t("coupes_source"),
         choiceNames = list(i18n$t("coupes_source_sufosat"), "nemetonsar"),
         choiceValues = list("sufosat", "nemetonsar"),
-        selected = project_coupes_source(proj$metadata))
+        selected = project_coupes_source(proj$metadata)),
+      htmltools::p(class = "small text-muted", i18n$t("coupes_source_feu")))
     })
     shiny::observeEvent(input$coupes_source, {
       proj <- app_state$current_project

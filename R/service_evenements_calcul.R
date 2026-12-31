@@ -84,6 +84,8 @@
     return(isTRUE(v) ||
              isTRUE(file.mtime(icd) > file.mtime(file.path(zone, "app_icd.json"))))
   }
+  # Temoin sans source (arret, echec) : inconnue, donc ecarte.
+  if (file.exists(file.path(zone, "app_icd.json"))) return(TRUE)
   isTRUE(lire("meta.json")) ||
     !is.null(.icd_sufosat_chemins(project_path, metadata))
 }
@@ -238,7 +240,8 @@ events_zip <- function(file, project_path) {
     dir.create(d)
     on.exit(unlink(d, recursive = TRUE), add = TRUE)
     a <- file.path(d, "ATTRIBUTIONS.txt")
-    writeLines(events_attributions(substr(s$date, 1, 4)), a, useBytes = TRUE)
+    writeLines(c(events_attributions(substr(s$date, 1, 4)),
+                 .evt_ligne_coupes_icd(s$coupes_icd)), a, useBytes = TRUE)
     f <- c(f, a)
     # Les codes du raster ne changent pas : leurs libelles sont ici.
     lib <- tryCatch(events_lire(events_raster_path(project_path))$evenements,
@@ -420,6 +423,7 @@ events_lire_etape <- function(path) {
     degrade <- any(!sources$code %in% c("ok", "sans_objet", "sufosat"))
     ok <- .events_publier(file.path(aef_dir, "evenements"), path, list(
       date = format(Sys.time(), "%Y-%m-%d %H:%M"),
+      coupes_icd = .evt_source_coupes_icd(icd, path),
       sources = sources[, c("source", "statut", "code")],
       radar = list(repris = isTRUE(radar$repris), duree_s = radar$duree_s,
                    bascule = radar$bascule)))
@@ -504,4 +508,22 @@ events_arreter <- function(cancel_path, marker_path) {
     .sante_marker_stop(marker_path)
   }
   invisible(TRUE)
+}
+
+# Source des coupes retirees de l'ICD lu par la carte ; NULL sans ICD.
+.evt_source_coupes_icd <- function(icd, project_path) {
+  if (is.null(icd)) return(NULL)
+  if (startsWith(icd, .icd_evenements_dir(project_path))) return("nemetonsar")
+  tryCatch(jsonlite::read_json(file.path(dirname(dirname(icd)),
+                                         "app_icd.json"))$source_coupes,
+           error = function(e) NULL, warning = function(w) NULL)
+}
+
+.evt_ligne_coupes_icd <- function(source) {
+  nom <- switch(source %||% "", sufosat = "SUFOSAT (CC BY-NC 4.0)",
+                nemetonsar = "nemetonsar")
+  if (is.null(nom)) return(NULL)
+  vapply(c("fr", "en"), function(l) {
+    sprintf(get_i18n(l)$t("evt_attr_coupes_icd"), nom)
+  }, character(1), USE.NAMES = FALSE)
 }

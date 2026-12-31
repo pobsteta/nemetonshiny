@@ -2324,8 +2324,8 @@ TRANSLATIONS <- list(
                              en = "W4 not computed: the microclimate engine is not available."),
   r6_skipped_no_micro = list(fr = "R6 non calcul\u00e9 : le moteur microclimatique n'est pas disponible (reG\u00e9n\u00e9ration).",
                              en = "R6 not computed: the microclimate engine is not available (reGeneration)."),
-  t3_skipped_no_sufosat = list(fr = "T3 non calcul\u00e9 : la source des coupes rases (SUFOSAT) n'est pas activ\u00e9e pour ce projet.",
-                               en = "T3 not computed: the clear-cut source (SUFOSAT) is not enabled for this project."),
+  t3_skipped_no_sufosat = list(fr = "T3 non calcul\u00e9 : la source des coupes rases choisie (SUFOSAT ou nemetonsar) n'est pas disponible.",
+                               en = "T3 not computed: the chosen clear-cut source (SUFOSAT or nemetonsar) is not available."),
   # T2 mesure sur FORMS-T (spec 060) : `forms_t` est la mesure nominale, sans
   # cle (rien a nuancer) ; la lecture du score passe par t2_forms_t_bandeau.
   t2_no_source = list(
@@ -9663,6 +9663,14 @@ TRANSLATIONS <- list(
   coupes_source = list(
     fr = "Source des coupes (T3 et ICD)",
     en = "Clear-cut source (T3 and ICD)"
+  ),
+  coupes_source_feu = list(
+    fr = "Avec nemetonsar, une surface br\u00fbl\u00e9e peut \u00eatre compt\u00e9e comme une coupe dans T3 et retir\u00e9e de l'ICD.",
+    en = "With nemetonsar, a burnt area may be counted as a clear-cut in T3 and removed from the ICD."
+  ),
+  evt_attr_coupes_icd = list(
+    fr = "D\u00e9p\u00e9rissement (ICD) : coupes retir\u00e9es d'apr\u00e8s %s",
+    en = "Dieback (ICD): clear-cuts removed using %s"
   ),
   coupes_source_sufosat = list(
     fr = "SUFOSAT (par d\u00e9faut) \u2014 CC BY-NC 4.0",

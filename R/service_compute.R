@@ -1110,14 +1110,10 @@ start_computation <- function(project_id,
       # NA et l'erreur est dite, SUFOSAT ne prend pas la place.
       state$current_task <- "nemetonsar"
       report_progress(state)
-      tryCatch({
-        layers$nemetonsar <- list(
-          dates = terra::rast(.coupes_nemetonsar_dates(project_path,
-                                                       projet_for_ug$parcels)),
-          reference_year = as.integer(format(Sys.Date(), "%Y")))
-      }, error = function(e) {
-        state$errors <<- c(state$errors, list(conditionMessage(e)))
-      })
+      nsar <- .coupes_couche_t3(projet_for_ug$metadata, project_path,
+                                projet_for_ug$parcels)
+      layers$nemetonsar <- nsar$couche
+      if (!is.null(nsar$avis)) state$errors <- c(state$errors, list(nsar$avis))
     }
     if (!coupes_nsar && project_sufosat_enabled(projet_for_ug$metadata) &&
         "indicateur_t3_coupes_rases" %in% effective_indicators) {
@@ -1234,7 +1230,7 @@ start_computation <- function(project_id,
         state$indicators_failed <<- ind_progress$failed
         state$indicators_status <<- ind_progress$status
         state$current_task <<- ind_progress$current
-        state$errors <<- ind_progress$errors
+        state$errors <<- .garder_erreurs_coupes(state$errors, ind_progress$errors)
         # Track skipped indicators (already computed)
         if (!is.null(ind_progress$skipped)) {
           state$indicators_skipped <<- ind_progress$skipped
@@ -4980,6 +4976,10 @@ compute_all_indicators <- function(parcels,
         }
       }
 
+      computed_indicators <- setdiff(computed_indicators, .coupes_stale(
+        existing_results, computed_indicators,
+        load_project(project_id)$metadata))
+
       if (length(computed_indicators) > 0) {
         cli::cli_alert_info(
           "Found {length(computed_indicators)} already computed indicator(s), skipping..."
@@ -5168,6 +5168,10 @@ compute_all_indicators <- function(parcels,
       # du mode CHM (`p2_status = "indice_station_m"`) au mode IFN, qui n'a
       # pas de statut, serait sinon normalise avec le plafond en metres
       # (nemeton >= 0.207.0, ecart n. 17).
+      if (ind == "indicateur_t3_coupes_rases") {
+        src <- attr(values, "nemeton_coupes_source")
+        results$.t3_source <- if (length(src) == nrow(results)) src
+      }
       old_st <- .indicator_status_col(ind)
       if (!is.null(old_st)) results[[old_st]] <- NULL
       if (!is.null(st_name) && !is.null(st_vals) &&
@@ -5268,6 +5272,9 @@ compute_all_indicators <- function(parcels,
     attr(vals, "nemeton_status") <- as.character(result[[status_col]])
     attr(vals, "nemeton_status_name") <- status_col
   }
+  if (length(result[["t3_source"]]) == length(vals)) {
+    attr(vals, "nemeton_coupes_source") <- as.character(result[["t3_source"]])
+  }
 
   vals
 }
@@ -5357,16 +5364,13 @@ compute_single_indicator <- function(indicator, parcels, layers) {
     # or Theia fetch failed) -> sufosat_dates stays NULL and
     # indicateur_t3_coupes_rases returns NA per unit - no regression, no
     # re-inversion (the core inverts T3 in normalize_indicator).
-    if ("nemetonsar_dates" %in% func_args && !is.null(layers$nemetonsar)) {
-      args$nemetonsar_dates <- layers$nemetonsar$dates
-      args$reference_year <- layers$nemetonsar$reference_year
-    }
     if ("sufosat_dates" %in% func_args && !is.null(layers$sufosat)) {
       args$sufosat_dates <- layers$sufosat$dates
     }
     if ("sufosat_proba" %in% func_args && !is.null(layers$sufosat)) {
       args$sufosat_proba <- layers$sufosat$proba
     }
+    args <- .coupes_args_t3(args, func_args, layers$nemetonsar)
     if ("window_years" %in% func_args && !is.null(layers$sufosat$window_years)) {
       args$window_years <- layers$sufosat$window_years
     }
