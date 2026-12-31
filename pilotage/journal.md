@@ -910,3 +910,4 @@ Choix tranchés (délégation du 2026-11-18, réversibles) :
 - carte climatique : échec dès qu'une source est en erreur ou indisponible ;
   « hors couverture » et « données insuffisantes » seuls ne comptent pas ;
 - source SAFRAN non affichée : la 429 (nemeton) n'est pas fusionnée.
+- 2026-12-31 (heure de Paris) — Mission 430 (PR 466) : R-CMD-check rouge sur `test-05mod_home.R:1216-1217`, course dans le test (boucle de suivi `later` passée avant les vérifications sur machine lente), pas un défaut du produit ; test réparé (état non terminal jusqu'aux vérifications), 128/128 trois fois normal et trois fois course forcée.
