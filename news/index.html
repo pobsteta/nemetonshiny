@@ -35,7 +35,14 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2026.12.8.9000" id="nemetonshiny-20261289000-développement">nemetonshiny 2026.12.8.9000 (développement)<a class="anchor" aria-label="anchor" href="#nemetonshiny-20261289000-d%C3%A9veloppement"></a></h2>
-<div class="section level3">
+<ul><li>
+<strong>Source des coupes au choix</strong> (mission 373 b) : SUFOSAT (par défaut, mêmes chiffres) ou nemetonsar, pour T3 et l’ICD (réglages des sources). La carte radar est celle d’« Événements ». Un échec de nemetonsar est dit, sans repli sur SUFOSAT. Cœur <code>nemeton (&gt;= 2026.12.28)</code>.</li>
+<li>
+<strong>Événements</strong> : avec un ICD dont les coupes viennent de SUFOSAT, une seconde version (coupes nemetonsar, mêmes images) sert à la carte. Deux sous-onglets, « Carte » et « Tableau ».</li>
+<li>Avec nemetonsar : un échec est dit sans faire tomber l’application ; T3 d’une autre source est recalculé et suit la fenêtre réglée ; la source de T3 est affichée ; un ICD de source inconnue est écarté d’« Événements » ; <code>ATTRIBUTIONS.txt</code> nomme la source des coupes de l’ICD. Une surface brûlée peut être comptée comme une coupe (dit à côté du choix).</li>
+<li>RECONFORT : plus d’avis d’emprise introuvable tant que la zone n’est pas choisie ; base injoignable dite à part.</li>
+<li>Un arrêt demandé depuis le bloc de progression ou l’onglet Santé clôt aussi « Tout calculer » ; les téléchargements s’arrêtent entre deux sources ou dalles.</li>
+</ul><div class="section level3">
 <h3 id="le-chargement-de-carhab-se-voit-et-ne-fige-plus-lapplication-mission-2026-12-8-9000">Le chargement de CarHab se voit et ne fige plus l’application (mission 422)<a class="anchor" aria-label="anchor" href="#le-chargement-de-carhab-se-voit-et-ne-fige-plus-lapplication-mission-2026-12-8-9000"></a></h3>
 <ul><li>« Charger CarHab » télécharge hors de la session : l’application reste utilisable.</li>
 <li>Dès le clic, un avis « Chargement de CarHab en cours… » reste en bas à droite et le bouton est grisé (« Chargement… ») jusqu’à la réussite ou l’échec, dit avec sa raison.</li>
