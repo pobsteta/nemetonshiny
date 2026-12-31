@@ -1104,7 +1104,7 @@ start_computation <- function(project_id,
     # min_proba are the user's UI parameters, forwarded to the indicator.
     sufosat_cfg <- projet_for_ug$metadata$sufosat
     coupes_nsar <- project_coupes_source(projet_for_ug$metadata) == "nemetonsar"
-    if (coupes_nsar &&
+    if (coupes_nsar && project_sufosat_enabled(projet_for_ug$metadata) &&
         "indicateur_t3_coupes_rases" %in% effective_indicators) {
       # Carte radar partagee avec l'ICD et les Evenements. En echec : T3 reste
       # NA et l'erreur est dite, SUFOSAT ne prend pas la place.
@@ -4976,9 +4976,10 @@ compute_all_indicators <- function(parcels,
         }
       }
 
+      projet_coupes <- load_project(project_id)
       computed_indicators <- setdiff(computed_indicators, .coupes_stale(
-        existing_results, computed_indicators,
-        load_project(project_id)$metadata))
+        existing_results, computed_indicators, projet_coupes$metadata,
+        projet_coupes$path, projet_coupes$parcels))
 
       if (length(computed_indicators) > 0) {
         cli::cli_alert_info(
@@ -5171,6 +5172,7 @@ compute_all_indicators <- function(parcels,
       if (ind == "indicateur_t3_coupes_rases") {
         src <- attr(values, "nemeton_coupes_source")
         results$.t3_source <- if (length(src) == nrow(results)) src
+        results$.t3_feux <- layers$nemetonsar$feux
       }
       old_st <- .indicator_status_col(ind)
       if (!is.null(old_st)) results[[old_st]] <- NULL

@@ -241,7 +241,7 @@ events_zip <- function(file, project_path) {
     on.exit(unlink(d, recursive = TRUE), add = TRUE)
     a <- file.path(d, "ATTRIBUTIONS.txt")
     writeLines(c(events_attributions(substr(s$date, 1, 4)),
-                 .evt_ligne_coupes_icd(s$coupes_icd)), a, useBytes = TRUE)
+                 .evt_ligne_coupes_icd(s$coupes_icd, s$feux_icd)), a, useBytes = TRUE)
     f <- c(f, a)
     # Les codes du raster ne changent pas : leurs libelles sont ici.
     lib <- tryCatch(events_lire(events_raster_path(project_path))$evenements,
@@ -424,6 +424,9 @@ events_lire_etape <- function(path) {
     ok <- .events_publier(file.path(aef_dir, "evenements"), path, list(
       date = format(Sys.time(), "%Y-%m-%d %H:%M"),
       coupes_icd = .evt_source_coupes_icd(icd, path),
+      feux_icd = if (!is.null(icd)) tryCatch(
+        jsonlite::read_json(file.path(dirname(dirname(icd)), "app_icd.json"))$feux,
+        error = function(e) NULL, warning = function(w) NULL),
       sources = sources[, c("source", "statut", "code")],
       radar = list(repris = isTRUE(radar$repris), duree_s = radar$duree_s,
                    bascule = radar$bascule)))
@@ -519,11 +522,13 @@ events_arreter <- function(cancel_path, marker_path) {
            error = function(e) NULL, warning = function(w) NULL)
 }
 
-.evt_ligne_coupes_icd <- function(source) {
+.evt_ligne_coupes_icd <- function(source, feux = NULL) {
   nom <- switch(source %||% "", sufosat = "SUFOSAT (CC BY-NC 4.0)",
                 nemetonsar = "nemetonsar")
   if (is.null(nom)) return(NULL)
   vapply(c("fr", "en"), function(l) {
-    sprintf(get_i18n(l)$t("evt_attr_coupes_icd"), nom)
+    paste(c(sprintf(get_i18n(l)$t("evt_attr_coupes_icd"), nom),
+            if (identical(feux, .FEUX_PANNE))
+              get_i18n(l)$t("coupes_feux_non_retires")), collapse = " ")
   }, character(1), USE.NAMES = FALSE)
 }

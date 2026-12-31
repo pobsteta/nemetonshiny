@@ -364,9 +364,16 @@ mod_monitoring_icd_server <- function(id, app_state, zone_id_r,
         nom <- switch(if (is.na(src)) "" else src,
                       sufosat = "SUFOSAT (CC BY-NC 4.0)",
                       nemetonsar = "nemetonsar")
-        if (!is.null(nom)) htmltools::p(
-          class = "small text-muted mb-0",
-          sprintf(i18n_r()$t("icd_coupes_source"), nom))
+        alerte <- function(cle) htmltools::p(class = "small text-warning mb-0",
+                                             i18n_r()$t(cle))
+        if (!is.null(nom)) htmltools::tagList(
+          htmltools::p(class = "small text-muted mb-0",
+                       sprintf(i18n_r()$t("icd_coupes_source"), nom)),
+          if (identical(src, "sufosat") && project_coupes_source(
+            app_state$current_project$metadata) == "nemetonsar")
+            alerte("icd_a_refaire"),
+          if (identical(icd_feux(rd, z), .FEUX_PANNE))
+            alerte("coupes_feux_non_retires"))
       }
     }
 

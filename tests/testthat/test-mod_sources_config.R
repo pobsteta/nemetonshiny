@@ -40,7 +40,7 @@ test_that("both blocks ask for a project when none is loaded", {
                                       project_id = NULL)
   ), {
     session$setInputs(x = 1)   # amorce le flush réactif
-    html_s <- .render_html(output$sufosat_block)
+    html_s <- .render_html(output$coupes_block)
     html_l <- .render_html(output$lst_block)
     need <- get_i18n("fr")$t("sources_need_project")
     expect_true(grepl(need, html_s, fixed = TRUE))
@@ -61,7 +61,7 @@ test_that("both blocks fall back to the Theia warning without credentials", {
     session$setInputs(x = 1)
     i18n <- get_i18n("fr")
     expect_true(grepl(i18n$t("sufosat_need_theia"),
-                      .render_html(output$sufosat_block), fixed = TRUE))
+                      .render_html(output$coupes_block), fixed = TRUE))
     expect_true(grepl(i18n$t("lst_need_theia"),
                       .render_html(output$lst_block), fixed = TRUE))
   })
@@ -75,7 +75,7 @@ test_that("blocks render the controls pre-checked when metadata is absent", {
       current_project = list(id = "p1", metadata = list()))
   ), {
     session$setInputs(x = 1)
-    html_s <- .render_html(output$sufosat_block)
+    html_s <- .render_html(output$coupes_block)
     html_l <- .render_html(output$lst_block)
     # Défaut activé : la case est cochée ET le bandeau « Activé » est affiché.
     expect_true(grepl("checked", html_s, fixed = TRUE))
@@ -100,7 +100,7 @@ test_that("an explicit enabled = FALSE renders the blocks unchecked", {
     session$setInputs(x = 1)
     i18n <- get_i18n("fr")
     expect_true(grepl(i18n$t("sufosat_none"),
-                      .render_html(output$sufosat_block), fixed = TRUE))
+                      .render_html(output$coupes_block), fixed = TRUE))
     expect_true(grepl(i18n$t("lst_none"),
                       .render_html(output$lst_block), fixed = TRUE))
   })

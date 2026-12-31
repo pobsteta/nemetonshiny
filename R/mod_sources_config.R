@@ -146,8 +146,7 @@ mod_sources_config_ui <- function(id) {
     shiny::uiOutput(ns("intro")),
     bslib::layout_columns(
       col_widths = c(6, 6),
-      shiny::uiOutput(ns("coupes_source_ui")),
-      shiny::uiOutput(ns("sufosat_block")),
+      shiny::uiOutput(ns("coupes_block")),
       shiny::uiOutput(ns("lst_block"))
     ),
     # Calibrages du Suivi sanitaire (spec 013). Ce ne sont pas des sources,
@@ -237,35 +236,23 @@ mod_sources_config_server <- function(id, app_state) {
     })
 
     # ========================================
-    # Coupes rases -> T3 (SUFOSAT, spec 030)
+    # Coupes (T3 et ICD) : source et reglages SUFOSAT (spec 030, mission 426)
     # ========================================
 
-    output$sufosat_block <- shiny::renderUI({
+    output$coupes_block <- shiny::renderUI({
       i18n <- i18n_r()
       refresh$sufosat
       header <- htmltools::tags$label(
-        class = "form-label fw-semibold", i18n$t("sufosat_section"))
+        class = "form-label fw-semibold", i18n$t("coupes_section"))
       hint <- htmltools::tags$small(
-        class = "text-muted d-block mb-2", i18n$t("sufosat_hint"))
+        class = "text-muted d-block mb-2", i18n$t("coupes_hint"))
 
       pid <- .pid()
       if (is.null(pid)) {
         return(htmltools::div(
-          class = "mb-3 p-2 border rounded", header, hint,
+          class = "mb-3 p-2 border rounded h-100", header, hint,
           htmltools::div(class = "text-muted small fst-italic",
                          i18n$t("sources_need_project"))))
-      }
-
-      # T3 needs the SUFOSAT rasters from Theia - gate on S3 credentials.
-      theia_ok <- isTRUE(tryCatch(theia_api_key_configured(),
-                                  error = function(e) FALSE))
-      if (!theia_ok) {
-        return(htmltools::div(
-          class = "mb-3 p-2 border rounded", header, hint,
-          htmltools::div(
-            class = "small text-warning fst-italic",
-            bsicons::bs_icon("exclamation-triangle", class = "me-1"),
-            i18n$t("sufosat_need_theia"))))
       }
 
       proj    <- shiny::isolate(app_state$current_project)
@@ -280,45 +267,41 @@ mod_sources_config_server <- function(id, app_state) {
         htmltools::div(class = "small text-muted mb-2 fst-italic",
                        i18n$t("sufosat_none"))
       }
+      theia_ok <- isTRUE(tryCatch(theia_api_key_configured(),
+                                  error = function(e) FALSE))
+      sufosat_seul <- function(...) {
+        shiny::conditionalPanel("input.coupes_source == 'sufosat'", ...,
+                                ns = ns)
+      }
 
       htmltools::div(
         class = "mb-3 p-2 border rounded h-100",
         header, hint, status,
+        shiny::radioButtons(
+          ns("coupes_source"), i18n$t("coupes_source"),
+          choiceNames = list("nemetonsar", i18n$t("coupes_source_sufosat")),
+          choiceValues = list("nemetonsar", "sufosat"),
+          selected = project_coupes_source(proj$metadata)),
+        htmltools::p(class = "small text-muted", i18n$t("coupes_source_feu")),
+        if (!theia_ok) sufosat_seul(htmltools::div(
+          class = "small text-warning fst-italic mb-2",
+          bsicons::bs_icon("exclamation-triangle", class = "me-1"),
+          i18n$t("sufosat_need_theia"))),
         shiny::checkboxInput(ns("sufosat_enabled"), i18n$t("sufosat_enable"),
                              value = enabled),
+        htmltools::p(class = "small text-muted", i18n$t("coupes_enable_hint")),
         shiny::sliderInput(
           ns("sufosat_window"), i18n$t("sufosat_window"),
           min = 1, max = 8, value = sc$window_years %||% 5, step = 1,
           width = "100%"),
-        shiny::sliderInput(
+        sufosat_seul(shiny::sliderInput(
           ns("sufosat_min_proba"), i18n$t("sufosat_min_proba"),
           min = 0.5, max = 1.0, value = sc$min_proba %||% 0.9, step = 0.05,
-          width = "100%"),
+          width = "100%")),
         shiny::actionButton(
           ns("sufosat_save"), i18n$t("sufosat_save"),
           class = "btn-primary btn-sm", icon = bsicons::bs_icon("save"))
       )
-    })
-
-    # Source des coupes pour T3 et l'ICD (mission 373 b).
-    output$coupes_source_ui <- shiny::renderUI({
-      i18n <- i18n_r()
-      proj <- app_state$current_project
-      if (is.null(proj)) return(NULL)
-      htmltools::tagList(shiny::radioButtons(
-        ns("coupes_source"), i18n$t("coupes_source"),
-        choiceNames = list(i18n$t("coupes_source_sufosat"), "nemetonsar"),
-        choiceValues = list("sufosat", "nemetonsar"),
-        selected = project_coupes_source(proj$metadata)),
-      htmltools::p(class = "small text-muted", i18n$t("coupes_source_feu")))
-    })
-    shiny::observeEvent(input$coupes_source, {
-      proj <- app_state$current_project
-      if (is.null(proj) ||
-          identical(input$coupes_source, project_coupes_source(proj$metadata))) return()
-      if (deny_if_readonly(app_state)) return()
-      set_project_coupes_source(proj$id, input$coupes_source)
-      .refresh_project(proj$id, "sufosat")
     })
 
     shiny::observeEvent(input$sufosat_save, {
@@ -335,6 +318,9 @@ mod_sources_config_server <- function(id, app_state) {
           enabled      = isTRUE(input$sufosat_enabled),
           window_years = input$sufosat_window %||% 5,
           min_proba    = input$sufosat_min_proba %||% 0.9)
+        set_project_coupes_source(
+          pid, input$coupes_source %||%
+            project_coupes_source(app_state$current_project$metadata))
         .refresh_project(pid, "sufosat")
         shiny::showNotification(i18n$t("sufosat_saved"), type = "message")
       }, error = function(e) {

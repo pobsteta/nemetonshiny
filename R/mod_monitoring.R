@@ -4717,13 +4717,18 @@ mod_monitoring_server <- function(id, app_state) {
           project_icd_poids(proj_cle$metadata),
           .icd_bdforet_path(proj_cle$path),
           if (project_coupes_source(proj_cle$metadata) == "nemetonsar")
-            list(source = "nemetonsar")
+            list(source = "nemetonsar", feux = list(
+              .coupes_feux_cle(proj_cle$path, proj_cle$parcels)))
           else .icd_sufosat_chemins(proj_cle$path, proj_cle$metadata),
           .etape_derniere_scene(proj_cle$parcels, source_s2 = src_cle,
                                 methode = "icd"), src_cle,
           repli_voisins = project_icd_repli(proj_cle$metadata)),
         .etape_dossier_non_vide(.icd_result_dir(
-          proj_cle$path, .source_s2_declaree("icd", src_cle))))) {
+          proj_cle$path, .source_s2_declaree("icd", src_cle))) &&
+          # ICD calcule sans les feux (EFFIS en panne) : a refaire.
+          !identical(icd_feux(.icd_result_dir(
+            proj_cle$path, .source_s2_declaree("icd", src_cle)),
+            zid_pipeline), .FEUX_PANNE))) {
         return()
       }
       sante_icd_pipeline_req(req)
