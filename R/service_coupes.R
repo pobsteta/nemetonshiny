@@ -110,5 +110,5 @@ t3_source_banner <- function(data, ind_col, i18n) {
   src <- noms[src[src %in% names(noms)]]
   if (!length(src)) return(NULL)
   htmltools::p(class = "small text-muted mb-1",
-               sprintf(i18n$t("icd_coupes_source"), paste(src, collapse = ", ")))
+               sprintf(i18n$t("t3_coupes_source"), paste(src, collapse = ", ")))
 }

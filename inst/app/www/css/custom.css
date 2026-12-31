@@ -784,7 +784,7 @@ html[data-shiny-busy] .bslib-card::after {
 /* Wide popover for radar tooltip */
 .popover.bs-popover-auto.popover-lg,
 .popover.popover-lg {
-  max-width: 450px;
+  max-width: min(450px, 92vw);
 }
 
 /* ============================================================
