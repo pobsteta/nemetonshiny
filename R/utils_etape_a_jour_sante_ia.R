@@ -178,7 +178,7 @@
     p <- file.path(data_dir, "parcels.gpkg")
     aoi <- if (file.exists(p)) tryCatch(suppressWarnings(
       sf::st_read(p, quiet = TRUE)), error = function(e) NULL)
-    list(source = "nemetonsar",
+    list(source = "nemetonsar", version = .evt_version("nemetonsar"),
          feux = if (!is.null(aoi)) .coupes_feux_cle(project_path, aoi))
   }
   .etape_cle(c(if (!is.null(coupes)) list(coupes = coupes), list(

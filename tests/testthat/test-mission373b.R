@@ -166,6 +166,7 @@ test_that("reprise 1 : T3 d'une autre source (ou inconnue) est perime", {
   expect_equal(.coupes_stale(res, col, nsar), col)
   expect_length(.coupes_stale(res, col, list(coupes_source = "sufosat")), 0L)
   res$.t3_source <- "nemetonsar"
+  res$.t3_version <- .evt_version("nemetonsar")
   expect_length(.coupes_stale(res, col, nsar), 0L)
   expect_equal(.coupes_stale(res, col, list(coupes_source = "sufosat")), col)
 })

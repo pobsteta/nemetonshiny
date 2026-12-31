@@ -67,7 +67,8 @@ test_that("3. source inconnue : T3 et ICD disent a refaire", {
     }
     .icd_ecrire_temoin(rd, 1L, nemeton::icd_poids_defaut(), 2025L, 2025,
                        coupes_retirees = TRUE, source_coupes = "nemetonsar",
-                       feux = "aucun_feu")
+                       feux = "aucun_feu",
+                       version_coupes = .evt_version("nemetonsar"))
     expect_length(.icd_notes_coupes(rd, 1L, list()), 0L)
     # 7. Coupes decochees : retirees quand meme de l'ICD, et dit.
     expect_equal(.icd_notes_coupes(rd, 1L, list(sufosat = list(enabled = FALSE))),
@@ -89,6 +90,7 @@ test_that("4. panne : derniers feux connus gardes, cle stable, rien a refaire", 
     expect_false(is.null(attr(garde, "connus_au")))
     expect_identical(.coupes_feux_cle(getwd(), .aoi()), cle)
     r <- data.frame(.t3_source = "nemetonsar",
+                    .t3_version = .evt_version("nemetonsar"),
                     .t3_feux = .coupes_feux_empreinte(connus))
     expect_length(.coupes_stale(r, .col, list(), getwd(), .aoi()), 0L)
   })

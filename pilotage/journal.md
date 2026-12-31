@@ -912,3 +912,11 @@ Choix tranchés (délégation du 2026-11-18, réversibles) :
 - source SAFRAN non affichée : la 429 (nemeton) n'est pas fusionnée.
 - 2026-12-31 (heure de Paris) — Mission 430 (PR 466) : R-CMD-check rouge sur `test-05mod_home.R:1216-1217`, course dans le test (boucle de suivi `later` passée avant les vérifications sur machine lente), pas un défaut du produit ; test réparé (état non terminal jusqu'aux vérifications), 128/128 trois fois normal et trois fois course forcée.
 - 2026-12-31 (heure de Paris) — Mission 430 (PR 466) : contrôle `tests` rouge sur `test-regeneration_engine.R:1317`, test de source périmé par le regroupement des réponses dans `.repondre_etape()`, pas un défaut du produit ; test adapté, réponse « ok » du gel vérifiée par le comportement avec le message des années ; 57 fichiers de tests liés rejoués.
+
+## 2026-12-31 — Mission 431 : T3 et l'ICD suivent la version de nemetonsar
+
+Choix tranchés (délégation du 2026-11-18) : version notée avec le résultat
+(`.t3_version`, témoin de l'ICD) et entrée dans les deux clés d'étape ; pas de
+signal si la détection des coupes est décochée ou si nemetonsar n'est pas
+installé ; une version plus ancienne compte aussi comme « changée ». La carte
+radar partagée, déjà liée à la version, n'est pas relancée en double.

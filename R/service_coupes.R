@@ -279,6 +279,15 @@ set_project_coupes_source <- function(project_id, source) {
   args
 }
 
+# Les dates de coupe suivent la version de nemetonsar (mission 431) : un
+# resultat d'une autre version, ou sans version notee, est a refaire. nemetonsar
+# absent : rien a comparer.
+.coupes_version_perimee <- function(notee) {
+  actuelle <- .evt_version("nemetonsar")
+  !is.na(actuelle) &&
+    !identical(unique(stats::na.omit(as.character(unlist(notee)))), actuelle)
+}
+
 # T3 calcule avec une autre source que celle choisie, ou avec d'autres feux : a
 # refaire. Une source inconnue date d'avant nemetonsar par defaut.
 .coupes_stale <- function(results, computed, metadata, project_path = NULL,
@@ -289,8 +298,11 @@ set_project_coupes_source <- function(project_id, source) {
   vue <- setdiff(vue, "aucune")
   choisie <- project_coupes_source(metadata)
   perime <- if (length(vue)) !identical(vue, choisie) else choisie == "nemetonsar"
-  if (!perime && choisie == "nemetonsar" && !is.null(parcels) &&
-      project_sufosat_enabled(metadata)) {
+  nsar <- choisie == "nemetonsar" && project_sufosat_enabled(metadata)
+  if (!perime && nsar && "nemetonsar" %in% vue) {
+    perime <- .coupes_version_perimee(results[[".t3_version"]])
+  }
+  if (!perime && nsar && !is.null(parcels)) {
     avant <- unique(stats::na.omit(as.character(results[[".t3_feux"]])))
     maintenant <- .coupes_feux_empreinte(.coupes_feux(project_path, parcels))
     # EFFIS en panne sans rien de connu : rien n'est refait.
@@ -304,6 +316,7 @@ set_project_coupes_source <- function(project_id, source) {
   nsar <- identical(source, "nemetonsar")
   results$.t3_feux <- if (nsar) couche$feux
   results$.t3_feux_du <- if (nsar) couche$connus_au
+  results$.t3_version <- if (nsar && !is.null(couche)) .evt_version("nemetonsar")
   results
 }
 
@@ -321,6 +334,10 @@ t3_source_banner <- function(data, ind_col, i18n, metadata = NULL) {
   refaire <- !is.null(metadata) &&
     project_coupes_source(metadata) == "nemetonsar" &&
     ("sufosat" %in% src || inconnue)
+  ameliorees <- !refaire && !is.null(metadata) &&
+    project_coupes_source(metadata) == "nemetonsar" &&
+    project_sufosat_enabled(metadata) && "nemetonsar" %in% src &&
+    .coupes_version_perimee(data[[".t3_version"]])
   if (!length(src) && !refaire) return(NULL)
   du <- unique(stats::na.omit(as.character(data[[".t3_feux_du"]])))
   htmltools::tagList(
@@ -328,6 +345,7 @@ t3_source_banner <- function(data, ind_col, i18n, metadata = NULL) {
       class = "small text-muted mb-1",
       sprintf(i18n$t("t3_coupes_source"), paste(noms[src], collapse = ", "))),
     if (refaire) alerte(i18n$t("t3_a_refaire")),
+    if (ameliorees) alerte(i18n$t("coupes_dates_ameliorees")),
     if (refaire && is.null(metadata$coupes_source))
       alerte(i18n$t("coupes_defaut_nsar")),
     if ("nemetonsar" %in% src && .FEUX_PANNE %in% data[[".t3_feux"]])
